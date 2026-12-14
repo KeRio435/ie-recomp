@@ -30,6 +30,13 @@ ENGINE = "https://github.com/NassCT/ie-recomp-engine"
 DISCORD = "https://discord.gg/wWQhqh8KJU"
 DECOMPBUDDY = "https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-ds"
 RECOMPLAUNCHER = "https://recomplauncher.com/game/ie-recomp"
+LISTINGS = [
+    ("RecompLauncher", RECOMPLAUNCHER),
+    ("Inazuma Eleven France", "https://inazuma-eleven.fr/mods/mod.html?slug=ie-recomp-inazuma-eleven-native-on-pc"),
+    ("Quiver Launcher", "https://quiverlauncher.com/apps/inazuma-eleven-2-firestorm-blizzard-inazuma-eleven-recomp"),
+    ("PlayPorted", "https://playported.com/ports/3552-inazuma-eleven/"),
+    ("Decomp Buddy", DECOMPBUDDY),
+]
 # Pictures already shown in the README (before/after comparisons and the launcher).
 PICTURES = ["logo.png", "compare-field-recomp.webp", "compare-match-recomp.webp", "launcher-home.webp"]
 
@@ -43,6 +50,8 @@ TEXTS = {
         "h1": "Inazuma Eleven 2 and Inazuma Eleven, native on PC",
         "lead": "IE Recomp rebuilds the Nintendo DS games for Windows, Linux and macOS from your own cartridge: sharper 3D up to 4K, widescreen, 60 fps, a controller, mods and savestates. Free, open source and unofficial.",
         "download": "Download the launcher",
+        "downloads_h": "Downloads",
+        "release_label": "Release Github",
         "source": "Source code on GitHub",
         "caption": "Inazuma Eleven 2 in IE Recomp: 3D ×4, widescreen 16:9, HD text.",
         "features_h": "What you get",
@@ -82,6 +91,8 @@ TEXTS = {
         "h1": "Inazuma Eleven 2 et Inazuma Eleven, en natif sur PC",
         "lead": "IE Recomp reconstruit les jeux Nintendo DS pour Windows, Linux et macOS depuis ta propre cartouche : 3D nette jusqu'en 4K, écran large, 60 fps, manette, mods et sauvegardes rapides. Gratuit, open source et non officiel.",
         "download": "Télécharger le launcher",
+        "downloads_h": "Téléchargements",
+        "release_label": "Release Github",
         "source": "Code source sur GitHub",
         "caption": "Inazuma Eleven 2 dans IE Recomp : 3D ×4, écran large 16:9, texte HD.",
         "features_h": "Ce que tu y gagnes",
@@ -186,6 +197,7 @@ def page(lang: str, url: str, version: str, google: str, bing: str) -> str:
     features = "".join(f'<div class="card"><h3>{e(h)}</h3><p>{e(p)}</p></div>' for h, p in t["features"])
     how = "".join(f"<li>{e(s)}</li>" for s in t["how"])
     faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in t["faq"])
+    listings = " · ".join(f'<a href="{e(href)}">{e(label)}</a>' for label, href in LISTINGS)
     nav = t["nav"]
     other_href, other_name = t["other"]
     return f"""<!doctype html>
@@ -220,12 +232,12 @@ def page(lang: str, url: str, version: str, google: str, bing: str) -> str:
 <body>
 <div class="wrap">
 <header><img src="{root}media/logo.png" alt="IE Recomp logo"><b>IE Recomp</b>
-<nav><a href="{DOWNLOAD}">{e(nav[0])}</a><a href="#how">{e(nav[1])}</a><a href="#faq">{e(nav[2])}</a><a href="{DISCORD}">{e(nav[3])}</a><a href="{other_href}" hreflang="{'fr' if lang == 'en' else 'en'}">{other_name}</a></nav></header>
+<nav><a href="#downloads">{e(nav[0])}</a><a href="#how">{e(nav[1])}</a><a href="#faq">{e(nav[2])}</a><a href="{DISCORD}">{e(nav[3])}</a><a href="{other_href}" hreflang="{'fr' if lang == 'en' else 'en'}">{other_name}</a></nav></header>
 <main>
 <div class="hero">
 <h1>{e(t['h1'])}</h1>
 <p>{e(t['lead'])}</p>
-<a class="btn" href="{DOWNLOAD}">{e(t['download'])} · v{e(version)}</a>
+<a class="btn" href="#downloads">{e(t['download'])} · v{e(version)}</a>
 <a class="btn alt" href="{REPO}">{e(t['source'])}</a>
 <img class="shot" src="{root}media/compare-field-recomp.webp" width="1280" height="720" alt="{e(t['caption'])}" fetchpriority="high">
 <p class="cap">{e(t['caption'])}</p>
@@ -233,9 +245,10 @@ def page(lang: str, url: str, version: str, google: str, bing: str) -> str:
 <section><h2>{e(t['features_h'])}</h2><div class="grid">{features}</div></section>
 <section><h2>{e(t['games_h'])}</h2><p>{t['games']}</p>
 <img class="shot" src="{root}media/launcher-home.webp" width="1280" height="800" alt="IE Recomp launcher" loading="lazy"></section>
-<section id="how"><h2>{e(t['how_h'])}</h2><ol>{how}</ol><p class="note">{e(t['legal'])}</p>
-<a class="btn" href="{DOWNLOAD}">{e(t['download'])}</a>
-<a class="btn alt" href="{RECOMPLAUNCHER}">RecompLauncher</a> <a class="btn alt" href="{DECOMPBUDDY}">Decomp Buddy</a></section>
+<section id="how"><h2>{e(t['how_h'])}</h2><ol>{how}</ol><p class="note">{e(t['legal'])}</p></section>
+<section id="downloads"><h2>{e(t['downloads_h'])}</h2>
+<a class="btn" href="{DOWNLOAD}#:~:text=Assets">{e(t['release_label'])}</a>
+<p>{listings}</p></section>
 <section id="faq"><h2>{e(t['faq_h'])}</h2>{faq}</section>
 </main>
 <footer>{e(t['footer'])} · <a href="{REPO}">GitHub</a> · <a href="{ENGINE}">Engine</a> · <a href="{DISCORD}">Discord</a></footer>
