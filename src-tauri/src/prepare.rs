@@ -689,6 +689,59 @@ pub(crate) fn compile_jobs(paths: &Paths, jobs: &[(Vec<String>, PathBuf)], repor
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum LinkTarget {
+    Windows,
+    MacOs,
+    Linux,
+}
+
+impl LinkTarget {
+    fn current() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else {
+            Self::Linux
+        }
+    }
+}
+
+/// Linker arguments for the recompiled DS executable, matching `runtime/CMakeLists.txt` and
+/// `game/CMakeLists.txt` (including Winsock2 and BCrypt for `online_bridge.cpp` on Windows).
+fn link_args(cxx: &Path, output: &Path, rsp: &Path, sdk_dir: &Path, own_sdl: bool, target: LinkTarget) -> Vec<String> {
+    let mut link = vec![s(cxx), "-o".into(), s(output), format!("@{}", s(rsp))];
+    match target {
+        LinkTarget::Windows => {
+            link.extend([
+                "-static".into(),
+                s(&sdk_dir.join("sdl3/lib/libSDL3.dll.a")),
+                "-lshell32".into(),
+                "-lws2_32".into(),
+                "-lbcrypt".into(),
+                "-Wl,--disable-dynamicbase".into(),
+                "-Wl,--large-address-aware".into(),
+            ]);
+        }
+        LinkTarget::MacOs | LinkTarget::Linux => {
+            // SDL3 next to the game: $ORIGIN on Linux, @executable_path on macOS.
+            let here = if matches!(target, LinkTarget::MacOs) { "@executable_path" } else { "$ORIGIN" };
+            if own_sdl {
+                link.extend([format!("-L{}", s(&sdk_dir.join("sdl3/lib"))), format!("-Wl,-rpath,{here}")]);
+            }
+            link.extend(["-lSDL3".into(), "-pthread".into()]);
+            if matches!(target, LinkTarget::Linux) {
+                link.push("-ldl".into());
+                // A fixed address for the savestates (game/CMakeLists.txt); Apple silicon only makes
+                // position-independent programs, so a savestate there lasts as long as the game runs.
+                link.push("-no-pie".into());
+            }
+        }
+    }
+    link
+}
+
 /// Modules → C++ → executable, in `game/`.
 fn build(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBool) -> Result<(), String> {
     let tc = toolchain(paths, sdk);
@@ -729,6 +782,8 @@ fn build(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBool) -> Resul
         common.push(format!("-DNTR_KNOWN_DUMPS_HEADER=\"known_dumps_{}.h\"", sdk.game));
         common.push(format!("-DNTR_GAME_HEADER=\"game_{}.h\"", sdk.game));
     }
+    common.push(format!("-DNTR_GAME_ID=\"{}\"", sdk.game));
+    common.push(format!("-DNTR_ENGINE_VERSION=\"{}\"", sdk.version));
     let mut jobs: Vec<(Vec<String>, PathBuf)> = Vec::new();
     let mut objects: Vec<PathBuf> = Vec::new();
     let mut add = |source: PathBuf, name: String, flags: &[String]| {
@@ -776,25 +831,11 @@ fn build(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBool) -> Resul
     }
     // The response file: forward slashes, as it reads backslashes as escapes.
     let rsp: String = objects.iter().map(|o| format!("\"{}\"\n", s(o).replace('\\', "/"))).collect();
-    std::fs::write(work.join("objects.rsp"), rsp).map_err(|e| e.to_string())?;
+    let rsp_path = work.join("objects.rsp");
+    std::fs::write(&rsp_path, rsp).map_err(|e| e.to_string())?;
     let target = game_exe(paths, sdk);
     let tmp = target.with_extension("tmp");
-    let mut link = vec![s(&tc.cxx), "-o".into(), s(&tmp), format!("@{}", s(&work.join("objects.rsp")))];
-    if cfg!(windows) {
-        link.extend(["-static".into(), s(&sdk.dir.join("sdl3/lib/libSDL3.dll.a")), "-lshell32".into(), "-Wl,--disable-dynamicbase".into(), "-Wl,--large-address-aware".into()]);
-    } else {
-        // SDL3 next to the game: $ORIGIN on Linux, @executable_path on macOS.
-        let here = if cfg!(target_os = "macos") { "@executable_path" } else { "$ORIGIN" };
-        if own_sdl {
-            link.extend([format!("-L{}", s(&sdk.dir.join("sdl3/lib"))), format!("-Wl,-rpath,{here}")]);
-        }
-        link.extend(["-lSDL3".into(), "-pthread".into()]);
-        // A fixed address for the savestates (game/CMakeLists.txt); Apple silicon only makes
-        // position-independent programs, so a savestate there lasts as long as the game runs.
-        if !cfg!(target_os = "macos") {
-            link.push("-no-pie".into());
-        }
-    }
+    let link = link_args(&tc.cxx, &tmp, &rsp_path, &sdk.dir, own_sdl, LinkTarget::current());
     run_or_cancel(&link, cancel).map_err(|e| match e {
         Stop::Cancelled => {
             let _ = std::fs::remove_file(&tmp);
@@ -1243,5 +1284,33 @@ mod tests {
         // Valid spec normalises uppercase SHA-256 to lowercase.
         let ok = parse_toolchain_spec(&format!("dir=llvm-mingw\nurl=https://example.invalid/tc.zip\nsha256={}\nsize=42\n", valid_sha.to_ascii_uppercase())).unwrap();
         assert_eq!(ok, ToolchainSpec { dir: "llvm-mingw".into(), url: "https://example.invalid/tc.zip".into(), sha256: valid_sha.into(), size: 42 });
+    }
+
+    #[test]
+    fn link_args_include_runtime_system_libraries() {
+        let cxx = Path::new("clang++");
+        let out = Path::new("game/ie2.tmp");
+        let rsp = Path::new("build/objects.rsp");
+        let sdk = Path::new("kit");
+
+        let win = link_args(cxx, out, rsp, sdk, true, LinkTarget::Windows);
+        assert!(win.iter().any(|a| a == "-lshell32"));
+        assert!(win.iter().any(|a| a == "-lws2_32"));
+        assert!(win.iter().any(|a| a == "-lbcrypt"));
+        assert!(win.iter().any(|a| a == "-Wl,--disable-dynamicbase"));
+        assert!(win.iter().any(|a| a == "-Wl,--large-address-aware"));
+
+        let lin = link_args(cxx, out, rsp, sdk, true, LinkTarget::Linux);
+        assert!(lin.iter().any(|a| a == "-lSDL3"));
+        assert!(lin.iter().any(|a| a == "-pthread"));
+        assert!(lin.iter().any(|a| a == "-ldl"));
+        assert!(lin.iter().any(|a| a == "-no-pie"));
+        assert!(lin.iter().any(|a| a == "-Wl,-rpath,$ORIGIN"));
+
+        let mac = link_args(cxx, out, rsp, sdk, true, LinkTarget::MacOs);
+        assert!(mac.iter().any(|a| a == "-lSDL3"));
+        assert!(mac.iter().any(|a| a == "-pthread"));
+        assert!(mac.iter().any(|a| a == "-Wl,-rpath,@executable_path"));
+        assert!(!mac.iter().any(|a| a == "-no-pie"));
     }
 }
