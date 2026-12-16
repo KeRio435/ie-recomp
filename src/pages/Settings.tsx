@@ -13,7 +13,7 @@ import type { Game, Mod } from "../data/types";
 import { Confirm } from "../components/Dialogs";
 import { Credits } from "../components/Credits";
 import { AndroidSection } from "../components/AndroidExport";
-import { scales, scales3ds } from "../lib/scale";
+import { autoWide, scales, scales3ds, wides, wides3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
 import { getUpdateStatus, getUpdateStatusForSettings, peekUpdateStatus } from "../lib/updates";
@@ -65,15 +65,7 @@ function StylusSection({ g, save }: { g: GameSettings; save: (c: GameSettings) =
 }
 
 const layouts = ["hybrid", "stacked", "side-by-side", "single"];
-const wides = ["auto", "16:9", "16:10", "21:9", "off"];
-const wides3ds = ["auto", "16:9", "21:9", "off"];
-
-/** What widescreen Auto picks, by the game's rule (the engine's config.cpp): the screen's width
- *  over its height, 2.05 or more gives 21:9, 1.69 or more 16:9, 1.5 or more 16:10, narrower off. */
-export function autoWide(width: number, height: number): string {
-  const r = height > 0 ? width / height : 0;
-  return r >= 2.05 ? "21:9" : r >= 1.69 ? "16:9" : r >= 1.5 ? "16:10" : "off";
-}
+export { autoWide };
 
 /** Settings > Display: the pause menu's Display page, in the same order and words; read by the
  *  game when it starts (the pause menu changes them during the game, at once). */
@@ -84,16 +76,14 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
   const toggle = (id: string, disabled?: boolean) => <Toggle on={on(id) && !disabled} onChange={disabled ? undefined : (v) => save({ [id]: String(v) })} />;
   // With widescreen or second window on, the window layout is overridden (and hidden); Auto
   // follows the shape of this screen, as the game does with the display it opens on.
-  const rawPicked = autoWide(window.screen.width, window.screen.height);
-  const picked = ctr && rawPicked === "16:10" ? "16:9" : rawPicked;
+  const picked = autoWide(window.screen.width, window.screen.height);
   const activeWides = ctr ? wides3ds : wides;
   const widescreen = g["video.widescreen"] ?? "auto";
-  const widescreenValue = ctr && widescreen === "16:10" ? "16:9" : widescreen;
-  const wide = (widescreenValue === "auto" ? picked : widescreenValue) !== "off";
+  const wide = (widescreen === "auto" ? picked : widescreen) !== "off";
   const secondWin = !ctr && on("video.second_window");
   const layout = !ctr && (wide || secondWin) ? "" : g["video.layout"];
   const ds3d = !ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) <= 1;
-  const cap30 = !ctr && g["video.fps_cap"] === "30";
+  const cap30 = g["video.fps_cap"] === "30";
   const interpOff = ds3d || cap30;
   const apis = onWindows ? ["auto", "d3d11", "d3d12", "vulkan", "opengl"] : ["auto", "vulkan", "opengl"];
   // Anti-aliasing and FSR 1 are passes of Direct3D 12 and Vulkan (Auto picks one of them).
@@ -106,7 +96,7 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
     <>
       <div className="vt binder-vt">{t("settings.display.screens")}</div>
       <Opt k="mode"><Pick values={["false", "true"]} labels={[t("settings.mode.window"), t("settings.mode.fullscreen")]} value={g["video.fullscreen"]} onChange={set("video.fullscreen")} /></Opt>
-      <Opt k="widescreen"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreenValue} onChange={set("video.widescreen")} /></Opt>
+      <Opt k="widescreen"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreen} onChange={set("video.widescreen")} /></Opt>
       {!ctr && <Opt k="secondWindow">{toggle("video.second_window")}</Opt>}
       {(ctr || (!wide && !secondWin)) && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
       <Opt k="swap">{toggle("video.swap_screens")}</Opt>
@@ -121,7 +111,7 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
         labels={activeScales.map((s) => <>{s.key ? t(s.name) : s.name}{s.n && <em className="times">×{s.n}</em>}</>)} /></Opt>
       <Opt k="filter" dim={fsr} desc={fsr ? t("settings.filter.fsr") : undefined}><Pick values={["nearest", "linear", "sharp", "lcd"]} disabled={fsr}
         labels={["nearest", "linear", "sharp", "lcd"].map((f) => t(`settings.filter.choices.${f}`))} value={g["video.filter"]} onChange={set("video.filter")} /></Opt>
-      {!ctr && <Opt k="fpsCap"><Pick values={["60", "30"]} labels={[t("settings.fpsCap.fps60"), t("settings.fpsCap.fps30")]} value={g["video.fps_cap"] ?? "60"} onChange={set("video.fps_cap")} /></Opt>}
+      <Opt k="fpsCap"><Pick values={["60", "30"]} labels={[t("settings.fpsCap.fps60"), t("settings.fpsCap.fps30")]} value={g["video.fps_cap"] ?? "60"} onChange={set("video.fps_cap")} /></Opt>
       <Opt k="interpolate" dim={interpOff} desc={cap30 ? t("settings.interpolate.cap30") : undefined}>{toggle("video.interpolate_3d", interpOff)}</Opt>
       {!ctr && <Opt k="textures" dim={ds3d}>{toggle("video.smooth_textures", ds3d)}</Opt>}
       <div className="vt binder-vt">{t("settings.display.gpu")}</div>
