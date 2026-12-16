@@ -17,10 +17,11 @@
 //! on 4 KiB.
 
 use crate::error::fail;
-use serde::Serialize;
-use std::collections::{HashMap, HashSet};
-use std::io::Write;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
 
 /// A version of a game: one cartridge (game code) of one region. The launcher knows the
@@ -619,7 +620,8 @@ pub const GAME_CODE: &[u8; 4] = b"BEEF";
 pub const IE1_CODE: &str = "YEEF";
 
 /// The versions of the same series as `v` (IE2's four, IE1's four).
-pub fn same_game(v: &Version) -> impl Iterator<Item = &'static Version> + '_ {
+#[cfg(test)]
+fn same_game(v: &Version) -> impl Iterator<Item = &'static Version> + '_ {
     versions().iter().filter(move |x| x.game == v.game)
 }
 
@@ -640,10 +642,245 @@ pub fn is_3ds_file(path: &Path) -> bool {
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("3ds") || e.eq_ignore_ascii_case("cci")) {
         return true;
     }
-    use std::io::{Read, Seek, SeekFrom};
+    use std::io::{Seek, SeekFrom};
     let Ok(mut f) = std::fs::File::open(path) else { return false };
     let mut magic = [0u8; 4];
     f.seek(SeekFrom::Start(0x100)).is_ok() && f.read_exact(&mut magic).is_ok() && &magic == b"NCSD"
+}
+
+// ---------- lightweight cartridge metadata disk cache (meta.json, LCH-I-01) ----------
+
+/// Lightweight identification metadata for a cartridge file, cached on disk in `meta.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CartridgeMeta {
+    /// Four-letter game code (`BEEF`, `YEEF`, `AXGP`, ...).
+    pub code: String,
+    /// Cartridge title (from the launcher version registry or NDS header fallback).
+    pub title: String,
+    /// Region badge (`FR`, `EU`, `IT`, `JP`, ...).
+    pub region: String,
+    /// Languages of the cartridge's text (ISO 639-1 codes).
+    pub languages: Vec<String>,
+    /// Container format (`"nds"` or `"3ds"`).
+    pub format: String,
+}
+
+impl CartridgeMeta {
+    pub fn from_version(v: &Version) -> Self {
+        CartridgeMeta {
+            code: v.code.to_string(),
+            title: v.title.to_string(),
+            region: v.region.to_string(),
+            languages: v.languages.iter().map(|s| (*s).to_string()).collect(),
+            format: v.platform.to_string(),
+        }
+    }
+}
+
+const META_CACHE_VERSION: u32 = 1;
+const MAX_META_ENTRIES: usize = 128;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CachedMetaEntry {
+    size: u64,
+    mtime_secs: i64,
+    mtime_nanos: u32,
+    meta: CartridgeMeta,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MetaCacheFile {
+    version: u32,
+    entries: BTreeMap<String, CachedMetaEntry>,
+}
+
+impl Default for MetaCacheFile {
+    fn default() -> Self {
+        Self { version: META_CACHE_VERSION, entries: BTreeMap::new() }
+    }
+}
+
+struct FileFingerprint {
+    canonical_path: String,
+    size: u64,
+    mtime_secs: i64,
+    mtime_nanos: u32,
+}
+
+static META_CACHE_LOCK: Mutex<()> = Mutex::new(());
+static META_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn system_time_parts(t: std::time::SystemTime) -> (i64, u32) {
+    match t.duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => (d.as_secs() as i64, d.subsec_nanos()),
+        Err(e) => {
+            let d = e.duration();
+            (-(d.as_secs() as i64), d.subsec_nanos())
+        }
+    }
+}
+
+fn file_fingerprint(path: &Path) -> Result<FileFingerprint, String> {
+    let meta = std::fs::metadata(path).map_err(|e| String::from(fail("prepare.cartridgeReadFailed").detail(e)))?;
+    let modified = meta.modified().map_err(|e| String::from(fail("prepare.cartridgeReadFailed").detail(e)))?;
+    let (mtime_secs, mtime_nanos) = system_time_parts(modified);
+    let canonical = std::fs::canonicalize(path).or_else(|_| std::path::absolute(path)).unwrap_or_else(|_| path.to_path_buf());
+    Ok(FileFingerprint {
+        canonical_path: canonical.to_string_lossy().into_owned(),
+        size: meta.len(),
+        mtime_secs,
+        mtime_nanos,
+    })
+}
+
+fn read_meta_cache(cache_path: &Path) -> MetaCacheFile {
+    let Ok(raw) = std::fs::read_to_string(cache_path) else {
+        return MetaCacheFile::default();
+    };
+    match serde_json::from_str::<MetaCacheFile>(&raw) {
+        Ok(file) if file.version == META_CACHE_VERSION => file,
+        _ => MetaCacheFile::default(),
+    }
+}
+
+fn write_meta_cache_atomic(cache_path: &Path, cache: &MetaCacheFile) -> std::io::Result<()> {
+    if let Some(dir) = cache_path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let bytes = serde_json::to_vec_pretty(cache).map_err(std::io::Error::other)?;
+    let seq = META_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let name = cache_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "meta.json".into());
+    let tmp = cache_path.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()));
+    std::fs::write(&tmp, &bytes).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })?;
+    match std::fs::rename(&tmp, cache_path) {
+        Ok(()) => Ok(()),
+        Err(_) if cfg!(windows) && cache_path.exists() => {
+            let _ = std::fs::remove_file(cache_path);
+            std::fs::rename(&tmp, cache_path).inspect_err(|_| {
+                let _ = std::fs::remove_file(&tmp);
+            })
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
+fn trim_meta_cache(cache: &mut MetaCacheFile, keep_key: &str) {
+    if cache.entries.len() <= MAX_META_ENTRIES {
+        return;
+    }
+    cache.entries.retain(|k, _| k == keep_key || Path::new(k).is_file());
+    while cache.entries.len() > MAX_META_ENTRIES {
+        let Some(victim) = cache.entries.keys().find(|k| k.as_str() != keep_key).cloned() else { break };
+        cache.entries.remove(&victim);
+    }
+}
+
+/// Identifies a Nintendo DS cartridge by reading only its 512-byte header (never loading 256 MiB).
+pub fn inspect_nds_meta(path: &Path) -> Result<CartridgeMeta, String> {
+    let mut f = std::fs::File::open(path).map_err(|e| String::from(fail("prepare.cartridgeReadFailed").detail(e)))?;
+    let len = f.metadata().map_err(|e| String::from(fail("prepare.cartridgeReadFailed").detail(e)))?.len();
+    if len < crate::nds::HEADER_SIZE as u64 {
+        return Err(fail("cartridge.notNds").into());
+    }
+    let mut hdr = [0u8; crate::nds::HEADER_SIZE];
+    f.read_exact(&mut hdr).map_err(|e| String::from(fail("prepare.cartridgeReadFailed").detail(e)))?;
+    let code_bytes = &hdr[0x0C..0x10];
+    if !code_bytes.iter().all(|b| b.is_ascii_alphanumeric()) {
+        return Err(fail("cartridge.notNds").into());
+    }
+    let code = String::from_utf8_lossy(code_bytes).into_owned();
+    if let Some(v) = version_of(&code) {
+        return Ok(CartridgeMeta::from_version(v));
+    }
+    let title = String::from_utf8_lossy(&hdr[0..12]).trim_end_matches('\0').trim().to_string();
+    Ok(CartridgeMeta {
+        region: region_of_code(&code).to_string(),
+        code,
+        title,
+        languages: Vec::new(),
+        format: "nds".into(),
+    })
+}
+
+/// Identifies a DS or 3DS cartridge by reading only its headers.
+pub fn inspect_meta(path: &Path) -> Result<CartridgeMeta, String> {
+    if is_3ds_file(path) {
+        crate::cartridge_3ds::inspect_meta(path)
+    } else {
+        inspect_nds_meta(path)
+    }
+}
+
+/// Identifies `rom_path` through the lightweight `meta.json` disk cache indexed by
+/// `(canonical_path, size, mtime_secs, mtime_nanos)`. On a matching entry, returns immediately
+/// without calling `inspect` or re-reading the file; invalidates automatically when size or mtime
+/// changes and recovers cleanly if `meta.json` is missing or corrupted.
+pub fn identify_cached_with<F>(cache_path: &Path, rom_path: &Path, inspect: F) -> Result<CartridgeMeta, String>
+where
+    F: FnOnce(&Path) -> Result<CartridgeMeta, String>,
+{
+    let fp = file_fingerprint(rom_path)?;
+    {
+        let _guard = META_CACHE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = read_meta_cache(cache_path);
+        if let Some(entry) = cache.entries.get(&fp.canonical_path) {
+            if entry.size == fp.size && entry.mtime_secs == fp.mtime_secs && entry.mtime_nanos == fp.mtime_nanos {
+                return Ok(entry.meta.clone());
+            }
+        }
+    }
+
+    let meta = inspect(rom_path)?;
+
+    {
+        let _guard = META_CACHE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = read_meta_cache(cache_path);
+        cache.entries.insert(
+            fp.canonical_path.clone(),
+            CachedMetaEntry {
+                size: fp.size,
+                mtime_secs: fp.mtime_secs,
+                mtime_nanos: fp.mtime_nanos,
+                meta: meta.clone(),
+            },
+        );
+        trim_meta_cache(&mut cache, &fp.canonical_path);
+        let _ = write_meta_cache_atomic(cache_path, &cache);
+    }
+
+    Ok(meta)
+}
+
+/// Identifies `rom_path` (DS or 3DS) using the `meta.json` disk cache.
+pub fn identify_cached(cache_path: &Path, rom_path: &Path) -> Result<CartridgeMeta, String> {
+    identify_cached_with(cache_path, rom_path, inspect_meta)
+}
+
+/// Stores already-verified cartridge metadata in `meta.json` without re-reading the cartridge.
+pub fn record_cached_meta(cache_path: &Path, rom_path: &Path, meta: CartridgeMeta) {
+    let Ok(fp) = file_fingerprint(rom_path) else { return };
+    let _guard = META_CACHE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cache = read_meta_cache(cache_path);
+    let next = CachedMetaEntry {
+        size: fp.size,
+        mtime_secs: fp.mtime_secs,
+        mtime_nanos: fp.mtime_nanos,
+        meta,
+    };
+    if cache.entries.get(&fp.canonical_path) == Some(&next) {
+        return;
+    }
+    cache.entries.insert(fp.canonical_path.clone(), next);
+    trim_meta_cache(&mut cache, &fp.canonical_path);
+    let _ = write_meta_cache_atomic(cache_path, &cache);
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -1075,5 +1312,143 @@ mod tests {
         let same = std::fs::read(&out).unwrap() == std::fs::read(std::env::var("IE_TEST_PAK").unwrap()).unwrap();
         std::fs::remove_file(&out).unwrap();
         assert!(same, "the pack differs from the runtime's");
+    }
+
+    #[test]
+    fn meta_cache_hits_without_rereading_unchanged_file() {
+        let dir = std::env::temp_dir().join(format!("ie-meta-hit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("meta.json");
+        let rom_path = dir.join("ie2firestorm.nds");
+        std::fs::write(&rom_path, rom()).unwrap();
+
+        let reads = std::cell::Cell::new(0usize);
+        let first = identify_cached_with(&cache, &rom_path, |p| {
+            reads.set(reads.get() + 1);
+            inspect_nds_meta(p)
+        })
+        .unwrap();
+        assert_eq!(reads.get(), 1);
+        assert_eq!(first.code, "BEEF");
+        assert_eq!(first.region, "FR");
+        assert_eq!(first.format, "nds");
+        assert_eq!(first.languages, vec!["fr"]);
+        assert!(cache.is_file());
+
+        // Second lookup on the unchanged file must hit meta.json without invoking the reader.
+        let second = identify_cached_with(&cache, &rom_path, |_| {
+            reads.set(reads.get() + 1);
+            panic!("cache hit must not re-read unchanged cartridge")
+        })
+        .unwrap();
+        assert_eq!(reads.get(), 1);
+        assert_eq!(second, first);
+
+        // Verify meta.json persists canonical path, size, mtime_secs, mtime_nanos, and metadata.
+        let parsed: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&cache).unwrap()).unwrap();
+        let canon = std::fs::canonicalize(&rom_path).unwrap().to_string_lossy().into_owned();
+        let entry = &parsed["entries"][&canon];
+        assert_eq!(entry["size"].as_u64(), Some(rom().len() as u64));
+        assert!(entry["mtimeSecs"].is_i64() && entry["mtimeNanos"].is_u64());
+        assert_eq!(entry["meta"]["code"].as_str(), Some("BEEF"));
+        assert_eq!(entry["meta"]["format"].as_str(), Some("nds"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn meta_cache_invalidates_on_size_or_mtime_change() {
+        use std::time::{Duration, SystemTime};
+
+        let dir = std::env::temp_dir().join(format!("ie-meta-inval-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("meta.json");
+        let rom_path = dir.join("cart.nds");
+        let base_rom = rom();
+        std::fs::write(&rom_path, &base_rom).unwrap();
+        let t1 = SystemTime::UNIX_EPOCH + Duration::new(1_700_000_000, 111_000_000);
+        std::fs::OpenOptions::new().write(true).open(&rom_path).unwrap().set_modified(t1).unwrap();
+
+        let reads = std::cell::Cell::new(0usize);
+        let first = identify_cached_with(&cache, &rom_path, |p| {
+            reads.set(reads.get() + 1);
+            inspect_nds_meta(p)
+        })
+        .unwrap();
+        assert_eq!((reads.get(), first.code.as_str()), (1, "BEEF"));
+
+        // 1. Same file size, modified content + mtime -> must invalidate and re-read.
+        let mut blizzard = base_rom.clone();
+        blizzard[0x0C..0x10].copy_from_slice(b"BEBF");
+        assert_eq!(blizzard.len(), base_rom.len());
+        std::fs::write(&rom_path, &blizzard).unwrap();
+        let t2 = SystemTime::UNIX_EPOCH + Duration::new(1_700_000_005, 222_000_000);
+        std::fs::OpenOptions::new().write(true).open(&rom_path).unwrap().set_modified(t2).unwrap();
+
+        let second = identify_cached_with(&cache, &rom_path, |p| {
+            reads.set(reads.get() + 1);
+            inspect_nds_meta(p)
+        })
+        .unwrap();
+        assert_eq!((reads.get(), second.code.as_str()), (2, "BEBF"));
+
+        // 2. Changed file size (even with restored mtime) -> must invalidate and re-read.
+        let mut ie1 = base_rom.clone();
+        ie1[0x0C..0x10].copy_from_slice(b"YEEF");
+        ie1.extend_from_slice(&[0u8; 64]);
+        std::fs::write(&rom_path, &ie1).unwrap();
+        std::fs::OpenOptions::new().write(true).open(&rom_path).unwrap().set_modified(t2).unwrap();
+
+        let third = identify_cached_with(&cache, &rom_path, |p| {
+            reads.set(reads.get() + 1);
+            inspect_nds_meta(p)
+        })
+        .unwrap();
+        assert_eq!((reads.get(), third.code.as_str(), third.region.as_str()), (3, "YEEF", "FR"));
+
+        // No temporary files left behind after atomic writes.
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "atomic write left temporary files behind: {leftovers:?}");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn meta_cache_recovers_from_corrupted_file() {
+        let dir = std::env::temp_dir().join(format!("ie-meta-corrupt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("meta.json");
+        let rom_path = dir.join("ie1it.nds");
+        let mut it_rom = rom();
+        it_rom[0x0C..0x10].copy_from_slice(b"YEEI");
+        std::fs::write(&rom_path, &it_rom).unwrap();
+
+        for corrupt in [
+            "{not valid json",
+            "",
+            "[]",
+            r#"{"version": 999, "entries": {}}"#,
+            r#"{"version": 1, "entries": "broken"}"#,
+        ] {
+            std::fs::write(&cache, corrupt).unwrap();
+            let meta = identify_cached(&cache, &rom_path).unwrap();
+            assert_eq!(meta.code, "YEEI");
+            assert_eq!(meta.region, "IT");
+            assert_eq!(meta.languages, vec!["it"]);
+            assert_eq!(meta.format, "nds");
+            // Cache file must be atomically rewritten into valid JSON.
+            let repaired: MetaCacheFile = serde_json::from_str(&std::fs::read_to_string(&cache).unwrap()).unwrap();
+            assert_eq!(repaired.version, META_CACHE_VERSION);
+            assert_eq!(repaired.entries.len(), 1);
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

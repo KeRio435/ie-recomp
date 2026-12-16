@@ -1295,6 +1295,15 @@
       "packageFailed": "Android モジュールを書き出せません：{{detail}}",
       "alreadyRunning": "Android モジュールはすでに作成中です",
       "wait": "Android モジュールを作成中です。終わるまで待つか、キャンセルしてください"
+    },
+    "player": {
+      "audioTimeout": "オーディオ出力が応答しませんでした",
+      "audioOpenFailed": "オーディオ出力を開けませんでした：{{detail}}",
+      "decodeFailed": "音楽トラックを読み込めませんでした：{{detail}}"
+    },
+    "apk": {
+      "invalidArchive": "無効な APK/ZIP アーカイブです",
+      "tooLarge": "APK が 4 GiB の上限を超えています"
     }
   },
   "search": {

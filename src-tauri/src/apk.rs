@@ -11,12 +11,32 @@
 //! too; Android only compares it with the one of the installed app, so the key must stay the same
 //! from one build to the next (android.rs keeps it in the player's data folder).
 
+use crate::error::{code_of, fail, Fail};
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{DerSignature, SigningKey};
 use p256::pkcs8::EncodePublicKey;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
+
+fn io_fail(err: Fail) -> std::io::Error {
+    std::io::Error::other(String::from(err))
+}
+
+fn map_io_error(e: std::io::Error) -> String {
+    let raw = e.to_string();
+    if code_of(&raw).is_some() {
+        raw
+    } else {
+        fail("android.packageFailed").detail(raw).into()
+    }
+}
+
+fn checked_signed_cd_offset(cd: u64, block_len: u64) -> Result<u32, String> {
+    cd.checked_add(block_len)
+        .and_then(|v| u32::try_from(v).ok())
+        .ok_or_else(|| fail("apk.tooLarge").into())
+}
 
 /// Native libraries: 16 KiB pages. Everything else stored: 4 bytes.
 const LIB_ALIGN: u64 = 16384;
@@ -94,7 +114,7 @@ impl<W: Write + Seek> ApkWriter<W> {
             }
         };
         if size >= u32::MAX as u64 {
-            return Err(std::io::Error::other("an entry of 4 GiB or more"));
+            return Err(io_fail(fail("apk.tooLarge")));
         }
         let align = if name.ends_with(".so") { LIB_ALIGN } else { DATA_ALIGN };
         let offset = self.pos()?;
@@ -118,10 +138,10 @@ impl<W: Write + Seek> ApkWriter<W> {
 
     fn header(&mut self, name: &[u8], method: u16, crc: u32, compressed: u64, size: u64, extra: &[u8]) -> std::io::Result<()> {
         if compressed >= u32::MAX as u64 || self.pos()? >= u32::MAX as u64 {
-            return Err(std::io::Error::other("the APK would need zip64"));
+            return Err(io_fail(fail("apk.tooLarge")));
         }
-        let name_len = u16::try_from(name.len()).map_err(|_| std::io::Error::other("entry name too long"))?;
-        let extra_len = u16::try_from(extra.len()).map_err(|_| std::io::Error::other("extra field too long"))?;
+        let name_len = u16::try_from(name.len()).map_err(|_| io_fail(fail("apk.invalidArchive")))?;
+        let extra_len = u16::try_from(extra.len()).map_err(|_| io_fail(fail("apk.invalidArchive")))?;
         let mut h = Vec::with_capacity(30 + name.len() + extra.len());
         h.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
         h.extend_from_slice(&20u16.to_le_bytes()); // version needed
@@ -144,8 +164,8 @@ impl<W: Write + Seek> ApkWriter<W> {
         let start = self.pos()?;
         let mut cd = Vec::new();
         for c in &self.central {
-            let name_len = u16::try_from(c.name.len()).map_err(|_| std::io::Error::other("entry name too long"))?;
-            let offset = u32::try_from(c.offset).map_err(|_| std::io::Error::other("the APK would need zip64"))?;
+            let name_len = u16::try_from(c.name.len()).map_err(|_| io_fail(fail("apk.invalidArchive")))?;
+            let offset = u32::try_from(c.offset).map_err(|_| io_fail(fail("apk.tooLarge")))?;
             cd.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
             cd.extend_from_slice(&20u16.to_le_bytes()); // made by
             cd.extend_from_slice(&20u16.to_le_bytes()); // needed
@@ -161,9 +181,9 @@ impl<W: Write + Seek> ApkWriter<W> {
             cd.extend_from_slice(&offset.to_le_bytes());
             cd.extend_from_slice(&c.name);
         }
-        let n = u16::try_from(self.central.len()).map_err(|_| std::io::Error::other("too many APK entries"))?;
-        let cd_len = u32::try_from(cd.len()).map_err(|_| std::io::Error::other("central directory too large"))?;
-        let cd_start = u32::try_from(start).map_err(|_| std::io::Error::other("the APK would need zip64"))?;
+        let n = u16::try_from(self.central.len()).map_err(|_| io_fail(fail("apk.tooLarge")))?;
+        let cd_len = u32::try_from(cd.len()).map_err(|_| io_fail(fail("apk.tooLarge")))?;
+        let cd_start = u32::try_from(start).map_err(|_| io_fail(fail("apk.tooLarge")))?;
         self.out.write_all(&cd)?;
         let mut end = Vec::with_capacity(22);
         end.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
@@ -206,7 +226,7 @@ const ECDSA_SHA256_OID: &[u8] = &[0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04
 /// the same certificate: the serial comes from the public key, the dates are fixed and ECDSA
 /// here is deterministic (RFC 6979).
 pub fn certificate(key: &SigningKey, name: &str) -> Result<Vec<u8>, String> {
-    let spki = key.verifying_key().to_public_key_der().map_err(|e| e.to_string())?;
+    let spki = key.verifying_key().to_public_key_der().map_err(|e| String::from(fail("android.badKey").detail(e)))?;
     let spki = spki.as_bytes();
     let mut serial: Vec<u8> = Sha256::digest(spki)[..8].to_vec();
     serial[0] &= 0x7f;
@@ -245,7 +265,7 @@ fn digest(file: &mut std::fs::File, cd: u64, cd_end: u64, eocd: &[u8]) -> std::i
     };
     for (from, to) in [(0, cd), (cd, cd_end)] {
         file.seek(SeekFrom::Start(from))?;
-        let mut left = to.checked_sub(from).ok_or_else(|| std::io::Error::other("invalid zip offsets"))?;
+        let mut left = to.checked_sub(from).ok_or_else(|| io_fail(fail("apk.invalidArchive")))?;
         while left > 0 {
             let n = left.min(CHUNK as u64) as usize;
             file.read_exact(&mut buf[..n])?;
@@ -266,25 +286,24 @@ fn digest(file: &mut std::fs::File, cd: u64, cd_end: u64, eocd: &[u8]) -> std::i
 /// Signs the zip at `path` in place (APK Signature Scheme v2): the signing block goes between the
 /// entries and the central directory, whose offset in the end record moves after it.
 pub fn sign(path: &Path, key: &SigningKey, cert: &[u8]) -> Result<(), String> {
-    let io = |e: std::io::Error| e.to_string();
-    let mut file = std::fs::OpenOptions::new().read(true).write(true).open(path).map_err(io)?;
-    let len = file.metadata().map_err(io)?.len();
+    let mut file = std::fs::OpenOptions::new().read(true).write(true).open(path).map_err(map_io_error)?;
+    let len = file.metadata().map_err(map_io_error)?.len();
     if len < 22 {
-        return Err("not a zip".into());
+        return Err(fail("apk.invalidArchive").into());
     }
     // The end record: written by ApkWriter, so last and without a comment.
     let mut eocd = [0u8; 22];
-    file.seek(SeekFrom::Start(len - 22)).map_err(io)?;
-    file.read_exact(&mut eocd).map_err(io)?;
+    file.seek(SeekFrom::Start(len - 22)).map_err(map_io_error)?;
+    file.read_exact(&mut eocd).map_err(map_io_error)?;
     if eocd[..4] != 0x0605_4b50u32.to_le_bytes() {
-        return Err("no zip end record".into());
+        return Err(fail("apk.invalidArchive").into());
     }
     let cd = u32::from_le_bytes(eocd[16..20].try_into().unwrap()) as u64;
-    let cd_end = len.checked_sub(22).ok_or_else(|| "not a zip".to_string())?;
-    let cd_size = cd_end.checked_sub(cd).ok_or_else(|| "invalid zip central directory offset".to_string())?;
-    let digest = digest(&mut file, cd, cd_end, &eocd).map_err(io)?;
+    let cd_end = len.checked_sub(22).ok_or_else(|| String::from(fail("apk.invalidArchive")))?;
+    let cd_size = cd_end.checked_sub(cd).ok_or_else(|| String::from(fail("apk.invalidArchive")))?;
+    let digest = digest(&mut file, cd, cd_end, &eocd).map_err(map_io_error)?;
 
-    let public = key.verifying_key().to_public_key_der().map_err(|e| e.to_string())?;
+    let public = key.verifying_key().to_public_key_der().map_err(|e| String::from(fail("android.badKey").detail(e)))?;
     let mut digests = SIG_ECDSA_SHA256.to_le_bytes().to_vec();
     digests.extend(prefixed(&digest));
     let signed = [prefixed(&prefixed(&digests)), prefixed(&prefixed(cert)), prefixed(&[])].concat();
@@ -305,18 +324,18 @@ pub fn sign(path: &Path, key: &SigningKey, cert: &[u8]) -> Result<(), String> {
     block.extend_from_slice(b"APK Sig Block 42");
 
     // The central directory and its end move after the block.
-    let tail_len = usize::try_from(cd_size).map_err(|_| "central directory too large".to_string())?;
+    let tail_len = usize::try_from(cd_size).map_err(|_| String::from(fail("apk.tooLarge")))?;
     let mut tail = vec![0u8; tail_len];
-    file.seek(SeekFrom::Start(cd)).map_err(io)?;
-    file.read_exact(&mut tail).map_err(io)?;
+    file.seek(SeekFrom::Start(cd)).map_err(map_io_error)?;
+    file.read_exact(&mut tail).map_err(map_io_error)?;
     let mut end = eocd;
-    let new_cd = cd.checked_add(block.len() as u64).and_then(|v| u32::try_from(v).ok()).ok_or_else(|| "signed APK exceeds 4 GiB".to_string())?;
+    let new_cd = checked_signed_cd_offset(cd, block.len() as u64)?;
     end[16..20].copy_from_slice(&new_cd.to_le_bytes());
-    file.seek(SeekFrom::Start(cd)).map_err(io)?;
-    file.write_all(&block).map_err(io)?;
-    file.write_all(&tail).map_err(io)?;
-    file.write_all(&end).map_err(io)?;
-    file.flush().map_err(io)
+    file.seek(SeekFrom::Start(cd)).map_err(map_io_error)?;
+    file.write_all(&block).map_err(map_io_error)?;
+    file.write_all(&tail).map_err(map_io_error)?;
+    file.write_all(&end).map_err(map_io_error)?;
+    file.flush().map_err(map_io_error)
 }
 
 /// A new signing key (32 random bytes from the system).
@@ -391,5 +410,33 @@ mod tests {
         assert_eq!(der(0x04, &[0; 3])[..2], [0x04, 3]);
         assert_eq!(der(0x04, &[0; 200])[..3], [0x04, 0x81, 200]);
         assert_eq!(der(0x04, &[0; 300])[..4], [0x04, 0x82, 0x01, 0x2c]);
+    }
+
+    #[test]
+    fn sign_returns_structured_error_codes() {
+        let dir = temp("errors");
+        let key = new_key();
+        let cert = certificate(&key, "IE Recomp player").unwrap();
+
+        let short = dir.join("short.apk");
+        std::fs::write(&short, b"short").unwrap();
+        assert_eq!(code_of(&sign(&short, &key, &cert).unwrap_err()).as_deref(), Some("apk.invalidArchive"));
+
+        let bad_eocd = dir.join("bad_eocd.apk");
+        std::fs::write(&bad_eocd, [0u8; 64]).unwrap();
+        assert_eq!(code_of(&sign(&bad_eocd, &key, &cert).unwrap_err()).as_deref(), Some("apk.invalidArchive"));
+
+        let bad_cd = dir.join("bad_cd.apk");
+        let mut raw = vec![0u8; 40];
+        let eocd_at = raw.len() - 22;
+        raw[eocd_at..eocd_at + 4].copy_from_slice(&0x0605_4b50u32.to_le_bytes());
+        raw[eocd_at + 16..eocd_at + 20].copy_from_slice(&9999u32.to_le_bytes());
+        std::fs::write(&bad_cd, &raw).unwrap();
+        assert_eq!(code_of(&sign(&bad_cd, &key, &cert).unwrap_err()).as_deref(), Some("apk.invalidArchive"));
+
+        let too_large = checked_signed_cd_offset(u32::MAX as u64 - 16, 128).unwrap_err();
+        assert_eq!(code_of(&too_large).as_deref(), Some("apk.tooLarge"));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1317,6 +1317,15 @@
       "packageFailed": "Impossible d’écrire le module Android : {{detail}}",
       "alreadyRunning": "Le module Android est déjà en cours de création",
       "wait": "Le module Android est en cours de création : attends la fin, ou annule-la"
+    },
+    "player": {
+      "audioTimeout": "La sortie audio n’a pas répondu",
+      "audioOpenFailed": "Impossible d’ouvrir la sortie audio : {{detail}}",
+      "decodeFailed": "Impossible de lire la piste musicale : {{detail}}"
+    },
+    "apk": {
+      "invalidArchive": "Archive APK/ZIP invalide",
+      "tooLarge": "L’APK dépasse la limite de 4 Gio"
     }
   },
   "search": {

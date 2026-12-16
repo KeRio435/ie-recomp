@@ -993,6 +993,7 @@ pub fn bps(source: &[u8], target: &[u8]) -> Vec<u8> {
     out
 }
 
+#[cfg(test)]
 fn varint_read(p: &[u8], at: &mut usize) -> Option<u64> {
     let (mut n, mut shift) = (0u64, 0u32);
     loop {
@@ -1019,7 +1020,8 @@ fn varint_read(p: &[u8], at: &mut usize) -> Option<u64> {
 }
 
 /// What a BPS patch makes of `source` (to read the mod back; None if it is not for it).
-pub fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
+#[cfg(test)]
+fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
     if patch.len() < 16 || &patch[..4] != b"BPS1" || crc32fast::hash(&patch[..patch.len() - 4]).to_le_bytes() != patch[patch.len() - 4..] {
         return None;
     }

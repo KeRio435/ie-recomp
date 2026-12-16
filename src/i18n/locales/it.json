@@ -1317,6 +1317,15 @@
       "packageFailed": "Impossibile scrivere il modulo Android: {{detail}}",
       "alreadyRunning": "Il modulo Android è già in creazione",
       "wait": "Il modulo Android è in creazione: attendi la fine, o annullala"
+    },
+    "player": {
+      "audioTimeout": "L’uscita audio non ha risposto",
+      "audioOpenFailed": "Impossibile aprire l’uscita audio: {{detail}}",
+      "decodeFailed": "Impossibile leggere la traccia musicale: {{detail}}"
+    },
+    "apk": {
+      "invalidArchive": "Archivio APK/ZIP non valido",
+      "tooLarge": "L’APK supera il limite di 4 GiB"
     }
   },
   "search": {

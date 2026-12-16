@@ -699,7 +699,8 @@ pub fn sync_dev_kit(paths: &Paths, src: &Path) -> Result<Option<String>, String>
 }
 
 /// The kit in `kit/` is a development kit (installed by `sync_dev_kit`).
-pub fn is_dev_kit_installed(paths: &Paths) -> bool {
+#[cfg(test)]
+fn is_dev_kit_installed(paths: &Paths) -> bool {
     paths.local.join(DEV_STAMP).is_file()
 }
 

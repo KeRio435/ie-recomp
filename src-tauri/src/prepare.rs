@@ -462,6 +462,7 @@ fn import_cartridge(paths: &Paths, sdk: &Sdk, from: &Path, expected: Option<&Ver
     go_on(cancel)?;
     step(report, "copy", -1.0);
     let copy = cartridge::copy_in(&paths.cartridge(), from, &rom, version)?;
+    cartridge::record_cached_meta(&paths.cartridge_meta(), &copy, cartridge::CartridgeMeta::from_version(version));
     go_on(cancel)?;
     cartridge::write_pak(&rom, &checked.sha1, &pak(paths, version), &mut |p| step(report, "pack", p))?;
     go_on(cancel)?;
