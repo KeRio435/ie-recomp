@@ -97,12 +97,20 @@ pub fn restore(dir: &Path, id: &str) -> Result<String, String> {
 static CLIPBOARD: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
 
 /// Runs `f` with the shared system clipboard (kept open so Linux X11 keeps what was copied).
+/// If an operation fails (e.g. a broken display connection), the cached handle is dropped so the
+/// next attempt opens a fresh clipboard connection.
 pub(crate) fn with_clipboard<T>(err_code: &'static str, f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>) -> Result<T, String> {
     let mut slot = CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner());
     if slot.is_none() {
         *slot = Some(arboard::Clipboard::new().map_err(|e| fail(err_code).detail(e))?);
     }
-    f(slot.as_mut().unwrap()).map_err(|e| fail(err_code).detail(e).into())
+    match f(slot.as_mut().unwrap()) {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            *slot = None;
+            Err(fail(err_code).detail(e).into())
+        }
+    }
 }
 
 /// Copies a screenshot (PNG or BMP) to the system's clipboard, as a picture.
@@ -120,7 +128,9 @@ pub fn copy(dir: &Path, id: &str) -> Result<(), String> {
 pub fn open_folder(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| fail("fs.createFailed").with("path", dir.display()).detail(e))?;
     let program = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    crate::host_env::apply(&mut std::process::Command::new(program)).arg(dir).spawn().map(|_| ()).map_err(|e| fail("folders.openFailed").with("path", dir.display()).detail(e).into())
+    let mut cmd = std::process::Command::new(program);
+    cmd.arg(dir);
+    crate::process::spawn_reaped(&mut cmd).map_err(|e| fail("folders.openFailed").with("path", dir.display()).detail(e).into())
 }
 
 #[cfg(test)]

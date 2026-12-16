@@ -593,8 +593,8 @@ pub fn open_system_browser(url: &str) -> Result<(), String> {
     } else {
         std::process::Command::new("xdg-open")
     };
-    crate::host_env::apply(&mut cmd);
-    cmd.arg(url).spawn().map(|_| ()).map_err(|e| {
+    cmd.arg(url);
+    crate::process::spawn_reaped(&mut cmd).map_err(|e| {
         api_err_with(
             "account.errors.browserFailed",
             &[("detail", e.to_string())],

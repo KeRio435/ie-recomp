@@ -7,12 +7,14 @@ import { Act, Bar, Sk } from "./ui";
 import { newer, openLink, type PastVersion, type UpdateStatus, type Versions } from "../data/source";
 import { canSelfUpdate, notesOf, type Running } from "../lib/updates";
 import { errorText } from "../lib/errors";
+import { useModalClose } from "../lib/nav";
 
 /** An update in progress: its step and its bar. */
 export function UpdateProgress({ running }: { running: Running }) {
   const { t } = useTranslation();
   const s = running.step;
-  const value = !s ? 0 : s.step === "download" ? Math.min(1, Math.max(0, s.progress)) : s.step === "install" || s.step === "open" ? 1 : 0;
+  const raw = s?.step === "download" ? (Number.isFinite(s.progress) ? s.progress : 0) : s?.step === "install" || s?.step === "open" ? 1 : 0;
+  const value = Math.min(1, Math.max(0, raw));
   return (
     <div className="upd-run">
       <div className="prep-total"><Bar value={value} /><em>{Math.round(value * 100)} %</em></div>
@@ -50,7 +52,11 @@ function History({ status }: { status: UpdateStatus }) {
   if (!status.kit.history?.length && !status.launcher.history?.length) return null;
   const version = picked[target] ?? list[0]?.version;
   const past = list.find((p) => p.version === version);
-  const date = (d?: string | null) => d ? new Date(d).toLocaleDateString(i18n.language) : "";
+  const date = (d?: string | null) => {
+    if (!d) return "";
+    const dt = new Date(d);
+    return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString(i18n.language);
+  };
   return (
     <section className="upd-part upd-history">
       <h3>{t("update.history")}</h3>
@@ -73,6 +79,7 @@ type Props = {
 /** The What's new window: what is ready, and Update. */
 export function News({ status, checking, running, error, onUpdate, onCheck, onClose }: Props) {
   const { t } = useTranslation();
+  useModalClose(onClose);
   const managed = status?.managed != null;
   const portable = !managed && !!status?.portable;
   const selfUpdate = canSelfUpdate(status);

@@ -145,7 +145,11 @@ function BackupsSection({ onNote }: { onNote: (n: Note) => void }) {
   const { t, i18n } = useTranslation();
   const [conf, setConf] = useState<BackupSettings | null>(null);
   const [usage, setUsage] = useState<BackupUsage | null>(null);
-  useEffect(() => { backupSettings().then(([c, u]) => { setConf(c); setUsage(u); }).catch((e) => onNote({ text: errorText(e, t), error: true })); }, [onNote, t]);
+  useEffect(() => {
+    let alive = true;
+    backupSettings().then(([c, u]) => { if (alive) { setConf(c); setUsage(u); } }).catch((e) => { if (alive) onNote({ text: errorText(e, t), error: true }); });
+    return () => { alive = false; };
+  }, [onNote, t]);
   if (!conf || !usage) return null;
   const change = (c: BackupSettings) => { setConf(c); setBackupSettings(c).then(setUsage).catch((e) => onNote({ text: errorText(e, t), error: true })); };
   const label = (mb: number) => (mb === 0 ? t("settings.space.unlimited") : size(t, mb * 1024 * 1024, i18n.language));
@@ -162,7 +166,7 @@ function BackupsSection({ onNote }: { onNote: (n: Note) => void }) {
         </div>
       </div>
       <Opt k="states"><Toggle on={conf.states} onChange={(v) => change({ ...conf, states: v })} /></Opt>
-      <Opt k="backupsFolder"><Sk size="sm" icon="folder" onClick={() => openFolder("backups")}>{t("app.open")}</Sk></Opt>
+      <Opt k="backupsFolder"><Sk size="sm" icon="folder" onClick={() => openFolder("backups").catch((e) => onNote({ text: errorText(e, t), error: true }))}>{t("app.open")}</Sk></Opt>
     </>
   );
 }
@@ -224,7 +228,11 @@ function UpdatesSection({ onNews }: { onNews: () => void }) {
   const [checking, setChecking] = useState(false);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => { clearTimeout(timer.current); }, []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; clearTimeout(timer.current); };
+  }, []);
   useEffect(() => {
     let alive = true;
     const cached = peekUpdateStatus();
@@ -243,9 +251,11 @@ function UpdatesSection({ onNews }: { onNews: () => void }) {
   const check = () => {
     setChecking(true);
     const start = Date.now();
-    getUpdateStatus({ force: true }).then(setSt).catch(() => {}).finally(() => {
+    getUpdateStatus({ force: true }).then((s) => { if (mounted.current) setSt(s); }).catch(() => {}).finally(() => {
+      if (!mounted.current) return;
       clearTimeout(timer.current);
       timer.current = setTimeout(() => {
+        if (!mounted.current) return;
         setChecking(false);
         setCheckedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       }, Math.max(0, 600 - (Date.now() - start)));
@@ -298,10 +308,14 @@ function UpdatesSection({ onNews }: { onNews: () => void }) {
 function FoldersSection({ onNote }: { onNote: (n: Note) => void }) {
   const { t } = useTranslation();
   const [f, setF] = useState<Folders | null>(null);
-  useEffect(() => { folders().then(setF).catch(() => {}); }, []);
+  useEffect(() => {
+    let alive = true;
+    folders().then((x) => { if (alive) setF(x); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const row = (k: string, path: string | undefined, name: "data" | "shots" | "game") => (
     <div className="opt"><div className="tx"><b>{t(`settings.${k}.name`)}</b><small className="path" title={path}>{path}</small></div>
-      <Sk size="sm" icon="folder" onClick={() => openFolder(name)}>{t("app.open")}</Sk></div>
+      <Sk size="sm" icon="folder" onClick={() => openFolder(name).catch((e) => onNote({ text: errorText(e, t), error: true }))}>{t("app.open")}</Sk></div>
   );
   const importOld = () => importInstall().then((r) => {
     if (r) onNote({ text: t("settings.importInstall.done", { saves: r.saves, mods: r.mods, shots: r.shots }) });
@@ -354,17 +368,25 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
     getUpdateStatus({ localOnly: true }).then((s) => { if (alive) setVer({ launcher: s.launcher.current, kit: s.kit.current, dev: s.kit.dev }); }).catch(() => {});
     return () => { alive = false; };
   }, [fail, game?.id]);
-  const save = (changes: GameSettings) => { setG((old) => old && { ...old, ...changes }); setGameSettings(changes).then(setG).catch(fail); };
+  const save = (changes: GameSettings) => {
+    setG((old) => old && { ...old, ...changes });
+    setGameSettings(changes).then(setG).catch((e) => { fail(e); gameSettings().then(setG).catch(() => {}); });
+  };
   const langs = languages();
   // The translation mods (4.2.b): the game's text in one of them, or the cartridge's.
   const [mods, setMods] = useState<Mod[]>([]);
-  useEffect(() => { if (section === "language") loadMods().then(setMods).catch(fail); }, [section, fail, game?.id]);
+  useEffect(() => {
+    if (section !== "language") return;
+    let alive = true;
+    loadMods().then((list) => { if (alive) setMods(list); }).catch((e) => { if (alive) fail(e); });
+    return () => { alive = false; };
+  }, [section, fail, game?.id]);
   const translations = mods.filter((m) => m.language);
   const textIndex = translations.findIndex((m) => m.enabled) + 1;
   const pickText = (i: number) => {
     const id = i ? translations[i - 1].id : null;
     setMods((all) => all.map((m) => (m.language ? { ...m, enabled: m.id === id } : m)));
-    setTranslation(id).catch(fail);
+    setTranslation(id).catch((e) => { fail(e); loadMods().then(setMods).catch(() => {}); });
   };
 
   const ctr = is3ds(game);

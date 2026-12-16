@@ -917,7 +917,8 @@
     "end": "End",
     "pageUp": "Page Up",
     "pageDown": "Page Down",
-    "num": "Num"
+    "num": "Num",
+    "ctrlK": "Ctrl K"
   },
   "dialogs": {
     "saveFilter": "Save",

@@ -900,7 +900,8 @@
     "end": "End",
     "pageUp": "Page Up",
     "pageDown": "Page Down",
-    "num": "テンキー"
+    "num": "テンキー",
+    "ctrlK": "Ctrl K"
   },
   "dialogs": {
     "saveFilter": "セーブ",

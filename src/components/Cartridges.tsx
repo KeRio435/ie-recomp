@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
 import { Region, Sk } from "./ui";
 import { cartridgeLanguages } from "../lib/format";
+import { useModalClose } from "../lib/nav";
 import { families, regionsOf, sideOf, type AddFor, type RegionOf } from "../lib/cartridges";
 import { gameName } from "../data/source";
 import type { Game } from "../data/types";
@@ -77,6 +78,7 @@ export function Compatible({ games, only }: { games: Game[]; only?: string }) {
  *  under its own version (a Firestorm cartridge chosen from Blizzard's half stays Firestorm). */
 export function AddCartridge({ games, asked, onChoose, onClose }: { games: Game[]; asked: AddFor; onChoose: () => void; onClose: () => void }) {
   const { t } = useTranslation();
+  useModalClose(onClose);
   const f = asked.family;
   const half = asked.from ? games.find((g) => g.id === asked.from && sideOf(g)) : undefined;
   return (

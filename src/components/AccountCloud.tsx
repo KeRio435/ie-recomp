@@ -46,21 +46,8 @@ import {
   type SignInProvider,
   type SyncConflict,
 } from "../lib/cloud";
+import { useModalClose } from "../lib/nav";
 import "../styles/cloud.css";
-
-function useEscape(open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
-}
 
 function formatDate(isoOrMs: string | number | null | undefined, lang: string): string {
   if (!isoOrMs) return "—";
@@ -75,7 +62,7 @@ function formatDate(isoOrMs: string | number | null | undefined, lang: string): 
 }
 
 function Portal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  useEscape(true, onClose);
+  useModalClose(onClose);
   const host = typeof document !== "undefined" ? (document.querySelector(".app") ?? document.body) : null;
   if (!host) return null;
   return createPortal(

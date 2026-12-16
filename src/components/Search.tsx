@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, LineIcon, type FilledName } from "../icons/Icon";
+import { useModalClose } from "../lib/nav";
 
 export type SearchItem = { id: string; group: string; label: string; hint?: string; icon: FilledName; run: () => void };
 
@@ -23,6 +24,7 @@ export function filterItems(items: SearchItem[], query: string, max = 40): Searc
 
 export function Search({ items, onClose }: { items: SearchItem[]; onClose: () => void }) {
   const { t } = useTranslation();
+  useModalClose(onClose);
   const [query, setQuery] = useState("");
   const [sel, setSel] = useState(0);
   const list = useMemo(() => filterItems(items, query), [items, query]);
@@ -34,7 +36,7 @@ export function Search({ items, onClose }: { items: SearchItem[]; onClose: () =>
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(list.length - 1, s + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
     else if (e.key === "Enter") { e.preventDefault(); go(list[sel]); }
-    else if (e.key === "Escape") { e.preventDefault(); onClose(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); onClose(); }
   };
   let last = "";
   return (

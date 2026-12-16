@@ -31,7 +31,12 @@ fn reason_text(reason: WebProcessTerminationReason) -> &'static str {
 
 /// The page shown once the web process ended too often (no script: the page needs none).
 fn error_page(log: &str) -> String {
-    let log = log.replace('&', "&amp;").replace('<', "&lt;");
+    let log = log
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;");
     format!(
         "<!DOCTYPE html><html><body style=\"background:#0b1220;color:#e8eefc;font:15px sans-serif;padding:48px\">\
          <h2>The launcher's page stopped working</h2>\
@@ -75,6 +80,7 @@ mod tests {
 
     #[test]
     fn error_page_escapes_the_path() {
-        assert!(error_page("/a<b>&c").contains("/a&lt;b>&amp;c"));
+        let html = error_page("/a<b>&\"'c");
+        assert!(html.contains("/a&lt;b&gt;&amp;&quot;&#39;c"));
     }
 }

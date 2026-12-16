@@ -77,8 +77,8 @@ pub fn start(on_join: impl Fn() + Send + 'static) {
     if TX.set(Mutex::new(tx)).is_err() {
         return;
     }
-    register();
     std::thread::spawn(move || {
+        register();
         let started = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let party = format!("ier-{}-{started}-party", std::process::id());
         let (mut text, mut game) = (Text::default(), false);

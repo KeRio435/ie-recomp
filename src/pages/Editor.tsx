@@ -18,7 +18,17 @@ const elements: Element[] = ["wind", "wood", "fire", "earth"];
 const stats = ["kick", "body", "control", "guard", "speed", "stamina", "guts"] as const;
 const LIMIT = 300; // rows shown at once (the game has over a thousand players): the search narrows them
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i]));
+  }
+  const oa = a as Record<string, unknown>, ob = b as Record<string, unknown>;
+  const ka = Object.keys(oa).filter((k) => oa[k] !== undefined);
+  const kb = Object.keys(ob).filter((k) => ob[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(ob, k) && same(oa[k], ob[k]));
+}
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 function Num({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {

@@ -917,7 +917,8 @@
     "end": "Fin",
     "pageUp": "Page préc.",
     "pageDown": "Page suiv.",
-    "num": "Pavé"
+    "num": "Pavé",
+    "ctrlK": "Ctrl K"
   },
   "dialogs": {
     "saveFilter": "Sauvegarde",

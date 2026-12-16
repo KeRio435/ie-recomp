@@ -356,6 +356,22 @@ impl Default for Ops {
     }
 }
 
+/// Spawns a fire-and-forget desktop helper (`xdg-open`, `open`, `explorer`, `rundll32`) with the
+/// host environment restored and stdio detached, reaping it on a lightweight background thread so
+/// short-lived helpers never stay as zombie processes on Unix.
+pub fn spawn_reaped(cmd: &mut std::process::Command) -> std::io::Result<()> {
+    crate::host_env::apply(cmd);
+    let mut child = cmd
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    let _ = std::thread::Builder::new().name("reap-helper".into()).spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -545,5 +561,15 @@ mod tests {
         assert!(!ops.update.busy());
         assert!(ops.start_update().is_ok());
         assert!(ops.check_idle("game.alreadyRunning", "prepare.wait").is_ok());
+    }
+
+    #[test]
+    fn spawn_reaped_reaps_child_and_reports_missing_program() {
+        let mut ok = std::process::Command::new("true");
+        assert!(spawn_reaped(&mut ok).is_ok());
+        // Give the reaper thread a brief moment to collect the exited child.
+        std::thread::sleep(Duration::from_millis(50));
+        let mut bad = std::process::Command::new("/nonexistent/ie-recomp-helper-bin");
+        assert!(spawn_reaped(&mut bad).is_err());
     }
 }

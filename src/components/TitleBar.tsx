@@ -37,7 +37,7 @@ export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, musi
           : <><GameThumb game={game} className="thumb" /><small>{t("app.game").toUpperCase()}</small>
             {gameName(t, game)} <Region code={game.region} title={regionTitle} lang={cartridgeLanguagesCompact(game.languages)} /> <LineIcon name="down" /></>}
       </button>
-      <button className="sk search" onClick={onSearch}><LineIcon name="search" /> {t("app.search")}<i className="key">Ctrl K</i></button>
+      <button className="sk search" onClick={onSearch}><LineIcon name="search" /> {t("app.search")}<i className="key">{t("keys.ctrlK")}</i></button>
       <button className={`sk icb${hasUpdate ? " has-update" : ""}`} title={t("app.update")} onClick={onUpdate}><Icon name="refresh" /></button>
       <button className="sk icb discord" title={t("app.discord")} onClick={() => { openLink("discord").catch(() => {}); }}><Icon name="discord" /></button>
       <button className={`sk icb${music ? "" : " muted"}${menu === "music" ? " on" : ""}`} title={t("app.music")} aria-expanded={menu === "music"} onClick={onMusic}><Icon name="music" /></button>

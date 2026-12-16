@@ -7,7 +7,7 @@ import { ago, cartridgeLanguages, playTime, saveName } from "../lib/format";
 import type { Game, Save } from "../data/types";
 import { gameName, openFolder } from "../data/source";
 import { errorText } from "../lib/errors";
-import { usePageKeys } from "../lib/nav";
+import { useModalClose, usePageKeys } from "../lib/nav";
 import { RegionSwitch } from "../components/Cartridges";
 import type { RegionOf } from "../lib/cartridges";
 
@@ -16,6 +16,7 @@ import type { RegionOf } from "../lib/cartridges";
  *  stay hidden until the player asks for them. */
 export function GameInfo({ game, onClose }: { game: Game; onClose: () => void }) {
   const { t } = useTranslation();
+  useModalClose(onClose);
   const [spoilers, setSpoilers] = useState(false);
   const f = game.game ?? "ie2";
   const ie2 = f === "ie2";

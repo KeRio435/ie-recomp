@@ -494,9 +494,10 @@ fn kit_mods() -> Vec<PathBuf> {
     mods::kit_mod_dirs(&prepare::sdk_dir(&dirs()))
 }
 
-/// Puts the kit's mods in mods/ (enabled the first time the version played gets them) using an
-/// already-loaded settings struct; a failure does not stop the launcher.
-pub(crate) fn sync_builtin_mods_with(d: &paths::Paths, conf: &mut settings::Settings) {
+/// Serializes built-in mod sync + `builtin_mods_seen` settings persistence across startup and play.
+static BUILTIN_MODS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn sync_builtin_mods_locked(d: &paths::Paths, conf: &mut settings::Settings) {
     let kit_dirs = mods::kit_mod_dirs(&prepare::sdk_dir(d));
     match mods::sync_builtin(&d.data, &kit_dirs, game::version(), &mut conf.builtin_mods_seen) {
         Ok(true) => {
@@ -507,11 +508,19 @@ pub(crate) fn sync_builtin_mods_with(d: &paths::Paths, conf: &mut settings::Sett
     }
 }
 
+/// Puts the kit's mods in mods/ (enabled the first time the version played gets them) using an
+/// already-loaded settings struct; a failure does not stop the launcher.
+pub(crate) fn sync_builtin_mods_with(d: &paths::Paths, conf: &mut settings::Settings) {
+    let _guard = BUILTIN_MODS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    sync_builtin_mods_locked(d, conf);
+}
+
 /// Puts the kit's mods in mods/ (enabled the first time the version played gets them); a
 /// failure does not stop the launcher.
 pub(crate) fn sync_builtin_mods(d: &paths::Paths) {
+    let _guard = BUILTIN_MODS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut conf = settings::load(&d.data);
-    sync_builtin_mods_with(d, &mut conf);
+    sync_builtin_mods_locked(d, &mut conf);
 }
 
 /// Enables or disables a mod (the `[mods] enabled` list in `ie2firestorm.ini`).
@@ -1482,8 +1491,8 @@ fn open_link(name: String) -> Result<(), String> {
     } else {
         std::process::Command::new("xdg-open")
     };
-    host_env::apply(&mut cmd);
-    cmd.arg(url).spawn().map(|_| ()).map_err(|e| fail("links.openFailed").detail(e).into())
+    cmd.arg(url);
+    process::spawn_reaped(&mut cmd).map_err(|e| fail("links.openFailed").detail(e).into())
 }
 
 // ---------- IE Recomp Account, Cloud Saves, and Online IE1 (account.rs, cloud.rs) ----------
