@@ -87,6 +87,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     // Cartridge
     ("cartridge.notNds", "This file is not a DS cartridge (.nds)"),
     ("cartridge.wrongGame", "This is neither Inazuma Eleven 2 (Fire Storm, Blizzard) nor Inazuma Eleven (cartridge “{name}”, code {code})"),
+    ("cartridge.otherVersion", "This cartridge is {given}, not {wanted}. Give your {wanted} cartridge, or choose {given} in the game menu at the top."),
     ("cartridge.notSupported", "This is {title} ({region}, {language}, {code}): the launcher recognises it, but this cartridge is not supported yet"),
     ("cartridge.modified", "This cartridge is a modified version ({variant}) that is not supported yet"),
     ("cartridge.unknown", "This cartridge dump is not recognised (it may have been modified, or badly copied). SHA-1: {sha1}, expected: {expected}"),
@@ -154,6 +155,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("updates.noLauncherRelease", "No version of the launcher is published yet"),
     ("updates.noLauncherForSystem", "Version {version} has no launcher for this system"),
     ("updates.installerFailed", "The installer does not start: {detail}"),
+    ("updates.openImageFailed", "The new version’s disk image does not open: {detail}"),
     ("updates.replaceFailed", "The launcher cannot be replaced: {detail}"),
     ("updates.placeFailed", "The new launcher could not be put in place: {detail}"),
     ("updates.managed", "This copy is kept up to date by the game launcher that installed it"),
@@ -175,6 +177,9 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("report.tooManyToday", "Too many reports from this computer today: try again tomorrow, or post on Discord"),
     ("report.refused", "The report was refused (error {status})"),
     ("report.zipFailed", "Could not write {path}: {detail}"),
+    // Links
+    ("links.unknown", "Unknown link: {name}"),
+    ("links.openFailed", "Could not open the link: {detail}"),
 ];
 
 /// An error for the player: a code from [`MESSAGES`] and its parameters.
@@ -240,14 +245,22 @@ mod tests {
         assert_eq!(code_of("plain text"), None);
     }
 
-    /// Every code has its English text in en.json (the same, with `{{name}}` parameters).
+    /// Every code in MESSAGES matches en.json, and every errors.* key in en.json is in MESSAGES.
     #[test]
     fn matches_en_json() {
         let en: serde_json::Value = serde_json::from_str(include_str!("../../src/i18n/locales/en.json")).unwrap();
+        let mut seen = std::collections::BTreeSet::new();
         for (code, text) in MESSAGES {
+            assert!(seen.insert(*code), "duplicate error code {code} in MESSAGES");
             let (group, key) = code.split_once('.').unwrap();
             let want = text.replace('{', "{{").replace('}', "}}");
             assert_eq!(en["errors"][group][key].as_str(), Some(want.as_str()), "errors.{code} in en.json");
+        }
+        for (group, entries) in en["errors"].as_object().unwrap() {
+            for (key, _) in entries.as_object().unwrap() {
+                let code = format!("{group}.{key}");
+                assert!(seen.contains(code.as_str()), "errors.{code} in en.json missing from MESSAGES");
+            }
         }
     }
 }

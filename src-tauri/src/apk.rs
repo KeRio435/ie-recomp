@@ -120,6 +120,8 @@ impl<W: Write + Seek> ApkWriter<W> {
         if compressed >= u32::MAX as u64 || self.pos()? >= u32::MAX as u64 {
             return Err(std::io::Error::other("the APK would need zip64"));
         }
+        let name_len = u16::try_from(name.len()).map_err(|_| std::io::Error::other("entry name too long"))?;
+        let extra_len = u16::try_from(extra.len()).map_err(|_| std::io::Error::other("extra field too long"))?;
         let mut h = Vec::with_capacity(30 + name.len() + extra.len());
         h.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
         h.extend_from_slice(&20u16.to_le_bytes()); // version needed
@@ -130,8 +132,8 @@ impl<W: Write + Seek> ApkWriter<W> {
         h.extend_from_slice(&crc.to_le_bytes());
         h.extend_from_slice(&(compressed as u32).to_le_bytes());
         h.extend_from_slice(&(size as u32).to_le_bytes());
-        h.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        h.extend_from_slice(&(extra.len() as u16).to_le_bytes());
+        h.extend_from_slice(&name_len.to_le_bytes());
+        h.extend_from_slice(&extra_len.to_le_bytes());
         h.extend_from_slice(name);
         h.extend_from_slice(extra);
         self.out.write_all(&h)
@@ -142,6 +144,8 @@ impl<W: Write + Seek> ApkWriter<W> {
         let start = self.pos()?;
         let mut cd = Vec::new();
         for c in &self.central {
+            let name_len = u16::try_from(c.name.len()).map_err(|_| std::io::Error::other("entry name too long"))?;
+            let offset = u32::try_from(c.offset).map_err(|_| std::io::Error::other("the APK would need zip64"))?;
             cd.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
             cd.extend_from_slice(&20u16.to_le_bytes()); // made by
             cd.extend_from_slice(&20u16.to_le_bytes()); // needed
@@ -152,20 +156,22 @@ impl<W: Write + Seek> ApkWriter<W> {
             cd.extend_from_slice(&c.crc.to_le_bytes());
             cd.extend_from_slice(&(c.compressed as u32).to_le_bytes());
             cd.extend_from_slice(&(c.size as u32).to_le_bytes());
-            cd.extend_from_slice(&(c.name.len() as u16).to_le_bytes());
+            cd.extend_from_slice(&name_len.to_le_bytes());
             cd.extend_from_slice(&[0; 12]); // extra, comment, disk, internal attributes, external (lo)
-            cd.extend_from_slice(&(c.offset as u32).to_le_bytes());
+            cd.extend_from_slice(&offset.to_le_bytes());
             cd.extend_from_slice(&c.name);
         }
-        let n = self.central.len() as u16;
+        let n = u16::try_from(self.central.len()).map_err(|_| std::io::Error::other("too many APK entries"))?;
+        let cd_len = u32::try_from(cd.len()).map_err(|_| std::io::Error::other("central directory too large"))?;
+        let cd_start = u32::try_from(start).map_err(|_| std::io::Error::other("the APK would need zip64"))?;
         self.out.write_all(&cd)?;
         let mut end = Vec::with_capacity(22);
         end.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
         end.extend_from_slice(&[0; 4]);
         end.extend_from_slice(&n.to_le_bytes());
         end.extend_from_slice(&n.to_le_bytes());
-        end.extend_from_slice(&(cd.len() as u32).to_le_bytes());
-        end.extend_from_slice(&(start as u32).to_le_bytes());
+        end.extend_from_slice(&cd_len.to_le_bytes());
+        end.extend_from_slice(&cd_start.to_le_bytes());
         end.extend_from_slice(&0u16.to_le_bytes());
         self.out.write_all(&end)?;
         Ok(self.out)
@@ -239,7 +245,7 @@ fn digest(file: &mut std::fs::File, cd: u64, cd_end: u64, eocd: &[u8]) -> std::i
     };
     for (from, to) in [(0, cd), (cd, cd_end)] {
         file.seek(SeekFrom::Start(from))?;
-        let mut left = to - from;
+        let mut left = to.checked_sub(from).ok_or_else(|| std::io::Error::other("invalid zip offsets"))?;
         while left > 0 {
             let n = left.min(CHUNK as u64) as usize;
             file.read_exact(&mut buf[..n])?;
@@ -274,7 +280,8 @@ pub fn sign(path: &Path, key: &SigningKey, cert: &[u8]) -> Result<(), String> {
         return Err("no zip end record".into());
     }
     let cd = u32::from_le_bytes(eocd[16..20].try_into().unwrap()) as u64;
-    let cd_end = len - 22;
+    let cd_end = len.checked_sub(22).ok_or_else(|| "not a zip".to_string())?;
+    let cd_size = cd_end.checked_sub(cd).ok_or_else(|| "invalid zip central directory offset".to_string())?;
     let digest = digest(&mut file, cd, cd_end, &eocd).map_err(io)?;
 
     let public = key.verifying_key().to_public_key_der().map_err(|e| e.to_string())?;
@@ -298,11 +305,13 @@ pub fn sign(path: &Path, key: &SigningKey, cert: &[u8]) -> Result<(), String> {
     block.extend_from_slice(b"APK Sig Block 42");
 
     // The central directory and its end move after the block.
-    let mut tail = vec![0u8; (cd_end - cd) as usize];
+    let tail_len = usize::try_from(cd_size).map_err(|_| "central directory too large".to_string())?;
+    let mut tail = vec![0u8; tail_len];
     file.seek(SeekFrom::Start(cd)).map_err(io)?;
     file.read_exact(&mut tail).map_err(io)?;
     let mut end = eocd;
-    end[16..20].copy_from_slice(&((cd + block.len() as u64) as u32).to_le_bytes());
+    let new_cd = cd.checked_add(block.len() as u64).and_then(|v| u32::try_from(v).ok()).ok_or_else(|| "signed APK exceeds 4 GiB".to_string())?;
+    end[16..20].copy_from_slice(&new_cd.to_le_bytes());
     file.seek(SeekFrom::Start(cd)).map_err(io)?;
     file.write_all(&block).map_err(io)?;
     file.write_all(&tail).map_err(io)?;

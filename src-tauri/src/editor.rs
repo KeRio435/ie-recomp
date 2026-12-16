@@ -906,17 +906,6 @@ impl Tables {
 
 // ---------- BPS patches (the format the engine reads: ntr/package.h) ----------
 
-fn crc32(d: &[u8]) -> u32 {
-    let mut c = !0u32;
-    for &b in d {
-        c ^= b as u32;
-        for _ in 0..8 {
-            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
-        }
-    }
-    !c
-}
-
 fn varint(out: &mut Vec<u8>, mut n: u64) {
     loop {
         let x = (n & 0x7F) as u8;
@@ -950,36 +939,47 @@ pub fn bps(source: &[u8], target: &[u8]) -> Vec<u8> {
             out.extend_from_slice(&target[start..i]);
         }
     }
-    out.extend_from_slice(&crc32(source).to_le_bytes());
-    out.extend_from_slice(&crc32(target).to_le_bytes());
-    let c = crc32(&out);
+    out.extend_from_slice(&crc32fast::hash(source).to_le_bytes());
+    out.extend_from_slice(&crc32fast::hash(target).to_le_bytes());
+    let c = crc32fast::hash(&out);
     out.extend_from_slice(&c.to_le_bytes());
     out
 }
 
 fn varint_read(p: &[u8], at: &mut usize) -> Option<u64> {
-    let (mut n, mut shift) = (0u64, 1u64);
+    let (mut n, mut shift) = (0u64, 0u32);
     loop {
         let x = *p.get(*at)?;
         *at += 1;
-        n += (x as u64 & 0x7F) * shift;
+        if shift >= 64 {
+            return None;
+        }
+        let low = (x & 0x7F) as u64;
+        let part = low.checked_shl(shift)?;
+        if part >> shift != low {
+            return None;
+        }
+        n = n.checked_add(part)?;
         if x & 0x80 != 0 {
             return Some(n);
         }
-        shift <<= 7;
-        n += shift;
+        shift += 7;
+        if shift >= 64 {
+            return None;
+        }
+        n = n.checked_add(1u64 << shift)?;
     }
 }
 
 /// What a BPS patch makes of `source` (to read the mod back; None if it is not for it).
 pub fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
-    if patch.len() < 16 || &patch[..4] != b"BPS1" || crc32(&patch[..patch.len() - 4]).to_le_bytes() != patch[patch.len() - 4..] {
+    if patch.len() < 16 || &patch[..4] != b"BPS1" || crc32fast::hash(&patch[..patch.len() - 4]).to_le_bytes() != patch[patch.len() - 4..] {
         return None;
     }
     let end = patch.len() - 12;
     let mut at = 4;
     let (ssize, tsize, meta) = (varint_read(patch, &mut at)?, varint_read(patch, &mut at)?, varint_read(patch, &mut at)?);
-    if ssize as usize != source.len() || crc32(source).to_le_bytes() != patch[end..end + 4] {
+    if ssize as usize != source.len() || crc32fast::hash(source).to_le_bytes() != patch[end..end + 4] {
         return None;
     }
     at += meta as usize;
@@ -1015,7 +1015,7 @@ pub fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
             }
         }
     }
-    (out.len() == tsize as usize && crc32(&out).to_le_bytes() == patch[end + 4..end + 8]).then_some(out)
+    (out.len() == tsize as usize && crc32fast::hash(&out).to_le_bytes() == patch[end + 4..end + 8]).then_some(out)
 }
 
 // ---------- the mod ----------
@@ -1148,8 +1148,9 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
     // The versions of a game share these tables: the mod fits them all (IE1's: YEEF).
     let games = game.layout.mod_games();
     write(&dir.join("mod.ini"), format!("[mod]\nname = Editor\nversion = 1\nauthor = \ngame = {games}\ndescription = {count} players, special techniques, teams, matches, items and shops changed in the launcher's editor.\n").as_bytes())?;
-    let json = serde_json::to_vec_pretty(&edits).unwrap_or_default();
-    write(&dir.join("editor.json"), &json)?;
+    let json_path = dir.join("editor.json");
+    let json = serde_json::to_vec_pretty(&edits).map_err(|e| String::from(fail("fs.writeFailed").with("path", json_path.display()).detail(e)))?;
+    write(&json_path, &json)?;
     Ok(count)
 }
 
@@ -1697,5 +1698,19 @@ mod tests {
             let edits = Edits { players: vec![Player { short: "Marco".into(), ..mark }], matches: vec![Match { music: other, music_sr: 0, level: 30, ..first }], ..Default::default() };
             assert_eq!(write_mod(t, Path::new(&dir), edits).unwrap(), 2);
         }
+    }
+
+    #[test]
+    fn varint_read_bounds() {
+        for v in [0u64, 1, 127, 128, 300, 16_384, u32::MAX as u64, (1u64 << 50) + 7] {
+            let mut buf = Vec::new();
+            varint(&mut buf, v);
+            let mut at = 0;
+            assert_eq!(varint_read(&buf, &mut at), Some(v));
+            assert_eq!(at, buf.len());
+        }
+        // Unterminated / overflowing varint returns None without panicking.
+        let mut at = 0;
+        assert_eq!(varint_read(&[0u8; 16], &mut at), None);
     }
 }

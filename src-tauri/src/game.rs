@@ -115,7 +115,7 @@ pub fn choose_save(root: &Path, save: &str) -> Result<(), String> {
 }
 
 pub fn choose_save_of(root: &Path, save: &str, v: &Version) -> Result<(), String> {
-    if save.is_empty() || save.contains(['/', '\\']) || save.contains("..") || !root.join("saves").join(save).is_file() {
+    if !crate::saves::valid_name(save) || !root.join("saves").join(save).is_file() {
         return Err(fail("saves.notASave").with("id", save).into());
     }
     let path = ini_of(root, v);
@@ -134,7 +134,8 @@ pub fn new_save(root: &Path) -> Result<String, String> {
 pub fn new_save_of(root: &Path, v: &Version) -> Result<String, String> {
     let dir = root.join("saves");
     let free = |f: &str| match std::fs::read(dir.join(f)) {
-        Err(_) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
         Ok(data) => {
             let s = crate::saves::read(&data);
             s.valid && s.empty
@@ -252,5 +253,15 @@ mod tests {
         choose_save(&root, "mark-1.sav").unwrap();
         assert_eq!(current_save(&root).as_deref(), Some("mark-1.sav"));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn new_game_skips_unreadable_slot() {
+        let d = std::env::temp_dir().join(format!("ie-new-game-unreadable-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        // A directory at ie2firestorm.sav fails fs::read with an error other than NotFound.
+        std::fs::create_dir_all(d.join("saves/ie2firestorm.sav")).unwrap();
+        assert_eq!(new_save(&d).unwrap(), "ie2firestorm-1.sav");
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }
