@@ -408,8 +408,12 @@ jobs:
           # AppImage is run unpacked (the tarball, the catalogs): without this line GStreamer
           # would look for its plugins on the host (/usr/lib/gstreamer-1.0).
           sed -i '1a export APPDIR="${APPDIR:-"$(dirname "$(realpath "$0")")"}" # unpacked AppImage' "$appdir/apprun-hooks/linuxdeploy-plugin-gstreamer.sh"
+          # Pinned release + SHA-256 verification (LCH-S-08 / CI-11).
+          LDAI_TAG="1-alpha-20250213-1"
+          LDAI_SHA256="992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3"
           curl -fsSL --retry 3 -o appimage-plugin.AppImage \
-            https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+            "https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/$LDAI_TAG/linuxdeploy-plugin-appimage-x86_64.AppImage"
+          echo "$LDAI_SHA256  appimage-plugin.AppImage" | sha256sum -c -
           chmod +x appimage-plugin.AppImage
           ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 LDAI_OUTPUT="$PWD/ie-recomp.AppImage" ./appimage-plugin.AppImage --appdir "$appdir"
 

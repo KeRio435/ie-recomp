@@ -521,9 +521,12 @@ i.art { display: block; font-style: normal; }
 .ed-err { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
 .ed-err .icb { width: 26px; height: 26px; flex: none; }
 .ed-search { display: flex; gap: 8px; align-items: center; height: 38px; padding: 0 12px; background: rgba(6, 16, 44, .7); border: 1px solid rgba(120, 190, 255, .2); border-radius: 3px; }
-.ed-rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 6px; }
-.ed-row { grid-template-columns: 76px 1fr auto; min-height: 46px; flex-shrink: 0; }
-.ed-row small { display: block; font-size: 11.5px; color: #9fb4dc; }
+.ed-rows { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; }
+.ed-rows-inner { display: flex; flex-direction: column; gap: 5px; }
+.ed-row { grid-template-columns: 76px 1fr auto; height: 48px; min-height: 48px; flex-shrink: 0; }
+.ed-row > div { min-width: 0; overflow: hidden; }
+.ed-row b { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-row small { display: block; font-size: 11.5px; color: #9fb4dc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-pos { font-family: KS; font-size: 12px; color: var(--yellow); }
 .ed-detail { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 18px 22px; }
 .ed-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

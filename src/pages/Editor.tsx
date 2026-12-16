@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Empty, Region, Sk, Toggle } from "../components/ui";
+import { VirtualList } from "../components/VirtualList";
 import { Icon, LineIcon } from "../icons/Icon";
 import { editorData, editorSave, gameName } from "../data/source";
 import type { EditorData, Game, Element, Item, Match, Player, Shop, Team, Technique } from "../data/types";
 import { errorText } from "../lib/errors";
 import { cartridgeLanguages } from "../lib/format";
+import { filterByQuery, foldQuery, resolveSelectedItem } from "../lib/virtualList";
 
 // The editor (roadmap 4.3.b): the players and special techniques of the player's cartridge,
 // changed here and kept as the "editor" mod (BPS patches: no game data in it). Rust: editor.rs.
@@ -16,7 +18,8 @@ const gives = ["drink", "food", "meal"];
 const positions: Player["position"][] = ["GK", "DF", "MF", "FW"];
 const elements: Element[] = ["wind", "wood", "fire", "earth"];
 const stats = ["kick", "body", "control", "guard", "speed", "stamina", "guts"] as const;
-const LIMIT = 300; // rows shown at once (the game has over a thousand players): the search narrows them
+const EDITOR_ROW_HEIGHT = 48;
+const EDITOR_ROW_GAP = 5;
 
 function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -29,7 +32,6 @@ function same(a: unknown, b: unknown): boolean {
   const kb = Object.keys(ob).filter((k) => ob[k] !== undefined);
   return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(ob, k) && same(oa[k], ob[k]));
 }
-const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 function Num({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
   return <input className="ed-num" type="number" min={0} max={max} value={value}
@@ -120,12 +122,19 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   const gameM = useMemo(() => new Map(data?.game_matches?.map((x) => [x.id, x])), [data]);
   const gameI = useMemo(() => new Map(data?.game_items?.map((x) => [x.id, x])), [data]);
   const gameS = useMemo(() => new Map(data?.game_shops?.map((x) => [x.id, x])), [data]);
+  const allM = useMemo(() => data?.matches ?? [], [data]);
+  const allI = useMemo(() => data?.items ?? [], [data]);
+  const allS = useMemo(() => data?.shops ?? [], [data]);
   const itemName = useMemo(() => new Map(data?.items?.map((x) => [x.id, x.name])), [data]);
   // Each kit once, named after the first team that wears it in the game (the order of team.pkb).
   const kits = useMemo(() => { const m = new Map<number, string>(); data?.teams.forEach((x) => { const g = gameTm.get(x.id) ?? x; if (g.kit !== undefined && !m.has(g.kit)) m.set(g.kit, g.name); }); return m; }, [data, gameTm]);
   const teamOf = useMemo(() => new Map(data?.team_numbers), [data]);
   const byUid = useMemo(() => new Map(data?.players.map((p) => [p.uid, p.name])), [data]);
   const techName = useMemo(() => new Map(data?.techniques.map((x) => [x.id, x.name])), [data]);
+  const peopleOptions = useMemo(
+    () => (data?.players ?? []).map((p, i) => <option key={`${p.id}-${p.uid}-${i}`} value={`${p.name} · #${p.uid}`} />),
+    [data],
+  );
   const player = (p: Player) => players.get(p.id) ?? p;
   const tech = (x: Technique) => techs.get(x.id) ?? x;
   const team = (x: Team) => teams.get(x.id) ?? x;
@@ -139,6 +148,60 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   const changedM = (x: Match) => { const g = gameM.get(x.id); return g ? !same(g, match(x)) : matches.has(x.id); };
   const changedI = (x: Item) => { const g = gameI.get(x.id); return g ? !same(g, item(x)) : items.has(x.id); };
   const changedS = (x: Shop) => { const g = gameS.get(x.id); return g ? !same(g, shop(x)) : shops.has(x.id); };
+
+  const rowsP = useMemo(
+    () => (data && tab === "players"
+      ? filterByQuery(data.players, query, (p, q) => {
+        const cur = players.get(p.id) ?? p;
+        return foldQuery(cur.name).includes(q) || foldQuery(cur.short).includes(q);
+      })
+      : []),
+    [data, tab, query, players],
+  );
+  const rowsT = useMemo(
+    () => (data && tab === "techniques" ? filterByQuery(data.techniques, query, (x, q) => foldQuery(x.name).includes(q)) : []),
+    [data, tab, query],
+  );
+  const rowsTm = useMemo(
+    () => (data && tab === "teams" ? filterByQuery(data.teams, query, (x, q) => foldQuery((teams.get(x.id) ?? x).name).includes(q)) : []),
+    [data, tab, query, teams],
+  );
+  const rowsM = useMemo(
+    () => (data && tab === "matches"
+      ? filterByQuery(allM, query, (x, q) => {
+        const cur = matches.get(x.id) ?? x;
+        const opp = teamOf.get(cur.opponent) ?? `#${cur.opponent}`;
+        return foldQuery(opp).includes(q) || String(x.number) === q;
+      })
+      : []),
+    [data, tab, allM, query, matches, teamOf],
+  );
+  const rowsI = useMemo(
+    () => (data && tab === "items" ? filterByQuery(allI, query, (x, q) => foldQuery(x.name).includes(q)) : []),
+    [data, tab, allI, query],
+  );
+  const rowsS = useMemo(
+    () => (data && tab === "shops" ? filterByQuery(allS, query, (x, q) => foldQuery(x.name).includes(q)) : []),
+    [data, tab, allS, query],
+  );
+  const changedCount = useMemo(() => {
+    if (!data) return 0;
+    const countChanged = <T extends { id: number }>(
+      list: readonly T[],
+      base: Map<number, T>,
+      edits: Map<number, T>,
+    ) => list.reduce((n, r) => {
+      const g = base.get(r.id);
+      const cur = edits.get(r.id) ?? r;
+      return n + ((g ? !same(g, cur) : edits.has(r.id)) ? 1 : 0);
+    }, 0);
+    return countChanged(data.players, gameP, players)
+      + countChanged(data.techniques, gameT, techs)
+      + countChanged(data.teams, gameTm, teams)
+      + countChanged(allM, gameM, matches)
+      + countChanged(allI, gameI, items)
+      + countChanged(allS, gameS, shops);
+  }, [data, gameP, players, gameT, techs, gameTm, teams, allM, gameM, matches, allI, gameI, items, allS, gameS, shops]);
 
   if (game.editor === false) return (
     <>
@@ -154,11 +217,6 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   );
   if (!data) return <div className="ttl"><h1>{t("editor.title")}</h1><span>{t("editor.loading")}</span></div>;
 
-  const q = fold(query.trim());
-  const rowsP = tab === "players" ? data.players.filter((p) => !q || fold(player(p).name).includes(q) || fold(player(p).short).includes(q)) : [];
-  const rowsT = tab === "techniques" ? data.techniques.filter((x) => !q || fold(x.name).includes(q)) : [];
-  const rowsTm = tab === "teams" ? data.teams.filter((x) => !q || fold(team(x).name).includes(q)) : [];
-  const allM = data.matches ?? [];
   // Inazuma Eleven 1: a match plays two sequences, P<n> and a second one SR_<nnn> (0: none); no music player titles.
   const ie1 = data.game === "ie1";
   const titles = data.music_titles ?? [];
@@ -166,15 +224,7 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   const srTrack = (n: number) => `SR_${String(n).padStart(3, "0")}`;
   const musicOf = (m: Match) => (ie1 && m.music_sr ? `${pTrack(m.music)} + ${srTrack(m.music_sr)}` : pTrack(m.music));
   const opponent = (n: number) => teamOf.get(n) ?? `#${n}`;
-  const rowsM = tab === "matches" ? allM.filter((x) => !q || fold(opponent(match(x).opponent)).includes(q) || String(x.number) === q) : [];
-  const allI = data.items ?? [];
-  const allS = data.shops ?? [];
-  const rowsI = tab === "items" ? allI.filter((x) => !q || fold(x.name).includes(q)) : [];
-  const rowsS = tab === "shops" ? allS.filter((x) => !q || fold(x.name).includes(q)) : [];
   const pending = players.size + techs.size + teams.size + matches.size + items.size + shops.size;
-  const changedCount = data.players.filter(changedP).length + data.techniques.filter(changedT).length + data.teams.filter(changedTm).length
-    + allM.filter(changedM).length + allI.filter(changedI).length + allS.filter(changedS).length;
-  const shown = rowsP.length + rowsT.length + rowsTm.length + rowsM.length + rowsI.length + rowsS.length;
 
   const save = async () => {
     setBusy(true);
@@ -199,10 +249,10 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
     }
   };
 
-  const p = tab === "players" ? data.players.find((x) => x.id === sel) ?? rowsP[0] : undefined;
-  const x = tab === "techniques" ? data.techniques.find((y) => y.id === sel) ?? rowsT[0] : undefined;
-  const tm = tab === "teams" ? data.teams.find((y) => y.id === sel) ?? rowsTm[0] : undefined;
-  const mt = tab === "matches" ? allM.find((y) => y.id === sel) ?? rowsM[0] : undefined;
+  const p = tab === "players" ? resolveSelectedItem(data.players, rowsP, sel) : undefined;
+  const x = tab === "techniques" ? resolveSelectedItem(data.techniques, rowsT, sel) : undefined;
+  const tm = tab === "teams" ? resolveSelectedItem(data.teams, rowsTm, sel) : undefined;
+  const mt = tab === "matches" ? resolveSelectedItem(allM, rowsM, sel) : undefined;
   const editM = (change: Partial<Match>) => { if (mt) setMatches((prev) => new Map(prev).set(mt.id, { ...(prev.get(mt.id) ?? mt), ...change })); };
   const resetM = () => { if (!mt) return; setMatches((prev) => { const m = new Map(prev); const g = gameM.get(mt.id); if (g) m.set(mt.id, { ...g }); else m.delete(mt.id); return m; }); };
   // Every record back to the game's values (saved only with Save): the mod's records get the game's copy.
@@ -211,10 +261,10 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
     setPlayers(back(data.game_players)); setTechs(back(data.game_techniques)); setTeams(back(data.game_teams));
     setMatches(back(data.game_matches)); setItems(back(data.game_items)); setShops(back(data.game_shops));
   };
-  const it = tab === "items" ? allI.find((y) => y.id === sel) ?? rowsI[0] : undefined;
+  const it = tab === "items" ? resolveSelectedItem(allI, rowsI, sel) : undefined;
   const editI = (f: (q: Item) => void) => { if (!it) return; setItems((prev) => { const n = { ...(prev.get(it.id) ?? it) }; f(n); return new Map(prev).set(it.id, n); }); };
   const resetI = () => { if (!it) return; setItems((prev) => { const m = new Map(prev); const g = gameI.get(it.id); if (g) m.set(it.id, { ...g }); else m.delete(it.id); return m; }); };
-  const sh = tab === "shops" ? allS.find((y) => y.id === sel) ?? rowsS[0] : undefined;
+  const sh = tab === "shops" ? resolveSelectedItem(allS, rowsS, sel) : undefined;
   const editS = (f: (q: Shop) => void) => { if (!sh) return; setShops((prev) => { const n = structuredClone(prev.get(sh.id) ?? sh); f(n); return new Map(prev).set(sh.id, n); }); };
   const resetS = () => { if (!sh) return; setShops((prev) => { const m = new Map(prev); const g = gameS.get(sh.id); if (g) m.set(sh.id, structuredClone(g)); else m.delete(sh.id); return m; }); };
   const editTm = (f: (q: Team) => void) => { if (!tm) return; setTeams((prev) => { const n = structuredClone(prev.get(tm.id) ?? tm); f(n); return new Map(prev).set(tm.id, n); }); };
@@ -224,6 +274,8 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   const resetP = () => { if (!p) return; setPlayers((prev) => { const m = new Map(prev); const g = gameP.get(p.id); if (g) m.set(p.id, structuredClone(g)); else m.delete(p.id); return m; }); };
   const resetT = () => { if (!x) return; setTechs((prev) => { const m = new Map(prev); const g = gameT.get(x.id); if (g) m.set(x.id, { ...g }); else m.delete(x.id); return m; }); };
   const el = (e: Element) => (e ? t(`editor.elements.${e}`) : "—");
+  const listResetKey = `${game.id}:${tab}:${query}`;
+  const emptyList = <div className="tip">{t("editor.none")}</div>;
 
   return (
     <>
@@ -243,47 +295,79 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
               <button type="button" className="sk icb" title={t("app.close")} onClick={() => setSaveError(null)}><LineIcon name="x" /></button>
             </div>
           )}
-          <label className="search-in ed-search"><LineIcon name="search" /><input value={query} placeholder={t("editor.search")} onChange={(e) => setQuery(e.target.value)} /></label>
-          <div className="ed-rows">
-            {rowsP.slice(0, LIMIT).map((r) => { const v = player(r); return (
-              <button key={r.id} className={`row ed-row${r.id === p?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
-                <span className="ed-pos">{v.position}</span>
-                <div><b>{v.name}{changedP(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{v.short} · {el(v.element)}</small></div>
-                <span className="ver">#{r.id}</span>
-              </button>); })}
-            {rowsT.slice(0, LIMIT).map((r) => { const v = tech(r); return (
-              <button key={r.id} className={`row ed-row${r.id === x?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
-                <span className="ed-pos">{t(`editor.kinds.${v.kind}`)}</span>
-                <div><b>{v.name}{changedT(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{el(v.element)} · {t("editor.power")} {v.power} · {t("editor.tp")} {v.tp}</small></div>
-                <span className="ver">#{r.id}</span>
-              </button>); })}
-            {rowsTm.slice(0, LIMIT).map((r) => { const v = team(r); return (
-              <button key={r.id} className={`row ed-row${r.id === tm?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
-                <span className="ed-pos">{t("editor.members", { count: v.places.filter(([u]) => u).length })}</span>
-                <div><b>{v.name}{changedTm(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.captain")}{t("editor.colon")}{byUid.get(v.captain) ?? "—"}</small></div>
-                <span className="ver">#{r.id}</span>
-              </button>); })}
-            {rowsM.slice(0, LIMIT).map((r) => { const v = match(r); return (
-              <button key={r.id} className={`row ed-row${r.id === mt?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
-                <span className="ed-pos">{t("editor.matchNumber", { number: r.number })}</span>
-                <div><b>{opponent(v.opponent)}{changedM(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.opponent")} · {t("editor.opponentLevel")} {v.level}{ie1 && ` · ${musicOf(v)}`}</small></div>
-                <span className="ver">#{r.id}</span>
-              </button>); })}
-            {rowsI.slice(0, LIMIT).map((r) => { const v = item(r); return (
-              <button key={r.id} className={`row ed-row${r.id === it?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
-                <span className="ed-pos">{t(`editor.itemKinds.${v.kind}`)}</span>
-                <div><b>{v.name}{changedI(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.price")} {v.price}</small></div>
-                <span className="ver">#{r.id}</span>
-              </button>); })}
-            {rowsS.slice(0, LIMIT).map((r) => { const v = shop(r); return (
-              <button key={r.id} className={`row ed-row${r.id === sh?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
-                <span className="ed-pos">{t("editor.itemCount", { count: v.items.length })}</span>
-                <div><b>{v.name || `#${r.id}`}{changedS(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{v.items.slice(0, 3).map((i) => itemName.get(i) ?? `#${i}`).join(", ")}</small></div>
-                <span className="ver">#{r.id}</span>
-              </button>); })}
-            {shown > LIMIT && <div className="tip">{t("editor.more", { count: shown - LIMIT })}</div>}
-            {shown === 0 && <div className="tip">{t("editor.none")}</div>}
-          </div>
+          <label className="search-in ed-search"><LineIcon name="search" /><input value={query} placeholder={t("editor.search")} onChange={(e) => { setQuery(e.target.value); setSel(null); }} /></label>
+          {tab === "players" && (
+            <VirtualList items={rowsP} itemHeight={EDITOR_ROW_HEIGHT} gap={EDITOR_ROW_GAP} className="ed-rows" innerClassName="ed-rows-inner" resetKey={listResetKey} empty={emptyList} getKey={(r) => r.id} renderItem={(r) => {
+              const v = player(r);
+              return (
+                <button className={`row ed-row${r.id === p?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
+                  <span className="ed-pos">{v.position}</span>
+                  <div><b>{v.name}{changedP(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{v.short} · {el(v.element)}</small></div>
+                  <span className="ver">#{r.id}</span>
+                </button>
+              );
+            }} />
+          )}
+          {tab === "techniques" && (
+            <VirtualList items={rowsT} itemHeight={EDITOR_ROW_HEIGHT} gap={EDITOR_ROW_GAP} className="ed-rows" innerClassName="ed-rows-inner" resetKey={listResetKey} empty={emptyList} getKey={(r) => r.id} renderItem={(r) => {
+              const v = tech(r);
+              return (
+                <button className={`row ed-row${r.id === x?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
+                  <span className="ed-pos">{t(`editor.kinds.${v.kind}`)}</span>
+                  <div><b>{v.name}{changedT(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{el(v.element)} · {t("editor.power")} {v.power} · {t("editor.tp")} {v.tp}</small></div>
+                  <span className="ver">#{r.id}</span>
+                </button>
+              );
+            }} />
+          )}
+          {tab === "teams" && (
+            <VirtualList items={rowsTm} itemHeight={EDITOR_ROW_HEIGHT} gap={EDITOR_ROW_GAP} className="ed-rows" innerClassName="ed-rows-inner" resetKey={listResetKey} empty={emptyList} getKey={(r) => r.id} renderItem={(r) => {
+              const v = team(r);
+              return (
+                <button className={`row ed-row${r.id === tm?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
+                  <span className="ed-pos">{t("editor.members", { count: v.places.filter(([u]) => u).length })}</span>
+                  <div><b>{v.name}{changedTm(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.captain")}{t("editor.colon")}{byUid.get(v.captain) ?? "—"}</small></div>
+                  <span className="ver">#{r.id}</span>
+                </button>
+              );
+            }} />
+          )}
+          {tab === "matches" && (
+            <VirtualList items={rowsM} itemHeight={EDITOR_ROW_HEIGHT} gap={EDITOR_ROW_GAP} className="ed-rows" innerClassName="ed-rows-inner" resetKey={listResetKey} empty={emptyList} getKey={(r) => r.id} renderItem={(r) => {
+              const v = match(r);
+              return (
+                <button className={`row ed-row${r.id === mt?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
+                  <span className="ed-pos">{t("editor.matchNumber", { number: r.number })}</span>
+                  <div><b>{opponent(v.opponent)}{changedM(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.opponent")} · {t("editor.opponentLevel")} {v.level}{ie1 && ` · ${musicOf(v)}`}</small></div>
+                  <span className="ver">#{r.id}</span>
+                </button>
+              );
+            }} />
+          )}
+          {tab === "items" && (
+            <VirtualList items={rowsI} itemHeight={EDITOR_ROW_HEIGHT} gap={EDITOR_ROW_GAP} className="ed-rows" innerClassName="ed-rows-inner" resetKey={listResetKey} empty={emptyList} getKey={(r) => r.id} renderItem={(r) => {
+              const v = item(r);
+              return (
+                <button className={`row ed-row${r.id === it?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
+                  <span className="ed-pos">{t(`editor.itemKinds.${v.kind}`)}</span>
+                  <div><b>{v.name}{changedI(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.price")} {v.price}</small></div>
+                  <span className="ver">#{r.id}</span>
+                </button>
+              );
+            }} />
+          )}
+          {tab === "shops" && (
+            <VirtualList items={rowsS} itemHeight={EDITOR_ROW_HEIGHT} gap={EDITOR_ROW_GAP} className="ed-rows" innerClassName="ed-rows-inner" resetKey={listResetKey} empty={emptyList} getKey={(r) => r.id} renderItem={(r) => {
+              const v = shop(r);
+              return (
+                <button className={`row ed-row${r.id === sh?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
+                  <span className="ed-pos">{t("editor.itemCount", { count: v.items.length })}</span>
+                  <div><b>{v.name || `#${r.id}`}{changedS(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{v.items.slice(0, 3).map((i) => itemName.get(i) ?? `#${i}`).join(", ")}</small></div>
+                  <span className="ver">#{r.id}</span>
+                </button>
+              );
+            }} />
+          )}
           <div className="tip"><Icon name="lock" /> {t("editor.tip")}</div>
         </div>
         {p && (() => { const v = player(p); return (
@@ -374,7 +458,7 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
               <Pitch spots={data.formation_spots[v.formation - 1]} title={t("editor.formationName", { name: data.formations[v.formation - 1], id: v.formation })} />) : null}
             <div className="ed-sub">{t("editor.places")}</div>
             <div className="ed-place ed-place-head"><span>{t("editor.player")}</span><span>{t("editor.shirt")}</span></div>
-            <datalist id="ed-people">{data.players.map((p, i) => <option key={`${p.id}-${p.uid}-${i}`} value={`${p.name} · #${p.uid}`} />)}</datalist>
+            <datalist id="ed-people">{peopleOptions}</datalist>
             {v.places.slice(0, shown).map(([u, n], i) => (
               <Place key={i} uid={u} number={n} names={byUid} onChange={(uid, number) => editTm((m) => { m.places[i] = [uid, number]; })} />
             ))}

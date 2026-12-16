@@ -246,11 +246,12 @@ pub fn main() -> Option<i32> {
     }
     // Quiver Launcher plays without the setup step: a game not built yet opens the window, whose
     // first launch asks for the cartridge. RecompLauncher runs `--prepare` itself and gets the code.
-    if !catalog::from_recomplauncher() && prepare::readiness_of(&paths, sdk.as_ref(), to_play(&paths, sdk.as_ref(), args.game)) != Readiness::Ready {
+    let app_settings = settings::load(&paths.data);
+    if !catalog::from_recomplauncher() && prepare::readiness_of(&paths, sdk.as_ref(), to_play_with(&paths, sdk.as_ref(), args.game, app_settings.version.as_deref())) != Readiness::Ready {
         eprintln!("The game is not built yet: opening the launcher to set it up.");
         return None;
     }
-    Some(play(&paths, sdk.as_ref(), args.game))
+    Some(play_with(&paths, sdk.as_ref(), args.game, app_settings))
 }
 
 // ---------- --prepare ----------
@@ -600,8 +601,8 @@ fn write_done(done: &Path, sdk: &Sdk) -> std::io::Result<()> {
 
 /// The version `--play` starts: the named game's region that is built (the one played last, else
 /// the one named), or the version played last.
-fn to_play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Version>) -> &'static Version {
-    let last = prepare::pick_version(paths);
+fn to_play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Version>, saved_version: Option<&str>) -> &'static Version {
+    let last = prepare::pick_version_with(paths, saved_version);
     match game_version {
         Some(named) => accepted_by(named)
             .into_iter()
@@ -616,17 +617,21 @@ fn to_play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Versi
 /// and returns its exit code. A game's name (`ie2firestorm`) plays its region that is built: the
 /// one played last, else the one named, else the first.
 pub fn play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Version>) -> i32 {
-    let v = to_play(paths, sdk, game_version);
+    let app_settings = settings::load(&paths.data);
+    play_with(paths, sdk, game_version, app_settings)
+}
+
+fn play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Version>, mut app_settings: settings::Settings) -> i32 {
+    let v = to_play_with(paths, sdk, game_version, app_settings.version.as_deref());
     game::set_version(v);
     if prepare::readiness_of(paths, sdk, v) != Readiness::Ready {
         eprintln!("{} is not built yet: set it up again with your cartridge.", title(v));
         return EXIT_NOT_BUILT;
     }
-    if let Err(e) = prepare::choose_version(paths, v) {
+    if let Err(e) = prepare::choose_version_with(paths, v, &mut app_settings) {
         eprintln!("[version] {e}");
     }
     let root = &paths.data;
-    let mut app_settings = settings::load(root);
     crate::sync_builtin_mods_with(paths, &mut app_settings);
     let conf = app_settings.backups;
     if v.is_3ds() {

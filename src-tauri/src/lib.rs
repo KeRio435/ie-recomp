@@ -1291,6 +1291,32 @@ mod status_tests {
         let items: Vec<u32> = tauri::async_runtime::block_on(blocking_or_default(|| vec![1, 2, 3]));
         assert_eq!(items, vec![1, 2, 3]);
     }
+
+    #[test]
+    fn play_reuses_single_loaded_settings() {
+        let dir = std::env::temp_dir().join(format!("ie-lib-settings-reuse-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = paths::Paths::single(dir.clone());
+        let ice = cartridge::version_of("BEBF").unwrap();
+        std::fs::create_dir_all(p.cartridge()).unwrap();
+        std::fs::write(prepare::cartridge_copy(&p, ice), b"stub").unwrap();
+        let mut conf = settings::load(&p.data);
+        assert_eq!(prepare::pick_version_with(&p, conf.version.as_deref()).code, "BEBF");
+        prepare::choose_version_with(&p, ice, &mut conf).unwrap();
+        assert_eq!(conf.version.as_deref(), Some("BEBF"));
+        // Second call with the same version must not rewrite settings.
+        let mtime = std::fs::metadata(p.data.join("launcher.json")).unwrap().modified().unwrap();
+        prepare::choose_version_with(&p, ice, &mut conf).unwrap();
+        assert_eq!(std::fs::metadata(p.data.join("launcher.json")).unwrap().modified().unwrap(), mtime);
+        assert_eq!(settings::load(&p.data).version.as_deref(), Some("BEBF"));
+        // Guard against regressions introducing duplicate settings::load calls in lib.rs play() or play_3ds().
+        let src = include_str!("lib.rs");
+        let play_body = src.split("async fn play(").nth(1).unwrap().split("fn play_3ds(").next().unwrap();
+        assert_eq!(play_body.matches("settings::load(").count(), 1, "lib.rs::play() must call settings::load once");
+        let play_3ds_body = src.split("fn play_3ds(").nth(1).unwrap().split("fn finish_play(").next().unwrap();
+        assert_eq!(play_3ds_body.matches("settings::load(").count(), 1, "lib.rs::play_3ds() must call settings::load once");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// Why the development kit could not be installed at startup (shown in Settings › Updates).

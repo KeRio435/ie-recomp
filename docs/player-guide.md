@@ -4,7 +4,7 @@ How to play **Inazuma Eleven Recomp** once it is installed (installation: see th
 
 ## Controls
 
-Every key and button can be changed in the launcher (Settings › Controls: click a button of the drawn DS, then press the key or controller button to give it) or in the game's pause menu (Controls page). Both read and write the same file, `ie2firestorm.ini` (`ie2blizzard.ini` for Blizzard); the launcher writes every version's file of the game. Esc cancels the wait; a key already used by another action moves to the new one (that action gets the replaced key). The **Button icons** choice (Auto, Xbox, PlayStation, Nintendo, Keyboard) also sets the pause menu's icons.
+Every key and button can be changed in the launcher (Settings › Controls: click a button of the drawn DS or 3DS, then press the key or controller button to give it) or in the game's pause menu (Controls page). Both read and write the same file, `ie2firestorm.ini` (`ie2blizzard.ini` for Blizzard); the launcher writes every version's file of the game. Esc cancels the wait; a key already used by another action moves to the new one (that action gets the replaced key). The **Button icons** choice (Auto, Xbox, PlayStation, Nintendo, Keyboard) also sets the pause menu's icons; Auto switches live to the last device you used.
 
 ### Keyboard
 
@@ -26,35 +26,53 @@ The **left mouse button** touches the bottom screen (the stylus).
 
 | Shortcut | Key |
 |---|---|
-| Pause menu (settings, savestates, achievements) | Escape |
+| Pause menu (settings, quick saves, achievements) | Escape |
 | Pause without the menu (press twice quickly: freeze the picture) | P |
-| Fast forward (held / on-off) | Tab / F2 |
-| Auto A, to go through messages (held / on-off) | F / F3 |
+| Fast-forward (held / toggle) | Tab / F2 |
+| Auto-A, to go through messages (held / toggle) | F / F3 |
 | Rewind (held) | R |
-| Savestate: save / load | F5 / F9 |
-| Savestate: previous / next slot (1 to 5) | F6 / F7 |
+| Quick save: save / load | F5 / F9 |
+| Quick save: previous / next slot (1 to 5) | F6 / F7 |
 | Screenshot | F12 |
 | Fullscreen | F11 |
-| Swap the screens | F4 |
+| Swap screens | F4 |
 
-### Gamepad
+### Controller
 
-The buttons follow their **position**, as on a Nintendo controller: DS A = right button, B = bottom, X = top, Y = left. L and R are the shoulder buttons, Start and Select the Start and Back buttons, the D-pad and the left stick move. The **right stick** moves a stylus cursor over the bottom screen (click the left stick to hold and drag, click the right stick for a short tap; stick, speed and acceleration can be changed in Settings › Controls). The **right trigger** fast-forwards (held), the **left trigger** rewinds (held), the Guide (Home) button opens the pause menu.
+The buttons follow their **position**, as on a Nintendo controller: DS A = right button, B = bottom, X = top, Y = left. L and R are the shoulder buttons, Start and Select the Start and Back buttons, the D-pad and the left stick move. The **right stick** moves a stylus cursor over the bottom screen (click the left stick to hold and drag, click the right stick for a short tap; stick, **Cursor speed** and acceleration can be changed in Settings › Controls). The **right trigger** fast-forwards (held), the **left trigger** rewinds (held), the Guide (Home) button opens the pause menu.
 
 ## Regions
 
-The game menu at the top shows one entry per game: *Inazuma Eleven*, and *Inazuma Eleven 2* with Fire Storm and Blizzard side by side. Each entry shows the region and language of the cartridge you gave (FR, EU · English, IT...), recognised from the file itself. "Add a cartridge", at the bottom of the menu (choosing a version that has no cartridge yet does the same), lists the cartridges each game takes, then recognises the file you choose and files it under the right version: a European Firestorm chosen from Blizzard's half is added as Firestorm, and the launcher says so. If you gave a game in two regions, small badges (FR, EU·EN) next to its name switch between them, in the menu and on the home page. The game is then prepared on the home page, with its progress and a Cancel button, exactly as for your first cartridge; Cancel stops at once and adds nothing. Settings › Display and Controls always change the version you play.
+The game menu at the top shows one entry per game: *Inazuma Eleven*, *Inazuma Eleven 2* with Firestorm and Blizzard side by side, and (coming in the next release) *Inazuma Eleven 3* for Nintendo 3DS. Each entry shows the region and language of the cartridge you gave (FR, EU · English, IT…), recognised from the file itself. "Add a cartridge", at the bottom of the menu (choosing a version that has no cartridge yet does the same), lists the cartridges each game takes, then recognises the file you choose and files it under the right version: a European Firestorm chosen from Blizzard's half is added as Firestorm, and the launcher says so. If you gave a game in two regions, small badges (FR, EU·EN) next to its name switch between them, in the menu and on the home page. The game is then prepared on the home page, with its progress and a Cancel button, exactly as for your first cartridge; Cancel stops at once and adds nothing. Settings › Display and Controls always change the version you play.
 
-Each region of a game is its own version: the French *Tempête de Feu* (`BEEF`) and the European *Firestorm* (`BEEP`) can sit side by side, each with its own settings, saves, mods and pictures. A small badge (FR, EU, IT, JP) next to the game's name says which one you are on, in the title bar, on the home page and in the Saves, Gallery, Mods and Music tabs. The European cartridges of a game read one another's saves (the Saves tab lists them with their region). The Japanese *Inazuma Eleven* (`YEEJ`) is recognised but not supported yet: the launcher says so and does not keep it. The save editor and the editor only change the regions whose layout is checked (the French cartridges today); the others are shown read only.
+Each region of a game is its own version: the French *Tempête de Feu* (`BEEF`) and the European *Firestorm* (`BEEP`) can sit side by side, each with its own settings, saves, mods and pictures. A small badge (FR, EU, IT, JP) next to the game's name says which one you are on, in the title bar, on the home page and in the Saves, Gallery, Mods and Music tabs. The European cartridges of a game read one another's saves (the Saves tab lists them with their region). The Japanese *Inazuma Eleven* (`YEEJ`) is recognised but not supported yet: the launcher says so and does not keep it. The save editor and the editor work on the regions whose layout is verified: French *Inazuma Eleven 2* (`FR`) and, in the next release, European *Inazuma Eleven* (`FR`, `EU`, `IT`); unchecked regions (such as European English *Inazuma Eleven 2*) stay read only.
 
-## Saves and savestates
+## Inazuma Eleven 3 (Nintendo 3DS, Europe — coming in the next release)
 
-- **The game's save** is the one you make in the game, as on a DS. It is kept in your data folder (`saves/`) and survives updates. The launcher copies your saves to `backups/` before each game.
+> **In progress**: *Inazuma Eleven 3* support is being prepared for the next release and is not published yet.
+
+The launcher prepares and launches all three European Nintendo 3DS editions under a single **Inazuma Eleven 3** entry: *Inazuma Eleven 3: Team Ogre Attacks!* (`AXGP`), *Inazuma Eleven 3: Bomb Blast* (`AXBP`) and *Inazuma Eleven 3: Lightning Bolt* (`AXSP`), each with English, French and German text.
+
+- **Cartridge dump**: give a decrypted `.3ds` or `.cci` dump of your own European cartridge. The launcher checks its header without loading the whole file into memory and remembers its path without duplicating the 1.6 GB dump.
+- **Preparation and play**: once the upcoming 3DS game kit is installed, the launcher builds the game from your dump on the home page (with a Cancel button) and launches it with automatic save backups (`saves/<version>/`).
+- **3DS settings**: Settings › Display offers 3DS-specific **3D resolution** (`Auto`, 3DS original 400 × 240 up to 1600 × 960 `×4`), **Screen layout** and **Picture-in-picture**; Settings › Language picks the **Console language** (`Auto` follows the launcher language); Settings › Controls adds `ZL`, `ZR` and the Circle Pad. Achievements and save editing for *Inazuma Eleven 3* will follow in a later update.
+
+## Saves and quick saves
+
+- **The game's save** is the one you make in the game, as on a DS. It is kept in your data folder (`saves/`) and survives updates. The launcher makes a **Backup** of your saves in `backups/` before each game.
 - **A new game** without losing your saves: "New game" on the home page or in the Saves tab starts the game from the beginning in a new save file; your other saves stay as they are.
-- **Savestates** (F5 / F9, or the pause menu) freeze the game at any moment. They only work with the version of the game that made them: after an update, the game says a slot comes "from another build" and you start again from your in-game save. Use them as a convenience, not as your only save.
+- **Quick saves** (F5 / F9, or the pause menu) freeze the game at any moment. They only work with the version of the game that made them: after an update, the game says a slot comes "from another build" and you start again from your in-game save. Use them as a convenience, not as your only save.
 - **In the Saves tab**: "Saves folder" opens the folder; "Deleted saves" lists the saves you deleted (they are kept in `saves/deleted/`) and puts one back with its name and achievements, never over another save; "Quick saves" lists the version's quick saves, grouped by set of mods (each set of mods that changes the game's files has its own slots), with their picture, date and place, and deletes them (for good, after a confirmation).
-- **Editing a save** (Inazuma Eleven 2): the sliders button of a save in the Saves tab changes its prestige points ("Motivation" in the game's menu), friendship points ("Amitié"), item counts (0 to 99; story items and keys are shown but kept) and the level of each player (1 to 99, the experience set to the start of that level). Close the game first. A copy of the save goes to `backups/` before each change, and "Restore previous version" puts it back. Names and levels need the prepared game (the copied cartridge). Inazuma Eleven 1 saves cannot be edited yet, nor the saves of a region whose layout is not checked yet (the European and Italian cartridges): the editor shows them read only, with a note.
+- **Editing a save** (*Inazuma Eleven 2* FR and, in the next release, *Inazuma Eleven* FR / EU / IT): the sliders button of a save in the Saves tab changes its prestige points, friendship points, item counts (0 to 99; story items and keys are shown but locked), the level of each player (1 to 99, setting experience to the start of that level and recalculating team level), and — for *Inazuma Eleven* — the in-game **System** settings (sound output: Speakers / Headphones, and B button: Run / Walk). Close the game first. A safety backup goes to `backups/` before each change, and "Restore previous version" puts it back. Edited saves are permanently marked **Modified** and imported saves are permanently marked **Imported** (restoring a backup keeps the mark). Names and levels need the prepared game (the copied cartridge). Regions whose layout is not checked yet (such as European English *Inazuma Eleven 2*) open read only, with a note.
 - **Rewind** (R held, or the left trigger on a controller) goes back up to 30 seconds (pause menu: General).
+
+## Achievements
+
+The launcher tracks **Achievements** per save (Achievements tab) and the game shows unlock pop-ups while you play (**Achievement notifications**, on by default in the pause menu).
+
+When you launch the game through **RecompLauncher** (coming with the next game kit and launcher release), **Recomp Achievements** syncs unlocks and live status directly with RecompLauncher (without duplicate pop-ups):
+- **Normal / Hardcore (Ranked)**: achievements unlocked live during normal play count as ranked.
+- **Casual**: achievements already unlocked on a loaded save sync as Casual, and using a **Quick save** or **Rewind** during a session switches that session to Casual so ranked runs stay fair.
 
 ## Gallery
 
@@ -64,26 +82,28 @@ The Gallery tab shows your screenshots (F12 in the game). With several versions,
 
 In the launcher (Settings › Display, used at the next start) or in the pause menu (Esc during the game, Display page, applied at once): both show the same settings, each with one sentence that says what it does.
 
-- **3D resolution**: named by the size it draws each screen at: DS original (256 × 192, ×1), then 512 × 384 (×2, default), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) and 2560 × 1920 (×10), plus an optional **Auto** choice that picks, while you play, the highest resolution your processor keeps at full speed (up to ×8). Higher is sharper; above 1024 × 768 it needs a processor with several cores. **If the game slows down, lower it first.**
-- **3D at 60 fps** (in-between frames, prototype): the 3D moves at 60 frames per second instead of 30, one frame later. Only above DS original.
-- **Texture smoothing**: blends the pixels of the pictures on the 3D, which the DS did not do. Only above DS original.
-- **Widescreen**: Auto (default), 16:9, 21:9 or Off. Auto picks from your screen's shape: 21:9 on an ultrawide screen, 16:9 on a 16:9 or 16:10 one, Off on a 4:3 one. On, the window is wide: one screen large, the other small over it, and the 3D widened to fill it (experimental, see the limits below). Drag the small screen with the right mouse button, resize it with the wheel, and double-click it with the right button to put it back at its default place and size. The mouse touches the whole widened bottom screen.
-- **Screen layout** (when Widescreen is off): Hybrid (the bottom screen large beside both small ones), Stacked as on the DS, Side by side, Single screen. F4 swaps the two screens.
+- **3D resolution**: named by the size it draws each screen at: **Original DS** (256 × 192, ×1), then 512 × 384 (×2, default), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) and 2560 × 1920 (×10), plus an optional **Auto** choice that picks, while you play, the highest resolution your processor keeps at full speed (up to ×8). Higher is sharper; in the next game kit, high-resolution 3D (×2 and above) uses multi-core CPU rendering in parallel to speed up higher scales (above 1024 × 768 it still benefits from a processor with several cores). **If the game slows down, lower it first or try Auto.**
+- **Frame rate** (coming in the next release): **60 fps** (default) or **30 fps**. At 30 fps, the window shows every second frame while the game logic, sound and controls keep running at full speed — useful with frame generation tools (such as Lossless Scaling) to double 30 to 60 fps. While set to 30 fps, **3D at 60 fps** is automatically disabled.
+- **3D at 60 fps** (in-between frames, prototype): the 3D moves at 60 frames per second instead of 30, one frame later. Only above Original DS and at 60 fps frame rate.
+- **Texture filtering**: blends the pixels of the pictures on the 3D, which the DS did not do. Only above Original DS.
+- **Widescreen**: **Auto** (default), **16:9**, **16:10** (coming in the next release), **21:9** or **Off**. Auto picks from your screen's shape: **21:9** on an ultrawide screen, **16:9** on a 16:9 screen, **16:10** on a 16:10 or 3:2 screen (such as a Steam Deck or Legion Go), and **Off** on a 4:3 screen. When on, the window is wide: one screen large, the other small over it (**Picture-in-picture**), and the 3D widened to fill it (experimental, see the limits below). Drag the small screen with the right mouse button, resize it with the wheel, and double-click it with the right button to put it back at its default place and size. The mouse touches the whole widened bottom screen.
+- **Second window** (coming in the next release): opens the bottom screen in a separate resizable window that you can move onto a second monitor, while the main window displays the top screen large (including in widescreen without the small screen overlaid on top). `F4` swaps the two windows, `F11` toggles fullscreen on the active window, and mouse/controller stylus touches follow the bottom screen into its window. Closing the second window returns cleanly to one window.
+- **Screen layout** (when Widescreen and Second window are off): Hybrid (the bottom screen large beside both small ones), Stacked as on the DS, Side by side, Single screen. F4 swaps the two screens.
 - **Screen filter**: Pixels (hard square pixels), Soft, Sharp (crisp and even at any size) or LCD (the DS screen's grid).
-- **Renderer**: Auto is the right choice. Direct3D 12 and Vulkan add **Edge smoothing (anti-aliasing)**: SMAA is sharper, FXAA lighter on the GPU; and **Upscaling (FSR 1)**: upscales a lower resolution to your window, faster and slightly softer.
+- **Renderer**: Auto is the right choice. Direct3D 12 and Vulkan add **Anti-aliasing** (edge smoothing: SMAA is sharper, FXAA lighter on the GPU) and **Upscaling (FSR 1)** (upscales a lower resolution to your window, faster and slightly softer).
 
 **HD text** ("HD text (choose a font)" in the Mods tab) is a mod that comes with *Inazuma Eleven 2*. By default it replaces nothing: its option stays on "The game's letters (unchanged)", the DS's text as it is. To have sharp text, pick a font in its options (the pause menu, Settings › Mods), Atkinson Hyperlegible or Rubik: the game's text is then drawn again with that font at the window's resolution, in the same place, with a 3D resolution above 1. Letters the font does not have (kana, kanji) stay as the game draws them.
 
 ### Limits
 
-- **The 3D is drawn by the processor**, not the graphics card, whatever the API. Its cost grows with the square of the resolution: ×4 draws 16 times the pixels of ×1, ×8 64 times. On the developer's PC a frame took about 4 ms at ×1 and 11 ms at ×4 (a frame has 16.7 ms). Near 4K (×10) draws 100 times as many.
+- **The 3D is drawn by the processor**, not the graphics card, whatever the API. Its cost grows with the square of the resolution: ×4 draws 16 times the pixels of ×1, ×8 64 times. With multi-core 3D rendering in the next game kit, high resolutions (×2 and above) split work across multiple CPU cores for a large speedup on multi-core processors, though near 4K (×10, 100 times ×1) still requires a fast CPU.
 - **On the graphics card**: SMAA, FXAA and FSR 1 run there and cost little, but only with Vulkan or Direct3D 12 (the Auto renderer picks one when the PC has it; with Direct3D 11 or OpenGL they stay off). They smooth the 3D only: the HUD and the text do not change. FXAA and FSR 1 also soften the pixel-art textures (faces, kits); SMAA touches them less. FSR 1 replaces the filter.
-- **Above ×1 only**: texture smoothing, 3D at 60 fps, HD text and HD textures do nothing at ×1, the DS's resolution.
-- **Widescreen 3D is experimental.** Only the 3D widens; the 2D (menus, dialogue boxes, the HUD, the top screen's map) stays 4:3 in the middle, its backgrounds carried on sideways, and 2D near the edges can be cut or smeared. The game does not draw what it thinks is off screen: characters and objects beyond its 4:3 view are missing from the sides and appear as they come into it, and the scenery can stop short (a black corner in a street at 21:9). Screens without 3D stay 4:3. Matches were not checked closely: players outside the 4:3 view are not drawn. The wider picture also costs more processor (a third more 3D at 16:9, three quarters more at 21:9).
+- **Above ×1 only**: texture filtering, 3D at 60 fps, HD text and HD textures do nothing at ×1, the DS's resolution.
+- **Widescreen 3D is experimental.** Only the 3D widens; the 2D (menus, dialogue boxes, the HUD, the top screen's map) stays 4:3 in the middle. In the next game kit, widened 3D visibility (`BOX_TEST`) lets more objects load into the side bands and keeps 2D dialogue boxes from smearing across the sides, though characters or objects culled directly by the game's own code outside its 4:3 view can still pop in at the edges and scenery can end early (for instance a black corner in a street at 21:9). Screens without 3D stay 4:3. The wider picture also costs more processor (about a fifth more 3D at 16:10, a third more at 16:9, three quarters more at 21:9).
 
 ## Home page background
 
-The launcher's pictures come from your own cartridge: the game menu shows each version's DS menu icon, and the home page an ending still. To put your own picture behind the home page, copy it into the `backgrounds` folder of the launcher's data folder (Settings, Folders, Player data; on Windows `%APPDATA%\IE Recomp\backgrounds`), named after the version: `ie2firestorm` for Fire Storm, `ie2blizzard` for Blizzard (the other regions: `ie2firestorm-en`, `ie2blizzard-en`, `ie1`, `ie1en`, `ie1it`), in `.png`, `.jpg` or `.webp` (for example `%APPDATA%\IE Recomp\backgrounds\ie2blizzard.webp`). It shows at the next start of the launcher, or when you switch version. Remove the file to get the still back. The picture stays on your PC.
+The launcher's pictures come from your own cartridge: the game menu shows each version's DS menu icon, and the home page an ending still. To put your own picture behind the home page, copy it into the `backgrounds` folder of the launcher's data folder (Settings › Folders › Player data; on Windows `%APPDATA%\IE Recomp\backgrounds`), named after the version: `ie2firestorm` for Firestorm, `ie2blizzard` for Blizzard (the other regions: `ie2firestorm-en`, `ie2blizzard-en`, `ie1`, `ie1en`, `ie1it`), in `.png`, `.jpg` or `.webp` (for example `%APPDATA%\IE Recomp\backgrounds\ie2blizzard.webp`). It shows at the next start of the launcher, or when you switch version. Remove the file to get the still back. The picture stays on your PC.
 
 ## Discord
 
@@ -99,7 +119,7 @@ A translation of the game's text is a mod too: once installed, pick it in Settin
 
 ## Editor
 
-The Editor tab changes the players (names, nickname in the player search, position, element, FP, TP, stats, special techniques), the special techniques (TP, power, element) the teams (name, captain, formation, kits, boots and gloves, players and shirt numbers), the opponent of each match of the story, the items (price, what a drink or food gives back) and what each shop sells, from your own cartridge; prepare the game first. "Save" keeps your changes as the "Editor" mod and turns it on: turn it off in the Mods tab to play the game as it was. The mod holds only your changes, so you can share it. Changes show at the next start of the game. For now the editor changes the French cartridges; for the other regions it says it does not know their tables yet.
+The Editor tab changes the players (names, nickname in the player search, position, element, FP, TP, stats, special techniques), the special techniques (TP, power, element), the teams (name, captain, formation, kits, boots and gloves, players and shirt numbers), the opponent of each match of the story, the items (price, what a drink or food gives back) and what each shop sells, from your own cartridge; prepare the game first. "Save" keeps your changes as the "Editor" mod and turns it on: turn it off in the Mods tab to play the game as it was. The mod holds only your changes, so you can share it. Changes show at the next start of the game. The editor supports French *Inazuma Eleven 2* cartridges and (in the next release) French, European English and Italian *Inazuma Eleven* cartridges; for other regions it says it does not know their tables yet.
 
 ## Launcher settings
 
@@ -133,19 +153,19 @@ The launcher runs on Apple silicon (M1 and later) and Intel Macs, with macOS 11 
 
 If macOS says the app "is damaged", it is the same block: in Terminal, `xattr -dr com.apple.quarantine "/Applications/Inazuma Eleven Recomp.app"`, then open it again.
 
-Your saves and settings are in `~/Library/Application Support/IE Recomp`, the screenshots in `Pictures/IE Recomp`. On a Mac, a savestate only lasts while the game runs: save in the game before quitting.
+Your saves and settings are in `~/Library/Application Support/IE Recomp`, the screenshots in `Pictures/IE Recomp`. On a Mac, a quick save only lasts while the game runs: save in the game before quitting.
 
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
 | Windows says "Windows protected your PC" | The installer is not signed. Click "More info", then "Run anyway". |
-| The cartridge is refused | IE Recomp takes the cartridges listed in the [README](../README.md#how-to-play) (`.nds`): *Inazuma Eleven 2* French or European, *Inazuma Eleven* French, European or Italian (the Japanese one is recognised, not supported yet). The launcher says which game and region it recognised. A modified or damaged file is refused. |
+| The cartridge is refused | IE Recomp takes the cartridges listed in the [README](../README.md#how-to-play) (`.nds`): *Inazuma Eleven 2* French or European, *Inazuma Eleven* French, European or Italian (the Japanese one is recognised, not supported yet), and (in the next release) decrypted European *Inazuma Eleven 3* (`.3ds` / `.cci`). The launcher says which game and region it recognised. A modified, encrypted or damaged file is refused. |
 | "Waits for its game kit" | The cartridge is recognised and kept, but the game kit does not build its region yet. Your other versions stay playable; the launcher builds this one by itself once an update brings it. |
 | The preparation fails | Click "Try again". The "Log" button opens `logs/`: send `preparation.log` with your bug report. |
-| The game is slow | Lower the 3D resolution (pause menu, Display), turn off 3D at 60 fps, close other programs. |
+| The game is slow | Lower the 3D resolution (or switch it to Auto in the pause menu › Display), turn off 3D at 60 fps, close other programs. |
 | No sound | Check the volume (pause menu: Sound) and the Windows sound output. |
-| A savestate does not load after an update | Normal: savestates belong to one version. Load your in-game save. |
+| A quick save does not load after an update | Normal: quick saves belong to one version. Load your in-game save. |
 | Linux: the AppImage does not open | Make it executable ("Allow executing file as program", or `chmod +x`). If it says "No suitable fusermount binary found", install the `fuse3` package or take the tar.xz. |
 | Linux: "No C++ compiler on this computer" | Install g++ ([On Linux](#on-linux), step 3), then "Try again". |
 | The game does not start at all | In the launcher, Settings, Folders, Logs opens the logs folder: it has a file per session. Send the latest one with your report. If it keeps failing, try Settings, Launcher, "Prepare the game again". |

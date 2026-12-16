@@ -10,7 +10,7 @@ for search engines and new players, with everything they read:
   `llms.txt` (the project in a few lines for AI assistants), a `404.html` that is not indexed;
 - the Google and Bing verification tags and the IndexNow key, from repository variables.
 
-Try it locally: `python3 site/build.py --out _site --url http://localhost:8000/ --version 0.1.31`, then
+Try it locally: `python3 site/build.py --out _site --url http://localhost:8000/ --version 0.1.32`, then
 `python3 -m http.server -d _site`.
 
 ## Putting it online (GitHub Pages, free)
@@ -28,9 +28,9 @@ It is then rebuilt by itself when `site/` or `docs/media/` changes on `main`, af
 ## Search engines
 
 - **Google Search Console** (search.google.com/search-console): add the property (URL prefix = `SITE_URL`),
-  choose « HTML tag », copy only the `content="…"` value into the variable `GOOGLE_SITE_VERIFICATION`,
+  choose "HTML tag", copy only the `content="…"` value into the variable `GOOGLE_SITE_VERIFICATION`,
   run the workflow, then press Verify. Then Sitemaps › `sitemap.xml`.
-- **Bing Webmaster Tools** (bing.com/webmasters): « Import from Google Search Console » once Google is
+- **Bing Webmaster Tools** (bing.com/webmasters): "Import from Google Search Console" once Google is
   verified, or the `msvalidate.01` tag in `BING_SITE_VERIFICATION`. Bing also feeds DuckDuckGo, Yahoo,
   Ecosia and AI search engines.
 - **IndexNow**: any 32 letters and digits in `INDEXNOW_KEY` (the workflow publishes `<key>.txt` and pings
