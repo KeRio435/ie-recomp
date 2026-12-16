@@ -192,6 +192,7 @@ Every release on the [releases page](https://github.com/NassCT/ie-recomp/release
 | `IE-Recomp-Launcher-<version>-macOS-universal.dmg` | macOS (Apple silicon and Intel, macOS 11 or later): drag the app into Applications | **Update** downloads and opens the new `.dmg` (drag the app over the old one) |
 | `IE-Recomp-<version>-macOS-universal.zip` | Portable macOS archive: `IE-Recomp.app`, the game kit (`sdk/`) and `recomplauncher.json` | No auto-update (updated by the game catalogs) |
 | `IE-Recomp-Launcher-<version>-SHA256.txt` | The checksums of the files above | |
+| `IE-Recomp-Launcher-<version>-VIRUSTOTAL.txt` | SHA-256 hashes and VirusTotal report permalinks (when VirusTotal CI is enabled) | |
 
 **Portable copies never update themselves** and do not even look for new versions (Settings › Updates says so, with a button to the releases page). A copy counts as portable when its file name contains `-Portable`, when a file named `portable` (or `portable.txt`) sits beside it, when it is one of the archives above (`recomplauncher.json` or `sdk/` beside it), or, on Windows, when it was not installed by the installer (no `uninstall.exe` beside it). The installer's automatic check can be turned off in Settings › Launcher.
 
@@ -335,11 +336,11 @@ No money? A ⭐ on this repository, a bug report or a translation helps just as 
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) (once the project is accepted: until then the Windows files are not signed; [docs/signing.md](docs/signing.md)).
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) (once the project is accepted: until then the Windows files are not signed; full policy in [CODE_SIGNING.md](CODE_SIGNING.md), maintainer setup in [docs/signing.md](docs/signing.md)).
 
-- Only the Windows launcher and its installer built from this repository by [GitHub Actions](.github/workflows/version.yml) are signed, never files built elsewhere or by others.
+- Only the Windows launcher and its installer (`.exe` / `.msi`) built from this repository by [GitHub Actions](.github/workflows/version.yml) are signed, never files built elsewhere or by others.
 - Committers and reviewers: [NassCT](https://github.com/NassCT). Approvers: [NassCT](https://github.com/NassCT), who approves each signing request by hand, for each release.
-- Every release is also sent to [VirusTotal](https://www.virustotal.com); its notes link the reports.
+- Every release is also sent to [VirusTotal](https://www.virustotal.com); its notes link the reports and attach a SHA-256 + permalink summary file.
 
 **Privacy:** the launcher sends no personal data and has no telemetry. It only connects to GitHub to look for updates and download the game kit (the automatic check can be turned off in Settings › Launcher), shows your game in Discord through the Discord app on your computer while that app is open, and sends a bug report only when you send one yourself. See also GitHub's and Discord's privacy policies for those services.
 

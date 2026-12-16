@@ -5,7 +5,15 @@ All notable changes to the launcher. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **Public SignPath Foundation code signing policy** (`CODE_SIGNING.md`, roadmap 2.6, decision 0008): dedicated code signing policy document at the repository root with the required SignPath Foundation attribution, committers/reviewers/approvers roles, build provenance scope, privacy policy, and release verification details, cross-linked from `README.md`, `SECURITY.md`, and `docs/signing.md`.
+- **Python VirusTotal CI scanner and release summary file** (`scripts/virustotal_scan.py`, `scripts/tests/test_virustotal_scan.py`, roadmap 2.6, decision 0008): stdlib-only Python helper replacing `.github/scripts/virustotal.sh` with unit tests covering existing report reuse (`GET /files/{sha256}`), HTTP 409 conflict SHA-256 hash polling, immediate stop on permanent 4xx polling errors, direct (`<= 32 MiB`) and large-file (`upload_url`, up to 650 MiB) streaming uploads, free-tier rate limiting (4 req/min + `429 Retry-After` backoff), dry-run mode, and outputs for both the release notes Markdown table and an attached `IE-Recomp-Launcher-<version>-VIRUSTOTAL.txt` SHA-256 + permalink summary file.
 - **macOS in the game catalogs** (RecompLauncher, Quiver): a new archive, `IE-Recomp-X.Y.Z-macOS-universal.zip` (the app, the macOS game kit beside it and `recomplauncher.json`), built by the macOS job; `recomplauncher.json` names `IE-Recomp.app` and macOS 11; the launcher finds the kit beside its app. The catalogs skip a disk image.
+
+### Changed
+- **Hardened CI release and site workflows** (`.github/workflows/version.yml`, `.github/workflows/site.yml`, roadmap 2.6, decision 0008): scoped permissions to minimal per-job grants (including `actions: read` on `windows` for SignPath's connector), added workflow concurrency and job `timeout-minutes`, disabled git credential persistence on checkouts (`persist-credentials: false`), implemented two-step SignPath signing (`tauri build --no-bundle` -> sign `ie2-launcher.exe` -> `tauri bundle --bundles nsis --no-binary-patching` -> sign `*-setup.exe` / `*.msi`) with safe credential guards, unsigned installer cleanup, and Authenticode verification, replaced deprecated `OUTPUT` with `LDAI_OUTPUT` for AppImage creation, normalized CRLF/blank lines in release-notes syncing, and passed `site.yml` inputs via `env:` with `releases/latest` lookup.
+
+### Fixed
+- **Development script security** (`scripts/dev.ps1`): removed hardcoded fallback URL for `IE_REPORT_URL`.
 
 ## [0.1.32] - 2026-12-12
 
