@@ -233,6 +233,8 @@ const nav = await import("../src/lib/nav.ts");
 const musicMod = await import("../src/lib/music.ts");
 const updates = await import("../src/lib/updates.ts");
 const source = await import("../src/data/source.ts");
+const virtualList = await import("../src/lib/virtualList.ts");
+const cartridges = await import("../src/lib/cartridges.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
 const notesCheck = await import("./check-version-notes.mjs");
@@ -487,12 +489,19 @@ describe("src/lib/music.ts", () => {
     harness.dispatchWindowEvent("beforeunload");
     assert.equal(harness.setItemCalls.length, 1);
 
+    // Firing pagehide also flushes debounced writes cleanly.
+    music.setVolume(0.45);
+    assert.equal(harness.setItemCalls.length, 1);
+    harness.dispatchWindowEvent("pagehide");
+    assert.equal(harness.setItemCalls.length, 2);
+    assert.equal(JSON.parse(harness.setItemCalls[1][1]).volume, 0.45);
+
     // Suspending (pausing for game launch) flushes pending preference changes immediately.
     music.setVolume(0.35);
-    assert.equal(harness.setItemCalls.length, 1);
-    music.suspend(true);
     assert.equal(harness.setItemCalls.length, 2);
-    assert.equal(JSON.parse(harness.setItemCalls[1][1]).volume, 0.35);
+    music.suspend(true);
+    assert.equal(harness.setItemCalls.length, 3);
+    assert.equal(JSON.parse(harness.setItemCalls[2][1]).volume, 0.35);
     music.suspend(false);
   });
 
@@ -1026,3 +1035,141 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     }
   });
 });
+
+// ---------- 9. Editor virtualized list: rendering window, filtering, selection, and localStorage hygiene (LCH-I-03, LCH-P-04) ----------
+
+describe("src/lib/virtualList.ts & Editor/SaveEditor virtualization", () => {
+  const players = Array.from({ length: 1500 }, (_, i) => ({
+    id: i + 1,
+    name: i === 1249 ? "Éclair Fulgurant" : i === 412 ? "Mark Evans" : `Player ${i + 1}`,
+    short: i === 1249 ? "Éclair" : i === 412 ? "Mark" : `P${i + 1}`,
+  }));
+  const items = Array.from({ length: 1024 }, (_, i) => ({
+    id: i + 1,
+    name: i === 888 ? "Crampons Élite" : `Item ${i + 1}`,
+    price: (i + 1) * 10,
+  }));
+
+  test("computeVirtualWindow mounts only visible slice + overscan and preserves exact total height across scroll positions", () => {
+    const itemHeight = 48;
+    const gap = 5;
+    const stride = itemHeight + gap;
+    const viewportHeight = 480;
+    const overscan = 6;
+    const expectedTotal = players.length * stride - gap;
+
+    for (const scrollTop of [0, stride * 120, stride * 1249, expectedTotal]) {
+      const win = virtualList.computeVirtualWindow({
+        totalCount: players.length,
+        scrollTop,
+        viewportHeight,
+        itemHeight,
+        gap,
+        overscan,
+      });
+      const renderedCount = win.end - win.start;
+      assert.ok(renderedCount > 0 && renderedCount <= 26, `expected compact slice, got ${renderedCount}`);
+      const renderedHeight = renderedCount * itemHeight + (renderedCount - 1) * gap;
+      assert.equal(win.totalHeight, expectedTotal);
+      assert.equal(win.paddingTop + renderedHeight + win.paddingBottom, expectedTotal);
+    }
+
+    // Deep scroll to player #1250 (index 1249) makes it directly renderable without any 300-row cap.
+    const deepWin = virtualList.computeVirtualWindow({
+      totalCount: players.length,
+      scrollTop: 1249 * stride,
+      viewportHeight,
+      itemHeight,
+      gap,
+      overscan,
+    });
+    const deepSlice = players.slice(deepWin.start, deepWin.end);
+    assert.ok(deepSlice.some((p) => p.id === 1250 && p.name === "Éclair Fulgurant"));
+
+    // Empty and small lists behave cleanly without negative padding.
+    assert.deepEqual(
+      virtualList.computeVirtualWindow({ totalCount: 0, scrollTop: 500, viewportHeight, itemHeight, gap }),
+      { start: 0, end: 0, paddingTop: 0, paddingBottom: 0, totalHeight: 0 },
+    );
+    const tiny = virtualList.computeVirtualWindow({ totalCount: 3, scrollTop: 5000, viewportHeight, itemHeight, gap });
+    assert.equal(tiny.start, 0);
+    assert.equal(tiny.end, 3);
+    assert.equal(tiny.paddingTop, 0);
+    assert.equal(tiny.paddingBottom, 0);
+
+    // Zero viewportHeight before first layout measurement still paints a sane initial window.
+    const preMeasure = virtualList.computeVirtualWindow({ totalCount: items.length, scrollTop: 0, viewportHeight: 0, itemHeight: 50, gap: 5 });
+    assert.ok(preMeasure.end >= 12 && preMeasure.end < 40);
+  });
+
+  test("scrollOffsetForIndex keeps target rows visible without unnecessary movement", () => {
+    const opts = { scrollTop: 530, viewportHeight: 480, itemHeight: 48, gap: 5 };
+    assert.equal(virtualList.scrollOffsetForIndex(12, opts), 530); // already in view
+    assert.equal(virtualList.scrollOffsetForIndex(2, opts), 2 * 53); // above viewport
+    assert.equal(virtualList.scrollOffsetForIndex(30, opts), 30 * 53 + 48 - 480); // below viewport
+  });
+
+  test("filterByQuery supports accent- and case-insensitive search across large player and item lists", () => {
+    // Blank query returns the original list reference with zero extra allocation.
+    assert.equal(virtualList.filterByQuery(players, "   ", () => false), players);
+
+    const playerHits = virtualList.filterByQuery(
+      players,
+      "  ECLAIR ",
+      (p, q) => virtualList.foldQuery(p.name).includes(q) || virtualList.foldQuery(p.short).includes(q),
+    );
+    assert.deepEqual(playerHits.map((p) => p.id), [1250]);
+
+    const itemHits = virtualList.filterByQuery(
+      items,
+      "crampons elite",
+      (it, q) => virtualList.foldQuery(it.name).includes(q),
+    );
+    assert.deepEqual(itemHits.map((it) => it.id), [889]);
+
+    const none = virtualList.filterByQuery(items, "nonexistent-item", (it, q) => virtualList.foldQuery(it.name).includes(q));
+    assert.equal(none.length, 0);
+  });
+
+  test("resolveSelectedItem defaults to first filtered hit, selects deep rows, and preserves active edits under search", () => {
+    // Default selection picks first filtered item.
+    assert.equal(virtualList.resolveSelectedItem(players, players, null)?.id, 1);
+
+    // Selecting row #1250 directly works on the full 1500-player dataset.
+    assert.equal(virtualList.resolveSelectedItem(players, players, 1250)?.name, "Éclair Fulgurant");
+
+    // Searching with cleared selection immediately highlights the first search match.
+    const markHits = virtualList.filterByQuery(players, "mark", (p, q) => virtualList.foldQuery(p.name).includes(q));
+    assert.equal(virtualList.resolveSelectedItem(players, markHits, null)?.id, 413);
+
+    // Renaming the explicitly selected player while search is still active keeps that player open in detail view.
+    const renamed = players.map((p) => (p.id === 413 ? { ...p, name: "Mamoru Endou", short: "Endou" } : p));
+    const filteredAfterRename = virtualList.filterByQuery(renamed, "mark", (p, q) => virtualList.foldQuery(p.name).includes(q));
+    assert.equal(filteredAfterRename.length, 0);
+    assert.equal(virtualList.resolveSelectedItem(renamed, filteredAfterRename, 413)?.name, "Mamoru Endou");
+
+    // Empty results with no selection returns undefined.
+    assert.equal(virtualList.resolveSelectedItem(players, [], null), undefined);
+  });
+
+  test("Editor.tsx and SaveEditor.tsx wire VirtualList without the old 300-row cutoff", () => {
+    const editorSrc = readFileSync(join(srcDir, "pages", "Editor.tsx"), "utf8");
+    const saveEditorSrc = readFileSync(join(srcDir, "components", "SaveEditor.tsx"), "utf8");
+    const vlistSrc = readFileSync(join(srcDir, "components", "VirtualList.tsx"), "utf8");
+    assert.ok(editorSrc.includes("<VirtualList"), "Editor.tsx must render lists through VirtualList");
+    assert.ok(!editorSrc.includes("const LIMIT = 300"), "Editor.tsx must not hard-cap lists at 300 rows");
+    assert.ok(saveEditorSrc.includes("<VirtualList"), "SaveEditor.tsx must render long item/team lists through VirtualList");
+    assert.ok(vlistSrc.includes("computeVirtualWindow"), "VirtualList.tsx must compute windowed slices");
+  });
+
+  test("rememberRegion avoids redundant localStorage.setItem writes when unchanged (LCH-P-04)", () => {
+    harness.resetStorage();
+    const fire = { id: "BEEF", game: "ie2", region: "FR", title: "Fire", stem: "ie2firestorm", ready: true, current: true };
+    cartridges.rememberRegion(fire);
+    cartridges.rememberRegion(fire);
+    assert.equal(harness.setItemCalls.length, 1);
+    cartridges.rememberRegion({ ...fire, id: "BEEP", region: "EU" });
+    assert.equal(harness.setItemCalls.length, 2);
+  });
+});
+

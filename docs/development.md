@@ -4,13 +4,21 @@ How the launcher is made, how to run it and how to check it.
 
 ## How it is made
 
-The launcher uses [Tauri 2](https://tauri.app) (Rust) and React + TypeScript. The game engine (the translator of the cartridge's code and the runtime) is a separate open-source project under the MIT licence ([`NassCT/ie-recomp-engine`](https://github.com/NassCT/ie-recomp-engine)); this repository publishes its compiled **kit** in its releases.
+The launcher uses [Tauri 2](https://tauri.app) (Rust) and React + TypeScript. The project is split across focused repositories:
+
+| Repository | Role |
+|---|---|
+| [`NassCT/ie-recomp`](https://github.com/NassCT/ie-recomp) (this repo, MIT) | Desktop launcher, game catalog archives, releases, website (`site/`) |
+| [`NassCT/ie-recomp-engine`](https://github.com/NassCT/ie-recomp-engine) (public, MIT) | Nintendo DS recompilation engine and runtime (*Inazuma Eleven* and *Inazuma Eleven 2*) |
+| [`NassCT/ie-recomp-engine-3ds`](https://github.com/NassCT/ie-recomp-engine-3ds) (public, MIT) | Nintendo 3DS engine (*Inazuma Eleven 3* Europe, in progress for the next release) |
+| [`NassCT/ie-recomp-bot`](https://github.com/NassCT/ie-recomp-bot) | Discord bot (TypeScript) receiving launcher bug reports (`IE_REPORT_URL`) |
+| [`NassCT/ie-recomp-projet`](https://github.com/NassCT/ie-recomp-projet) | Project roadmap, engineering journal, architecture decisions, and i18n glossary |
 
 The releases of this repository:
-- `launcher-vX.Y.Z`: `IE-Recomp-Launcher-X.Y.Z-Windows-x64-Setup.exe` (the installer), `IE-Recomp-Launcher-X.Y.Z-Windows-x64-Portable.exe` (the launcher alone), the catalog archives (`IE-Recomp-X.Y.Z-Windows-x64.zip`, `IE-Recomp-X.Y.Z-Linux-x64.AppImage`, `IE-Recomp-X.Y.Z-Linux-x64.tar.xz`, `IE-Recomp-X.Y.Z-macOS-universal.zip`), `IE-Recomp-Launcher-X.Y.Z-macOS-universal.dmg` and `IE-Recomp-Launcher-X.Y.Z-SHA256.txt`; launchers up to 0.1.27 looked for older names (`ie-recomp-setup.exe`, `ie-recomp-windows.exe`, `sha256sums.txt`) and must be downloaded again;
+- `launcher-vX.Y.Z`: `IE-Recomp-Launcher-X.Y.Z-Windows-x64-Setup.exe` (the installer), `IE-Recomp-Launcher-X.Y.Z-Windows-x64-Portable.exe` (the launcher alone), the catalog archives (`IE-Recomp-X.Y.Z-Windows-x64.zip`, `IE-Recomp-X.Y.Z-Linux-x64.AppImage`, `IE-Recomp-X.Y.Z-Linux-x64.tar.xz`, `IE-Recomp-X.Y.Z-macOS-universal.zip`), `IE-Recomp-Launcher-X.Y.Z-macOS-universal.dmg`, `IE-Recomp-Launcher-X.Y.Z-SHA256.txt`, and `IE-Recomp-Launcher-X.Y.Z-VIRUSTOTAL.txt` (when `VIRUSTOTAL_API_KEY` is configured); launchers up to 0.1.27 looked for older names (`ie-recomp-setup.exe`, `ie-recomp-windows.exe`, `sha256sums.txt`) and must be downloaded again;
 - `game-vX.Y.Z`: the game kit for Windows, Linux and macOS (built when `MACOS_KIT` is enabled), and its SHA-256 checksums.
 
-To publish the launcher, change the version in `src-tauri/Cargo.toml` (the only source of the number) and push to `main`: `.github/workflows/version.yml` builds the installer on GitHub and publishes it if that version does not exist yet.
+To publish the launcher, change the version in `src-tauri/Cargo.toml` (the only source of the number) and push to `main`: `.github/workflows/version.yml` builds, signs (when SignPath is configured; see [`CODE_SIGNING.md`](../CODE_SIGNING.md) and [`docs/signing.md`](signing.md)), scans with `scripts/virustotal_scan.py`, and publishes if that version does not exist yet.
 
 ## Run in development
 
@@ -84,7 +92,7 @@ Each version of IE2 names the player's files after its English name; the executa
 | home page background (optional, yours) | `backgrounds/ie2firestorm.png\|.jpg\|.webp` | `backgrounds/ie2blizzard.png\|.jpg\|.webp` |
 | screenshots | `ie2firestorm-<date>.png` | `ie2blizzard-<date>.png` |
 
-Every region is its own version with its own stem: `ie2firestorm-en` (`BEEP`), `ie2blizzard-en` (`BEBP`), `ie1` (`YEEF`), `ie1en` (`YEEP`), `ie1it` (`YEEI`), so its settings, saves, savestates, cartridge copy, data pack and pictures sit next to the others'. These are the engine's names (the `stem` of each dump in its `config/<game>/dumps.json`). Each engine game builds its own executable (`ie2`, `ie2en`, `ie1`, `ie1en`…: the `stem` of its `game.txt`; its game id when two games of the kit share one, `prepare::Sdk::exe`). The table is built in (`cartridge::BUILTIN`, `KNOWN`) and the kit can change or extend it: `game.txt` `versions=CODE:stem,…` and `games/<game>/dumps.json` (`game_code`, `sha1`, `size`, `variant`, `region` as `FRA`, `EUR`, `ITA`, `JPN`, `stem`, `old_stem`, `title`; `cartridge::merge_kit`). A version the kit names otherwise takes the kit's name and its old files are renamed at startup; a code the launcher does not know becomes a new version of the series with the same first three letters, without the editors. Saves are grouped by `saves`: a game's European cartridges (`BEEF` and `BEEP`; `YEEF`, `YEEP` and `YEEI`) read one another's saves; a Japanese one would have its own (`ie1jp`). The Japanese *Inazuma Eleven* (`YEEJ`, stem `ie1jp`) is in the table but not supported: its dump is `supported: false` (`cartridge::KNOWN`), so `cartridge::supported` hides it from the game menu, the command line and `recomplauncher.json`, and `check` refuses it with `cartridge.notSupported`. A kit whose `dumps.json` lists that dump as supported turns it on. Only versions whose save layout is checked (`editor`, today the French ones) open in the save editor and the editor; the others show their data read only.
+Every region is its own version with its own stem: `ie2firestorm-en` (`BEEP`), `ie2blizzard-en` (`BEBP`), `ie1` (`YEEF`), `ie1en` (`YEEP`), `ie1it` (`YEEI`), so its settings, saves, savestates, cartridge copy, data pack and pictures sit next to the others'. Upcoming Nintendo 3DS support for European *Inazuma Eleven 3* adds `ie3ogre` (`AXGP`), `ie3bomb` (`AXBP`), and `ie3spark` (`AXSP`), referencing decrypted `.3ds` / `.cci` dumps via `<data>/cartridge/<stem>.3ds.path` without duplicating 1.6 GiB files (`cartridge_3ds.rs`, `prepare_3ds.rs`) and storing saves under `<data>/saves/<stem>/`. Identified DS and 3DS cartridge metadata is cached in `<local>/meta.json` keyed by canonical path, size, and mtime, and NDS ROM extraction streams NitroFS/banner ranges on demand (`nds.rs`). These are the engine's names (the `stem` of each dump in its `config/<game>/dumps.json`). Each engine game builds its own executable (`ie2`, `ie2en`, `ie1`, `ie1en`…: the `stem` of its `game.txt`; its game id when two games of the kit share one, `prepare::Sdk::exe`). The table is built in (`cartridge::BUILTIN`, `KNOWN`) and the kit can change or extend it: `game.txt` `versions=CODE:stem,…` and `games/<game>/dumps.json` (`game_code`, `sha1`, `size`, `variant`, `region` as `FRA`, `EUR`, `ITA`, `JPN`, `stem`, `old_stem`, `title`; `cartridge::merge_kit`). A version the kit names otherwise takes the kit's name and its old files are renamed at startup; a code the launcher does not know becomes a new version of the series with the same first three letters, without the editors. Saves are grouped by `saves`: a game's European cartridges (`BEEF` and `BEEP`; `YEEF`, `YEEP` and `YEEI`) read one another's saves; a Japanese one would have its own (`ie1jp`). The Japanese *Inazuma Eleven* (`YEEJ`, stem `ie1jp`) is in the table but not supported: its dump is `supported: false` (`cartridge::KNOWN`), so `cartridge::supported` hides it from the game menu, the command line and `recomplauncher.json`, and `check` refuses it with `cartridge.notSupported`. A kit whose `dumps.json` lists that dump as supported turns it on. Versions whose save and table layout is checked (`editor`: French *Inazuma Eleven 2* and French, European English, and Italian *Inazuma Eleven*) open in the save editor and the editor; unchecked regions (such as European English *Inazuma Eleven 2*) stay read only.
 
 Older launchers and games used `ie2.*` (and `art/`) and `ie2glace.*`. At each start, `src-tauri/src/rename.rs` renames what it finds under an old name, in the system folders or the `IE_RECOMP_DIR` folder: it never overwrites a file (an old file whose new name is taken stays as it is), never deletes one, makes `[game] save` follow a renamed save, and writes what it did to `logs/rename.log`. Old screenshots keep their names. The game itself, which can be started without the launcher, reads a file under its old name while the new one is missing. A kit whose game still reads `ie2.ini` (its `game.txt` has no `versions=` line) is given `NTR_CONFIG` pointing at the version's settings file.
 
@@ -101,9 +109,11 @@ python3 -c "import json, jsonschema, urllib.request; s = json.load(urllib.reques
 | Group | Setting | Key | Choices (default first in bold) |
 |---|---|---|---|
 | Screens | Display mode | `video/fullscreen` | **Fullscreen**, Window |
-| Screens | Widescreen | `video/widescreen` | **Auto**, 16:9, 21:9, Off |
-| Picture | 3D resolution | `video/resolution_3d` | DS original, **512 × 384 (×2)**, 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8), 2560 × 1920 (×10) |
+| Screens | Widescreen | `video/widescreen` | **Auto**, 16:9, 16:10, 21:9, Off |
+| Screens | Second window | `video/second_window` | **Off**, On |
+| Picture | 3D resolution | `video/resolution_3d` | Auto, DS original, **512 × 384 (×2)**, 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8), 2560 × 1920 (×10) |
 | Picture | Screen filter | `video/filter` | **Pixels**, Soft, Sharp, LCD |
+| Picture | Frame rate | `video/fps_cap` | **60 fps**, 30 fps |
 | Picture | 3D at 60 fps | `video/interpolate_3d` | **Off**, On |
 | Picture | Texture smoothing | `video/smooth_textures` | **Off**, On |
 | Graphics card | Vsync | `video/vsync` | **Auto**, On, Off |
@@ -205,33 +215,42 @@ The Android app is private for now (the owner's choice, 2026-12-11): the page is
 2. **The NDK's licence**: the page shows its whole text; only the player's "I accept" writes `<local>/android/accepted` (the NDK revision and the SHA-256 of the text). Nothing of the NDK is downloaded before; a new text asks again.
 3. **The NDK** (r29, about 830 MB) is downloaded from Google, checked by size and SHA-1, and only the compiler of this PC and the ARM64 sysroot are unpacked into `<local>/android/ndk/` (`keep_ndk_entry`; links made again on Linux and macOS).
 4. **The game**: `ntr-recomp` again from the code modules, then every source compiled by the NDK's `clang++ --target=aarch64-linux-android24 -fPIC` (same flags as the PC build otherwise, `prepare::compile_jobs`), linked into `libmain.so` (`-shared -lSDL3 -landroid -llog -static-libstdc++ -Wl,-z,max-page-size=16384`).
-5. **The APK**: `runtime.apk`'s entries, then `lib/arm64-v8a/libmain.so`, `assets/game/<stem>.pak` and `assets/game/achievements/`, written by `apk::ApkWriter` (stored entries aligned: libraries on 16 KiB, the rest on 4 bytes; compressed entries copied as they are), then signed with APK Signature Scheme v2 (`apk::sign`, ECDSA P-256, a self-signed certificate written by `apk::certificate`). The key is made the first time and kept in `<data>/android/signing-key.txt` with `signing.crt`: later APKs must be signed by the same key to install over the app. The APK is `<data>/android/<stem>.apk`.
-
-Check the signature with Google's verifier (apksig, Apache 2.0, on Google's Maven repository; no licence to accept): build a small program around `com.android.apksig.ApkVerifier` that exits 0 when `isVerifiedUsingV2Scheme()`, and give it to the tests: `APKSIG_CHECK=/path/to/verify.sh cargo test --lib -- apk android`.
+5. **The `.iemod` game module**: instead of a standalone per-game APK, the launcher packages a signed dynamic game module (`<data>/android/<stem>.iemod`, decision 0010) holding `module.json` (ABI v1, `host_only = true`, SHA-256 digests), `lib/arm64-v8a/lib<stem>.so`, `game/<stem>.pak`, and `game/achievements/`, signed with the PC's ECDSA P-256 key (`<data>/android/signing-key.txt`, `0o600` permissions) for import into the single IE Recomp Android host app.
 
 ## Check
 
+Run all checks from the repository root (also executed by `.github/workflows/ci.yml`):
+
 ```bash
-npm test              # translations + TypeScript types
-cd src-tauri && cargo test --lib   # saves, preparation, updates (files made by the tests)
-npm run build         # production interface (dist/)
-npm run tauri build   # full application and its installer (NSIS on Windows, .app and .dmg on macOS)
+npm test                                                       # i18n + log hygiene + Node 22 frontend tests + tsc -b + release notes
+node scripts/check-i18n.mjs --strict-orphans                   # 3-way i18n check (locale parity, error.rs bijection, static t() keys, 0 orphans)
+node scripts/check-version-notes.mjs                           # release notes presence and cross-language bullet/subsection parity
+node scripts/check-log-hygiene.mjs                             # blocks RecompLauncher Troubleshoot trigger words in normal log lines
+python3 -m unittest discover -s scripts/tests -p 'test_*.py'   # Python helper tests (VirusTotal scanner)
+cargo test --manifest-path src-tauri/Cargo.toml --lib          # Rust unit tests (saves, save editor, DS/3DS prep, updates, CLI, cloud)
+python3 site/build.py --out _site --url https://example.com/ --version 0.1.32   # static website build check (remove _site afterwards)
+npm run build                                                  # production interface (dist/)
+npm run tauri build                                            # full application and installer (NSIS on Windows, .app/.dmg on macOS)
 ```
 
 ## Layout
 
-| Folder | Contents |
+| Folder / file | Contents |
 |---|---|
-| `src/styles/app.css` | All the style, with the design rules at the top of the file |
-| `src/icons/` | The icons, drawn for the project |
-| `src/components/` | Top bar, tabs, footer, menus, building blocks (`ui.tsx`) |
-| `src/pages/` | One page per tab |
-| `src/i18n/` | The translations: one JSON file per language in `locales/` |
-| `src/data/` | The data types, access to the Rust side and the browser examples |
-| `src-tauri/` | The Rust side: folders, saves, game preparation (`prepare.rs`), updates (`updates.rs`), the catalogs' command line (`cli.rs`, `catalog.rs`) |
-| `recomplauncher.json`, `packaging/`, `scripts/catalog-package.sh` | What the game catalogs read, their icon, and their archives |
-| `scripts/check-i18n.mjs` | The translation check |
-| `scripts/licenses.mjs` | `npm run licenses`: rewrites `src/data/licenses.json` (Settings › Credits) from `cargo metadata` and `node_modules`; run it after changing a dependency |
+| `src/styles/` | Stylesheets (`app.css` with design rules at the top, `save-edit.css`, `cloud.css`) |
+| `src/icons/` | Icons drawn for the project |
+| `src/components/` | Top bar, tabs, footer, menus, dialogs, `SaveEditor.tsx`, `VirtualList.tsx`, building blocks (`ui.tsx`) |
+| `src/pages/` | One page per tab (`Home`, `Saves`, `Mods`, `Achievements`, `Gallery`, `Editor`, `Settings`) |
+| `src/lib/` | Formatting, errors, music playback, update cache, gamepad/modal navigation, virtual list math |
+| `src/i18n/` | Translations (`locales/{en,fr,it,ja}.json`) and release notes (`notes/{en,fr,it,ja}.md`) |
+| `src/data/` | Data types, Tauri IPC wrappers (`source.ts`, `saveEdit.ts`), browser mocks |
+| `src-tauri/` | Rust backend: folders, streaming NDS reader (`nds.rs`), DS & 3DS cartridges/prep (`cartridge.rs`, `cartridge_3ds.rs`, `prepare.rs`, `prepare_3ds.rs`), saves & save editor (`saves.rs`, `save_edit.rs`), updates (`updates.rs`), catalog CLI (`cli.rs`, `catalog.rs`), bug reports (`report.rs`) |
+| `recomplauncher.json`, `packaging/`, `scripts/catalog-package.sh` | Game catalog manifest, original catalog art, and portable archive scripts |
+| `site/build.py`, `docs/site.md` | Static website generator (EN/FR, schema.org, `sitemap.xml`, `llms.txt`) |
+| `scripts/check-i18n.mjs`, `scripts/check-version-notes.mjs`, `scripts/check-log-hygiene.mjs` | Automated i18n, release-notes parity, and log-hygiene checks |
+| `scripts/test-frontend.mjs`, `scripts/virustotal_scan.py`, `scripts/tests/` | Zero-dependency Node 22 frontend test suite and Python VirusTotal CI scanner + tests |
+| `scripts/licenses.mjs` | `npm run licenses`: rewrites `src/data/licenses.json` (Settings › Credits) from `cargo metadata` and `node_modules`; run after changing a dependency |
+| `CODE_SIGNING.md`, `docs/signing.md` | Public SignPath Foundation code signing policy and setup checklist |
 
 ## Translate the launcher
 

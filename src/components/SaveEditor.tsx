@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
+import { VirtualList } from "./VirtualList";
 import { Icon } from "../icons/Icon";
 import { errorText } from "../lib/errors";
 import { playTime } from "../lib/format";
@@ -70,7 +71,11 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   useEffect(() => { void load(); }, [save.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const names = useMemo(() => new Map((view?.catalog ?? []).map(([id, name]) => [id, name])), [view]);
-  const itemName = (id: number) => view?.items.find((i) => i.id === id)?.name || names.get(id) || t("saveEdit.itemN", { id });
+  const viewItemsById = useMemo(() => new Map((view?.items ?? []).map((i) => [i.id, i])), [view]);
+  const viewPlayersByUid = useMemo(() => new Map((view?.players ?? []).map((p) => [p.uid, p])), [view]);
+  const sortedItemIds = useMemo(() => Object.keys(items).map(Number).sort((a, b) => a - b), [items]);
+  const sortedPlayers = useMemo(() => [...(view?.players ?? [])].sort((a, b) => (a.place || 999) - (b.place || 999)), [view]);
+  const itemName = (id: number) => viewItemsById.get(id)?.name || names.get(id) || t("saveEdit.itemN", { id });
 
   // The changes, and whether every editable field is valid.
   const edit: SaveEdit = { items: [], levels: [] };
@@ -83,13 +88,13 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     }
     if (view.named) {
       for (const [id, v] of Object.entries(items)) {
-        const existing = view.items.find((i) => i.id === +id);
+        const existing = viewItemsById.get(+id);
         if (existing?.locked) continue;
         if (!inRange(v, ITEM_MAX)) { valid = false; continue; }
         if (+v !== (existing?.count ?? 0)) edit.items.push([+id, +v]);
       }
       for (const [uid, v] of Object.entries(levels)) {
-        const existing = view.players.find((p) => p.uid === +uid);
+        const existing = viewPlayersByUid.get(+uid);
         if (!existing?.editable) continue;
         if (!inRange(v, LEVEL_MAX, 1)) { valid = false; continue; }
         if (+v !== existing.level) edit.levels.push([+uid, +v]);
@@ -166,19 +171,28 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
             <p className="hint">{t("saveEdit.moneyMax", { max: MONEY_MAX.toLocaleString(i18n.language) })}</p>
           </div>}
           {activeTab === "items" && <div className="se-items">
-            <div className="se-list">
-              {Object.keys(items).map(Number).sort((a, b) => a - b).map((id) => {
-                const it = view.items.find((i) => i.id === id);
+            <VirtualList
+              items={sortedItemIds}
+              itemHeight={50}
+              gap={5}
+              overscan={8}
+              fallbackHeight={300}
+              className="se-list"
+              innerClassName="se-list-inner"
+              resetKey={`${save.id}:items`}
+              getKey={(id) => id}
+              renderItem={(id) => {
+                const it = viewItemsById.get(id);
                 return (
-                  <div key={id} className="brow">
+                  <div className="brow">
                     <div className="tx"><b>{itemName(id)}</b><small>{it?.kind ? t(`editor.itemKinds.${it.kind}`, { defaultValue: it.kind }) : ""}{it?.locked ? ` · ${t("saveEdit.lockedItem")}` : ""}</small></div>
                     {it?.locked ? <span className="se-count"><Icon name="lock" /> {it.count}</span>
-                      : view.named ? field(items[id], (v) => setItems({ ...items, [id]: v }), ITEM_MAX, 0, itemName(id))
+                      : view.named ? field(items[id], (v) => setItems((prev) => ({ ...prev, [id]: v })), ITEM_MAX, 0, itemName(id))
                         : <span className="se-count">{it?.count ?? items[id]}</span>}
                   </div>
                 );
-              })}
-            </div>
+              }}
+            />
             {view.catalog.length > 0 && <div className="se-add">
               <select className="field" value={adding} disabled={locked} onChange={(e) => setAdding(e.target.value)} aria-label={t("saveEdit.addItem")}>
                 <option value="">{t("saveEdit.pickItem")}</option>
@@ -189,17 +203,26 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
             <p className="hint">{t("saveEdit.itemsHint", { max: ITEM_MAX })}</p>
           </div>}
           {activeTab === "team" && <div className="se-team">
-            <div className="se-list">
-              {[...view.players].sort((a, b) => (a.place || 999) - (b.place || 999)).map((p, i) => (
-                <div key={`${p.uid}-${p.place}-${i}`} className={`brow${p.place ? "" : " off"}`}>
+            <VirtualList
+              items={sortedPlayers}
+              itemHeight={50}
+              gap={5}
+              overscan={8}
+              fallbackHeight={300}
+              className="se-list"
+              innerClassName="se-list-inner"
+              resetKey={`${save.id}:team`}
+              getKey={(p, i) => `${p.uid}-${p.place}-${i}`}
+              renderItem={(p) => (
+                <div className={`brow${p.place ? "" : " off"}`}>
                   <span className="se-place">{p.place || "–"}</span>
                   <div className="tx"><b>{p.name || t("saveEdit.playerN", { uid: p.uid })}</b><small>{t("saveEdit.xp", { xp: p.xp.toLocaleString(i18n.language) })}{p.place ? "" : ` · ${t("saveEdit.notInTeam")}`}</small></div>
                   <small className="se-lv">{t("saveEdit.level")}</small>
-                  {p.editable && view.named ? field(levels[p.uid], (v) => setLevels({ ...levels, [p.uid]: v }), LEVEL_MAX, 1, p.name)
+                  {p.editable && view.named ? field(levels[p.uid], (v) => setLevels((prev) => ({ ...prev, [p.uid]: v })), LEVEL_MAX, 1, p.name)
                     : <span className="se-count">{p.level}</span>}
                 </div>
-              ))}
-            </div>
+              )}
+            />
             <p className="hint">{t("saveEdit.levelsHint", { level: view.teamLevel })}</p>
           </div>}
           {activeTab === "system" && view.game === "ie1" && <>

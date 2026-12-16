@@ -945,7 +945,6 @@
     "savedNone": "Plus aucun changement : le mod de l'éditeur est désactivé",
     "edited": "modifié",
     "reset": "Valeurs du jeu",
-    "more": "Encore {{count}} : affinez la recherche",
     "none": "Rien trouvé",
     "tip": "Enregistré comme le mod « Editor » : des correctifs sur les tables de votre cartouche, que vous pouvez partager (page Mods). Pris en compte au prochain lancement du jeu.",
     "name": "Nom",

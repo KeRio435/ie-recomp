@@ -47,7 +47,10 @@ const remembered = (f: string) => { try { return localStorage.getItem(`ie.region
 
 /** Remembers the region last played of a version's game: the menu shows it while another game is played. */
 export function rememberRegion(g: Game) {
-  try { localStorage.setItem(`ie.region.${family(g)}`, g.region); } catch { /* private mode */ }
+  const key = `ie.region.${family(g)}`;
+  try {
+    if (localStorage.getItem(key) !== g.region) localStorage.setItem(key, g.region);
+  } catch { /* private mode */ }
 }
 
 /** The region in use of a game: the version played's when it is of this game, else the one played

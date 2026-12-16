@@ -261,12 +261,19 @@ pub fn has_cartridge(paths: &Paths, v: &Version) -> bool {
     }
 }
 
+/// The version the launcher shows when it starts: the one chosen last (`saved_version`), else
+/// the first one prepared or with a cartridge (Tempête de Feu for an older installation).
+pub fn pick_version_with(paths: &Paths, saved_version: Option<&str>) -> &'static Version {
+    let chosen = saved_version.and_then(cartridge::version_of);
+    let has = |v: &&Version| has_cartridge(paths, v);
+    chosen.filter(has).or_else(|| versions().iter().find(has)).unwrap_or(&versions()[0])
+}
+
 /// The version the launcher shows when it starts: the one chosen last (`launcher.json`), else
 /// the first one prepared or with a cartridge (Tempête de Feu for an older installation).
 pub fn pick_version(paths: &Paths) -> &'static Version {
-    let chosen = settings::load(&paths.data).version.as_deref().and_then(cartridge::version_of);
-    let has = |v: &&Version| has_cartridge(paths, v);
-    chosen.filter(has).or_else(|| versions().iter().find(has)).unwrap_or(&versions()[0])
+    let conf = settings::load(&paths.data);
+    pick_version_with(paths, conf.version.as_deref())
 }
 
 /// The version a cartridge given on the home page must be: the one shown, once another version
@@ -280,15 +287,21 @@ fn expected_for(paths: &Paths, current: &'static Version) -> Option<&'static Ver
     other.then_some(current)
 }
 
-/// Plays this version from now on, and remembers it for the next start.
-pub fn choose_version(paths: &Paths, v: &'static Version) -> Result<(), String> {
+/// Plays this version from now on, updating an already-loaded settings struct and saving only when
+/// the active version actually changes.
+pub fn choose_version_with(paths: &Paths, v: &'static Version, conf: &mut settings::Settings) -> Result<(), String> {
     game::set_version(v);
-    let mut conf = settings::load(&paths.data);
     if conf.version.as_deref() == Some(v.code) {
         return Ok(());
     }
     conf.version = Some(v.code.to_string());
-    settings::save(&paths.data, &conf)
+    settings::save(&paths.data, conf)
+}
+
+/// Plays this version from now on, and remembers it for the next start.
+pub fn choose_version(paths: &Paths, v: &'static Version) -> Result<(), String> {
+    let mut conf = settings::load(&paths.data);
+    choose_version_with(paths, v, &mut conf)
 }
 
 pub fn readiness(paths: &Paths, sdk: Option<&Sdk>) -> Readiness {

@@ -945,7 +945,6 @@
     "savedNone": "No change left: the editor mod is turned off",
     "edited": "changed",
     "reset": "Game's values",
-    "more": "{{count}} more: narrow the search",
     "none": "Nothing found",
     "tip": "Saved as the “Editor” mod: patches over your cartridge's tables, which you can share (Mods page). Takes effect at the next start of the game.",
     "name": "Name",
