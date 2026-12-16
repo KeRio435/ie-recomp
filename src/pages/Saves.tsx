@@ -10,6 +10,7 @@ import { usePageKeys } from "../lib/nav";
 import { gameName, openFolder } from "../data/source";
 import { Region } from "../components/ui";
 import { SaveEditButton } from "../components/SaveEditor";
+import { AccountCloud } from "../components/AccountCloud";
 
 type Sort = "recent" | "chapter" | "level";
 const sorters: Record<Sort, (a: Save, b: Save) => number> = {
@@ -67,6 +68,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             <Sk size="sm" icon="bolt" onClick={() => onFiles("states")}>{t("saves.states.button", { count: states })}</Sk>
             {deleted > 0 && <Sk size="sm" icon="refresh" onClick={() => onFiles("deleted")}>{t("saves.deletedButton", { count: deleted })}</Sk>}
           </div>
+          <AccountCloud game={game} saves={saves} selected={s} running={running} />
         </div>
         <div className="vp detail">
           <Art id={s.art} className="img">

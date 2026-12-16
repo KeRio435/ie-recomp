@@ -665,3 +665,30 @@ export function onAndroidEvents(onStep: (s: AndroidStep) => void, onDone: (d: An
   });
   return () => { stopped = true; stops.forEach((f) => f()); };
 }
+
+// ---------- IE Recomp Account, Cloud Saves, and Online IE1 (lib/cloud.ts) ----------
+export {
+  accountCancelDeletion,
+  accountDelete,
+  accountDevices,
+  accountLogout,
+  accountRemoveDevice,
+  accountSetAge,
+  accountSignIn,
+  accountStatus,
+  cloudDeleteRemote,
+  cloudGroupForGame,
+  cloudOverview,
+  cloudPull,
+  cloudPush,
+  cloudResolveConflict,
+  cloudSyncAll,
+  isOnlineIe1Game,
+  onlineCharacterMe,
+  onlineCreateCharacter,
+  onlineQueueJoin,
+  onlineQueueLeave,
+  onlineQueueStatus,
+  onlineRequestTicket,
+  onlineStatus,
+} from "../lib/cloud";
