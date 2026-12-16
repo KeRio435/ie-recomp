@@ -589,8 +589,12 @@
     },
     "widescreen": {
       "name": "Widescreen",
-      "desc": "One screen large with the other small over it and the 3D widened to the screen's shape (experimental: menus stay 4:3); Auto picks 16:9, 21:9 or Off from your screen's shape.",
+      "desc": "One screen large with the other small over it and the 3D widened to the screen's shape (experimental: menus stay 4:3); Auto picks 16:9, 16:10, 21:9 or Off from your screen's shape.",
       "auto": "Auto"
+    },
+    "secondWindow": {
+      "name": "Second window",
+      "desc": "Opens the bottom screen in a separate window you can move to another monitor; closing it goes back to one window."
     },
     "wideSide": {
       "name": "Side of the small screens",
@@ -624,9 +628,16 @@
         "lcd": "LCD"
       }
     },
+    "fpsCap": {
+      "name": "Frame rate",
+      "desc": "How many pictures per second the window shows. 30 fps shows every second frame while the game, its sound and its controls keep running at full speed: useful with frame generation tools (such as Lossless Scaling) to double 30 to 60 fps.",
+      "fps60": "60 fps",
+      "fps30": "30 fps"
+    },
     "interpolate": {
       "name": "3D at 60 fps",
-      "desc": "Adds in-between frames so the 3D moves at 60 frames per second instead of 30, one frame later. Needs a 3D resolution above DS original."
+      "desc": "Adds in-between frames so the 3D moves at 60 frames per second instead of 30, one frame later. Needs a 3D resolution above DS original.",
+      "cap30": "Not used while Frame rate is set to 30 fps."
     },
     "textures": {
       "name": "Texture smoothing",
@@ -696,21 +707,21 @@
     },
     "advancedNote": "The logs never hold your saves or your cartridge: only what the game prints while it runs.",
     "android": {
-      "name": "Android app",
+      "name": "Android game module",
       "preview": "Preview",
-      "desc": "Makes the game into an app for an Android phone (Android 7 or later, 64-bit), on this PC, from the game you prepared: nothing of the game is downloaded. You then copy the app to your phone.",
-      "make": "Make the Android app",
-      "remake": "Make it again",
+      "desc": "Builds a private .iemod game module for Android (Android 7 or later, 64-bit) on this PC, from the game you prepared: nothing of the game is downloaded. You then import the module into the single IE Recomp Android app.",
+      "make": "Build Android module",
+      "remake": "Build it again",
       "cancel": "Cancel",
-      "notReady": "Prepare the game on this PC first (home page): the Android app is made from it.",
+      "notReady": "Prepare the game on this PC first (home page): the Android module is built from it.",
       "licenceTitle": "Android NDK licence",
       "licenceIntro": "To compile the game for phones, the launcher downloads Google's Android NDK (about {{size}}) once. Only you can accept its licence: read it, then choose.",
       "accept": "I accept",
       "decline": "I decline",
       "ndkInstalled": "Android's NDK is on this PC.",
-      "done": "The app is ready: {{path}}",
+      "done": "The module is ready: {{path}}",
       "openFolder": "Open the folder",
-      "howTo": "Copy the .apk file to your phone (cable, cloud…), open it there and allow installing apps from that source. Your saves stay on the phone, in Android/data/io.github.nassct.ierecomp/files. Make later versions on this PC: they install over the app only when signed with its key (kept in the android folder of your data).",
+      "howTo": "Copy the .iemod file to your phone (Wi-Fi, cable…) and import it inside the IE Recomp Android app. Game modules only run inside that single host app, where your saves stay intact across updates.",
       "steps": {
         "addon": "Downloading the Android part of the game",
         "ndkDownload": "Downloading Android's NDK",
@@ -719,8 +730,8 @@
         "recompile": "Translating the game",
         "compile": "Compiling for Android",
         "link": "Linking",
-        "package": "Writing the app",
-        "sign": "Signing the app"
+        "package": "Writing the module (.iemod)",
+        "sign": "Signing the module"
       }
     },
     "gameLanguage": {
@@ -1284,6 +1295,7 @@
       "noTitle": "The report needs a title",
       "tooManyShots": "{{max}} screenshots at most",
       "badShot": "{{name}} is not a PNG, JPEG or WebP picture",
+      "pathNotAllowed": "This file is outside the allowed folders: {{path}}",
       "shotTooBig": "{{name}} is over {{max}} MB",
       "notConfigured": "This version cannot send reports: save it and post it on Discord",
       "network": "Could not send the report: {{detail}}",
@@ -1300,10 +1312,10 @@
       "ndkDamaged": "The downloaded NDK is damaged (different SHA-1): try again",
       "ndkExtractFailed": "Could not unpack Android's NDK: {{detail}}",
       "badKey": "The Android signing key cannot be read: {{detail}}",
-      "gameNotReady": "Prepare the game on this PC first: the Android app is made from it",
-      "packageFailed": "Could not write the Android app: {{detail}}",
-      "alreadyRunning": "The Android app is already being made",
-      "wait": "The Android app is being made: wait for the end, or cancel it"
+      "gameNotReady": "Prepare the game on this PC first: the Android module is built from it",
+      "packageFailed": "Could not write the Android module: {{detail}}",
+      "alreadyRunning": "The Android module is already being built",
+      "wait": "The Android module is being built: wait for the end, or cancel it"
     }
   },
   "search": {

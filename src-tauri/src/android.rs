@@ -1,23 +1,27 @@
-//! The Android app, in preview (roadmap 2.7.e; the engine's docs/development/ANDROID.md): made
-//! on the player's PC from their own prepared game, then copied by them to their phone.
+//! Android game modules (`.iemod`, roadmap 2.7.e, decision 0010; engine `docs/development/ANDROID.md`):
+//! built on the player's PC from their own prepared game, then imported into the single signed
+//! IE Recomp Android host app (`io.github.nassct.ierecomp`).
 //!
 //! Nothing of the game is ever downloaded: the game's code is generated here from the player's
-//! cartridge (as for the PC game), compiled for Android's ARM64 with Android's NDK, and put with
-//! the game's data package into the *runtime APK* (the app without any game, from the kit's
-//! Android add-on), then signed with a key made on this PC. In the local folder:
+//! cartridge (as for the PC game), compiled for Android's ARM64 as a host-loaded dynamic library
+//! (`lib<stem>.so`, `-DNTR_ANDROID_MODULE=1`) with Android's NDK, and packaged with its data
+//! package (`game/<module_id>.pak`), achievements and SHA-256 manifest (`module.json`, ABI v1,
+//! `host_only: true`) into `<stem>.iemod`. Standalone per-game APKs are not produced (decision 0010).
+//!
+//! In the local folder:
 //!
 //! ```text
-//! android/kit/       the kit's Android add-on (ie-recomp-kit-<version>-android.zip): runtime.apk,
-//!                    sdl3/ (headers, libSDL3.so), ndk.txt (the NDK to download), ndk-license.txt
+//! android/kit/       the kit's Android add-on (ie-recomp-kit-<version>-android.zip):
+//!                    android/sdl3/ (headers, libSDL3.so), android/ndk.txt, android/ndk-license.txt
 //! android/ndk/       the NDK, downloaded once the player has accepted its licence (only the
 //!                    ARM64 compiler and libraries are unpacked)
 //! android/accepted   the NDK licence the player accepted: its revision and the SHA-256 of its text
 //! android/build/     the work in progress (erased at the end)
 //! ```
 //!
-//! The APK goes to `android/` in the data folder (`<stem>.apk`), with the signing key and its
-//! certificate (`signing-key.txt`, `signing.crt`): the same key must sign every later version, or
-//! Android refuses to install it over the app (and its saves).
+//! The `.iemod` archive goes to `android/` in the data folder (`<stem>.iemod`), alongside the
+//! PC's signing key and certificate (`signing-key.txt`, `signing.crt`) used to compute the
+//! module's `signer_fingerprint` and manifest signature.
 //!
 //! The NDK's licence is the player's to accept: the launcher shows its text and downloads nothing
 //! of the NDK before the player has said yes (`accept_licence`).
@@ -26,12 +30,20 @@ use crate::apk;
 use crate::error::fail;
 use crate::paths::Paths;
 use crate::prepare::{self, compile_jobs, go_on, log, read, run_or_cancel, s, step, value, Report, Sdk, Stop};
-use serde::Serialize;
+use p256::ecdsa::signature::Signer;
+use p256::ecdsa::DerSignature;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const ABI: &str = "arm64-v8a";
+pub const ABI: &str = "arm64-v8a";
+pub const MODULE_FORMAT_VERSION: u32 = 1;
+pub const MODULE_ABI_VERSION: u32 = 1;
+pub const DEFAULT_SDL3_VERSION: &str = "3.4.18";
+pub const MANIFEST_FILE_NAME: &str = "module.json";
+const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
 const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
 /// The NDK's prebuilt compiler folder for this PC.
 const NDK_HOST: &str = if cfg!(windows) { "windows-x86_64" } else if cfg!(target_os = "macos") { "darwin-x86_64" } else { "linux-x86_64" };
@@ -47,17 +59,18 @@ pub fn addon_dir(paths: &Paths) -> PathBuf {
     std::env::var_os(DEV_ADDON_VAR).map(PathBuf::from).unwrap_or_else(|| root(paths).join("kit"))
 }
 
-/// Where the APKs, the key and the certificate go (the player's data folder).
+/// Where the `.iemod` game modules, signing key and certificate go (the player's data folder).
 pub fn output_dir(paths: &Paths) -> PathBuf {
     paths.data.join("android")
 }
 
-/// The NDK of the add-on (`ndk.txt`): revision, folder, Android API level, and this PC's archive.
+/// The NDK of the add-on (`ndk.txt`): revision, folder, Android API level, SDL3 version, and this PC's archive.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ndk {
     pub revision: String,
     pub dir: String,
     pub api: u32,
+    pub sdl3: String,
     pub url: String,
     pub size: u64,
     pub sha1: String,
@@ -73,11 +86,14 @@ impl Ndk {
         if revision.is_empty() || dir.is_empty() || dir.contains(['/', '\\']) || !url.starts_with("https://") {
             return None;
         }
-        Some(Ndk { revision, dir, api, url, size, sha1 })
+        let sdl3 = Some(value(text, "sdl3")).filter(|s| !s.is_empty()).unwrap_or_else(|| DEFAULT_SDL3_VERSION.to_string());
+        Some(Ndk { revision, dir, api, sdl3, url, size, sha1 })
     }
 
     fn of(paths: &Paths) -> Option<Ndk> {
-        Ndk::parse(&read(&addon_dir(paths).join("ndk.txt")), crate::updates::OS)
+        let text = read(&addon(paths).join("ndk.txt"));
+        let text = if text.is_empty() { read(&addon_dir(paths).join("ndk.txt")) } else { text };
+        Ndk::parse(&text, crate::updates::OS)
     }
 
     /// The prebuilt toolchain once unpacked.
@@ -98,7 +114,7 @@ impl Ndk {
 #[derive(Debug, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    /// The game is prepared (its code modules are on this PC): the app can be made.
+    /// The game is prepared (its code modules are on this PC): the `.iemod` module can be built.
     pub game_ready: bool,
     /// The add-on of the installed kit is here.
     pub addon: bool,
@@ -107,14 +123,18 @@ pub struct Status {
     pub ndk_installed: bool,
     /// The NDK archive's size, for the page (bytes).
     pub ndk_size: u64,
-    /// The last APK made, if it is still there.
-    pub apk: Option<String>,
+    /// The last `.iemod` module built for the active version, if it is still there.
+    pub module: Option<String>,
     pub running: bool,
 }
 
 fn addon_matches(paths: &Paths, sdk: &Sdk) -> bool {
     let dir = addon_dir(paths);
-    std::env::var_os(DEV_ADDON_VAR).is_some() || (read(&dir.join("version.txt")) == sdk.version && dir.join("android").join("runtime.apk").is_file())
+    if std::env::var_os(DEV_ADDON_VAR).is_some() {
+        return true;
+    }
+    let a = addon(paths);
+    read(&dir.join("version.txt")) == sdk.version && a.join("ndk.txt").is_file() && a.join("sdl3").join("lib").join("libSDL3.so").is_file()
 }
 
 /// Inside the add-on: its `android/` folder.
@@ -127,8 +147,7 @@ fn licence_text(paths: &Paths) -> String {
 }
 
 fn licence_stamp(ndk: &Ndk, text: &str) -> String {
-    use sha2::Digest;
-    let hash: String = sha2::Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    let hash = sha256_bytes(text.as_bytes());
     format!("{} {hash}", ndk.revision)
 }
 
@@ -138,27 +157,28 @@ fn accepted(paths: &Paths) -> bool {
     !text.trim().is_empty() && read(&root(paths).join("accepted")) == licence_stamp(&ndk, &text)
 }
 
-pub fn apk_path(paths: &Paths, v: &crate::cartridge::Version) -> PathBuf {
-    output_dir(paths).join(format!("{}.apk", v.stem))
+/// Destination path of the `.iemod` game module (`<data>/android/<stem>.iemod`).
+pub fn module_path(paths: &Paths, v: &crate::cartridge::Version) -> PathBuf {
+    output_dir(paths).join(format!("{}.iemod", v.stem))
 }
 
 pub fn status(paths: &Paths, sdk: Option<&Sdk>, running: bool) -> Status {
     let v = crate::game::version();
     let sdk = sdk.map(|k| k.for_version(v));
     let ndk = sdk.as_ref().filter(|k| addon_matches(paths, k)).and_then(|_| Ndk::of(paths));
-    let apk = apk_path(paths, v);
+    let module = module_path(paths, v);
     Status {
         game_ready: sdk.as_ref().is_some_and(|k| k.supports(v) && k.has_modules(paths)) && prepare::pak(paths, v).is_file(),
         addon: ndk.is_some(),
         accepted: accepted(paths),
         ndk_installed: ndk.as_ref().is_some_and(|n| n.installed(paths)),
         ndk_size: ndk.as_ref().map(|n| n.size).unwrap_or(0),
-        apk: apk.is_file().then(|| s(&apk)),
+        module: module.is_file().then(|| s(&module)),
         running,
     }
 }
 
-/// The add-on of the installed kit: downloaded from the same release when missing or older.
+/// The add-on of the installed kit: downloaded from the same release when absent or older.
 fn ensure_addon(paths: &Paths, sdk: &Sdk, report: Report) -> Result<(), String> {
     if addon_matches(paths, sdk) {
         return Ok(());
@@ -361,6 +381,28 @@ fn sha1_file(path: &Path) -> Result<String, String> {
     Ok(h.digest().to_string())
 }
 
+fn sha256_bytes(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn sha256_reader(mut r: impl Read) -> Result<String, String> {
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 16];
+    loop {
+        let n = r.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn sha256_file(path: &Path) -> Result<String, String> {
+    let f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    sha256_reader(f)
+}
+
 /// The NDK, downloaded (checked by size and SHA-1, as Android's repository lists it) and unpacked
 /// once; only after the player has accepted its licence.
 fn ensure_ndk(paths: &Paths, ndk: &Ndk, report: Report, cancel: &AtomicBool) -> Result<(), String> {
@@ -417,7 +459,7 @@ fn write_private(path: &Path, data: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// The signing key and its certificate, made the first time and kept.
+/// The PC signing key and its certificate, made the first time and kept.
 fn signing(paths: &Paths) -> Result<(p256::ecdsa::SigningKey, Vec<u8>), String> {
     let dir = output_dir(paths);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -454,8 +496,335 @@ fn signing(paths: &Paths) -> Result<(p256::ecdsa::SigningKey, Vec<u8>), String> 
     Ok((key, cert))
 }
 
-/// Makes the APK of the version played: add-on, NDK (licence accepted), C++, libmain.so, APK.
-/// Returns its path.
+// ---------- Decision 0010 .iemod dynamic game module schema & packaging ----------
+
+/// Schema of `module.json` inside a `.iemod` archive (must match `runtime/include/ntr/module_loader.h`,
+/// `runtime/src/module_loader.cpp`, `tools/android.py`, and Android `ModuleManifest.java`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModuleManifest {
+    pub format_version: u32,
+    pub abi_version: u32,
+    pub host_only: bool,
+    pub engine_version: String,
+    #[serde(default)]
+    pub sdl_version: String,
+    pub abi: String,
+    pub module_id: String,
+    pub game_id: String,
+    pub game_code: String,
+    pub region: String,
+    pub languages: Vec<String>,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub subtitle: String,
+    pub library: String,
+    pub library_sha256: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pak: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pak_sha256: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub achievements: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signer_fingerprint: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signature: String,
+}
+
+/// Inputs used to construct a validated [`ModuleManifest`].
+pub struct ModuleSpec<'a> {
+    pub engine_version: &'a str,
+    pub sdl_version: &'a str,
+    pub abi: &'a str,
+    pub module_id: &'a str,
+    pub game_id: &'a str,
+    pub lib_stem: &'a str,
+    pub game_code: &'a str,
+    pub region: &'a str,
+    pub languages: Vec<String>,
+    pub title: &'a str,
+    pub subtitle: &'a str,
+}
+
+pub fn is_safe_module_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+pub fn is_safe_relative_path(rel: &str) -> bool {
+    if rel.is_empty() || rel.starts_with('/') || rel.ends_with('/') {
+        return false;
+    }
+    for seg in rel.split('/') {
+        if seg.is_empty() || seg == "." || seg == ".." || seg.contains(['\\', ':', '\0']) {
+            return false;
+        }
+    }
+    true
+}
+
+pub fn is_valid_sha256_hex(hex: &str) -> bool {
+    hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn has_library_filename(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    name.len() >= 7 && name.starts_with("lib") && name.ends_with(".so")
+}
+
+/// Validates every field of `m` against the Decision 0010 / ABI v1 contract.
+pub fn validate_manifest(m: &ModuleManifest, expected_engine_version: Option<&str>, expected_abi: Option<&str>) -> Result<(), String> {
+    if m.format_version != MODULE_FORMAT_VERSION {
+        return Err(format!("unsupported module format_version {}", m.format_version));
+    }
+    if m.abi_version != MODULE_ABI_VERSION {
+        return Err(format!("incompatible module abi_version {} (host expects {MODULE_ABI_VERSION})", m.abi_version));
+    }
+    if !m.host_only {
+        return Err("module must set host_only=true (standalone execution is disabled)".into());
+    }
+    if m.engine_version.is_empty() {
+        return Err("module.json: engine_version is empty".into());
+    }
+    if let Some(want) = expected_engine_version.filter(|w| !w.is_empty()) {
+        if m.engine_version != want {
+            return Err(format!("module built for engine {}, expected {want}", m.engine_version));
+        }
+    }
+    if m.abi.is_empty() {
+        return Err("module.json: abi is empty".into());
+    }
+    if let Some(want) = expected_abi.filter(|w| !w.is_empty()) {
+        if m.abi != want {
+            return Err(format!("module ABI {} does not match {want}", m.abi));
+        }
+    }
+    if !is_safe_module_id(&m.module_id) {
+        return Err("module.json: invalid module_id".into());
+    }
+    if !is_safe_module_id(&m.game_id) {
+        return Err("module.json: invalid game_id".into());
+    }
+    if m.game_code.len() != 4 || !m.game_code.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()) {
+        return Err("module.json: game_code must be 4 uppercase alphanumeric characters".into());
+    }
+    if m.region.is_empty() || m.languages.is_empty() || m.languages.iter().any(|l| l.is_empty()) || m.title.is_empty() {
+        return Err("module.json: region, languages and title are required".into());
+    }
+    if !is_safe_relative_path(&m.library) || !has_library_filename(&m.library) {
+        return Err(format!("module.json: invalid library path: {}", m.library));
+    }
+    if !is_valid_sha256_hex(&m.library_sha256) {
+        return Err("module.json: invalid library_sha256".into());
+    }
+    if !m.pak.is_empty() {
+        if !is_safe_relative_path(&m.pak) {
+            return Err(format!("module.json: invalid pak path: {}", m.pak));
+        }
+        if !is_valid_sha256_hex(&m.pak_sha256) {
+            return Err("module.json: invalid pak_sha256".into());
+        }
+    }
+    if !m.achievements.is_empty() && !is_safe_relative_path(&m.achievements) {
+        return Err(format!("module.json: invalid achievements path: {}", m.achievements));
+    }
+    if !m.signer_fingerprint.is_empty() && !is_valid_sha256_hex(&m.signer_fingerprint) {
+        return Err("module.json: invalid signer_fingerprint".into());
+    }
+    Ok(())
+}
+
+/// Canonical payload signed by the player's PC ECDSA P-256 key.
+fn manifest_signing_payload(m: &ModuleManifest) -> String {
+    format!(
+        "ie-recomp-module-v1\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n",
+        m.module_id, m.game_id, m.game_code, m.engine_version, m.abi, m.library_sha256, m.pak_sha256
+    )
+}
+
+/// Attaches the PC certificate SHA-256 fingerprint and ECDSA P-256 signature to `m`.
+pub fn sign_manifest(key: &p256::ecdsa::SigningKey, cert_der: &[u8], m: &mut ModuleManifest) {
+    m.signer_fingerprint = sha256_bytes(cert_der);
+    let sig: DerSignature = key.sign(manifest_signing_payload(m).as_bytes());
+    m.signature = sig.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+}
+
+/// Builds a validated `module.json` descriptor from the built shared library, `.pak`, and achievements dir.
+pub fn build_module_manifest(spec: &ModuleSpec<'_>, lib: &Path, pak: &Path, achievements: &Path) -> Result<ModuleManifest, String> {
+    if !lib.is_file() {
+        return Err(format!("module library is absent: {}", lib.display()));
+    }
+    if !pak.is_file() {
+        return Err(format!("data package is absent: {}", pak.display()));
+    }
+    let languages = if spec.languages.is_empty() { vec!["en".to_string()] } else { spec.languages.clone() };
+    let has_achievements = achievements.join("achievements.json").is_file();
+    let manifest = ModuleManifest {
+        format_version: MODULE_FORMAT_VERSION,
+        abi_version: MODULE_ABI_VERSION,
+        host_only: true,
+        engine_version: spec.engine_version.to_string(),
+        sdl_version: spec.sdl_version.to_string(),
+        abi: spec.abi.to_string(),
+        module_id: spec.module_id.to_string(),
+        game_id: spec.game_id.to_string(),
+        game_code: spec.game_code.to_string(),
+        region: spec.region.to_string(),
+        languages,
+        title: spec.title.to_string(),
+        subtitle: spec.subtitle.to_string(),
+        library: format!("lib/{}/lib{}.so", spec.abi, spec.lib_stem),
+        library_sha256: sha256_file(lib)?,
+        pak: format!("game/{}.pak", spec.module_id),
+        pak_sha256: sha256_file(pak)?,
+        achievements: if has_achievements { "game/achievements/achievements.json".to_string() } else { String::new() },
+        signer_fingerprint: String::new(),
+        signature: String::new(),
+    };
+    validate_manifest(&manifest, Some(spec.engine_version), Some(spec.abi))?;
+    Ok(manifest)
+}
+
+/// Optional metadata (`region`, `subtitle`, `title`) from the kit's `dumps.json` for `code`, if present.
+fn dump_meta_from_kit(sdk: &Sdk, code: &str) -> (Option<String>, String, Option<String>) {
+    let raw = std::fs::read_to_string(sdk.files.join("dumps.json")).unwrap_or_default();
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else { return (None, String::new(), None) };
+    let entry = json["dumps"].as_array().and_then(|arr| arr.iter().find(|d| d["game_code"].as_str() == Some(code)));
+    let region = entry.and_then(|d| d["region"].as_str()).filter(|s| !s.is_empty()).map(String::from);
+    let subtitle = entry
+        .and_then(|d| d.get("subtitle").and_then(|s| s.as_str()))
+        .or_else(|| json["subtitle"].as_str())
+        .unwrap_or_default()
+        .to_string();
+    let title = entry.and_then(|d| d["title"].as_str()).or_else(|| json["title"].as_str()).filter(|s| !s.is_empty()).map(String::from);
+    (region, subtitle, title)
+}
+
+/// Packages a Decision 0010 `.iemod` game module archive (ZIP) containing `module.json`,
+/// `lib/<abi>/lib<stem>.so` (stored), `game/<module_id>.pak` (stored), and optional achievements (deflated).
+pub fn package_module(out: &Path, manifest: &ModuleManifest, lib: &Path, pak: &Path, achievements: &Path) -> Result<(), String> {
+    validate_manifest(manifest, None, None)?;
+    if manifest.pak.is_empty() {
+        return Err("module.json must specify a data package (pak)".into());
+    }
+    if !lib.is_file() {
+        return Err(format!("module library is absent: {}", lib.display()));
+    }
+    if !pak.is_file() {
+        return Err(format!("data package is absent: {}", pak.display()));
+    }
+    if sha256_file(lib)? != manifest.library_sha256.to_ascii_lowercase() {
+        return Err("library SHA-256 does not match manifest".into());
+    }
+    if sha256_file(pak)? != manifest.pak_sha256.to_ascii_lowercase() {
+        return Err("data package SHA-256 does not match manifest".into());
+    }
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let file = std::fs::File::create(out).map_err(|e| e.to_string())?;
+    let mut z = zip::ZipWriter::new(std::io::BufWriter::new(file));
+    let deflated = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+
+    let json = serde_json::to_string_pretty(manifest).map_err(|e| e.to_string())? + "\n";
+    z.start_file(MANIFEST_FILE_NAME, deflated).map_err(|e| e.to_string())?;
+    z.write_all(json.as_bytes()).map_err(|e| e.to_string())?;
+
+    z.start_file(&manifest.library, stored).map_err(|e| e.to_string())?;
+    std::io::copy(&mut std::fs::File::open(lib).map_err(|e| e.to_string())?, &mut z).map_err(|e| e.to_string())?;
+
+    z.start_file(&manifest.pak, stored).map_err(|e| e.to_string())?;
+    std::io::copy(&mut std::fs::File::open(pak).map_err(|e| e.to_string())?, &mut z).map_err(|e| e.to_string())?;
+
+    if !manifest.achievements.is_empty() && achievements.join("achievements.json").is_file() {
+        let mut files = Vec::new();
+        collect(achievements, achievements, &mut files);
+        files.sort();
+        for (rel, path) in files {
+            let entry_name = format!("game/achievements/{rel}");
+            if !is_safe_relative_path(&entry_name) {
+                return Err(format!("unsafe achievements path: {entry_name}"));
+            }
+            z.start_file(&entry_name, deflated).map_err(|e| e.to_string())?;
+            std::io::copy(&mut std::fs::File::open(&path).map_err(|e| e.to_string())?, &mut z).map_err(|e| e.to_string())?;
+        }
+    }
+
+    let mut buf = z.finish().map_err(|e| e.to_string())?;
+    buf.flush().map_err(|e| e.to_string())
+}
+
+/// Verifies a `.iemod` archive's path safety, `module.json` schema, ABI version, `host_only` flag,
+/// required entries, and SHA-256 digests of the library and data package.
+pub fn verify_module(bundle: &Path, expected_engine_version: Option<&str>, expected_abi: Option<&str>) -> Result<ModuleManifest, String> {
+    let f = std::fs::File::open(bundle).map_err(|e| e.to_string())?;
+    let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+    let mut names = std::collections::BTreeSet::new();
+    for i in 0..z.len() {
+        let entry = z.by_index(i).map_err(|e| e.to_string())?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().to_string();
+        if !is_safe_relative_path(&name) {
+            return Err(format!("unsafe path in module bundle: {name}"));
+        }
+        names.insert(name);
+    }
+    if !names.contains(MANIFEST_FILE_NAME) {
+        return Err("module.json is absent from module bundle".into());
+    }
+    let manifest_text = {
+        let entry = z.by_name(MANIFEST_FILE_NAME).map_err(|e| e.to_string())?;
+        if entry.size() > MAX_MANIFEST_BYTES {
+            return Err("module.json exceeds size limit".into());
+        }
+        let mut s = String::new();
+        entry.take(MAX_MANIFEST_BYTES + 1).read_to_string(&mut s).map_err(|e| e.to_string())?;
+        if s.len() as u64 > MAX_MANIFEST_BYTES {
+            return Err("module.json exceeds size limit".into());
+        }
+        s
+    };
+    let mut manifest: ModuleManifest = serde_json::from_str(&manifest_text).map_err(|e| format!("invalid module.json: {e}"))?;
+    manifest.library_sha256 = manifest.library_sha256.to_ascii_lowercase();
+    manifest.pak_sha256 = manifest.pak_sha256.to_ascii_lowercase();
+    manifest.signer_fingerprint = manifest.signer_fingerprint.to_ascii_lowercase();
+    validate_manifest(&manifest, expected_engine_version, expected_abi)?;
+
+    if !names.contains(&manifest.library) {
+        return Err(format!("declared module library is absent from bundle: {}", manifest.library));
+    }
+    let actual_lib_sha = {
+        let entry = z.by_name(&manifest.library).map_err(|e| e.to_string())?;
+        sha256_reader(entry)?
+    };
+    if actual_lib_sha != manifest.library_sha256 {
+        return Err(format!("library SHA-256 mismatch (expected {}, got {actual_lib_sha})", manifest.library_sha256));
+    }
+
+    if !manifest.pak.is_empty() {
+        if !names.contains(&manifest.pak) {
+            return Err(format!("declared data package is absent from bundle: {}", manifest.pak));
+        }
+        let actual_pak_sha = {
+            let entry = z.by_name(&manifest.pak).map_err(|e| e.to_string())?;
+            sha256_reader(entry)?
+        };
+        if actual_pak_sha != manifest.pak_sha256 {
+            return Err("data package SHA-256 mismatch".into());
+        }
+    }
+
+    if !manifest.achievements.is_empty() && !names.contains(&manifest.achievements) {
+        return Err(format!("declared achievements file is absent from bundle: {}", manifest.achievements));
+    }
+
+    Ok(manifest)
+}
+
+/// Builds the `.iemod` game module of the version played: add-on, NDK (licence accepted), C++,
+/// `lib<stem>.so` (`-DNTR_ANDROID_MODULE=1`), signed `module.json`, `.iemod` archive. Returns its path.
 pub fn build(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBool) -> Result<PathBuf, String> {
     let v = crate::game::version();
     let sdk = sdk.for_version(v);
@@ -494,8 +863,20 @@ fn build_in(paths: &Paths, sdk: &Sdk, v: &crate::cartridge::Version, ndk: &Ndk, 
     let target = format!("--target=aarch64-linux-android{}", ndk.api);
     let inc = |d: &Path| format!("-I{}", s(d));
     // As game/CMakeLists.txt and prepare.rs: no stack canaries (savestates bring stacks back).
-    let mut common = vec![s(&cxx), target.clone(), "-std=c++20".into(), "-fPIC".into(), "-fno-stack-protector".into(),
-        inc(&sdk.dir.join("include")), inc(&sdk.dir.join("imgui")), inc(&addon(paths).join("sdl3").join("include"))];
+    // NTR_ANDROID_MODULE=1 exports ntr_module_describe() / ntr_module_run() for the single host app.
+    let mut common = vec![
+        s(&cxx),
+        target.clone(),
+        "-std=c++20".into(),
+        "-fPIC".into(),
+        "-fno-stack-protector".into(),
+        "-DNTR_ANDROID_MODULE=1".into(),
+        format!("-DNTR_ENGINE_VERSION=\"{}\"", sdk.version),
+        format!("-DNTR_SDL3_VERSION=\"{}\"", ndk.sdl3),
+        inc(&sdk.dir.join("include")),
+        inc(&sdk.dir.join("imgui")),
+        inc(&addon(paths).join("sdl3").join("include")),
+    ];
     if sdk.game != "boej" {
         common.push(format!("-DNTR_KNOWN_DUMPS_HEADER=\"known_dumps_{}.h\"", sdk.game));
         common.push(format!("-DNTR_GAME_HEADER=\"game_{}.h\"", sdk.game));
@@ -528,13 +909,27 @@ fn build_in(paths: &Paths, sdk: &Sdk, v: &crate::cartridge::Version, ndk: &Ndk, 
     step(report, "link", -1.0);
     let rsp: String = objects.iter().map(|o| format!("\"{}\"\n", s(o).replace('\\', "/"))).collect();
     std::fs::write(work.join("objects.rsp"), rsp).map_err(|e| e.to_string())?;
-    let lib = work.join("libmain.so");
-    // SDL's SDLActivity loads libSDL3.so, then libmain.so, and calls its SDL_main. Pages of
-    // 16 KiB, as Android 15 devices may use; C++'s library inside (no libc++_shared.so).
-    let link = vec![s(&cxx), target, "-shared".into(), "-o".into(), s(&lib), format!("@{}", s(&work.join("objects.rsp"))),
-        format!("-L{}", s(&addon(paths).join("sdl3").join("lib"))), "-lSDL3".into(), "-landroid".into(), "-llog".into(),
-        "-static-libstdc++".into(), "-Wl,-soname,libmain.so".into(), "-Wl,--no-undefined".into(),
-        "-Wl,-z,max-page-size=16384".into(), "-Wl,--build-id=sha1".into()];
+    let lib_file_name = format!("lib{}.so", sdk.stem);
+    let lib = work.join(&lib_file_name);
+    // Decision 0010 host-loaded module library: loaded via dlopen by libie_recomp_host.so inside
+    // io.github.nassct.ierecomp. 16 KiB pages for Android 15+; static C++ runtime (no libc++_shared.so).
+    let link = vec![
+        s(&cxx),
+        target,
+        "-shared".into(),
+        "-o".into(),
+        s(&lib),
+        format!("@{}", s(&work.join("objects.rsp"))),
+        format!("-L{}", s(&addon(paths).join("sdl3").join("lib"))),
+        "-lSDL3".into(),
+        "-landroid".into(),
+        "-llog".into(),
+        "-static-libstdc++".into(),
+        format!("-Wl,-soname,{lib_file_name}"),
+        "-Wl,--no-undefined".into(),
+        "-Wl,-z,max-page-size=16384".into(),
+        "-Wl,--build-id=sha1".into(),
+    ];
     run_or_cancel(&link, cancel).map_err(|e| match e {
         Stop::Cancelled => prepare::cancelled(),
         Stop::Failed(out) => {
@@ -544,61 +939,57 @@ fn build_in(paths: &Paths, sdk: &Sdk, v: &crate::cartridge::Version, ndk: &Ndk, 
     })?;
     go_on(cancel)?;
 
-    step(report, "package", -1.0);
-    let out = apk_path(paths, v);
-    std::fs::create_dir_all(output_dir(paths)).map_err(|e| e.to_string())?;
-    let tmp = out.with_extension("apk.tmp");
-    let achievements = if sdk.files != sdk.dir { sdk.files.join("achievements") } else { sdk.dir.join("achievements") };
-    package(&addon(paths).join("runtime.apk"), &tmp, &lib, &prepare::pak(paths, v), v.stem, &achievements).map_err(|e| fail("android.packageFailed").detail(e))?;
     step(report, "sign", -1.0);
     let (key, cert) = signing(paths)?;
-    apk::sign(&tmp, &key, &cert).map_err(|e| fail("android.packageFailed").detail(e))?;
+    let pak = prepare::pak(paths, v);
+    let achievements = if sdk.files != sdk.dir { sdk.files.join("achievements") } else { sdk.dir.join("achievements") };
+    let (kit_region, subtitle, kit_title) = dump_meta_from_kit(sdk, v.code);
+    let spec = ModuleSpec {
+        engine_version: &sdk.version,
+        sdl_version: &ndk.sdl3,
+        abi: ABI,
+        module_id: v.stem,
+        game_id: &sdk.game,
+        lib_stem: &sdk.stem,
+        game_code: v.code,
+        region: kit_region.as_deref().unwrap_or(v.region),
+        languages: v.languages.iter().map(|l| (*l).to_string()).collect(),
+        title: kit_title.as_deref().unwrap_or(v.title),
+        subtitle: &subtitle,
+    };
+    let mut mod_manifest = build_module_manifest(&spec, &lib, &pak, &achievements).map_err(|e| fail("android.packageFailed").detail(e))?;
+    sign_manifest(&key, &cert, &mut mod_manifest);
+
+    step(report, "package", -1.0);
+    let out = module_path(paths, v);
+    std::fs::create_dir_all(output_dir(paths)).map_err(|e| e.to_string())?;
+    let tmp = out.with_extension("iemod.tmp");
+    let _ = std::fs::remove_file(&tmp);
+    if let Err(e) = package_module(&tmp, &mod_manifest, &lib, &pak, &achievements)
+        .and_then(|()| verify_module(&tmp, Some(&sdk.version), Some(ABI)).map(|_| ()))
+    {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("android.packageFailed").detail(e).into());
+    }
     let _ = std::fs::remove_file(&out);
     std::fs::rename(&tmp, &out).map_err(|e| fail("android.packageFailed").detail(e))?;
-    log(paths, &format!("[android] {} made", out.display()));
+    log(paths, &format!("[android] {} built", out.display()));
     Ok(out)
-}
-
-/// The runtime APK with the game's library and files added (`assets/game/`, unpacked on the
-/// phone at the first launch); its old signature, if any, left out.
-pub fn package(runtime: &Path, out: &Path, lib: &Path, pak: &Path, stem: &str, achievements: &Path) -> Result<(), String> {
-    let io = |e: std::io::Error| e.to_string();
-    let mut src = zip::ZipArchive::new(std::fs::File::open(runtime).map_err(io)?).map_err(|e| e.to_string())?;
-    let mut w = apk::ApkWriter::new(std::io::BufWriter::new(std::fs::File::create(out).map_err(io)?));
-    let lib_name = format!("lib/{ABI}/libmain.so");
-    for i in 0..src.len() {
-        let mut f = src.by_index_raw(i).map_err(|e| e.to_string())?;
-        let name = f.name().to_string();
-        if name.starts_with("META-INF/") || name == lib_name || name.starts_with("assets/game/") || f.is_dir() {
-            continue;
-        }
-        let mut data = Vec::new();
-        f.read_to_end(&mut data).map_err(io)?;
-        match f.compression() {
-            zip::CompressionMethod::Stored => w.stored(&name, apk::Content::Bytes(&data)).map_err(io)?,
-            zip::CompressionMethod::Deflated => w.raw(&name, 8, f.crc32(), f.size(), &data).map_err(io)?,
-            other => return Err(format!("{name}: unexpected compression {other:?}")),
-        }
-    }
-    w.stored(&lib_name, apk::Content::File(lib)).map_err(io)?;
-    w.stored(&format!("assets/game/{stem}.pak"), apk::Content::File(pak)).map_err(io)?;
-    let mut files = Vec::new();
-    collect(achievements, achievements, &mut files);
-    files.sort();
-    for (rel, path) in files {
-        w.stored(&format!("assets/game/achievements/{rel}"), apk::Content::File(&path)).map_err(io)?;
-    }
-    let mut buf = w.finish().map_err(io)?;
-    buf.flush().map_err(io)
 }
 
 fn collect(base: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_symlink() {
+            continue;
+        }
         let p = e.path();
-        if p.is_dir() {
+        if ft.is_dir() {
             collect(base, &p, out);
-        } else if let Ok(rel) = p.strip_prefix(base) {
-            out.push((rel.to_string_lossy().replace('\\', "/"), p));
+        } else if ft.is_file() {
+            if let Ok(rel) = p.strip_prefix(base) {
+                out.push((rel.to_string_lossy().replace('\\', "/"), p));
+            }
         }
     }
 }
@@ -616,8 +1007,10 @@ mod tests {
         let n = Ndk::parse(NDK_TXT, "windows").unwrap();
         assert_eq!(n.api, 24);
         assert_eq!(n.dir, "android-ndk-r29");
+        assert_eq!(n.sdl3, "3.4.18");
         assert_eq!(n.size, 833850862);
         assert_eq!(n.sha1, "ab3bb30fbb9e6903666d60c55d11e78b04e07472");
+        assert_eq!(Ndk::parse(&NDK_TXT.replace("sdl3=3.4.18\n", ""), "linux").unwrap().sdl3, DEFAULT_SDL3_VERSION);
         assert!(Ndk::parse(NDK_TXT, "macos").is_none());
         assert!(Ndk::parse(&NDK_TXT.replace("dir=android-ndk-r29", "dir=../x"), "linux").is_none());
         assert!(Ndk::parse(&NDK_TXT.replace("https://dl", "http://dl"), "linux").is_none());
@@ -637,59 +1030,186 @@ mod tests {
         assert!(keep_ndk_entry(&format!("{d}/source.properties"), d));
     }
 
+    fn sample_spec() -> ModuleSpec<'static> {
+        ModuleSpec {
+            engine_version: "0.1.62",
+            sdl_version: "3.4.18",
+            abi: ABI,
+            module_id: "ie2firestorm",
+            game_id: "ie2fr",
+            lib_stem: "ie2",
+            game_code: "BEEF",
+            region: "FRA",
+            languages: vec!["fr".into()],
+            title: "Inazuma Eleven 2 - Tempête de Feu",
+            subtitle: "Tempête de Feu",
+        }
+    }
+
     #[test]
-    fn package_puts_the_game_in() {
-        let dir = std::env::temp_dir().join(format!("android-pkg-{}", std::process::id()));
+    fn iemod_package_and_verify_round_trip() {
+        let dir = std::env::temp_dir().join(format!("android-iemod-rt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("ach/icons")).unwrap();
-        // A runtime APK as Gradle writes it: compressed and stored entries, an old signature.
-        let runtime = dir.join("runtime.apk");
-        {
-            let mut z = zip::ZipWriter::new(std::fs::File::create(&runtime).unwrap());
-            let deflated = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-            let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-            z.start_file("AndroidManifest.xml", deflated).unwrap();
-            z.write_all(&[3u8; 900]).unwrap();
-            z.start_file("classes.dex", deflated).unwrap();
-            z.write_all(b"dex\n035").unwrap();
-            z.start_file("resources.arsc", stored).unwrap();
-            z.write_all(&[9u8; 333]).unwrap();
-            z.start_file("lib/arm64-v8a/libSDL3.so", stored).unwrap();
-            z.write_all(&[1u8; 5000]).unwrap();
-            z.start_file("META-INF/CERT.SF", deflated).unwrap();
-            z.write_all(b"old").unwrap();
-            z.finish().unwrap();
-        }
-        std::fs::write(dir.join("libmain.so"), [2u8; 7000]).unwrap();
-        std::fs::write(dir.join("game.pak"), [4u8; 4096]).unwrap();
-        std::fs::write(dir.join("ach/achievements.json"), b"{}").unwrap();
-        std::fs::write(dir.join("ach/icons/a.png"), b"png").unwrap();
-        let out = dir.join("out.apk");
-        package(&runtime, &out, &dir.join("libmain.so"), &dir.join("game.pak"), "ie2firestorm", &dir.join("ach")).unwrap();
+        let lib = dir.join("libie2.so");
+        let pak = dir.join("ie2firestorm.pak");
+        std::fs::write(&lib, [0x7Fu8, b'E', b'L', b'F', 2, 1, 1, 0]).unwrap();
+        std::fs::write(&pak, b"NTRPAK\0\0\x01\0\0\0BEEFpayload").unwrap();
+        std::fs::write(dir.join("ach/achievements.json"), br#"{"version":1}"#).unwrap();
+        std::fs::write(dir.join("ach/icons/a.png"), b"\x89PNG\r\n\x1a\n").unwrap();
+
+        let spec = sample_spec();
+        let mut manifest = build_module_manifest(&spec, &lib, &pak, &dir.join("ach")).unwrap();
         let key = apk::new_key();
-        let cert = apk::certificate(&key, "t").unwrap();
-        apk::sign(&out, &key, &cert).unwrap();
-        let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
+        let cert = apk::certificate(&key, "IE Recomp player").unwrap();
+        sign_manifest(&key, &cert, &mut manifest);
+
+        let bundle = dir.join("ie2firestorm.iemod");
+        package_module(&bundle, &manifest, &lib, &pak, &dir.join("ach")).unwrap();
+
+        // Verify round-trip and exact archive layout.
+        let verified = verify_module(&bundle, Some("0.1.62"), Some(ABI)).unwrap();
+        assert_eq!(verified.format_version, MODULE_FORMAT_VERSION);
+        assert_eq!(verified.abi_version, MODULE_ABI_VERSION);
+        assert!(verified.host_only);
+        assert_eq!(verified.engine_version, "0.1.62");
+        assert_eq!(verified.sdl_version, "3.4.18");
+        assert_eq!(verified.abi, ABI);
+        assert_eq!(verified.module_id, "ie2firestorm");
+        assert_eq!(verified.game_id, "ie2fr");
+        assert_eq!(verified.game_code, "BEEF");
+        assert_eq!(verified.region, "FRA");
+        assert_eq!(verified.languages, vec!["fr"]);
+        assert_eq!(verified.library, "lib/arm64-v8a/libie2.so");
+        assert_eq!(verified.pak, "game/ie2firestorm.pak");
+        assert_eq!(verified.achievements, "game/achievements/achievements.json");
+        assert_eq!(verified.library_sha256, sha256_file(&lib).unwrap());
+        assert_eq!(verified.pak_sha256, sha256_file(&pak).unwrap());
+        assert_eq!(verified.signer_fingerprint, sha256_bytes(&cert));
+        assert!(!verified.signature.is_empty());
+
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&bundle).unwrap()).unwrap();
         let names: Vec<String> = z.file_names().map(String::from).collect();
-        for want in ["AndroidManifest.xml", "classes.dex", "resources.arsc", "lib/arm64-v8a/libSDL3.so", "lib/arm64-v8a/libmain.so",
-            "assets/game/ie2firestorm.pak", "assets/game/achievements/achievements.json", "assets/game/achievements/icons/a.png"] {
-            assert!(names.iter().any(|n| n == want), "{want} missing: {names:?}");
+        for want in [
+            "module.json",
+            "lib/arm64-v8a/libie2.so",
+            "game/ie2firestorm.pak",
+            "game/achievements/achievements.json",
+            "game/achievements/icons/a.png",
+        ] {
+            assert!(names.iter().any(|n| n == want), "{want} absent from {names:?}");
         }
-        assert!(!names.iter().any(|n| n.starts_with("META-INF/")));
-        let mut m = Vec::new();
-        z.by_name("AndroidManifest.xml").unwrap().read_to_end(&mut m).unwrap();
-        assert_eq!(m, vec![3u8; 900]);
-        for i in 0..z.len() {
-            let f = z.by_index(i).unwrap();
-            if f.compression() == zip::CompressionMethod::Stored {
-                let align = if f.name().ends_with(".so") { 16384 } else { 4 };
-                assert_eq!(f.data_start() % align, 0, "{}", f.name());
+        assert_eq!(z.by_name("lib/arm64-v8a/libie2.so").unwrap().compression(), zip::CompressionMethod::Stored);
+        assert_eq!(z.by_name("game/ie2firestorm.pak").unwrap().compression(), zip::CompressionMethod::Stored);
+        assert_eq!(z.by_name("module.json").unwrap().compression(), zip::CompressionMethod::Deflated);
+
+        // Engine version and CPU ABI mismatches are rejected cleanly.
+        assert!(verify_module(&bundle, Some("0.1.63"), Some(ABI)).is_err());
+        assert!(verify_module(&bundle, Some("0.1.62"), Some("x86_64")).is_err());
+
+        // Missing files on disk are refused cleanly by build_module_manifest / package_module.
+        assert!(build_module_manifest(&spec, &dir.join("absent.so"), &pak, &dir.join("ach")).is_err());
+        assert!(build_module_manifest(&spec, &lib, &dir.join("absent.pak"), &dir.join("ach")).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn iemod_rejects_malformed_and_tampered_bundles() {
+        let dir = std::env::temp_dir().join(format!("android-iemod-bad-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let lib_bytes = b"\x7fELFgoodlib";
+        let pak_bytes = b"NTRPAK\0\0goodpak";
+        let lib_sha = sha256_bytes(lib_bytes);
+        let pak_sha = sha256_bytes(pak_bytes);
+
+        let valid_manifest = || ModuleManifest {
+            format_version: MODULE_FORMAT_VERSION,
+            abi_version: MODULE_ABI_VERSION,
+            host_only: true,
+            engine_version: "0.1.62".into(),
+            sdl_version: "3.4.18".into(),
+            abi: ABI.into(),
+            module_id: "ie1".into(),
+            game_id: "ie1".into(),
+            game_code: "YEEF".into(),
+            region: "FRA".into(),
+            languages: vec!["fr".into()],
+            title: "Inazuma Eleven".into(),
+            subtitle: String::new(),
+            library: "lib/arm64-v8a/libie1.so".into(),
+            library_sha256: lib_sha.clone(),
+            pak: "game/ie1.pak".into(),
+            pak_sha256: pak_sha.clone(),
+            achievements: String::new(),
+            signer_fingerprint: String::new(),
+            signature: String::new(),
+        };
+
+        let write_zip = |name: &str, entries: &[(&str, &[u8])]| -> PathBuf {
+            let p = dir.join(name);
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            for (k, v) in entries {
+                z.start_file(*k, opts).unwrap();
+                z.write_all(v).unwrap();
             }
-        }
-        // An external check (apksigner verify), when APKSIG_CHECK names one (docs/development.md).
-        if let Ok(check) = std::env::var("APKSIG_CHECK") {
-            assert!(std::process::Command::new(check).arg(&out).status().unwrap().success());
-        }
+            z.finish().unwrap();
+            p
+        };
+
+        // 1. Missing module.json
+        let p = write_zip("no-manifest.iemod", &[("lib/arm64-v8a/libie1.so", lib_bytes)]);
+        assert!(verify_module(&p, None, None).is_err());
+
+        // 2. host_only = false (violates decision 0010)
+        let mut m = valid_manifest();
+        m.host_only = false;
+        let json = serde_json::to_vec(&m).unwrap();
+        let p = write_zip("not-host-only.iemod", &[("module.json", &json), ("lib/arm64-v8a/libie1.so", lib_bytes), ("game/ie1.pak", pak_bytes)]);
+        assert!(verify_module(&p, None, None).is_err());
+
+        // 3. Incompatible abi_version
+        let mut m = valid_manifest();
+        m.abi_version = 2;
+        let json = serde_json::to_vec(&m).unwrap();
+        let p = write_zip("bad-abi.iemod", &[("module.json", &json), ("lib/arm64-v8a/libie1.so", lib_bytes), ("game/ie1.pak", pak_bytes)]);
+        assert!(verify_module(&p, None, None).is_err());
+
+        // 4. Tampered library bytes (SHA-256 mismatch)
+        let m = valid_manifest();
+        let json = serde_json::to_vec(&m).unwrap();
+        let p = write_zip("bad-lib-sha.iemod", &[("module.json", &json), ("lib/arm64-v8a/libie1.so", b"tampered"), ("game/ie1.pak", pak_bytes)]);
+        assert!(verify_module(&p, None, None).is_err());
+
+        // 5. Tampered pak bytes (SHA-256 mismatch)
+        let p = write_zip("bad-pak-sha.iemod", &[("module.json", &json), ("lib/arm64-v8a/libie1.so", lib_bytes), ("game/ie1.pak", b"tampered")]);
+        assert!(verify_module(&p, None, None).is_err());
+
+        // 6. Missing declared pak entry
+        let p = write_zip("no-pak.iemod", &[("module.json", &json), ("lib/arm64-v8a/libie1.so", lib_bytes)]);
+        assert!(verify_module(&p, None, None).is_err());
+
+        // 7. Path traversal entry in ZIP
+        let p = write_zip("traversal.iemod", &[("module.json", &json), ("../escape.txt", b"x"), ("lib/arm64-v8a/libie1.so", lib_bytes), ("game/ie1.pak", pak_bytes)]);
+        assert!(verify_module(&p, None, None).is_err());
+
+        // 8. Invalid library filename / game_code / module_id in manifest validation
+        let mut bad_lib = valid_manifest();
+        bad_lib.library = "lib/arm64-v8a/notalib.bin".into();
+        assert!(validate_manifest(&bad_lib, None, None).is_err());
+        let mut bad_code = valid_manifest();
+        bad_code.game_code = "yeef".into();
+        assert!(validate_manifest(&bad_code, None, None).is_err());
+        let mut bad_id = valid_manifest();
+        bad_id.module_id = "../ie1".into();
+        assert!(validate_manifest(&bad_id, None, None).is_err());
+
+        // Valid baseline passes.
+        let p = write_zip("ok.iemod", &[("module.json", &json), ("lib/arm64-v8a/libie1.so", lib_bytes), ("game/ie1.pak", pak_bytes)]);
+        assert!(verify_module(&p, Some("0.1.62"), Some(ABI)).is_ok());
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 

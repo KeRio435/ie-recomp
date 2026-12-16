@@ -572,8 +572,12 @@
     },
     "widescreen": {
       "name": "ワイドスクリーン",
-      "desc": "一方の画面を大きく、もう一方を小さく重ね、3D を画面の形に広げます（実験的：メニューは 4:3 のまま）。自動は画面の形から 16:9、21:9、オフを選びます。",
+      "desc": "一方の画面を大きく、もう一方を小さく重ね、3D を画面の形に広げます（実験的：メニューは 4:3 のまま）。自動は画面の形から 16:9、16:10、21:9、オフを選びます。",
       "auto": "自動"
+    },
+    "secondWindow": {
+      "name": "別ウィンドウ",
+      "desc": "下画面を別ウィンドウで開き、ほかのモニターへ移動できます。閉じると 1 つのウィンドウに戻ります。"
     },
     "wideSide": {
       "name": "小さい画面の位置",
@@ -607,9 +611,16 @@
         "lcd": "LCD"
       }
     },
+    "fpsCap": {
+      "name": "フレームレート",
+      "desc": "ウィンドウが毎秒表示するフレーム数。30 fps は 1 フレームおきに表示し、ゲーム、音、操作は全速のまま動きます。Lossless Scaling などのツールで 30 から 60 fps へ倍にするときに使えます。",
+      "fps60": "60 fps",
+      "fps30": "30 fps"
+    },
     "interpolate": {
       "name": "3D を 60 fps で",
-      "desc": "中間フレームを加えて、3D を毎秒30ではなく60フレームで動かします（1フレーム遅れ）。3D 解像度が DS 本来より上のときだけ。"
+      "desc": "中間フレームを加えて、3D を毎秒30ではなく60フレームで動かします（1フレーム遅れ）。3D 解像度が DS 本来より上のときだけ。",
+      "cap30": "フレームレートが 30 fps の間は使われません。"
     },
     "textures": {
       "name": "テクスチャのスムージング",
@@ -679,21 +690,21 @@
     },
     "advancedNote": "ログにセーブデータやカートリッジは含まれません。ゲームの実行中に出力された内容だけです。",
     "android": {
-      "name": "Android アプリ",
+      "name": "Android ゲームモジュール",
       "preview": "プレビュー",
-      "desc": "準備したゲームから、この PC で Android スマホ用のアプリ（Android 7 以降、64 ビット）を作ります。ゲームのデータは何もダウンロードしません。できたアプリをスマホにコピーしてください。",
-      "make": "Android アプリを作る",
+      "desc": "準備したゲームから、この PC で Android 用の専用 .iemod ゲームモジュール（Android 7 以降、64 ビット）を作ります。ゲームのデータは何もダウンロードしません。できたモジュールを Android 版 IE Recomp アプリに読み込んでください。",
+      "make": "Android モジュールを作る",
       "remake": "もう一度作る",
       "cancel": "キャンセル",
-      "notReady": "まずこの PC でゲームを準備してください（ホーム画面）。Android アプリはそこから作られます。",
+      "notReady": "まずこの PC でゲームを準備してください（ホーム画面）。Android モジュールはそこから作られます。",
       "licenceTitle": "Android NDK のライセンス",
       "licenceIntro": "スマホ用にゲームをコンパイルするため、ランチャーは Google の Android NDK（約 {{size}}）を一度だけダウンロードします。ライセンスに同意できるのはあなただけです。読んでから選んでください。",
       "accept": "同意する",
       "decline": "同意しない",
       "ndkInstalled": "Android NDK はこの PC にあります。",
-      "done": "アプリができました：{{path}}",
+      "done": "モジュールができました：{{path}}",
       "openFolder": "フォルダーを開く",
-      "howTo": ".apk ファイルをスマホにコピーし（ケーブル、クラウドなど）、スマホで開いて、その提供元からのアプリのインストールを許可してください。セーブはスマホの Android/data/io.github.nassct.ierecomp/files に残ります。次のバージョンもこの PC で作ってください。同じ鍵（データの android フォルダーに保存）で署名されたものだけが、アプリの上にインストールできます。",
+      "howTo": ".iemod ファイルをスマホにコピーし（Wi-Fi、ケーブルなど）、Android 版 IE Recomp アプリ内から読み込んでください。ゲームモジュールはこの単一のホストアプリ内だけで動作し、アップデートしてもセーブデータはそのまま残ります。",
       "steps": {
         "addon": "ゲームの Android 用部分をダウンロード中",
         "ndkDownload": "Android NDK をダウンロード中",
@@ -702,8 +713,8 @@
         "recompile": "ゲームを変換中",
         "compile": "Android 用にコンパイル中",
         "link": "リンク中",
-        "package": "アプリを書き出し中",
-        "sign": "アプリに署名中"
+        "package": "モジュール（.iemod）を書き出し中",
+        "sign": "モジュールに署名中"
       }
     },
     "gameLanguage": {
@@ -1262,6 +1273,7 @@
       "noTitle": "レポートにはタイトルが必要です",
       "tooManyShots": "スクリーンショットは最大 {{max}} 枚です",
       "badShot": "{{name}} は PNG・JPEG・WebP の画像ではありません",
+      "pathNotAllowed": "このファイルは許可されたフォルダーの外にあります：{{path}}",
       "shotTooBig": "{{name}} は {{max}} MB を超えています",
       "notConfigured": "このバージョンはレポートを送信できません。保存して Discord に投稿してください",
       "network": "レポートを送信できませんでした: {{detail}}",
@@ -1278,10 +1290,10 @@
       "ndkDamaged": "ダウンロードした NDK が壊れています（SHA-1 が違います）。もう一度お試しください",
       "ndkExtractFailed": "Android NDK を展開できません：{{detail}}",
       "badKey": "Android の署名鍵を読み込めません：{{detail}}",
-      "gameNotReady": "まずこの PC でゲームを準備してください。Android アプリはそこから作られます",
-      "packageFailed": "Android アプリを書き出せません：{{detail}}",
-      "alreadyRunning": "Android アプリはすでに作成中です",
-      "wait": "Android アプリを作成中です。終わるまで待つか、キャンセルしてください"
+      "gameNotReady": "まずこの PC でゲームを準備してください。Android モジュールはそこから作られます",
+      "packageFailed": "Android モジュールを書き出せません：{{detail}}",
+      "alreadyRunning": "Android モジュールはすでに作成中です",
+      "wait": "Android モジュールを作成中です。終わるまで待つか、キャンセルしてください"
     }
   },
   "search": {

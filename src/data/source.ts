@@ -397,8 +397,8 @@ export type GameSettings = Record<string, string>;
 const mockGame: GameSettings = {
   "ui.language": "en", "ui.button_icons": "auto", "keyboard.by_position": "true",
   // The game's display defaults (game_settings.rs).
-  "video.fullscreen": "true", "video.layout": "hybrid", "video.swap_screens": "false", "video.wide_side": "left", "video.widescreen": "auto",
-  "video.window_scale": "2", "video.integer_scale": "false", "video.vsync": "auto", "video.resolution_3d": "2", "video.filter": "nearest", "video.interpolate_3d": "false",
+  "video.fullscreen": "true", "video.layout": "hybrid", "video.swap_screens": "false", "video.wide_side": "left", "video.widescreen": "auto", "video.second_window": "false",
+  "video.window_scale": "2", "video.integer_scale": "false", "video.vsync": "auto", "video.fps_cap": "60", "video.resolution_3d": "2", "video.filter": "nearest", "video.interpolate_3d": "false",
   "video.smooth_textures": "false", "video.api": "auto", "video.post_aa": "off", "video.upscaler": "off",
   "video.pip": "true", "video.hud_size": "80", "video.camera_zoom": "90",
   "audio.mono": "false", "audio.latency": "1", "game.language": "auto",
@@ -624,15 +624,15 @@ export async function pickPictures(): Promise<ReportShot[] | null> {
   return Promise.all((Array.isArray(paths) ? paths : [paths]).map(loadPicture));
 }
 
-// ---------- the Android app (preview; src-tauri/src/android.rs) ----------
+// ---------- Android game modules (.iemod, decision 0010; src-tauri/src/android.rs) ----------
 
-export type AndroidStatus = { gameReady: boolean; addon: boolean; accepted: boolean; ndkInstalled: boolean; ndkSize: number; apk: string | null; running: boolean };
+export type AndroidStatus = { gameReady: boolean; addon: boolean; accepted: boolean; ndkInstalled: boolean; ndkSize: number; module: string | null; running: boolean };
 export type AndroidStep = { step: string; progress: number; detail: string };
-export type AndroidDone = { ok: boolean; error: string | null; cancelled: boolean; apk: string | null };
+export type AndroidDone = { ok: boolean; error: string | null; cancelled: boolean; module: string | null };
 
 export async function androidStatus(): Promise<AndroidStatus> {
   if (inTauri) return invoke<AndroidStatus>("android_status");
-  return { gameReady: true, addon: false, accepted: false, ndkInstalled: false, ndkSize: 833850862, apk: null, running: false };
+  return { gameReady: true, addon: false, accepted: false, ndkInstalled: false, ndkSize: 833850862, module: null, running: false };
 }
 
 /** The NDK's licence text (the kit's Android add-on is downloaded first if needed). */
@@ -644,7 +644,7 @@ export async function androidAcceptLicence(): Promise<void> {
   if (inTauri) await invoke("android_accept_licence");
 }
 
-/** Starts making the APK; what follows arrives through `onAndroidEvents`. */
+/** Starts building the `.iemod` game module; what follows arrives through `onAndroidEvents`. */
 export async function androidBuild(): Promise<void> {
   if (inTauri) await invoke("android_build");
 }

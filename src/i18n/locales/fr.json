@@ -589,8 +589,12 @@
     },
     "widescreen": {
       "name": "Écran large",
-      "desc": "Un écran en grand, l’autre en petit par-dessus, et la 3D élargie à la forme de l’écran (expérimental : les menus restent en 4:3) ; Auto choisit 16:9, 21:9 ou Désactivé d’après la forme de ton écran.",
+      "desc": "Un écran en grand, l’autre en petit par-dessus, et la 3D élargie à la forme de l’écran (expérimental : les menus restent en 4:3) ; Auto choisit 16:9, 16:10, 21:9 ou Désactivé d’après la forme de ton écran.",
       "auto": "Auto"
+    },
+    "secondWindow": {
+      "name": "Deuxième fenêtre",
+      "desc": "Ouvre l’écran du bas dans une fenêtre séparée, à poser sur un autre moniteur ; la fermer revient à une seule fenêtre."
     },
     "wideSide": {
       "name": "Côté des petits écrans",
@@ -608,7 +612,7 @@
     },
     "resolution3d": {
       "name": "Résolution 3D",
-      "desc": "Le niveau de détail de la 3D. « DS d’origine » la dessine à la taille de la DS, 256 × 192 par écran ; les autres choix multiplient cette taille par le petit nombre. « Auto » choisit pendant la partie la plus haute que votre processeur tient à pleine vitesse (jusqu’à ×8). Au-delà de 1024 × 768, il faut un processeur à plusieurs cœurs.",
+      "desc": "Le niveau de détail de la 3D. « DS d’origine » la dessine à la taille de la DS, 256 × 192 par écran ; les autres choix multiplient cette taille par le petit nombre. « Auto » choisit pendant la partie la plus haute que ton processeur tient à pleine vitesse (jusqu’à ×8). Au-delà de 1024 × 768, il faut un processeur à plusieurs cœurs.",
       "ds": "DS d’origine",
       "auto": "Auto",
       "ctr": "3DS d’origine"
@@ -624,9 +628,16 @@
         "lcd": "LCD"
       }
     },
+    "fpsCap": {
+      "name": "Images par seconde",
+      "desc": "Nombre d’images affichées par seconde. 30 i/s affiche une image sur deux tandis que le jeu, le son et les commandes restent à pleine vitesse : utile avec les outils de génération d’images (comme Lossless Scaling) pour doubler de 30 à 60 i/s.",
+      "fps60": "60 i/s",
+      "fps30": "30 i/s"
+    },
     "interpolate": {
       "name": "3D à 60 i/s",
-      "desc": "Ajoute des images intermédiaires pour que la 3D tourne à 60 images par seconde au lieu de 30, avec une image de retard. Il faut une résolution 3D au-dessus de DS d’origine."
+      "desc": "Ajoute des images intermédiaires pour que la 3D tourne à 60 images par seconde au lieu de 30, avec une image de retard. Il faut une résolution 3D au-dessus de DS d’origine.",
+      "cap30": "Inutilisé tant que Images par seconde est sur 30 i/s."
     },
     "textures": {
       "name": "Lissage des textures",
@@ -696,21 +707,21 @@
     },
     "advancedNote": "Les journaux ne contiennent jamais tes sauvegardes ni ta cartouche : seulement ce que le jeu affiche pendant qu’il tourne.",
     "android": {
-      "name": "Application Android",
+      "name": "Module de jeu Android",
       "preview": "Aperçu",
-      "desc": "Fait du jeu une application pour téléphone Android (Android 7 ou plus récent, 64 bits), sur ce PC, à partir du jeu que vous avez préparé : rien du jeu n'est téléchargé. Vous copiez ensuite l'application sur votre téléphone.",
-      "make": "Créer l'application Android",
-      "remake": "La recréer",
+      "desc": "Fabrique un module de jeu privé .iemod pour Android (Android 7 ou plus récent, 64 bits), sur ce PC, à partir du jeu que tu as préparé : rien du jeu n’est téléchargé. Tu importes ensuite le module dans l’application unique IE Recomp sur Android.",
+      "make": "Créer le module Android",
+      "remake": "Le recréer",
       "cancel": "Annuler",
-      "notReady": "Préparez d'abord le jeu sur ce PC (page d'accueil) : l'application Android est faite à partir de lui.",
+      "notReady": "Prépare d’abord le jeu sur ce PC (page d’accueil) : le module Android est fabriqué à partir de lui.",
       "licenceTitle": "Licence du NDK Android",
-      "licenceIntro": "Pour compiler le jeu pour les téléphones, le launcher télécharge une fois le NDK Android de Google (environ {{size}}). Vous seul pouvez accepter sa licence : lisez-la, puis choisissez.",
-      "accept": "J'accepte",
+      "licenceIntro": "Pour compiler le jeu pour les téléphones, le launcher télécharge une fois le NDK Android de Google (environ {{size}}). Toi seul peux accepter sa licence : lis-la, puis choisis.",
+      "accept": "J’accepte",
       "decline": "Je refuse",
       "ndkInstalled": "Le NDK Android est sur ce PC.",
-      "done": "L'application est prête : {{path}}",
+      "done": "Le module est prêt : {{path}}",
       "openFolder": "Ouvrir le dossier",
-      "howTo": "Copiez le fichier .apk sur votre téléphone (câble, cloud…), ouvrez-le là-bas et autorisez l'installation d'applications depuis cette source. Vos sauvegardes restent sur le téléphone, dans Android/data/io.github.nassct.ierecomp/files. Créez les versions suivantes sur ce PC : elles ne s'installent par-dessus l'application que si elles sont signées avec sa clé (gardée dans le dossier android de vos données).",
+      "howTo": "Copie le fichier .iemod sur ton téléphone (Wi-Fi, câble…) et importe-le dans l’application IE Recomp sur Android. Les modules de jeu ne se lancent que dans cette application unique, où tes sauvegardes restent intactes à chaque mise à jour.",
       "steps": {
         "addon": "Téléchargement de la partie Android du jeu",
         "ndkDownload": "Téléchargement du NDK Android",
@@ -719,8 +730,8 @@
         "recompile": "Traduction du jeu",
         "compile": "Compilation pour Android",
         "link": "Assemblage",
-        "package": "Écriture de l'application",
-        "sign": "Signature de l'application"
+        "package": "Écriture du module (.iemod)",
+        "sign": "Signature du module"
       }
     },
     "gameLanguage": {
@@ -1284,6 +1295,7 @@
       "noTitle": "Le rapport a besoin d’un titre",
       "tooManyShots": "{{max}} captures au maximum",
       "badShot": "{{name}} n’est pas une image PNG, JPEG ou WebP",
+      "pathNotAllowed": "Ce fichier est en dehors des dossiers autorisés : {{path}}",
       "shotTooBig": "{{name}} dépasse {{max}} Mo",
       "notConfigured": "Cette version ne peut pas envoyer de rapport : enregistre-le et poste-le sur Discord",
       "network": "Impossible d’envoyer le rapport : {{detail}}",
@@ -1293,17 +1305,17 @@
       "zipFailed": "Impossible d’écrire {{path}} : {{detail}}"
     },
     "android": {
-      "noAddon": "La partie Android de la version {{version}} du jeu n'est pas publiée : mettez le jeu à jour, puis réessayez",
-      "addonUnreadable": "La partie Android du jeu est abîmée ({{detail}}) : réessayez",
-      "licenceNotAccepted": "Lisez et acceptez d'abord la licence du NDK Android",
-      "ndkDownloadFailed": "Le téléchargement du NDK Android a échoué ({{detail}}). Vérifiez la connexion, puis réessayez.",
-      "ndkDamaged": "Le NDK téléchargé est abîmé (SHA-1 différent) : réessayez",
+      "noAddon": "La partie Android de la version {{version}} du jeu n’est pas publiée : mets le jeu à jour, puis réessaie",
+      "addonUnreadable": "La partie Android du jeu est abîmée ({{detail}}) : réessaie",
+      "licenceNotAccepted": "Lis et accepte d’abord la licence du NDK Android",
+      "ndkDownloadFailed": "Le téléchargement du NDK Android a échoué ({{detail}}). Vérifie la connexion, puis réessaie.",
+      "ndkDamaged": "Le NDK téléchargé est abîmé (SHA-1 différent) : réessaie",
       "ndkExtractFailed": "Impossible de décompresser le NDK Android : {{detail}}",
       "badKey": "La clé de signature Android est illisible : {{detail}}",
-      "gameNotReady": "Préparez d'abord le jeu sur ce PC : l'application Android est faite à partir de lui",
-      "packageFailed": "Impossible d'écrire l'application Android : {{detail}}",
-      "alreadyRunning": "L'application Android est déjà en cours de création",
-      "wait": "L'application Android est en cours de création : attendez la fin, ou annulez-la"
+      "gameNotReady": "Prépare d’abord le jeu sur ce PC : le module Android est fabriqué à partir de lui",
+      "packageFailed": "Impossible d’écrire le module Android : {{detail}}",
+      "alreadyRunning": "Le module Android est déjà en cours de création",
+      "wait": "Le module Android est en cours de création : attends la fin, ou annule-la"
     }
   },
   "search": {

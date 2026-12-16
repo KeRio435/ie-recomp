@@ -308,13 +308,18 @@ pub fn valid_name(id: &str) -> bool {
     !id.is_empty() && id != "." && id != ".." && !id.contains(['/', '\\']) && !id.contains("..")
 }
 
-/// A file name in saves/ (no path, no "..").
+/// A plain non-symlink file canonically located directly inside `dir` (no path, no "..").
 fn checked(dir: &Path, id: &str) -> Result<std::path::PathBuf, String> {
     if !valid_name(id) {
         return Err(fail("saves.notASave").with("id", id).into());
     }
     let path = dir.join(id);
-    if !path.is_file() {
+    if path.symlink_metadata().map(|m| m.file_type().is_symlink()).unwrap_or(true) || !path.is_file() {
+        return Err(fail("saves.notASave").with("id", id).into());
+    }
+    let canon_dir = std::fs::canonicalize(dir).map_err(|_| fail("saves.notASave").with("id", id))?;
+    let canon_path = std::fs::canonicalize(&path).map_err(|_| fail("saves.notASave").with("id", id))?;
+    if canon_path.parent() != Some(canon_dir.as_path()) {
         return Err(fail("saves.notASave").with("id", id).into());
     }
     Ok(path)
@@ -340,7 +345,7 @@ fn copy_in(dir: &Path, from: &Path, base: &str) -> Result<String, String> {
 /// Imports a save chosen by the player and permanently marks it as imported (decision 0011); refuses any other file.
 pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
     let meta = std::fs::metadata(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
-    if meta.len() > MAX_IMPORT_BYTES {
+    if !meta.is_file() || meta.len() > MAX_IMPORT_BYTES {
         return Err(fail("saves.notIe2").into());
     }
     let data = std::fs::read(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
@@ -386,9 +391,16 @@ pub fn rename(dir: &Path, id: &str, name: &str) -> Result<(), String> {
     write_label(&path, &Label { name: (!name.is_empty()).then_some(name), copy: None })
 }
 
-/// Copies the save where the player chose.
+/// Copies the save where the player chose (`.sav` only; rejects traversal, symlinks, and directories).
 pub fn export(dir: &Path, id: &str, to: &Path) -> Result<(), String> {
     let from = checked(dir, id)?;
+    if to.as_os_str().is_empty()
+        || to.components().any(|c| matches!(c, std::path::Component::ParentDir))
+        || !to.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("sav"))
+        || to.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink() || m.is_dir())
+    {
+        return Err(fail("saves.exportFailed").with("path", to.display()).detail("invalid export path").into());
+    }
     std::fs::copy(&from, to).map(|_| ()).map_err(|e| fail("saves.exportFailed").with("path", to.display()).detail(e).into())
 }
 
@@ -726,6 +738,21 @@ mod tests {
         f.set_len(MAX_IMPORT_BYTES + 1).unwrap();
         drop(f);
         assert_eq!(code_of(&import(&dir, &huge).unwrap_err()).as_deref(), Some("saves.notIe2"));
+        // Directory import and unsafe export targets (non-.sav, parent traversal, symlink) are rejected.
+        assert_eq!(code_of(&import(&dir, &root).unwrap_err()).as_deref(), Some("saves.notIe2"));
+        assert!(export(&dir, "mark.v1.sav", &root.join("bad.exe")).is_err());
+        assert!(export(&dir, "mark.v1.sav", &root.join("../escape.sav")).is_err());
+        #[cfg(unix)]
+        {
+            let outside = root.join("outside.sav");
+            std::fs::write(&outside, save(Some(3), true)).unwrap();
+            std::os::unix::fs::symlink(&outside, dir.join("sym.sav")).unwrap();
+            assert!(export(&dir, "sym.sav", &root.join("out.sav")).is_err());
+            assert!(remove(&dir, "sym.sav").is_err());
+            let out_link = root.join("link.sav");
+            std::os::unix::fs::symlink(&outside, &out_link).unwrap();
+            assert!(export(&dir, "mark.v1.sav", &out_link).is_err());
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

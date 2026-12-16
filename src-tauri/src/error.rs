@@ -73,7 +73,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("migrate.notAnInstall", "This folder is not a game installation: it has neither a saves folder nor ie2firestorm.ini"),
     ("migrate.sameFolder", "This is already the data folder"),
     ("migrate.settingsFailed", "Could not copy the settings: {detail}"),
-    // The Android app (android.rs)
+    // Android game modules (android.rs, decision 0010)
     ("android.noAddon", "The Android part of game version {version} is not published: update the game, then try again"),
     ("android.addonUnreadable", "The Android part of the game is damaged ({detail}): try again"),
     ("android.licenceNotAccepted", "Read and accept the Android NDK licence first"),
@@ -81,10 +81,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("android.ndkDamaged", "The downloaded NDK is damaged (different SHA-1): try again"),
     ("android.ndkExtractFailed", "Could not unpack Android's NDK: {detail}"),
     ("android.badKey", "The Android signing key cannot be read: {detail}"),
-    ("android.gameNotReady", "Prepare the game on this PC first: the Android app is made from it"),
-    ("android.packageFailed", "Could not write the Android app: {detail}"),
-    ("android.alreadyRunning", "The Android app is already being made"),
-    ("android.wait", "The Android app is being made: wait for the end, or cancel it"),
+    ("android.gameNotReady", "Prepare the game on this PC first: the Android module is built from it"),
+    ("android.packageFailed", "Could not write the Android module: {detail}"),
+    ("android.alreadyRunning", "The Android module is already being built"),
+    ("android.wait", "The Android module is being built: wait for the end, or cancel it"),
     // Cartridge
     ("cartridge.notNds", "This file is not a DS cartridge (.nds)"),
     ("cartridge.wrongGame", "This is neither Inazuma Eleven 2 (Fire Storm, Blizzard) nor Inazuma Eleven (cartridge “{name}”, code {code})"),
@@ -175,6 +175,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("report.noTitle", "The report needs a title"),
     ("report.tooManyShots", "{max} screenshots at most"),
     ("report.badShot", "{name} is not a PNG, JPEG or WebP picture"),
+    ("report.pathNotAllowed", "This file is outside the allowed folders: {path}"),
     ("report.shotTooBig", "{name} is over {max} MB"),
     ("report.notConfigured", "This version cannot send reports: save it and post it on Discord"),
     ("report.network", "Could not send the report: {detail}"),
