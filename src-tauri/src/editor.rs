@@ -88,25 +88,20 @@ impl Layout {
         }
     }
 
-    /// The folder of `games.dat`: no language folder in IE2, `fr/` in IE1.
-    fn games_dir(self) -> &'static str {
-        match self {
-            Layout::Ie2 => COMMON,
-            Layout::Ie1 => LOGIC,
-        }
-    }
-
     fn shop_names(self) -> &'static str {
         match self {
             Layout::Ie2 => "shopname.dat",
             Layout::Ie1 => "ShopName.dat",
         }
     }
+}
 
-    /// `game` of the mod.ini: every version of the game whose tables the editor knows (the French
-    /// versions of IE2 share these tables; another region's text must not be replaced by them).
-    fn mod_games(self) -> String {
-        crate::cartridge::versions().iter().filter(|v| v.game == self.game() && v.editor).map(|v| v.code).collect::<Vec<_>>().join(", ")
+/// The `data_iz/logic/<lang>` folder for a cartridge's game code (IE1-DATA.md: YEEF fr, YEEP en, YEEI it).
+fn logic_dir_of(code: &[u8]) -> &'static str {
+    match code {
+        b"YEEP" => "data_iz/logic/en",
+        b"YEEI" => "data_iz/logic/it",
+        _ => LOGIC,
     }
 }
 
@@ -422,6 +417,8 @@ pub struct Tables {
     pub scout: Vec<u8>,
     /// The game they are of.
     pub layout: Layout,
+    /// The 4-byte game code from the cartridge header (0x0C: BEEF, YEEF, YEEP, YEEI...).
+    pub code: [u8; 4],
 }
 
 /// Where line `line` (from 1) of a price table starts, when it has it.
@@ -431,11 +428,50 @@ fn price_line(table: &[u8], line: u8) -> Option<usize> {
 }
 
 impl Tables {
+    /// Language folder holding the cartridge's tables (`data_iz/logic/fr`, `en`, or `it`).
+    pub fn logic_dir(&self) -> &'static str {
+        logic_dir_of(&self.code)
+    }
+
+    /// Folder of `games.dat`: `data_iz/logic` in IE2, the language folder in IE1.
+    pub fn games_dir(&self) -> &'static str {
+        match self.layout {
+            Layout::Ie2 => COMMON,
+            Layout::Ie1 => self.logic_dir(),
+        }
+    }
+
+    /// Editor mod id in `mods/`: each IE1 language cartridge gets its own mod (`IE1-DATA.md`).
+    pub fn mod_id(&self) -> &'static str {
+        match (self.layout, &self.code) {
+            (Layout::Ie2, _) => MOD_ID,
+            (Layout::Ie1, b"YEEP") => "editor-ie1en",
+            (Layout::Ie1, b"YEEI") => "editor-ie1it",
+            (Layout::Ie1, _) => "editor-ie1",
+        }
+    }
+
+    /// `game` of mod.ini: IE2 French versions share their tables; IE1 tables carry each cartridge's language.
+    pub fn mod_games(&self) -> String {
+        match self.layout {
+            Layout::Ie1 => String::from_utf8_lossy(&self.code).into_owned(),
+            Layout::Ie2 => crate::cartridge::versions().iter().filter(|v| v.game == self.layout.game() && v.editor).map(|v| v.code).collect::<Vec<_>>().join(", "),
+        }
+    }
+
     pub fn from_rom(rom: &[u8]) -> Option<Tables> {
-        let layout = Layout::of_code(rom.get(0x0C..0x10)?);
-        let get = |n: &str| rom_file(rom, &format!("{LOGIC}/{n}")).map(|d| d.to_vec());
+        let code_slice = rom.get(0x0C..0x10)?;
+        let code: [u8; 4] = code_slice.try_into().ok()?;
+        let layout = Layout::of_code(&code);
+        let logic = logic_dir_of(&code);
+        let games_dir = match layout {
+            Layout::Ie2 => COMMON,
+            Layout::Ie1 => logic,
+        };
+        let get = |n: &str| rom_file(rom, &format!("{logic}/{n}")).map(|d| d.to_vec());
         let t = Tables {
             layout,
+            code,
             unit: get("unitbase.dat")?,
             stat: get("unitstat.dat")?,
             command: get("command.dat")?,
@@ -443,7 +479,7 @@ impl Tables {
             uids: get("unitno.dat")?,
             team: get("team.pkb")?,
             fmt: rom_file(rom, &format!("{COMMON}/fmt.pkb")).map(|d| d.to_vec()).unwrap_or_default(),
-            games: rom_file(rom, &format!("{}/games.dat", layout.games_dir())).map(|d| d.to_vec()).unwrap_or_default(),
+            games: rom_file(rom, &format!("{games_dir}/games.dat")).map(|d| d.to_vec()).unwrap_or_default(),
             gamerule: get("gamerule.dat").unwrap_or_default(),
             bgm: if layout == Layout::Ie1 { Vec::new() } else { get("bgm_collection.bin").unwrap_or_default() },
             item: get("item.dat").unwrap_or_default(),
@@ -1033,7 +1069,7 @@ fn read_edits(dir: &Path) -> Edits {
 pub fn data(cartridge: &Path, root: &Path) -> Result<Data, String> {
     let rom = read_rom(cartridge)?;
     let game = Tables::from_rom(&rom).ok_or_else(|| String::from(fail("editor.notIe2")))?;
-    data_of(&game, &read_edits(&root.join("mods").join(game.layout.mod_id())))
+    data_of(&game, &read_edits(&root.join("mods").join(game.mod_id())))
 }
 
 pub fn data_of(game: &Tables, edits: &Edits) -> Result<Data, String> {
@@ -1084,7 +1120,7 @@ pub fn data_of(game: &Tables, edits: &Edits) -> Result<Data, String> {
 pub fn save(cartridge: &Path, root: &Path, edits: Edits) -> Result<usize, String> {
     let rom = read_rom(cartridge)?;
     let game = Tables::from_rom(&rom).ok_or_else(|| String::from(fail("editor.notIe2")))?;
-    let id = game.layout.mod_id();
+    let id = game.mod_id();
     let dir = root.join("mods").join(id);
     let count = write_mod(&game, &dir, edits)?;
     crate::mods::set_enabled(root, id, count > 0)?;
@@ -1123,7 +1159,7 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
     edits.items.retain(|i| now.item[i.id as usize * ITEM..][..ITEM] != game.item[i.id as usize * ITEM..][..ITEM]);
     edits.shops.retain(|x| now.shop[x.id as usize * SHOP..][..SHOP] != game.shop[x.id as usize * SHOP..][..SHOP]);
     edits.techniques.retain(|t| now.command[t.id as usize * COMMAND..][..COMMAND] != game.command[t.id as usize * COMMAND..][..COMMAND]);
-    let files = dir.join("files").join(LOGIC);
+    let files = dir.join("files").join(game.logic_dir());
     std::fs::create_dir_all(&files).map_err(|e| String::from(fail("fs.createFailed").with("path", files.display()).detail(e)))?;
     let write = |path: &Path, bytes: &[u8]| std::fs::write(path, bytes).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)));
     for (name, before, after) in [("unitbase.dat", &game.unit, &now.unit), ("unitstat.dat", &game.stat, &now.stat), ("command.dat", &game.command, &now.command), ("team.pkb", &game.team, &now.team), ("item.dat", &game.item, &now.item), ("shop.dat", &game.shop, &now.shop), ("usearch.dat", &game.usearch, &now.usearch)] {
@@ -1134,7 +1170,7 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
             write(&path, &bps(before, after))?;
         }
     }
-    for (folder, name, before, after) in [(game.layout.games_dir(), "games.dat", &game.games, &now.games), (COMMON, "HeadhuntData.dat", &game.headhunt, &now.headhunt), (COMMON, "ScoutData.dat", &game.scout, &now.scout)] {
+    for (folder, name, before, after) in [(game.games_dir(), "games.dat", &game.games, &now.games), (COMMON, "HeadhuntData.dat", &game.headhunt, &now.headhunt), (COMMON, "ScoutData.dat", &game.scout, &now.scout)] {
         let at = dir.join("files").join(folder);
         let path = at.join(format!("{name}.bps"));
         if before == after {
@@ -1145,8 +1181,8 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
         }
     }
     let count = edits.players.len() + edits.techniques.len() + edits.teams.len() + edits.matches.len() + edits.items.len() + edits.shops.len();
-    // The versions of a game share these tables: the mod fits them all (IE1's: YEEF).
-    let games = game.layout.mod_games();
+    // IE2 French versions share their tables; each IE1 language cartridge has its own mod.
+    let games = game.mod_games();
     write(&dir.join("mod.ini"), format!("[mod]\nname = Editor\nversion = 1\nauthor = \ngame = {games}\ndescription = {count} players, special techniques, teams, matches, items and shops changed in the launcher's editor.\n").as_bytes())?;
     let json = serde_json::to_vec_pretty(&edits).unwrap_or_default();
     write(&dir.join("editor.json"), &json)?;
@@ -1238,7 +1274,7 @@ mod tests {
             put16(&mut headhunt, 2 + 4 * k, level);
             put16(&mut headhunt, 4 + 4 * k, cost);
         }
-        Tables { unit, stat, command, strs, uids, team, fmt, games, gamerule, bgm, item, shop, shopname, wearset: vec![0; 12 * 10], usearch, headhunt, scout: vec![], layout: Layout::Ie2 }
+        Tables { unit, stat, command, strs, uids, team, fmt, games, gamerule, bgm, item, shop, shopname, wearset: vec![0; 12 * 10], usearch, headhunt, scout: vec![], layout: Layout::Ie2, code: *b"BEEF" }
     }
 
     #[test]
@@ -1369,6 +1405,7 @@ mod tests {
     fn ie1_tables() -> Tables {
         let mut t = tables();
         t.layout = Layout::Ie1;
+        t.code = *b"YEEF";
         t.bgm.clear(); // no music player
         t.games.extend(vec![0u8; 2 * MATCH]); // matches 2 and 3, against team 70 too
         put16(&mut t.games, 2 * MATCH, 70);
@@ -1447,6 +1484,17 @@ mod tests {
         assert!(dir.join("files").join(COMMON).join("games.dat.bps").is_file());
         assert!(std::fs::read_to_string(dir.join("mod.ini")).unwrap().contains("game = BEEF, BEBF\n"));
         std::fs::remove_dir_all(&dir).unwrap();
+        // European/Italian IE1 cartridges keep their own language folder and mod id (IE1-DATA.md).
+        for (code, folder, mod_id, game_line) in [(*b"YEEP", "data_iz/logic/en", "editor-ie1en", "game = YEEP\n"), (*b"YEEI", "data_iz/logic/it", "editor-ie1it", "game = YEEI\n")] {
+            let mut regional = ie1_tables();
+            regional.code = code;
+            assert_eq!((regional.logic_dir(), regional.mod_id()), (folder, mod_id));
+            let m = Match { music: 10, music_sr: 0, ..regional.game_match(1) };
+            assert_eq!(write_mod(&regional, &dir, Edits { matches: vec![m], ..Default::default() }).unwrap(), 1);
+            assert!(dir.join("files").join(folder).join("games.dat.bps").is_file());
+            assert!(std::fs::read_to_string(dir.join("mod.ini")).unwrap().contains(game_line));
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     #[test]

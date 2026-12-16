@@ -151,6 +151,10 @@
       "ice": "Blizzard",
       "ie1": "Inazuma Eleven"
     },
+    "markModified": "Modified",
+    "markModifiedTitle": "This save was edited in the save editor. This mark stays permanently and follows copies.",
+    "markImported": "Imported",
+    "markImportedTitle": "This save was imported from an external file. This mark stays permanently and follows copies.",
     "imported": "Save imported",
     "duplicated": "Save duplicated",
     "exported": "Save exported",
@@ -1019,7 +1023,7 @@
     "partnerTechnique": "knows {{name}}",
     "partnerElement": "of the {{element}} element",
     "regionTitle": "Not available for this cartridge ({{region}}) yet",
-    "regionText": "The editor reads and changes the tables of the French cartridges, the only ones checked so far. {{game}} ({{region}}) plays normally; its editor will come once its tables are checked."
+    "regionText": "The editor only opens cartridges whose table layout has been checked. {{game}} ({{region}}) plays normally; its editor will come once its tables are checked."
   },
   "saveEdit": {
     "button": "Edit this save",
@@ -1046,13 +1050,29 @@
     "levelsHint": "From 1 to 99. The experience is set to the start of the level, on the player's own curve. Team level shown in the list: {{level}}.",
     "noCartridge": "Prepare the game first: names and levels are read from the copied cartridge. Only the money can be changed until then.",
     "closeGame": "Close the game before editing a save: it would write over the changes.",
-    "ie1": "Inazuma Eleven 1 saves cannot be edited yet: only the IE2 save format is known.",
+    "ie1Summary": {
+      "player": "Player",
+      "team": "Team",
+      "chapter": "Chapter",
+      "finished": "Story finished"
+    },
+    "ie1Sound": "In-game sound output",
+    "ie1SoundHint": "System menu setting saved in the file: speakers or headphones.",
+    "ie1SoundSpeakers": "Speakers",
+    "ie1SoundHeadphones": "Headphones",
+    "ie1BButton": "In-game B button",
+    "ie1BButtonHint": "System menu setting saved in the file: hold B to run, or hold B to walk.",
+    "ie1BButtonRun": "Run",
+    "ie1BButtonWalk": "Walk",
+    "ie1SettingsUnavailable": "The system settings could not be verified in this save, so they are shown read only.",
+    "ie1Partial": "For Inazuma Eleven 1, only verified fields (summary read only, in-game system settings) are shown so far. Points, items and player levels will follow once their save offsets are verified.",
+    "markedModified": "This save is permanently marked as Modified.",
     "apply": "Save the changes",
     "saved": "Changes saved. A copy of the previous version was made first.",
     "restore": "Restore previous version",
     "restored": "Previous version restored",
-    "safety": "Before each change, the launcher copies the save to the backups folder. Only the fields known for sure are shown.",
-    "region": "Saves of this cartridge cannot be edited yet: their layout is only checked on the French cartridges. They play normally."
+    "safety": "Before each change, the launcher copies the save to the backups folder and permanently marks it as Modified. Only the fields known for sure are shown.",
+    "region": "Saves of this cartridge cannot be edited yet: their layout has not been checked for this region. They play normally."
   },
   "errors": {
     "fs": {
@@ -1082,6 +1102,7 @@
       "exportFailed": "Could not copy to {{path}}: {{detail}}",
       "deleteFailed": "Could not delete {{id}}: {{detail}}",
       "labelFailed": "Could not save the name: {{detail}}",
+      "marksFailed": "Could not save the save marks: {{detail}}",
       "closeGameToDelete": "Close the game before deleting a save",
       "notDeleted": "“{{id}}” is not a save from the saves/deleted folder",
       "restoreFailed": "Could not put {{id}} back: {{detail}}"
@@ -1135,7 +1156,7 @@
       "notIe2": "The copied cartridge has no tables of Inazuma Eleven 2",
       "badName": "“{{name}}” does not fit: at most 31 letters of the game's font",
       "badValue": "Invalid {{what}}: {{value}}",
-      "regionNotChecked": "The editor does not know the tables of this cartridge ({{region}}) yet: it edits the French cartridges for now"
+      "regionNotChecked": "The editor does not know the tables of this cartridge ({{region}}) yet"
     },
     "prepare": {
       "closeGame": "The game is still running: close it before preparing",
@@ -1205,9 +1226,9 @@
     "saveEdit": {
       "badChecksum": "This save's checksums are wrong: it is not edited",
       "badValue": "Invalid {{what}}: {{value}}",
-      "ie1": "Inazuma Eleven 1 saves cannot be edited yet",
+      "ie1": "This field is not verified for Inazuma Eleven 1 saves",
       "closeGame": "Close the game before editing a save",
-      "regionNotChecked": "Saves of this cartridge cannot be edited yet: their layout is only checked on the French cartridges"
+      "regionNotChecked": "Saves of this cartridge cannot be edited yet: their layout has not been checked for this region"
     },
     "logs": {
       "notALog": "“{{name}}” is not a game log",

@@ -1,31 +1,45 @@
-//! The save editor (roadmap 2.3.d): a few fields of an IE2 save changed safely. Only what the
-//! engine's `docs/modding/IE2-SAVE.md` marks as confirmed, the same rules as its
-//! `tools/ie2_save.py` (no game data here, only where the fields are):
+//! The save editor (roadmap 2.3.d, 3.1): confirmed fields of an IE2 save and verified fields of
+//! a European IE1 save (`YEEF`, `YEEP`, `YEEI`), never guessing unverified offsets:
 //!
+//! Shared container and summary (IE2 and European IE1; `runtime/src/savedata.cpp`, `ie-save`):
 //!   0x00  CRC32 of 0x04..0x3F             0x40  CRC32 of 0x44..0xBF (the summary)
-//!   0x44  CRC32 of 0xC0..0x40 + u32 at 0x4C (0x7F4C): the game's data; it is in the summary,
-//!         so it is computed first, then the summary's, then the header's
-//!   0x55  team level: mean of the team list's levels, halves rounded up
-//!   0x58  money (copy of 0x4D4)          0x4D4 money, 0x4D8 the second currency
+//!   0x44  CRC32 of 0xC0..0x40 + u32 at 0x4C: the game's data; it is in the summary, so it is
+//!         computed first, then the summary's, then the header's
+//!   0x50  play time in frames (u32)       0x54  chapter (u8; >10 finished), 0x55 team level
+//!   0x57  members (u8)                    0x5C  player name (24 B, Shift-JIS)
+//!   0x74  team name (16 B, Shift-JIS)
+//!
+//! IE2 confirmed body fields (`docs/modding/IE2-SAVE.md`, `tools/ie2_save.py`):
+//!   0x58  money (copy of 0x4D4)           0x4D4 money, 0x4D8 friendship points
 //!   0xC0  one byte an item (item.dat number), 0 to 99
 //!   0x12A8 103 player records of 0x70: +0 experience (u32), +4 uid, +0x4A level
 //!   0x3FF8 the team list: 16 uids
 //!
-//! A player's level is the one his experience reaches in `data_iz/logic/lvup_exp.dat` (98 u32 a
-//! curve) on the curve of `unitbase.dat` 0x40; a new level sets the experience to its first point.
-//! Story and key items stay as they are (the story may count on them). Inazuma Eleven 1 saves
-//! share the summary only: they are not edited.
+//! IE1 verified body fields (`YEEF`, `YEEP`, `YEEI`; confirmed in-game on `YEEF`):
+//!   0x9CA in-game System › Sound (0 = speakers, 1 = headphones)
+//!   0x9CB in-game System › B button (0 = run, 1 = walk)
+//!   Other IE1 body offsets (money, friendship, items, players) are not yet verified and are
+//!   never read or modified.
+//!
+//! Before each write a safety copy is made in `backups/`, and the save is permanently marked as
+//! modified (`<stem>.marks.json`, decision 0011).
 
 use crate::art::rom_file;
 use crate::editor::Tables;
 use crate::error::fail;
+use crate::saves::{from_sjis, mark_modified, read_marks, Marks};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 const SIZE: usize = 0x10000;
 const DATA_SIZE: usize = 0x4C;
+const S_FRAMES: usize = 0x50;
+const S_CHAPTER: usize = 0x54;
 const S_LEVEL: usize = 0x55;
+const S_MEMBERS: usize = 0x57;
 const S_MONEY: usize = 0x58;
+const S_USER: usize = 0x5C;
+const S_TEAM_NAME: usize = 0x74;
 const ITEMS: usize = 0xC0;
 const ITEM_COUNT: usize = 1024;
 pub const ITEM_MAX: u8 = 99;
@@ -43,6 +57,11 @@ const LINEUP_COUNT: usize = 16;
 const LEVELS: usize = 98;
 pub const LEVEL_MAX: u8 = 99;
 const UNIT: usize = 96;
+/// Verified European IE1 cartridges (`INAZUMA_11_EU` layout; `YEEJ` has a different layout).
+const IE1_CODES: [&[u8; 4]; 3] = [b"YEEF", b"YEEP", b"YEEI"];
+/// Verified IE1 System › Settings bytes in the save body (0 = Speakers / Run, 1 = Headphones / Walk).
+const IE1_SOUND: usize = 0x9CA;
+const IE1_B_BUTTON: usize = 0x9CB;
 /// Item kinds (editor.rs `item_kind`) the editor leaves alone.
 const LOCKED_KINDS: [&str; 2] = ["story", "key"];
 
@@ -69,31 +88,50 @@ fn put32(d: &mut [u8], at: usize, v: u32) {
     d[at..at + 4].copy_from_slice(&v.to_le_bytes());
 }
 
-/// The game the save is of, and whether its data is there with the right checksums.
+fn data_end(d: &[u8]) -> usize {
+    0x40usize.saturating_add(u32_at(d, DATA_SIZE) as usize)
+}
+
+fn ie1_code_checked(d: &[u8]) -> bool {
+    IE1_CODES.iter().any(|c| &d[0x14..0x18] == *c)
+}
+
+/// The game the save is of, and whether its data is there with all three checksums valid.
 fn kind(d: &[u8]) -> Result<&'static str, String> {
     if d.len() != SIZE {
         return Err(fail("saves.notIe2").into());
     }
-    if &d[4..14] == b"INAZUMA_11" {
-        return Ok("ie1");
-    }
-    if &d[4..13] != b"INAZUMA2_" || d[0x40..0xC0].iter().all(|&b| b == 0xFF) {
+    let game = if &d[4..13] == b"INAZUMA2_" {
+        "ie2"
+    } else if &d[4..14] == b"INAZUMA_11" {
+        // Japanese IE1 (YEEJ) does not share INAZUMA_11_EU's layout; only European YEE* codes apply.
+        if &d[0x14..0x17] != b"YEE" {
+            return Err(fail("saves.notIe2").into());
+        }
+        if d[0x17] == b'J' {
+            return Err(fail("saveEdit.regionNotChecked").into());
+        }
+        "ie1"
+    } else {
+        return Err(fail("saves.notIe2").into());
+    };
+    if d[0x40..0xC0].iter().all(|&b| b == 0xFF) {
         return Err(fail("saves.notIe2").into());
     }
-    let end = 0x40 + u32_at(d, DATA_SIZE) as usize;
-    let ok = (0xC0..=SIZE).contains(&end)
+    let end = data_end(d);
+    let ok = (0xC1..=SIZE).contains(&end)
         && u32_at(d, 0) == crc32(&d[4..0x40])
         && u32_at(d, 0x40) == crc32(&d[0x44..0xC0])
         && u32_at(d, 0x44) == crc32(&d[0xC0..end]);
     if !ok {
         return Err(fail("saveEdit.badChecksum").into());
     }
-    Ok("ie2")
+    Ok(game)
 }
 
 /// The three checksums again: the data's, then the summary's (which holds it), then the header's.
 pub fn fix_crcs(d: &mut [u8]) {
-    let end = 0x40 + u32_at(d, DATA_SIZE) as usize;
+    let end = data_end(d);
     let c = crc32(&d[0xC0..end]);
     put32(d, 0x44, c);
     let c = crc32(&d[0x44..0xC0]);
@@ -174,10 +212,33 @@ pub struct PlayerLevel {
     pub editable: bool,
 }
 
+/// Verified read-only summary fields from the 0x40..0xC0 block (both IE1 and IE2).
+#[derive(Debug, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveSummaryView {
+    pub code: String,
+    pub player: String,
+    pub team: String,
+    pub chapter: u8,
+    pub finished: bool,
+    pub members: u8,
+    pub play_frames: u32,
+}
+
+/// Verified IE1 in-game system settings (0x9CA sound output, 0x9CB B button; values 0 or 1).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Ie1Settings {
+    /// 0 = speakers, 1 = headphones (offset 0x9CA).
+    pub sound: u8,
+    /// 0 = hold B to run, 1 = hold B to walk (offset 0x9CB).
+    pub b_button: u8,
+}
+
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
-    /// "ie2", or "ie1" (shown, not editable).
+    /// "ie2" or "ie1".
     pub game: String,
     pub editable: bool,
     pub money: u32,
@@ -191,6 +252,13 @@ pub struct View {
     pub named: bool,
     /// The save's region was checked against this editor (false: shown, never changed).
     pub checked: bool,
+    /// Verified read-only summary block (0x40..0xC0).
+    pub summary: SaveSummaryView,
+    /// Verified IE1 in-game system settings (0x9CA, 0x9CB); None for IE2 or if out of range.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ie1_settings: Option<Ie1Settings>,
+    /// Permanent origin marks (decision 0011: modified / imported).
+    pub marks: Marks,
 }
 
 #[derive(Debug, Default, Deserialize, Clone)]
@@ -202,6 +270,10 @@ pub struct Edit {
     pub items: Vec<(u16, u8)>,
     /// (player uid, level)
     pub levels: Vec<(u16, u8)>,
+    /// Verified IE1 sound output setting (0 = speakers, 1 = headphones, offset 0x9CA).
+    pub sound: Option<u8>,
+    /// Verified IE1 B button setting (0 = run, 1 = walk, offset 0x9CB).
+    pub b_button: Option<u8>,
 }
 
 fn lineup(d: &[u8]) -> Vec<u16> {
@@ -210,6 +282,24 @@ fn lineup(d: &[u8]) -> Vec<u16> {
 
 fn record(d: &[u8], uid: u16) -> Option<usize> {
     (0..PLAYER_SLOTS).map(|k| PLAYERS + k * PLAYER).find(|&o| u16_at(d, o + P_UID) == uid)
+}
+
+fn summary_of(d: &[u8]) -> SaveSummaryView {
+    SaveSummaryView {
+        code: String::from_utf8_lossy(&d[0x14..0x18]).into_owned(),
+        player: from_sjis(&d[S_USER..S_USER + 24]),
+        team: from_sjis(&d[S_TEAM_NAME..S_TEAM_NAME + 16]),
+        chapter: d[S_CHAPTER].min(10),
+        finished: d[S_CHAPTER] > 10,
+        members: d[S_MEMBERS],
+        play_frames: u32_at(d, S_FRAMES),
+    }
+}
+
+fn ie1_settings_of(d: &[u8]) -> Option<Ie1Settings> {
+    let end = data_end(d);
+    (end > IE1_B_BUTTON && d[IE1_SOUND] <= 1 && d[IE1_B_BUTTON] <= 1)
+        .then(|| Ie1Settings { sound: d[IE1_SOUND], b_button: d[IE1_B_BUTTON] })
 }
 
 /// The summary's level, as the game computes it.
@@ -224,8 +314,25 @@ pub fn team_level(d: &[u8]) -> u8 {
 
 pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
     let g = kind(d)?;
+    let summary = summary_of(d);
     if g == "ie1" {
-        return Ok(View { game: g.into(), editable: false, money: 0, friendship: 0, team_level: 0, items: vec![], players: vec![], catalog: vec![], named: false, checked: true });
+        let checked = ie1_code_checked(d);
+        let ie1_settings = ie1_settings_of(d);
+        return Ok(View {
+            game: g.into(),
+            editable: checked && ie1_settings.is_some(),
+            money: 0,
+            friendship: 0,
+            team_level: d[S_LEVEL],
+            items: vec![],
+            players: vec![],
+            catalog: vec![],
+            named: game.is_some(),
+            checked,
+            summary,
+            ie1_settings,
+            marks: Marks::default(),
+        });
     }
     let name_of = |id: u16| game.and_then(|g| g.items.iter().find(|i| i.0 == id)).map(|i| (i.1.clone(), i.2.clone()));
     let items = (0..ITEM_COUNT as u16)
@@ -258,6 +365,9 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
         catalog,
         named: game.is_some(),
         checked: true,
+        summary,
+        ie1_settings: None,
+        marks: Marks::default(),
     })
 }
 
@@ -267,8 +377,39 @@ fn bad(what: &str, value: impl std::fmt::Display) -> String {
 
 /// Changes the save in memory; nothing is changed when a value is refused.
 pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> {
-    if kind(d)? != "ie2" {
-        return Err(fail("saveEdit.ie1").into());
+    let g = kind(d)?;
+    if g == "ie1" {
+        if !ie1_code_checked(d) {
+            return Err(fail("saveEdit.regionNotChecked").into());
+        }
+        if e.money.is_some() || e.friendship.is_some() || !e.items.is_empty() || !e.levels.is_empty() {
+            return Err(fail("saveEdit.ie1").into());
+        }
+        if ie1_settings_of(d).is_none() {
+            return Err(fail("saveEdit.badChecksum").into());
+        }
+        let mut out = d.to_vec();
+        if let Some(v) = e.sound {
+            if v > 1 {
+                return Err(bad("sound", v));
+            }
+            out[IE1_SOUND] = v;
+        }
+        if let Some(v) = e.b_button {
+            if v > 1 {
+                return Err(bad("bButton", v));
+            }
+            out[IE1_B_BUTTON] = v;
+        }
+        fix_crcs(&mut out);
+        d.copy_from_slice(&out);
+        return Ok(());
+    }
+    if let Some(v) = e.sound {
+        return Err(bad("sound", v));
+    }
+    if let Some(v) = e.b_button {
+        return Err(bad("bButton", v));
     }
     let mut out = d.to_vec();
     for (what, at, v) in [("money", MONEY, e.money), ("friendship", FRIENDSHIP, e.friendship)] {
@@ -328,12 +469,16 @@ fn game_of(cartridge: &Path) -> Option<Game> {
 }
 
 pub fn read(saves: &Path, id: &str, cartridge: &Path) -> Result<View, String> {
-    let d = std::fs::read(path_of(saves, id)?).map_err(|e| fail("fs.readFailed").with("path", id).detail(e))?;
-    view(&d, game_of(cartridge).as_ref())
+    let path = path_of(saves, id)?;
+    let d = std::fs::read(&path).map_err(|e| fail("fs.readFailed").with("path", id).detail(e))?;
+    let mut v = view(&d, game_of(cartridge).as_ref())?;
+    v.marks = read_marks(&path);
+    Ok(v)
 }
 
 /// Writes the changes; a safety copy of the save is made first (backups/<save>/), whose id is
-/// returned ("Restore the previous version" puts it back).
+/// returned ("Restore the previous version" puts it back), and the save is permanently marked as
+/// modified (decision 0011).
 pub fn write(saves: &Path, backups: &Path, id: &str, cartridge: &Path, e: &Edit) -> Result<Option<String>, String> {
     let path = path_of(saves, id)?;
     let mut d = std::fs::read(&path).map_err(|err| fail("fs.readFailed").with("path", id).detail(err))?;
@@ -354,14 +499,16 @@ pub fn write(saves: &Path, backups: &Path, id: &str, cartridge: &Path, e: &Edit)
     let tmp = path.with_extension("sav.tmp");
     std::fs::write(&tmp, &d).map_err(|err| fail("fs.writeFailed").with("path", id).detail(err))?;
     std::fs::rename(&tmp, &path).map_err(|err| fail("fs.writeFailed").with("path", id).detail(err))?;
+    mark_modified(&path)?;
     Ok(copy)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::code_of;
 
-    /// A made-up save: header, summary, two items, two players in the team list.
+    /// A made-up IE2 save: header, summary, two items, two players in the team list.
     pub(crate) fn save() -> Vec<u8> {
         let mut d = vec![0xFFu8; SIZE];
         d[0..0x7F4C].fill(0);
@@ -380,6 +527,38 @@ mod tests {
             d[LINEUP + 2 * k..LINEUP + 2 * k + 2].copy_from_slice(&uid.to_le_bytes());
         }
         d[S_LEVEL] = 3;
+        fix_crcs(&mut d);
+        d
+    }
+
+    /// A synthetic valid IE1 save with deterministic non-zero sentinel bytes across the body and
+    /// trailing unused area so round-trip tests prove unrelated bytes are never corrupted.
+    fn ie1_save(code: &[u8; 4], sound: u8, b_button: u8, data_size: u32) -> Vec<u8> {
+        let mut d = vec![0xFFu8; SIZE];
+        let end = 0x40 + data_size as usize;
+        d[0..end].fill(0);
+        d[4..0x14].copy_from_slice(b"INAZUMA_11_EU\0\0\0");
+        d[0x14..0x18].copy_from_slice(code);
+        // Header sentinel bytes (0x18..0x40)
+        for i in 0x18..0x40 {
+            d[i] = ((i * 7) & 0xFF) as u8;
+        }
+        put32(&mut d, DATA_SIZE, data_size);
+        put32(&mut d, S_FRAMES, 266_922);
+        d[S_CHAPTER] = 7;
+        d[S_LEVEL] = 28;
+        d[S_MEMBERS] = 16;
+        // "MARK" in full-width Shift-JIS, as the game writes it.
+        d[S_USER..S_USER + 8].copy_from_slice(&[0x82, 0x6C, 0x82, 0x60, 0x82, 0x71, 0x82, 0x6A]);
+        d[S_TEAM_NAME..S_TEAM_NAME + 6].copy_from_slice(b"Raimon");
+        // Deterministic body sentinel bytes across 0xC0..end.
+        for i in 0xC0..end {
+            d[i] = ((i * 13 + 5) & 0xFF) as u8;
+        }
+        if end > IE1_B_BUTTON {
+            d[IE1_SOUND] = sound;
+            d[IE1_B_BUTTON] = b_button;
+        }
         fix_crcs(&mut d);
         d
     }
@@ -406,12 +585,13 @@ mod tests {
         assert!(v.items[1].locked);
         assert_eq!((v.players[0].name.as_str(), v.players[0].level, v.players[0].place), ("Keeper", 3, 1));
         assert!(v.catalog.iter().all(|i| i.2 != "key"));
+        assert!(v.ie1_settings.is_none());
     }
 
     #[test]
     fn writes() {
         let mut d = save();
-        let e = Edit { money: Some(5000), friendship: Some(7), items: vec![(5, 99)], levels: vec![(7, 10)] };
+        let e = Edit { money: Some(5000), friendship: Some(7), items: vec![(5, 99)], levels: vec![(7, 10)], ..Default::default() };
         apply(&mut d, &e, Some(&game())).unwrap();
         assert!(crcs_ok(&d));
         let v = view(&d, Some(&game())).unwrap();
@@ -433,35 +613,180 @@ mod tests {
             Edit { levels: vec![(7, 0)], ..Default::default() },
             Edit { levels: vec![(7, 100)], ..Default::default() },
             Edit { levels: vec![(8, 5)], ..Default::default() },
+            Edit { sound: Some(1), ..Default::default() },
+            Edit { b_button: Some(1), ..Default::default() },
         ] {
             let mut d = save();
             assert!(apply(&mut d, &e, Some(&g)).is_err(), "{e:?}");
             assert_eq!(d, save(), "nothing changes when refused");
         }
-        // Levels and items need the cartridge; a bad checksum or IE1 is not edited.
+        // Levels and items need the cartridge; a bad checksum is refused.
         assert!(apply(&mut save(), &Edit { levels: vec![(7, 5)], ..Default::default() }, None).is_err());
         assert!(apply(&mut save(), &Edit { items: vec![(1, 5)], ..Default::default() }, None).is_err());
         let mut d = save();
         d[0x200] ^= 1;
         assert!(view(&d, None).is_err());
-        let mut d = save();
-        d[4..14].copy_from_slice(b"INAZUMA_11");
-        assert!(!view(&d, None).unwrap().editable);
-        assert!(apply(&mut d, &Edit::default(), None).is_err());
+    }
+
+    /// Verified European IE1 saves (YEEF, YEEP, YEEI): round-trip read -> edit -> 3-CRC verify -> re-read,
+    /// proving that NO unrelated byte anywhere in the 64 KiB image is altered.
+    #[test]
+    fn ie1_round_trip_all_verified_regions() {
+        for (code, data_size) in [(b"YEEF", 0x5400u32), (b"YEEP", 0x6200u32), (b"YEEI", 0x7F0Cu32)] {
+            let orig = ie1_save(code, 0, 0, data_size);
+            let v = view(&orig, None).unwrap();
+            assert_eq!(v.game, "ie1");
+            assert!(v.editable && v.checked);
+            assert_eq!(v.team_level, 28);
+            assert_eq!(
+                v.summary,
+                SaveSummaryView {
+                    code: std::str::from_utf8(code).unwrap().into(),
+                    player: "MARK".into(),
+                    team: "Raimon".into(),
+                    chapter: 7,
+                    finished: false,
+                    members: 16,
+                    play_frames: 266_922,
+                }
+            );
+            assert_eq!(v.ie1_settings, Some(Ie1Settings { sound: 0, b_button: 0 }));
+            assert!(v.items.is_empty() && v.players.is_empty() && v.catalog.is_empty());
+
+            // Edit both verified settings (0 -> 1) and verify round-trip + CRC32s + byte preservation.
+            let mut edited = orig.clone();
+            apply(&mut edited, &Edit { sound: Some(1), b_button: Some(1), ..Default::default() }, None).unwrap();
+            assert_eq!(kind(&edited), Ok("ie1"));
+            assert_eq!(u32_at(&edited, 0), crc32(&edited[4..0x40]));
+            assert_eq!(u32_at(&edited, 0x40), crc32(&edited[0x44..0xC0]));
+            let end = 0x40 + data_size as usize;
+            assert_eq!(u32_at(&edited, 0x44), crc32(&edited[0xC0..end]));
+            assert_eq!((edited[IE1_SOUND], edited[IE1_B_BUTTON]), (1, 1));
+            // Summary CRC and body CRC changed; header bytes 0x04..0x40 and header CRC stay identical.
+            assert_eq!(u32_at(&edited, 0), u32_at(&orig, 0));
+            assert_ne!(u32_at(&edited, 0x40), u32_at(&orig, 0x40));
+            assert_ne!(u32_at(&edited, 0x44), u32_at(&orig, 0x44));
+            // Every single byte outside the two edited offsets and CRC words 0x40..0x48 is untouched!
+            for i in 0..SIZE {
+                let allowed = matches!(i, 0x40..=0x47 | IE1_SOUND | IE1_B_BUTTON);
+                if !allowed {
+                    assert_eq!(edited[i], orig[i], "unexpected byte diff at {i:#x} for {:?}", code);
+                }
+            }
+
+            // Re-read through both save_edit::view and saves::read.
+            let v2 = view(&edited, None).unwrap();
+            assert_eq!(v2.ie1_settings, Some(Ie1Settings { sound: 1, b_button: 1 }));
+            assert_eq!(v2.summary, v.summary);
+            let sum = crate::saves::read(&edited);
+            assert!(sum.valid && !sum.empty && !sum.unknown);
+            assert_eq!((sum.chapter, sum.level, sum.members, sum.play_frames), (7, 28, 16, 266_922));
+
+            // Edit back to (0, 0) recovers the EXACT original 64 KiB file byte for byte!
+            apply(&mut edited, &Edit { sound: Some(0), b_button: Some(0), ..Default::default() }, None).unwrap();
+            assert_eq!(edited, orig);
+        }
+    }
+
+    #[test]
+    fn ie1_refuses_invalid_or_unverified() {
+        // IE2-only fields are strictly refused on IE1 saves, leaving every byte untouched.
+        for e in [
+            Edit { money: Some(100), ..Default::default() },
+            Edit { friendship: Some(50), ..Default::default() },
+            Edit { items: vec![(1, 5)], ..Default::default() },
+            Edit { levels: vec![(1, 50)], ..Default::default() },
+        ] {
+            let orig = ie1_save(b"YEEF", 0, 0, 0x5400);
+            let mut d = orig.clone();
+            let err = apply(&mut d, &e, Some(&game())).unwrap_err();
+            assert_eq!(code_of(&err).as_deref(), Some("saveEdit.ie1"));
+            assert_eq!(d, orig);
+        }
+        // Out-of-range values for sound / bButton are refused.
+        for e in [Edit { sound: Some(2), ..Default::default() }, Edit { b_button: Some(9), ..Default::default() }] {
+            let orig = ie1_save(b"YEEF", 0, 0, 0x5400);
+            let mut d = orig.clone();
+            let err = apply(&mut d, &e, None).unwrap_err();
+            assert_eq!(code_of(&err).as_deref(), Some("saveEdit.badValue"));
+            assert_eq!(d, orig);
+        }
+        // Japanese IE1 (YEEJ) is rejected (different layout).
+        let jp = ie1_save(b"YEEJ", 0, 0, 0x5400);
+        assert_eq!(code_of(&view(&jp, None).unwrap_err()).as_deref(), Some("saveEdit.regionNotChecked"));
+        // Unverified European code (e.g. German YEED): read-only view, refused on edit.
+        let mut de = ie1_save(b"YEED", 0, 0, 0x5400);
+        let v_de = view(&de, None).unwrap();
+        assert!(!v_de.checked && !v_de.editable);
+        assert_eq!(code_of(&apply(&mut de, &Edit { sound: Some(1), ..Default::default() }, None).unwrap_err()).as_deref(), Some("saveEdit.regionNotChecked"));
+        // Corrupted CRCs (header, summary, body) are refused.
+        for flip in [0x10usize, 0x55, 0x200] {
+            let mut bad_crc = ie1_save(b"YEEF", 0, 0, 0x5400);
+            bad_crc[flip] ^= 1;
+            assert_eq!(code_of(&view(&bad_crc, None).unwrap_err()).as_deref(), Some("saveEdit.badChecksum"));
+        }
+        // Existing bytes > 1 at 0x9CA/0x9CB or body too short to cover 0x9CB: shown read-only, refused on edit.
+        let mut bad_val = ie1_save(b"YEEF", 2, 0, 0x5400);
+        let v_bv = view(&bad_val, None).unwrap();
+        assert!(v_bv.ie1_settings.is_none() && !v_bv.editable);
+        assert!(apply(&mut bad_val, &Edit { sound: Some(1), ..Default::default() }, None).is_err());
+
+        let mut short_body = ie1_save(b"YEEF", 0, 0, 0x400);
+        let v_sb = view(&short_body, None).unwrap();
+        assert!(v_sb.ie1_settings.is_none() && !v_sb.editable);
+        assert!(apply(&mut short_body, &Edit { sound: Some(1), ..Default::default() }, None).is_err());
+    }
+
+    #[test]
+    fn ie1_file_backup_and_permanent_mark() {
+        let root = std::env::temp_dir().join(format!("ie-save-edit-ie1-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (saves, backups) = (root.join("saves"), root.join("backups"));
+        std::fs::create_dir_all(&saves).unwrap();
+        let orig = ie1_save(b"YEEP", 0, 0, 0x5400);
+        std::fs::write(saves.join("mark-1.sav"), &orig).unwrap();
+        let none = root.join("no-cartridge.nds");
+
+        // No-op edit: no backup, no mark.
+        assert_eq!(write(&saves, &backups, "mark-1.sav", &none, &Edit { sound: Some(0), ..Default::default() }).unwrap(), None);
+        assert_eq!(read(&saves, "mark-1.sav", &none).unwrap().marks, Marks::default());
+
+        // Real edit: automatic backup before writing + permanent modified mark.
+        let copy = write(&saves, &backups, "mark-1.sav", &none, &Edit { sound: Some(1), b_button: Some(1), ..Default::default() }).unwrap().unwrap();
+        assert_eq!(std::fs::read(backups.join(&copy)).unwrap(), orig);
+        let after = read(&saves, "mark-1.sav", &none).unwrap();
+        assert_eq!(after.ie1_settings, Some(Ie1Settings { sound: 1, b_button: 1 }));
+        assert_eq!(after.marks, Marks { modified: true, imported: false });
+
+        // Restoring the pre-edit backup restores the save bytes while keeping the permanent modified mark (decision 0011).
+        crate::backups::restore(&backups, &saves, &copy).unwrap();
+        let restored = read(&saves, "mark-1.sav", &none).unwrap();
+        assert_eq!(restored.ie1_settings, Some(Ie1Settings { sound: 0, b_button: 0 }));
+        assert_eq!(restored.marks, Marks { modified: true, imported: false });
+        assert_eq!(std::fs::read(saves.join("mark-1.sav")).unwrap(), orig);
+
+        // Duplicating a modified IE1 save carries the permanent mark to the copy.
+        let dup = crate::saves::duplicate(&saves, "mark-1.sav").unwrap();
+        assert_eq!(read(&saves, &dup, &none).unwrap().marks, Marks { modified: true, imported: false });
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
     fn file_and_copy() {
         let root = std::env::temp_dir().join(format!("ie-save-edit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
         let (saves, backups) = (root.join("saves"), root.join("backups"));
         std::fs::create_dir_all(&saves).unwrap();
         std::fs::write(saves.join("mark.sav"), save()).unwrap();
         let none = root.join("no-cartridge.nds");
         let copy = write(&saves, &backups, "mark.sav", &none, &Edit { money: Some(10), ..Default::default() }).unwrap().unwrap();
         assert_eq!(std::fs::read(backups.join(&copy)).unwrap(), save());
-        assert_eq!(read(&saves, "mark.sav", &none).unwrap().money, 10);
+        let after = read(&saves, "mark.sav", &none).unwrap();
+        assert_eq!(after.money, 10);
+        assert!(after.marks.modified);
         crate::backups::restore(&backups, &saves, &copy).unwrap();
         assert_eq!(read(&saves, "mark.sav", &none).unwrap().money, 1200);
+        assert!(read(&saves, "mark.sav", &none).unwrap().marks.modified);
         assert!(write(&saves, &backups, "../x.sav", &none, &Edit::default()).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -474,7 +799,16 @@ mod tests {
         let g = Game::from_rom(&std::fs::read(rom).unwrap()).unwrap();
         let mut d = std::fs::read(sav).unwrap();
         let v = view(&d, Some(&g)).unwrap();
-        println!("money {} friendship {} level {} items {} players {}", v.money, v.friendship, v.team_level, v.items.len(), v.players.len());
+        println!("game {} money {} friendship {} level {} items {} players {}", v.game, v.money, v.friendship, v.team_level, v.items.len(), v.players.len());
+        if v.game == "ie1" {
+            println!("  ie1 settings: {:?}", v.ie1_settings);
+            if let Some(s) = v.ie1_settings {
+                let next = 1 - s.sound;
+                apply(&mut d, &Edit { sound: Some(next), ..Default::default() }, Some(&g)).unwrap();
+                assert_eq!(view(&d, Some(&g)).unwrap().ie1_settings.unwrap().sound, next);
+            }
+            return;
+        }
         for p in v.players.iter().filter(|p| p.place > 0) {
             println!("  {:2} {:5} {:20} Lv {:2} {}", p.place, p.uid, p.name, p.level, p.xp);
             assert!(p.editable);

@@ -535,7 +535,7 @@ fn save_edit_read(id: String) -> Result<save_edit::View, String> {
 /// The save's version (its game code) and the version shown are both checked by the editor.
 fn save_checked(d: &paths::Paths, id: &str) -> bool {
     let code = std::fs::read(d.saves().join(id)).map(|data| saves::read(&data).code).unwrap_or_default();
-    game::version().editor && cartridge::version_of_save(&code).is_some_and(|v| v.editor)
+    game::version().editor && cartridge::version_of(&code).is_some_and(|v| v.editor)
 }
 
 /// Writes the save editor's changes, after a safety copy; returns the copy's id. Not while the

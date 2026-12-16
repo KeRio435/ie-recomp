@@ -151,6 +151,10 @@
       "ice": "Blizzard",
       "ie1": "Inazuma Eleven"
     },
+    "markModified": "Modificato",
+    "markModifiedTitle": "Questo salvataggio è stato modificato nell’editor dei salvataggi. Questo segno rimane per sempre e segue le copie.",
+    "markImported": "Importato",
+    "markImportedTitle": "Questo salvataggio è stato importato da un file esterno. Questo segno rimane per sempre e segue le copie.",
     "imported": "Salvataggio importato",
     "duplicated": "Salvataggio duplicato",
     "exported": "Salvataggio esportato",
@@ -1019,7 +1023,7 @@
     "partnerTechnique": "conosce {{name}}",
     "partnerElement": "dell’elemento {{element}}",
     "regionTitle": "Non ancora disponibile per questa cartuccia ({{region}})",
-    "regionText": "L’editor legge e modifica le tabelle delle cartucce francesi, le sole verificate finora. {{game}} ({{region}}) si gioca normalmente; il suo editor arriverà quando le sue tabelle saranno verificate."
+    "regionText": "L’editor apre solo le cartucce il cui formato delle tabelle è stato verificato. {{game}} ({{region}}) si gioca normalmente; il suo editor arriverà quando le sue tabelle saranno verificate."
   },
   "saveEdit": {
     "button": "Modifica questo salvataggio",
@@ -1046,13 +1050,29 @@
     "levelsHint": "Da 1 a 99. L’esperienza è impostata all’inizio del livello, sulla curva propria del giocatore. Livello della squadra mostrato nella lista: {{level}}.",
     "noCartridge": "Prima prepara il gioco: nomi e livelli vengono letti dalla cartuccia copiata. Fino ad allora si può cambiare solo il denaro.",
     "closeGame": "Chiudi il gioco prima di modificare un salvataggio: scriverebbe sopra le modifiche.",
-    "ie1": "I salvataggi di Inazuma Eleven 1 non si possono ancora modificare: si conosce solo il formato dei salvataggi di IE2.",
+    "ie1Summary": {
+      "player": "Giocatore",
+      "team": "Squadra",
+      "chapter": "Capitolo",
+      "finished": "Storia completata"
+    },
+    "ie1Sound": "Uscita audio in gioco",
+    "ie1SoundHint": "Impostazione del menu Sistema salvata nel file: altoparlanti o cuffie.",
+    "ie1SoundSpeakers": "Altoparlanti",
+    "ie1SoundHeadphones": "Cuffie",
+    "ie1BButton": "Pulsante B in gioco",
+    "ie1BButtonHint": "Impostazione del menu Sistema salvata nel file: tieni premuto B per correre o per camminare.",
+    "ie1BButtonRun": "Corri",
+    "ie1BButtonWalk": "Cammina",
+    "ie1SettingsUnavailable": "Non è stato possibile verificare le impostazioni di sistema in questo salvataggio: restano in sola lettura.",
+    "ie1Partial": "Per Inazuma Eleven 1 vengono mostrati finora solo i campi verificati (riepilogo in sola lettura e impostazioni di sistema del gioco). Punti, oggetti e livelli dei giocatori seguiranno quando i loro offset saranno verificati.",
+    "markedModified": "Questo salvataggio è contrassegnato per sempre come Modificato.",
     "apply": "Salva le modifiche",
     "saved": "Modifiche salvate. Prima è stata fatta una copia della versione precedente.",
     "restore": "Ripristina la versione precedente",
     "restored": "Versione precedente ripristinata",
-    "safety": "Prima di ogni modifica, il launcher copia il salvataggio nella cartella backups. Sono mostrati solo i campi conosciuti con certezza.",
-    "region": "I salvataggi di questa cartuccia non si possono ancora modificare: il loro formato è verificato solo sulle cartucce francesi. Si giocano normalmente."
+    "safety": "Prima di ogni modifica, il launcher copia il salvataggio nella cartella backups e lo contrassegna per sempre come Modificato. Sono mostrati solo i campi conosciuti con certezza.",
+    "region": "I salvataggi di questa cartuccia non si possono ancora modificare: il loro formato non è ancora stato verificato per questa regione. Si giocano normalmente."
   },
   "errors": {
     "fs": {
@@ -1082,6 +1102,7 @@
       "exportFailed": "Impossibile copiare in {{path}}: {{detail}}",
       "deleteFailed": "Impossibile eliminare {{id}}: {{detail}}",
       "labelFailed": "Impossibile salvare il nome: {{detail}}",
+      "marksFailed": "Impossibile salvare i contrassegni del salvataggio: {{detail}}",
       "closeGameToDelete": "Chiudi il gioco prima di eliminare un salvataggio",
       "notDeleted": "“{{id}}” non è un salvataggio della cartella saves/deleted",
       "restoreFailed": "Impossibile ripristinare {{id}}: {{detail}}"
@@ -1135,7 +1156,7 @@
       "notIe2": "La cartuccia copiata non ha le tabelle di Inazuma Eleven 2",
       "badName": "“{{name}}” non ci sta: al massimo 31 lettere del carattere del gioco",
       "badValue": "{{what}} non valido: {{value}}",
-      "regionNotChecked": "L’editor non conosce ancora le tabelle di questa cartuccia ({{region}}): per ora modifica le cartucce francesi"
+      "regionNotChecked": "L’editor non conosce ancora le tabelle di questa cartuccia ({{region}})"
     },
     "prepare": {
       "closeGame": "Il gioco è ancora in esecuzione: chiudilo prima di prepararlo",
@@ -1205,9 +1226,9 @@
     "saveEdit": {
       "badChecksum": "I checksum di questo salvataggio sono errati: non viene modificato",
       "badValue": "{{what}} non valido: {{value}}",
-      "ie1": "I salvataggi di Inazuma Eleven 1 non si possono ancora modificare",
+      "ie1": "Questo campo non è verificato per i salvataggi di Inazuma Eleven 1",
       "closeGame": "Chiudi il gioco prima di modificare un salvataggio",
-      "regionNotChecked": "I salvataggi di questa cartuccia non si possono ancora modificare: il loro formato è verificato solo sulle cartucce francesi"
+      "regionNotChecked": "I salvataggi di questa cartuccia non si possono ancora modificare: il loro formato non è ancora stato verificato per questa regione"
     },
     "logs": {
       "notALog": "«{{name}}» non è un registro del gioco",

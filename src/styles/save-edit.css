@@ -25,5 +25,17 @@
 .save-edit .se-lv { font-family: KS; color: #9fb4dc; }
 .save-edit .se-add { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
 .save-edit .se-add select.field { height: 34px; flex: 1; }
+.save-edit .se-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 4px;
+  background: rgba(10, 22, 54, .55); border: 1px solid rgba(120, 190, 255, .18); }
+.save-edit .se-summary > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.save-edit .se-summary small { font-size: 11px; color: #9fb4dc; text-transform: uppercase; letter-spacing: .04em; }
+.save-edit .se-summary b { font-family: KS; font-weight: 400; font-size: 14px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save-edit .se-ie1 { display: grid; gap: 10px; margin: 0 0 12px; }
+.save-edit .se-choice { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 4px;
+  background: rgba(15, 34, 80, .48); border: 1px solid rgba(120, 190, 255, .18); }
+.save-edit .se-choice .tx { display: flex; flex-direction: column; gap: 2px; }
+.save-edit .se-choice b { font-family: KS; font-weight: 400; font-size: 15px; color: #fff; }
+.save-edit .se-choice small { font-size: 12px; color: #9fb4dc; line-height: 1.4; }
+.save-edit .se-btns { display: flex; gap: 6px; flex: none; }
 .save-edit .sk:disabled { opacity: .45; cursor: default; filter: saturate(.6); }
 .sk.se-off { opacity: .45; filter: grayscale(1); }

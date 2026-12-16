@@ -57,7 +57,7 @@ fn u32le(d: &[u8], at: usize) -> u32 {
 }
 
 /// The game's names are in Shift-JIS; full-width letters and digits become ASCII.
-fn from_sjis(raw: &[u8]) -> String {
+pub(crate) fn from_sjis(raw: &[u8]) -> String {
     let len = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
     let (text, _, _) = encoding_rs::SHIFT_JIS.decode(&raw[..len]);
     text.chars()
@@ -109,6 +109,32 @@ pub struct SaveFile {
     pub label: Label,
     #[serde(flatten)]
     pub summary: Summary,
+    /// Permanent origin marks (decision 0011: modified / imported, in `<name>-<n>.marks.json`).
+    pub marks: Marks,
+}
+
+/// Permanent origin marks of a save (decision 0011): once marked `modified` (save editor or
+/// mods) or `imported` (brought in from outside), the mark never goes away and follows every
+/// copy made from that save. Kept in `<name>-<n>.marks.json`, separate from `.sav` (raw chip
+/// image, decision 0004) and `.label.json` (checked strictly by `ie-save`).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Marks {
+    #[serde(default)]
+    pub modified: bool,
+    #[serde(default)]
+    pub imported: bool,
+}
+
+impl Marks {
+    pub fn is_empty(self) -> bool {
+        !self.modified && !self.imported
+    }
+
+    /// Monotonic union: once a mark is set, it is never cleared.
+    pub fn merge(self, other: Marks) -> Marks {
+        Marks { modified: self.modified || other.modified, imported: self.imported || other.imported }
+    }
 }
 
 /// What the save is called on screen. Without a name, the launcher shows "PLAYER · Chapter N";
@@ -140,6 +166,35 @@ fn write_label(path: &Path, l: &Label) -> Result<(), String> {
     std::fs::write(&file, serde_json::to_string_pretty(l).unwrap()).map_err(|e| fail("saves.labelFailed").detail(e).into())
 }
 
+pub fn marks_of(path: &Path) -> std::path::PathBuf {
+    path.with_extension("marks.json")
+}
+
+pub fn read_marks(path: &Path) -> Marks {
+    std::fs::read_to_string(marks_of(path)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+/// Persists save marks monotonically: existing true flags are never cleared (decision 0011).
+pub fn write_marks(path: &Path, marks: Marks) -> Result<Marks, String> {
+    let merged = read_marks(path).merge(marks);
+    if merged.is_empty() {
+        return Ok(merged);
+    }
+    std::fs::write(marks_of(path), serde_json::to_string_pretty(&merged).unwrap())
+        .map_err(|e| fail("saves.marksFailed").detail(e))?;
+    Ok(merged)
+}
+
+/// Permanently marks a save as modified (save editor, mods; decision 0011).
+pub fn mark_modified(path: &Path) -> Result<Marks, String> {
+    write_marks(path, Marks { modified: true, imported: false })
+}
+
+/// Permanently marks a save as imported from outside (decision 0011).
+pub fn mark_imported(path: &Path) -> Result<Marks, String> {
+    write_marks(path, Marks { modified: false, imported: true })
+}
+
 /// The saves of a version (its game code): those of every version with the same save layout
 /// (`Version::saves`).
 pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
@@ -163,7 +218,13 @@ pub fn list(dir: &Path) -> Vec<SaveFile> {
                 return None;
             }
             let modified = e.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
-            Some(SaveFile { id: e.file_name().to_string_lossy().into_owned(), modified, label: read_label(&e.path()), summary })
+            Some(SaveFile {
+                id: e.file_name().to_string_lossy().into_owned(),
+                modified,
+                label: read_label(&e.path()),
+                summary,
+                marks: read_marks(&e.path()),
+            })
         })
         .collect();
     out.sort_by(|a, b| b.modified.cmp(&a.modified));
@@ -223,7 +284,7 @@ fn checked(dir: &Path, id: &str) -> Result<std::path::PathBuf, String> {
     Ok(path)
 }
 
-/// Copies a save (and its achievements) under a new free name; returns that name.
+/// Copies a save (and its achievements and permanent marks) under a new free name; returns that name.
 fn copy_in(dir: &Path, from: &Path, base: &str) -> Result<String, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let name = free_name(dir, base);
@@ -233,10 +294,14 @@ fn copy_in(dir: &Path, from: &Path, base: &str) -> Result<String, String> {
     if ach.is_file() {
         let _ = std::fs::copy(&ach, achievements_of(&to));
     }
+    let marks = read_marks(from);
+    if !marks.is_empty() {
+        let _ = write_marks(&to, marks);
+    }
     Ok(name)
 }
 
-/// Imports an IE2 save chosen by the player; refuses any other file.
+/// Imports a save chosen by the player and permanently marks it as imported (decision 0011); refuses any other file.
 pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
     let data = std::fs::read(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
     let s = read(&data);
@@ -248,7 +313,9 @@ pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
         return Err(fail("saves.notIe2").into());
     }
     let base = Some(file_name_for(&s.player)).filter(|b| !b.is_empty()).unwrap_or_else(|| file_name_for(base_of(&stem)));
-    copy_in(dir, from, &base)
+    let name = copy_in(dir, from, &base)?;
+    mark_imported(&dir.join(&name))?;
+    Ok(name)
 }
 
 /// A copy of the save, under the first free number ("mark-1" → "mark-2").
@@ -294,7 +361,7 @@ pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
     let name = (0..).map(|n| if n == 0 { format!("{stem}.sav") } else { format!("{stem}.{n}.sav") }).find(|f| !bin.join(f).exists()).unwrap();
     let to = bin.join(&name);
     std::fs::rename(&from, &to).map_err(|e| fail("saves.deleteFailed").with("id", id).detail(e))?;
-    for side in [achievements_of(&from), label_of(&from)] {
+    for side in [achievements_of(&from), label_of(&from), marks_of(&from)] {
         if side.is_file() {
             let ext = side.file_name().unwrap().to_string_lossy().split_once('.').map(|(_, x)| x.to_string()).unwrap();
             let _ = std::fs::rename(&side, to.with_extension(ext));
@@ -316,9 +383,9 @@ fn original_stem(stem: &str) -> &str {
     }
 }
 
-/// Puts a save set aside by `remove` back in the folder, with its name and achievements: under
-/// its first name when it is free, else under a new free one (an existing save is never
-/// replaced). Returns its name in the folder.
+/// Puts a save set aside by `remove` back in the folder, with its name, achievements and permanent
+/// marks: under its first name when it is free, else under a new free one (an existing save is
+/// never replaced). Returns its name in the folder.
 pub fn restore(dir: &Path, id: &str) -> Result<String, String> {
     let bin = dir.join("deleted");
     let from = checked(&bin, id).map_err(|_| fail("saves.notDeleted").with("id", id))?;
@@ -327,7 +394,7 @@ pub fn restore(dir: &Path, id: &str) -> Result<String, String> {
     let name = if dir.join(&first).exists() { free_name(dir, base_of(original_stem(&stem))) } else { first };
     let to = dir.join(&name);
     std::fs::rename(&from, &to).map_err(|e| fail("saves.restoreFailed").with("id", id).detail(e))?;
-    for (side, back) in [(achievements_of(&from), achievements_of(&to)), (label_of(&from), label_of(&to))] {
+    for (side, back) in [(achievements_of(&from), achievements_of(&to)), (label_of(&from), label_of(&to)), (marks_of(&from), marks_of(&to))] {
         if side.is_file() && !back.exists() {
             let _ = std::fs::rename(&side, &back);
         }
@@ -533,6 +600,36 @@ mod tests {
         let ids: Vec<String> = list(&dir).into_iter().map(|s| s.id).collect();
         std::fs::remove_dir_all(&root).unwrap();
         assert!(ids.is_empty());
-        assert_eq!(kept.len(), 10); // mark-1 to mark-4 with their achievements, and the names of mark-2 and mark-3
+        assert_eq!(kept.len(), 14); // mark-1..4 with achievements and permanent marks, plus labels of mark-2 and mark-3
+    }
+
+    #[test]
+    fn permanent_marks_follow_copies_and_never_clear() {
+        let root = std::env::temp_dir().join(format!("ie-marks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = root.join("external.sav");
+        std::fs::write(&src, save(Some(4), true)).unwrap();
+
+        let id = import(&dir, &src).unwrap();
+        assert_eq!(read_marks(&dir.join(&id)), Marks { modified: false, imported: true });
+        // Label stays strictly name/copy only (compatible with ie-save::check_label).
+        assert!(!label_of(&dir.join(&id)).exists());
+
+        mark_modified(&dir.join(&id)).unwrap();
+        assert_eq!(read_marks(&dir.join(&id)), Marks { modified: true, imported: true });
+        // Writing weaker marks never clears existing true marks.
+        assert_eq!(write_marks(&dir.join(&id), Marks::default()).unwrap(), Marks { modified: true, imported: true });
+
+        // Duplicating inherits both permanent marks; delete + restore keeps them too.
+        let copy = duplicate(&dir, &id).unwrap();
+        assert_eq!(read_marks(&dir.join(&copy)), Marks { modified: true, imported: true });
+        remove(&dir, &copy).unwrap();
+        let back = restore(&dir, &copy).unwrap();
+        assert_eq!(read_marks(&dir.join(&back)), Marks { modified: true, imported: true });
+        let listed = list(&dir);
+        assert!(listed.iter().all(|s| s.marks == Marks { modified: true, imported: true }));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
