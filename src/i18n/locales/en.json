@@ -51,7 +51,8 @@
     "ie1": "Inazuma Eleven",
     "family": {
       "ie2": "Inazuma Eleven 2",
-      "ie1": "Inazuma Eleven"
+      "ie1": "Inazuma Eleven",
+      "ie3": "Inazuma Eleven 3"
     },
     "ready": "Cartridge ready",
     "toAdd": "Cartridge to add",
@@ -71,7 +72,10 @@
       "ie1": "Inazuma Eleven",
       "ie1Eu": "Inazuma Eleven",
       "ie1It": "Inazuma Eleven",
-      "ie1Jp": "イナズマイレブン"
+      "ie1Jp": "イナズマイレブン",
+      "ogre": "Inazuma Eleven 3: Team Ogre Attacks!",
+      "bomb": "Inazuma Eleven 3: Bomb Blast",
+      "spark": "Inazuma Eleven 3: Lightning Bolt"
     },
     "waitsKit": "Cartridge kept · waits for its game kit",
     "notSupported": "Not supported yet",
@@ -91,8 +95,17 @@
       "spoilHide": "Hide spoilers",
       "spoilStory": "Mark grows closer to Nelly in {{fire}}, who has more scenes there; in {{ice}}, it is Silvia.",
       "spoilJoin": "A manager can join the team as a player: Nelly only in {{fire}}, Silvia only in {{ice}}.",
-      "spoilGuest": "Two surprise recruits: Canon Evans in {{fire}}, Syon Blaze in {{ice}}."
-    }
+      "spoilGuest": "Two surprise recruits: Canon Evans in {{fire}}, Syon Blaze in {{ice}}.",
+      "ie3": "Inazuma Eleven 3 follows Inazuma Japan as Mark Evans and his teammates represent Japan in the Football Frontier International world tournament.",
+      "ie3Short": "The European Nintendo 3DS edition brings all three versions with English, French and German text.",
+      "ie3Versions": "Three editions: Team Ogre Attacks!, Bomb Blast and Lightning Bolt",
+      "ie3Ogre": "Team Ogre Attacks! includes the Ogre story arc and extra post-game content.",
+      "ie3BombSpark": "Bomb Blast and Lightning Bolt each feature their own exclusive characters, teams and side stories.",
+      "ie3Lang": "Choose the console language in Settings › Language (Auto follows the launcher language)."
+    },
+    "ogre": "Team Ogre Attacks!",
+    "bomb": "Bomb Blast",
+    "spark": "Lightning Bolt"
   },
   "languages": {
     "title": "Launcher language",
@@ -122,7 +135,13 @@
     "newFileTitle": "Start a new game?",
     "newFileText_one": "The game starts from the beginning in a new save file. Your save stays as it is.",
     "newFileText_other": "The game starts from the beginning in a new save file. Your {{count}} saves stay as they are.",
-    "newFileOk": "Start"
+    "newFileOk": "Start",
+    "ie3Ready": "Nintendo 3DS · Ready to play",
+    "ie3Subtitle": "{{game}} · Nintendo 3DS",
+    "ie3SaveFolder": "Save folder",
+    "ie3HasSave": "{{game}} save data",
+    "ie3NoSave": "No save yet",
+    "ie3SaveHint": "The game creates its save automatically in the saves folder."
   },
   "saves": {
     "title": "Saves",
@@ -190,7 +209,8 @@
       "deleted_one": "Quick save deleted",
       "deleted_other": "{{count}} quick saves deleted",
       "hint": "The quick saves of the version played (F5 / F9 in the game). Each set of mods that changes the game's files has its own slots: they come back when you turn the same mods on again. They take about 6 MB each."
-    }
+    },
+    "ie3FolderNote": "3DS saves are stored in {{folder}} and backed up automatically before each session."
   },
   "mods": {
     "title": "Mods",
@@ -292,7 +312,8 @@
         "name": "{{n}} hours played",
         "desc": "The save's play time"
       }
-    }
+    },
+    "ie3Note": "Inazuma Eleven 3 achievements will be added in a future update."
   },
   "gallery": {
     "title": "Gallery",
@@ -469,7 +490,13 @@
         "swap_screens": "Swap the screens",
         "debug_dump": "Report a problem",
         "touch": "Touch (hold)",
-        "touch_tap": "Touch (tap)"
+        "touch_tap": "Touch (tap)",
+        "ZL": "ZL",
+        "ZR": "ZR",
+        "CIRCLE_UP": "Circle Pad Up",
+        "CIRCLE_DOWN": "Circle Pad Down",
+        "CIRCLE_LEFT": "Circle Pad Left",
+        "CIRCLE_RIGHT": "Circle Pad Right"
       },
       "dpad": "D-pad",
       "help": {
@@ -484,7 +511,8 @@
         "debug_dump": "Writes a report of the game's state, to join to a bug report.",
         "touch": "Holds the stylus down at the controller's cursor; moving the cursor meanwhile drags it.",
         "touch_tap": "A short touch at the controller's cursor."
-      }
+      },
+      "controls3ds": "Nintendo 3DS"
     },
     "onPlay": {
       "name": "When the game starts",
@@ -578,7 +606,8 @@
       "name": "3D resolution",
       "desc": "How detailed the 3D is. DS original draws it at the DS's own size, 256 × 192 per screen; every other choice is that size times the small number. Auto picks, while you play, the highest one your processor keeps at full speed (up to ×8). Above 1024 × 768 it needs a processor with several cores.",
       "ds": "DS original",
-      "auto": "Auto"
+      "auto": "Auto",
+      "ctr": "3DS original"
     },
     "filter": {
       "name": "Screen filter",
@@ -688,6 +717,16 @@
         "package": "Writing the app",
         "sign": "Signing the app"
       }
+    },
+    "gameLanguage": {
+      "name": "Console language",
+      "desc": "The language the 3DS reports to Inazuma Eleven 3 (takes effect at the next start)",
+      "auto": "Auto",
+      "note": "Auto follows the launcher language. The European cartridges (AXGP, AXBP, AXSP) include English, French and German."
+    },
+    "pip": {
+      "name": "Picture-in-picture",
+      "desc": "Shows the second 3DS screen as a small overlay over the main screen."
     }
   },
   "logs": {
@@ -753,7 +792,8 @@
     "shotsTitle": "No screenshot",
     "shots": "Press F12 in game to take a screenshot: it shows up here, and in the game’s “screenshots” folder.",
     "modsTitle": "No mod",
-    "mods": "Drop a mod (a folder or a .zip with its mod.ini) into the game’s “mods” folder: it will show up here."
+    "mods": "Drop a mod (a folder or a .zip with its mod.ini) into the game’s “mods” folder: it will show up here.",
+    "saves3ds": "No save yet. Start the game and save in-game: your save data will be kept in the saves folder and backed up automatically."
   },
   "size": {
     "kb": "{{n}} KB",
@@ -773,11 +813,11 @@
   },
   "prep": {
     "welcome": "Welcome to IE Recomp",
-    "intro": "To play, you need your own Inazuma Eleven 2 (Fire Storm, Blizzard) or Inazuma Eleven cartridge: French, European or Italian. The launcher copies it into your folder, then builds the game for your PC. Your original file stays where it is.",
+    "intro": "To play, you need your own Inazuma Eleven, Inazuma Eleven 2 (DS) or Inazuma Eleven 3 (3DS Europe) cartridge dump. The launcher prepares the game for your PC while your original file stays untouched.",
     "missingTitle": "Cartridge not found",
     "missing": "The copy of your cartridge is no longer in your folder. Give it again: your saves, mods and screenshots are untouched.",
     "drop": "Drop your cartridge here",
-    "dropText": "The .nds file, dragged onto the window. It is checked before being copied.",
+    "dropText": "Your .nds, .3ds or .cci file, dragged onto the window. It is checked before preparing the game.",
     "choose": "Choose the cartridge",
     "oldInstall": "Already playing with the old launcher? Bring back your saves, mods and screenshots.",
     "title": "Preparing the game",
@@ -865,7 +905,7 @@
   },
   "dialogs": {
     "saveFilter": "Save",
-    "cartridgeFilter": "Nintendo DS cartridge",
+    "cartridgeFilter": "Nintendo DS / 3DS cartridge",
     "modFilter": "Mod (.zip)",
     "logFilter": "Log",
     "reportFilter": "Bug report (.zip)",
@@ -1128,7 +1168,11 @@
       "unknown": "This cartridge dump is not recognised (it may have been modified, or badly copied). SHA-1: {{sha1}}, expected: {{expected}}",
       "badSha1": "Invalid SHA-1",
       "copyDiskFull": "Could not copy the cartridge (is the disk full?): {{detail}}",
-      "copyFailed": "Could not copy the cartridge: {{detail}}"
+      "copyFailed": "Could not copy the cartridge: {{detail}}",
+      "not3ds": "This file is not a 3DS cartridge dump.",
+      "encrypted3ds": "This dump is encrypted. Decrypt it with GodMode9 (Decrypt file).",
+      "ie3NotSupported": "This version of Inazuma Eleven 3 is not supported yet.",
+      "truncated3ds": "The dump is cut short. Dump the cartridge again."
     },
     "editor": {
       "noCartridge": "Prepare the game first: the editor reads the copied cartridge",
@@ -1306,8 +1350,8 @@
     "given": "Given",
     "title": "Add a cartridge",
     "titleFor": "Add a {{game}} cartridge",
-    "intro": "Choose your cartridge's .nds file. The launcher recognises by itself which game, version and region it is, and files it in the right place.",
-    "introHalf": "Choose your {{half}} cartridge's .nds file. If it turns out to be another version or region, the launcher recognises it and files it under the right one.",
+    "intro": "Choose your cartridge dump (.nds, .3ds or .cci). The launcher recognises by itself which game, version and region it is, and files it in the right place.",
+    "introHalf": "Choose your {{half}} cartridge dump (.nds, .3ds or .cci). If it turns out to be another version or region, the launcher recognises it and files it under the right one.",
     "compatible": "Compatible cartridges",
     "detect": "The launcher recognises a cartridge by its content (checksum and game code), not by its file name.",
     "choose": "Choose the file",

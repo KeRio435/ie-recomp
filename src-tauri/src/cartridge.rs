@@ -57,11 +57,24 @@ pub struct Version {
     /// The languages of the cartridge's text, ISO 639-1 codes (`languages` of the kit's
     /// dumps.json; these built-in ones otherwise).
     pub languages: &'static [&'static str],
+    /// Console platform: `"nds"` or `"3ds"`.
+    pub platform: &'static str,
+}
+
+impl Version {
+    pub fn is_3ds(&self) -> bool {
+        self.platform == "3ds"
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
 const fn version(code: &'static str, stem: &'static str, old_stem: &'static str, id: &'static str, game: &'static str, config: &'static str, region: &'static str, title: &'static str, saves: &'static str, editor: bool, canonical: bool, languages: &'static [&'static str]) -> Version {
-    Version { code, stem, old_stem, id, game, config, region, title, saves, editor, canonical, languages }
+    Version { code, stem, old_stem, id, game, config, region, title, saves, editor, canonical, languages, platform: "nds" }
+}
+
+#[allow(clippy::too_many_arguments)]
+const fn version_3ds(code: &'static str, stem: &'static str, id: &'static str, game: &'static str, config: &'static str, region: &'static str, title: &'static str, canonical: bool, languages: &'static [&'static str]) -> Version {
+    Version { code, stem, old_stem: stem, id, game, config, region, title, saves: stem, editor: false, canonical, languages, platform: "3ds" }
 }
 
 /// The versions, Tempête de Feu first: the one an installation of an older launcher has. The
@@ -71,6 +84,7 @@ const fn version(code: &'static str, stem: &'static str, old_stem: &'static str,
 /// Inazuma Eleven 1 is another game: its own executable, built from its kit's files for that game
 /// (a kit of one game, or `games/ie1/` of a kit of several; prepare.rs, `Sdk::supports`,
 /// `Sdk::for_version`).
+/// Inazuma Eleven 3 (3DS Europe) uses the 3DS engine (`ie3_eur`, `prepare_3ds.rs`).
 pub const BUILTIN: &[Version] = &[
     version("BEEF", "ie2firestorm", "ie2", "fire", "ie2", "ie2fr", "FR", "Inazuma Eleven 2 - Tempête de Feu", "ie2", true, true, &["fr"]),
     version("BEBF", "ie2blizzard", "ie2glace", "ice", "ie2", "ie2fr", "FR", "Inazuma Eleven 2 - Tempête de Glace", "ie2", true, false, &["fr"]),
@@ -80,6 +94,9 @@ pub const BUILTIN: &[Version] = &[
     version("YEEP", "ie1en", "ie1en", "ie1Eu", "ie1", "ie1en", "EU", "Inazuma Eleven", "ie1", false, true, &["en"]),
     version("YEEI", "ie1it", "ie1it", "ie1It", "ie1", "ie1it", "IT", "Inazuma Eleven", "ie1", false, true, &["it"]),
     version("YEEJ", "ie1jp", "ie1jp", "ie1Jp", "ie1", "ie1jp", "JP", "イナズマイレブン", "ie1jp", false, true, &["ja"]),
+    version_3ds("AXGP", "ie3ogre", "ogre", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Team Ogre Attacks!", true, &["en", "fr", "de"]),
+    version_3ds("AXBP", "ie3bomb", "bomb", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Bomb Blast", false, &["en", "fr", "de"]),
+    version_3ds("AXSP", "ie3spark", "spark", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Lightning Bolt", false, &["en", "fr", "de"]),
 ];
 
 /// The recognised cartridges (the `dumps` of the engine's `config/<game>/dumps.json`; keep in step).
@@ -325,6 +342,7 @@ fn merge_kit(dir: &Path) -> (Vec<Version>, Vec<Known>) {
                         editor: false,
                         canonical: e["variant"].as_str().is_none_or(|v| v == canonical),
                         languages: languages_of(&e).unwrap_or(&[]),
+                        platform: "nds",
                     });
                 }
             }
@@ -349,9 +367,21 @@ pub fn same_config(v: &Version) -> impl Iterator<Item = &'static Version> + '_ {
     versions().iter().filter(move |x| x.config == v.config)
 }
 
-/// The copy of a version's cartridge, in `cartridge/`: `ie2firestorm.nds`, `ie2blizzard.nds`, `ie1.nds`.
+/// The copy of a version's cartridge, in `cartridge/`: `ie2firestorm.nds`, `ie1.nds`, `ie3ogre.3ds`.
 pub fn file(v: &Version) -> String {
-    format!("{}.nds", v.stem)
+    if v.is_3ds() { format!("{}.3ds", v.stem) } else { format!("{}.nds", v.stem) }
+}
+
+/// Whether `path` looks like a 3DS cartridge dump (`.3ds` / `.cci` extension, or `NCSD` magic at
+/// offset `0x100`). Never reads more than 4 bytes so 1.6 GiB dumps stay out of RAM.
+pub fn is_3ds_file(path: &Path) -> bool {
+    if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("3ds") || e.eq_ignore_ascii_case("cci")) {
+        return true;
+    }
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(path) else { return false };
+    let mut magic = [0u8; 4];
+    f.seek(SeekFrom::Start(0x100)).is_ok() && f.read_exact(&mut magic).is_ok() && &magic == b"NCSD"
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -547,20 +577,43 @@ mod tests {
                 ("YEEP", "EU", "ie1en", "ie1en"),
                 ("YEEI", "IT", "ie1it", "ie1it"),
                 ("YEEJ", "JP", "ie1jp", "ie1jp"),
+                ("AXGP", "EU", "ie3_eur", "ie3ogre"),
+                ("AXBP", "EU", "ie3_eur", "ie3bomb"),
+                ("AXSP", "EU", "ie3_eur", "ie3spark"),
             ]
         );
         for v in BUILTIN {
             assert_eq!(region_of_code(v.code), v.region, "{}", v.code);
-            // Each code has exactly one recognised dump, and the editors only know the French ones.
-            assert_eq!(KNOWN.iter().filter(|k| k.code == v.code).count(), 1, "{}", v.code);
+            // Each DS code has exactly one recognised dump, and the editors only know the French ones.
+            if !v.is_3ds() {
+                assert_eq!(KNOWN.iter().filter(|k| k.code == v.code).count(), 1, "{}", v.code);
+            }
             assert_eq!(v.editor, v.region == "FR", "{}", v.code);
         }
         // One canonical dump per engine game (the others need code_variants.tsv).
-        for c in ["ie2fr", "ie2en", "ie1", "ie1en", "ie1it", "ie1jp"] {
+        for c in ["ie2fr", "ie2en", "ie1", "ie1en", "ie1it", "ie1jp", "ie3_eur"] {
             assert_eq!(BUILTIN.iter().filter(|v| v.config == c && v.canonical).count(), 1, "{c}");
         }
         assert_eq!(same_config(version_of("BEBP").unwrap()).map(|v| v.code).collect::<Vec<_>>(), ["BEEP", "BEBP"]);
+        assert_eq!(same_config(version_of("AXGP").unwrap()).map(|v| v.code).collect::<Vec<_>>(), ["AXGP", "AXBP", "AXSP"]);
+        assert!(version_of("AXGP").unwrap().is_3ds() && !version_of("BEEF").unwrap().is_3ds());
         assert_eq!(KNOWN.iter().find(|k| k.code == "YEEJ").map(|k| k.size), Some(134_217_728));
+    }
+
+    #[test]
+    fn detects_3ds_files() {
+        assert!(is_3ds_file(Path::new("game.3ds")));
+        assert!(is_3ds_file(Path::new("GAME.CCI")));
+        assert!(!is_3ds_file(Path::new("nonexistent.nds")));
+        let p = std::env::temp_dir().join(format!("ie-ncsd-magic-{}.bin", std::process::id()));
+        let mut head = vec![0u8; 0x200];
+        head[0x100..0x104].copy_from_slice(b"NCSD");
+        std::fs::write(&p, &head).unwrap();
+        assert!(is_3ds_file(&p));
+        head[0x100..0x104].copy_from_slice(b"NOPE");
+        std::fs::write(&p, &head).unwrap();
+        assert!(!is_3ds_file(&p));
+        let _ = std::fs::remove_file(&p);
     }
 
     /// The Japanese cartridge is recognised, not supported, until a kit lists its dump as supported.

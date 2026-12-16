@@ -335,11 +335,11 @@ export async function prepareStatus(): Promise<PrepStatus> {
 /** The end of a preparation (`prepare-done`). */
 export interface PrepDone { ok: boolean; error: string | null; cancelled?: boolean }
 
-/** Asks the player for the cartridge (.nds); null if they cancelled. */
+/** Asks the player for the cartridge (.nds, .3ds, .cci); null if they cancelled. */
 export async function pickCartridge(): Promise<string | null> {
   if (!inTauri) return browserOnly("Choose the cartridge");
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const path = await open({ multiple: false, directory: false, filters: [{ name: i18n.t("dialogs.cartridgeFilter"), extensions: ["nds"] }] });
+  const path = await open({ multiple: false, directory: false, filters: [{ name: i18n.t("dialogs.cartridgeFilter"), extensions: ["nds", "3ds", "cci"] }] });
   return typeof path === "string" ? path : null;
 }
 
@@ -397,6 +397,8 @@ const mockGame: GameSettings = {
   "video.fullscreen": "true", "video.layout": "hybrid", "video.swap_screens": "false", "video.wide_side": "left", "video.widescreen": "auto",
   "video.window_scale": "2", "video.integer_scale": "false", "video.vsync": "auto", "video.resolution_3d": "2", "video.filter": "nearest", "video.interpolate_3d": "false",
   "video.smooth_textures": "false", "video.api": "auto", "video.post_aa": "off", "video.upscaler": "off",
+  "video.pip": "true", "video.hud_size": "80", "video.camera_zoom": "90",
+  "audio.mono": "false", "audio.latency": "1", "game.language": "auto",
   "gamepad.cursor_stick": "right", "gamepad.cursor_speed": "4", "gamepad.cursor_acceleration": "true",
   ...Object.fromEntries((["keyboard", "gamepad"] as const).flatMap((d) => Object.entries(keyDefaults[d]).map(([a, v]) => [`${d}.${a}`, v]))),
 };
@@ -420,33 +422,41 @@ export async function discordText(text: string, game?: string, buttons?: [string
 
 // ---------- the versions of the game (Rust side: cartridge.rs, lib.rs `versions`) ----------
 interface VersionInfo {
-  code: string; id: string; game?: string; region?: string; title?: string; stem?: string; editor?: boolean; playable?: boolean;
+  code: string; id: string; game?: string; platform?: "nds" | "3ds"; region?: string; title?: string; stem?: string; editor?: boolean; playable?: boolean;
   ready: boolean; current: boolean; icon: string | null;
   /** Older launchers' Rust sends neither (every version listed was supported). */
   languages?: string[]; supported?: boolean;
 }
-const versionArt: Record<string, Game["art"]> = { fire: "a18", ice: "a05", fireEu: "a18", iceEu: "a05", ie1: "a12", ie1Eu: "a12", ie1It: "a12", ie1Jp: "a12" };
+const versionArt: Record<string, Game["art"]> = {
+  fire: "a18", ice: "a05", fireEu: "a18", iceEu: "a05", ie1: "a12", ie1Eu: "a12", ie1It: "a12", ie1Jp: "a12",
+  ogre: "a25", bomb: "a12", spark: "a02",
+};
 /** In the browser, `?game=ie1` shows Inazuma Eleven 1 as the game played (its editor's music);
- *  `?game=<code>` (BEEP, YEEI...) any other version. */
+ *  `?game=ie3` shows IE3 Team Ogre Attacks!; `?game=<code>` (BEEP, YEEI, AXBP...) any other version. */
 const mockGameParam = typeof location !== "undefined" ? new URLSearchParams(location.search).get("game") : null;
-const mockCode = mockGameParam === "ie1" ? "YEEF" : mockGameParam?.toUpperCase();
+const mockCode = mockGameParam === "ie1" ? "YEEF" : mockGameParam === "ie3" ? "AXGP" : mockGameParam?.toUpperCase();
 const mockIe1 = mockCode?.startsWith("YEE") ?? false;
 if (mockCode && mock.games.some((g) => g.id === mockCode)) mock.games.forEach((g) => { g.current = g.id === mockCode; g.ready = g.ready || g.current; });
 
 /** The languages of the known cartridges, for a Rust side that does not send them (cartridge.rs). */
-const fallbackLanguages: Record<string, string[]> = { BEEF: ["fr"], BEBF: ["fr"], BEEP: ["en"], BEBP: ["en"], YEEF: ["fr"], YEEP: ["en"], YEEI: ["it"], YEEJ: ["ja"] };
+const fallbackLanguages: Record<string, string[]> = {
+  BEEF: ["fr"], BEBF: ["fr"], BEEP: ["en"], BEBP: ["en"], YEEF: ["fr"], YEEP: ["en"], YEEI: ["it"], YEEJ: ["ja"],
+  AXGP: ["en", "fr", "de"], AXBP: ["en", "fr", "de"], AXSP: ["en", "fr", "de"],
+};
 
 /** The versions last read (`loadGames`): names and regions of game codes, stems of screenshots. */
 let knownGames: Game[] = mock.games;
 
-/** The games and versions (IE2 Fire Storm and Blizzard, IE1; each in its regions): which
+/** The games and versions (IE2 Fire Storm and Blizzard, IE1, IE3 3DS; each in its regions): which
  *  cartridges were given, which is played. */
 export async function loadGames(): Promise<Game[]> {
   // "?empty": no cartridge given yet (the first run).
   if (!inTauri) return (knownGames = none ? mock.games.map((g) => ({ ...g, ready: false })) : mock.games);
   knownGames = (await invoke<VersionInfo[]>("versions")).map((v) => ({
-    id: v.code, nameKey: `games.${v.id}`, game: v.game, region: v.region ?? regionOfCode(v.code), title: v.title, stem: v.stem,
-    editor: v.editor ?? true, playable: v.playable ?? true, art: versionArt[v.id] ?? (v.game === "ie1" ? "a12" : "a18"),
+    id: v.code, nameKey: `games.${v.id}`, game: v.game, platform: v.platform ?? (v.game === "ie3" ? "3ds" : "nds"),
+    region: v.region ?? regionOfCode(v.code), title: v.title, stem: v.stem,
+    editor: v.editor ?? true, playable: v.playable ?? true,
+    art: versionArt[v.id] ?? (v.game === "ie1" ? "a12" : v.game === "ie3" ? "a25" : "a18"),
     ready: v.ready, current: v.current, icon: v.icon ?? undefined, languages: v.languages ?? fallbackLanguages[v.code], supported: v.supported ?? true,
   }));
   return knownGames;

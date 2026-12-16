@@ -216,8 +216,11 @@ pub fn game_exe(paths: &Paths, sdk: &Sdk) -> PathBuf {
     paths.game().join(format!("{}{EXE}", sdk.exe))
 }
 
-/// The executable that plays version `v`: its game's in the kit, else the series' name (`ie2`).
+/// The executable that plays version `v`: its game's in the kit, `clockwork` for 3DS, else the series' name (`ie2`).
 pub fn exe_of(paths: &Paths, sdk: Option<&Sdk>, v: &Version) -> PathBuf {
+    if v.is_3ds() {
+        return crate::prepare_3ds::clockwork_exe(paths);
+    }
     match sdk.filter(|s| s.supports(v)) {
         Some(s) => game_exe(paths, &s.for_version(v)),
         None => game::exe_of(&paths.game(), v),
@@ -249,11 +252,20 @@ pub fn cartridge_copy(paths: &Paths, v: &Version) -> PathBuf {
     paths.cartridge().join(cartridge::file(v))
 }
 
+/// Whether the player already gave this version's cartridge (or 3DS dump path).
+pub fn has_cartridge(paths: &Paths, v: &Version) -> bool {
+    if v.is_3ds() {
+        crate::cartridge_3ds::has_dump(paths, v)
+    } else {
+        pak(paths, v).is_file() || cartridge_copy(paths, v).is_file()
+    }
+}
+
 /// The version the launcher shows when it starts: the one chosen last (`launcher.json`), else
 /// the first one prepared or with a cartridge (Tempête de Feu for an older installation).
 pub fn pick_version(paths: &Paths) -> &'static Version {
     let chosen = settings::load(&paths.data).version.as_deref().and_then(cartridge::version_of);
-    let has = |v: &&Version| pak(paths, v).is_file() || cartridge_copy(paths, v).is_file();
+    let has = |v: &&Version| has_cartridge(paths, v);
     chosen.filter(has).or_else(|| versions().iter().find(has)).unwrap_or(&versions()[0])
 }
 
@@ -264,7 +276,7 @@ pub fn expected_version(paths: &Paths) -> Option<&'static Version> {
 }
 
 fn expected_for(paths: &Paths, current: &'static Version) -> Option<&'static Version> {
-    let other = versions().iter().any(|v| v.code != current.code && (pak(paths, v).is_file() || cartridge_copy(paths, v).is_file()));
+    let other = versions().iter().any(|v| v.code != current.code && has_cartridge(paths, v));
     other.then_some(current)
 }
 
@@ -284,8 +296,12 @@ pub fn readiness(paths: &Paths, sdk: Option<&Sdk>) -> Readiness {
 }
 
 /// Where a version stands. The executable is the same for every version: only the data pack
-/// (and, to make it, the cartridge) is the version's own.
+/// (and, to make it, the cartridge) is the version's own. 3DS versions delegate to `prepare_3ds`.
 pub fn readiness_of(paths: &Paths, sdk: Option<&Sdk>, v: &Version) -> Readiness {
+    if v.is_3ds() {
+        let sdk3 = crate::prepare_3ds::Sdk3ds::open(crate::prepare_3ds::sdk_dir(paths));
+        return crate::prepare_3ds::readiness_of(paths, sdk3.as_ref(), v);
+    }
     let Some(sdk) = sdk else { return Readiness::NoSdk };
     if !sdk.supports(v) {
         return if cartridge_copy(paths, v).is_file() { Readiness::NoGameKit } else { Readiness::NeedsCartridge };
@@ -500,12 +516,17 @@ fn import_cartridge(paths: &Paths, sdk: &Sdk, from: &Path, expected: Option<&Ver
 /// Windows: downloads once the compiler pinned in `toolchain.txt` and checks its SHA-256.
 #[cfg(windows)]
 fn ensure_toolchain(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBool) -> Result<(), String> {
-    let tc = toolchain(paths, sdk);
-    if tc.cxx.is_file() {
+    ensure_toolchain_from(paths, &sdk.dir.join("toolchain.txt"), report, cancel)
+}
+
+#[cfg(windows)]
+pub(crate) fn ensure_toolchain_from(paths: &Paths, spec_path: &Path, report: Report, cancel: &AtomicBool) -> Result<(), String> {
+    let spec = read(spec_path);
+    let (dir, url, sha256) = (value(&spec, "dir"), value(&spec, "url"), value(&spec, "sha256"));
+    let cxx = paths.local.join("tools").join(&dir).join("bin").join("x86_64-w64-mingw32-clang++.exe");
+    if cxx.is_file() {
         return Ok(());
     }
-    let spec = read(&sdk.dir.join("toolchain.txt"));
-    let (url, sha256) = (value(&spec, "url"), value(&spec, "sha256"));
     let size: u64 = value(&spec, "size").parse().unwrap_or(0);
     let tools = paths.local.join("tools");
     std::fs::create_dir_all(&tools).map_err(|e| e.to_string())?;
@@ -558,7 +579,7 @@ fn ensure_toolchain(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBoo
         "--exclude".into(), "*/i686-w64-mingw32/*".into(), "--exclude".into(), "*/aarch64-w64-mingw32/*".into()])
         .map_err(|out| fail("prepare.compilerExtractFailed").detail(out.trim()))?;
     let _ = std::fs::remove_file(&zip);
-    if toolchain(paths, sdk).cxx.is_file() { Ok(()) } else { Err(fail("prepare.compilerIncomplete").into()) }
+    if cxx.is_file() { Ok(()) } else { Err(fail("prepare.compilerIncomplete").into()) }
 }
 
 /// The cores used: 80 % (at least one), so the PC stays usable during the compilation.

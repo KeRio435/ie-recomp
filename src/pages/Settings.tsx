@@ -4,7 +4,7 @@ import { Bar, Region, Sk, Toggle } from "../components/ui";
 import type { FilledName } from "../icons/Icon";
 import { getPadChoice, padChoices, setPadChoice, takeGameChoice } from "../lib/pad";
 import { Binder } from "../components/Binder";
-import { cartridgeLanguages, size } from "../lib/format";
+import { cartridgeLanguages, languageName, size } from "../lib/format";
 import type { Note } from "../components/Dialogs";
 import { errorText } from "../lib/errors";
 import { languages, setLanguage } from "../i18n";
@@ -13,7 +13,8 @@ import type { Game, Mod } from "../data/types";
 import { Confirm } from "../components/Dialogs";
 import { Credits } from "../components/Credits";
 import { AndroidSection } from "../components/AndroidExport";
-import { scales } from "../lib/scale";
+import { scales, scales3ds } from "../lib/scale";
+import { is3ds } from "../lib/cartridges";
 import { launcherSettings, setLauncherSettings, type LauncherSettings, type OnPlay } from "../data/source";
 
 // The game's sound, fast-forward, rewind and notifications are set in its pause menu, where they
@@ -73,7 +74,7 @@ export function autoWide(width: number, height: number): string {
 
 /** Settings > Display: the pause menu's Display page, in the same order and words; read by the
  *  game when it starts (the pause menu changes them during the game, at once). */
-function DisplaySection({ g, save }: { g: GameSettings; save: (c: GameSettings) => void }) {
+function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: GameSettings) => void; ctr?: boolean }) {
   const { t } = useTranslation();
   const set = (id: string) => (v: string) => save({ [id]: v });
   const on = (id: string) => g[id] === "true";
@@ -84,12 +85,14 @@ function DisplaySection({ g, save }: { g: GameSettings; save: (c: GameSettings) 
   const widescreen = g["video.widescreen"] ?? "auto";
   const wide = (widescreen === "auto" ? picked : widescreen) !== "off";
   const layout = wide ? "" : g["video.layout"];
-  const ds3d = g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) <= 1;
+  const ds3d = !ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) <= 1;
   const apis = onWindows ? ["auto", "d3d11", "d3d12", "vulkan", "opengl"] : ["auto", "vulkan", "opengl"];
   // Anti-aliasing and FSR 1 are passes of Direct3D 12 and Vulkan (Auto picks one of them).
   const gpu = ["auto", "d3d12", "vulkan"].includes(g["video.api"]);
-  const fsr = gpu && g["video.upscaler"] === "fsr1";
+  const fsr = !ctr && gpu && g["video.upscaler"] === "fsr1";
   const needs = t("settings.antialiasing.needs");
+  const activeScales = ctr ? scales3ds : scales;
+  const resValue = ctr && (g["video.resolution_3d"] === "auto" || +(g["video.resolution_3d"] ?? 2) > 4) ? "2" : g["video.resolution_3d"];
   return (
     <>
       <div className="vt binder-vt">{t("settings.display.screens")}</div>
@@ -97,25 +100,28 @@ function DisplaySection({ g, save }: { g: GameSettings; save: (c: GameSettings) 
       <Opt k="widescreen"><Pick values={wides} labels={wides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={g["video.widescreen"]} onChange={set("video.widescreen")} /></Opt>
       {!wide && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
       <Opt k="swap">{toggle("video.swap_screens")}</Opt>
-      {layout === "hybrid" && <Opt k="wideSide"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}
-      {(layout === "stacked" || layout === "side-by-side") && <>
+      {ctr && <Opt k="pip">{toggle("video.pip")}</Opt>}
+      {!ctr && layout === "hybrid" && <Opt k="wideSide"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}
+      {!ctr && (layout === "stacked" || layout === "side-by-side") && <>
         <Opt k="windowScale"><Pick values={["1", "2", "3", "4"]} labels={["×1", "×2", "×3", "×4"]} value={g["video.window_scale"]} onChange={set("video.window_scale")} /></Opt>
         <Opt k="integerScale">{toggle("video.integer_scale")}</Opt>
       </>}
       <div className="vt binder-vt">{t("settings.display.picture")}</div>
-      <Opt k="resolution3d" wide><Pick values={scales.map((s) => s.value)} value={g["video.resolution_3d"]} onChange={set("video.resolution_3d")}
-        labels={scales.map((s) => <>{s.key ? t(s.name) : s.name}{s.n && <em className="times">×{s.n}</em>}</>)} /></Opt>
+      <Opt k="resolution3d" wide><Pick values={activeScales.map((s) => s.value)} value={resValue} onChange={set("video.resolution_3d")}
+        labels={activeScales.map((s) => <>{s.key ? t(s.name) : s.name}{s.n && <em className="times">×{s.n}</em>}</>)} /></Opt>
       <Opt k="filter" dim={fsr} desc={fsr ? t("settings.filter.fsr") : undefined}><Pick values={["nearest", "linear", "sharp", "lcd"]} disabled={fsr}
         labels={["nearest", "linear", "sharp", "lcd"].map((f) => t(`settings.filter.choices.${f}`))} value={g["video.filter"]} onChange={set("video.filter")} /></Opt>
       <Opt k="interpolate" dim={ds3d}>{toggle("video.interpolate_3d", ds3d)}</Opt>
-      <Opt k="textures" dim={ds3d}>{toggle("video.smooth_textures", ds3d)}</Opt>
+      {!ctr && <Opt k="textures" dim={ds3d}>{toggle("video.smooth_textures", ds3d)}</Opt>}
       <div className="vt binder-vt">{t("settings.display.gpu")}</div>
       <Opt k="vsync"><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
       <Opt k="renderer"><Pick values={apis} labels={apis.map((a) => t(`settings.renderer.choices.${a}`))} value={g["video.api"]} onChange={set("video.api")} /></Opt>
-      <Opt k="antialiasing" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
-        value={g["video.post_aa"]} onChange={set("video.post_aa")} /></Opt>
-      <Opt k="upscaler" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fsr1"]} labels={[t("settings.off"), "FSR 1"]} disabled={!gpu}
-        value={g["video.upscaler"]} onChange={set("video.upscaler")} /></Opt>
+      {!ctr && <>
+        <Opt k="antialiasing" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
+          value={g["video.post_aa"]} onChange={set("video.post_aa")} /></Opt>
+        <Opt k="upscaler" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fsr1"]} labels={[t("settings.off"), "FSR 1"]} disabled={!gpu}
+          value={g["video.upscaler"]} onChange={set("video.upscaler")} /></Opt>
+      </>}
       <p className="opt-note">{t("settings.display.note")}</p>
     </>
   );
@@ -292,6 +298,7 @@ export const searchableSettings: [string, string, FilledName][] = [
   ...["backups", "space", "states", "backupsFolder"].map((k): [string, string, FilledName] => ["saves", k, "save"]),
   ["language", "language", "globe"],
   ["language", "gameText", "globe"],
+  ["language", "gameLanguage", "globe"],
   ...["onPlay", "checkUpdates", "rebuild"].map((k): [string, string, FilledName] => ["launcher", k, "sliders"]),
   ...["data", "shots", "game", "logs", "importInstall"].map((k): [string, string, FilledName] => ["folders", k, "folder"]),
   ...(ANDROID_PAGE ? [["android", "android", "phone"] as [string, string, FilledName]] : []),
@@ -328,8 +335,11 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
     setTranslation(id).catch(fail);
   };
 
+  const ctr = is3ds(game);
+  const ctrLanguages = ["auto", "en", "fr", "de", "it", "es"];
+
   let body: ReactNode = null;
-  if (section === "display") body = g && <DisplaySection g={g} save={save} />;
+  if (section === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} />;
   else if (section === "saves") body = <BackupsSection onNote={onNote} />;
   else if (section === "folders") body = <FoldersSection onNote={onNote} />;
   else if (section === "updates") body = <UpdatesSection onNews={onNews} />;
@@ -342,8 +352,20 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       <Opt k="language"><Seg items={langs.map((l) => (l.done < 100 ? `${l.name} ${l.done} %` : l.name))}
         value={langs.findIndex((l) => l.code === i18n.language)} onChange={(i) => setLanguage(langs[i].code)} /></Opt>
       <p className="opt-note">{t("settings.language.note")}</p>
-      <Opt k="gameText"><Seg items={[t("settings.gameText.cartridge", { region: currentGame()?.region ?? "FR" }), ...translations.map((m) => `${m.name} (${m.language})`)]} value={textIndex} onChange={pickText} /></Opt>
-      <p className="opt-note">{translations.length ? t("settings.gameText.note") : t("settings.gameText.none")}</p>
+      {ctr ? (
+        <>
+          {g && <Opt k="gameLanguage">
+            <Pick values={ctrLanguages} labels={ctrLanguages.map((l) => (l === "auto" ? t("settings.gameLanguage.auto") : languageName(l)))}
+              value={g["game.language"] ?? "auto"} onChange={(v) => save({ "game.language": v })} />
+          </Opt>}
+          <p className="opt-note">{t("settings.gameLanguage.note")}</p>
+        </>
+      ) : (
+        <>
+          <Opt k="gameText"><Seg items={[t("settings.gameText.cartridge", { region: currentGame()?.region ?? "FR" }), ...translations.map((m) => `${m.name} (${m.language})`)]} value={textIndex} onChange={pickText} /></Opt>
+          <p className="opt-note">{translations.length ? t("settings.gameText.note") : t("settings.gameText.none")}</p>
+        </>
+      )}
     </>
   );
   else if (section === "controls") body = (
@@ -351,8 +373,8 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       <Opt k="buttonIcons"><Seg items={padChoices.map((c) => t(`settings.buttonIcons.choices.${c}`))} value={padChoices.indexOf(pad)}
         onChange={(i) => { setPad(padChoices[i]); setPadChoice(padChoices[i]); }} /></Opt>
       <p className="opt-note">{t("settings.inGameNote")}</p>
-      {g && <Binder settings={g} onChange={save} />}
-      {g && <StylusSection g={g} save={save} />}
+      {g && <Binder settings={g} onChange={save} is3ds={ctr} />}
+      {!ctr && g && <StylusSection g={g} save={save} />}
     </>
   );
   else if (section === "about") body = (

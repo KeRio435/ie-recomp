@@ -30,7 +30,8 @@ pub fn exe(root: &Path) -> PathBuf {
 }
 
 pub fn exe_of(root: &Path, v: &Version) -> PathBuf {
-    root.join(if cfg!(windows) { format!("{}.exe", v.game) } else { v.game.to_string() })
+    let name = if v.is_3ds() { "clockwork" } else { v.game };
+    root.join(if cfg!(windows) { format!("{name}.exe") } else { name.to_string() })
 }
 
 /// The settings of the version played (`ie2firestorm.ini`, `ie2blizzard.ini`).
@@ -105,6 +106,9 @@ pub fn current_save(root: &Path) -> Option<String> {
 }
 
 pub fn current_save_of(root: &Path, v: &Version) -> Option<String> {
+    if v.is_3ds() {
+        return None;
+    }
     let text = std::fs::read_to_string(ini_of(root, v)).ok()?;
     ini_get(&text, "game", "save").filter(|s| !s.is_empty())
 }
@@ -115,6 +119,9 @@ pub fn choose_save(root: &Path, save: &str) -> Result<(), String> {
 }
 
 pub fn choose_save_of(root: &Path, save: &str, v: &Version) -> Result<(), String> {
+    if v.is_3ds() {
+        return Ok(());
+    }
     if save.is_empty() || save.contains(['/', '\\']) || save.contains("..") || !root.join("saves").join(save).is_file() {
         return Err(fail("saves.notASave").with("id", save).into());
     }
@@ -132,6 +139,9 @@ pub fn new_save(root: &Path) -> Result<String, String> {
 }
 
 pub fn new_save_of(root: &Path, v: &Version) -> Result<String, String> {
+    if v.is_3ds() {
+        return Ok(v.stem.to_string());
+    }
     let dir = root.join("saves");
     let free = |f: &str| match std::fs::read(dir.join(f)) {
         Err(_) => true,

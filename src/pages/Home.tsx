@@ -5,28 +5,38 @@ import { Icon, LineIcon } from "../icons/Icon";
 import { Art } from "../lib/art";
 import { ago, cartridgeLanguages, playTime, saveName } from "../lib/format";
 import type { Game, Save } from "../data/types";
-import { gameName } from "../data/source";
+import { gameName, openFolder } from "../data/source";
 import { errorText } from "../lib/errors";
 import { usePageKeys } from "../lib/nav";
 import { RegionSwitch } from "../components/Cartridges";
 import type { RegionOf } from "../lib/cartridges";
 
-/** What the game played is, in a few lines: Inazuma Eleven 1 or 2, and for 2 what differs
+/** What the game played is, in a few lines: Inazuma Eleven 1, 2 or 3, and for 2 what differs
  *  between Fire Storm and Blizzard (the names of the region played). The story's differences
  *  stay hidden until the player asks for them. */
 export function GameInfo({ game, onClose }: { game: Game; onClose: () => void }) {
   const { t } = useTranslation();
   const [spoilers, setSpoilers] = useState(false);
-  const ie2 = (game.game ?? "ie2") === "ie2";
+  const f = game.game ?? "ie2";
+  const ie2 = f === "ie2";
+  const ie3 = f === "ie3";
   const eu = game.nameKey.endsWith("Eu");
   const names = { fire: t(eu ? "games.fireEu" : "games.fire"), ice: t(eu ? "games.iceEu" : "games.ice") };
   return (
     <>
       <div className="veil clear" onClick={onClose} />
       <div className="game-info" role="dialog" aria-label={t("games.about.title")}>
-        <div className="vt">{t(`games.family.${ie2 ? "ie2" : "ie1"}`)}</div>
-        <p>{t(ie2 ? "games.about.ie2" : "games.about.ie1")}</p>
-        <p className="other">{t(ie2 ? "games.about.ie2Short" : "games.about.ie1Short")}</p>
+        <div className="vt">{t(`games.family.${f}`, { defaultValue: f })}</div>
+        <p>{t(ie3 ? "games.about.ie3" : ie2 ? "games.about.ie2" : "games.about.ie1")}</p>
+        <p className="other">{t(ie3 ? "games.about.ie3Short" : ie2 ? "games.about.ie2Short" : "games.about.ie1Short")}</p>
+        {ie3 && <>
+          <b>{t("games.about.ie3Versions")}</b>
+          <ul>
+            <li>{t("games.about.ie3Ogre")}</li>
+            <li>{t("games.about.ie3BombSpark")}</li>
+            <li>{t("games.about.ie3Lang")}</li>
+          </ul>
+        </>}
         {ie2 && <>
           <b>{t("games.about.versions", names)}</b>
           <ul>
@@ -47,6 +57,46 @@ export function GameInfo({ game, onClose }: { game: Game; onClose: () => void })
             <li>{t("games.about.spoilGuest", names)}</li>
           </ul>}
         </>}
+      </div>
+    </>
+  );
+}
+
+/** Home for 3DS games (Inazuma Eleven 3): launches directly without requiring a DS .sav file. */
+export function Home3ds({ game, regions = [], onRegion, save, running, error, onPlay, onBackups }: {
+  game: Game; regions?: RegionOf[]; onRegion?: (region: string) => void;
+  save?: Save; running: boolean; error: unknown; onPlay: () => void; onBackups?: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const when = save ? ago(t, save.lastPlayed, i18n.language) : null;
+  usePageKeys({ a: onPlay });
+  const [info, setInfo] = useState(false);
+  return (
+    <>
+      <div className={`hero${info ? " raised" : ""}`}>
+        <div className="gname">{gameName(t, game)} {regions.length > 1 && onRegion ? <RegionSwitch regions={regions} current={game.region} onPick={onRegion} />
+          : <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />}
+          <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={() => setInfo((v) => !v)}><Icon name="info" /></button></div>
+        {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
+        <div className="label">{when ? t("home.lastPlayed", { when }) : t("home.ie3Ready")}</div>
+        <div className="logo">IE <span>RECOMP</span></div>
+        <p>{t("home.ie3Subtitle", { game: gameName(t, game) })}</p>
+        <Act label={t(running ? "home.playing" : save ? "home.continue" : "saves.play")} busy={running} onClick={onPlay} />
+        {error != null && <div className="play-error">{t("home.error", { reason: errorText(error, t) })}</div>}
+      </div>
+      <div className="strip">
+        <div className="hsave">
+          <Art id={game.art} className="hthumb" />
+          <div className="in">
+            <div className="lab">{t("home.ie3SaveFolder")}</div>
+            <b>{save ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("home.ie3NoSave")}</b>
+            <small>{when ? t("home.lastPlayed", { when }) : t("home.ie3SaveHint")}</small>
+          </div>
+        </div>
+        <div className="side2">
+          {save && onBackups && <Sk icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
+          <Sk icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
+        </div>
       </div>
     </>
   );

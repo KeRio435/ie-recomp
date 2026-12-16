@@ -12,7 +12,8 @@ import dsArt from "../assets/console/ds.svg";
 import { usePadStyle, type PadStyle } from "../lib/pad";
 import { pauseNavigation } from "../lib/nav";
 import {
-  actions, defaults, dsButtons, fromPrintedName, items, join, padInputs, same, sdlName, shortcuts, stylus, useKeyLabel,
+  actions3ds, buttons3ds, defaults, defaults3ds, dsActions, dsButtons, fromPrintedName, items, join, padInputs, same,
+  sdlName, shortcuts, shortcuts3ds, stylus, useKeyLabel,
   type Action, type Device,
 } from "../lib/keys";
 import type { GameSettings } from "../data/source";
@@ -24,11 +25,13 @@ type Bindings = Record<Action, string>;
 
 /** The bindings of a device from the game's settings. An older file's keys (by_position
  *  false) are the names its layout printed: placed here with the layout in use. */
-function bindingsOf(g: GameSettings, device: Device): Bindings {
+function bindingsOf(g: GameSettings, device: Device, is3ds: boolean): Bindings {
   const out = {} as Bindings;
   const old = device === "keyboard" && g["keyboard.by_position"] === "false";
-  for (const a of actions) {
-    const v = g[`${device}.${a}`] ?? defaults[device][a];
+  const defs = is3ds ? defaults3ds[device] : defaults[device];
+  const list = is3ds ? actions3ds : dsActions;
+  for (const a of list) {
+    const v = g[`${device}.${a}`] ?? defs[a];
     out[a] = old ? join(items(v).map(fromPrintedName)) : v;
   }
   return out;
@@ -99,7 +102,7 @@ const spots: Record<(typeof dsButtons)[number], Spot> = {
 const labelOrder = [...dsButtons].sort((a, b) => (spots[a].side === spots[b].side ? spots[a].row - spots[b].row : spots[a].side === "l" ? -1 : 1));
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
-export function Binder({ settings, onChange }: { settings: GameSettings; onChange: (changes: GameSettings) => void }) {
+export function Binder({ settings, onChange, is3ds = false }: { settings: GameSettings; onChange: (changes: GameSettings) => void; is3ds?: boolean }) {
   const { t } = useTranslation();
   const style = usePadStyle();
   const [device, setDevice] = useState<Device>(() => ((navigator.getGamepads?.() ?? []).some(Boolean) ? "gamepad" : "keyboard"));
@@ -107,7 +110,9 @@ export function Binder({ settings, onChange }: { settings: GameSettings; onChang
   const [chosen, setChosen] = useState<Action>("A");
   const [notice, setNotice] = useState<string | null>(null);
   const [hover, setHover] = useState<Action | null>(null);
-  const bindings = bindingsOf(settings, device);
+  const activeActions = is3ds ? actions3ds : dsActions;
+  const activeDefaults = is3ds ? defaults3ds : defaults;
+  const bindings = bindingsOf(settings, device, is3ds);
   const label = useKeyLabel();
   const legacy = device === "keyboard" && settings["keyboard.by_position"] === "false";
 
@@ -116,9 +121,9 @@ export function Binder({ settings, onChange }: { settings: GameSettings; onChang
 
   /** Writes these actions' new bindings (an older file: the whole keyboard, by place). */
   const write = useCallback((next: Bindings, changed: Action[]) => {
-    const list = legacy ? actions : changed;
+    const list = legacy ? activeActions : changed;
     onChange(Object.fromEntries(list.map((a) => [`${device}.${a}`, next[a]])));
-  }, [device, legacy, onChange]);
+  }, [device, legacy, activeActions, onChange]);
 
   /** The input captured goes to the action waiting (the pause menu's rules, above). */
   const bind = useCallback((input: string) => {
@@ -131,7 +136,7 @@ export function Binder({ settings, onChange }: { settings: GameSettings; onChang
     next[pending.action] = join(own.filter((v, i) => own.findIndex((w) => same(v, w)) === i));
     const changed: Action[] = [pending.action];
     let note: string | null = null;
-    for (const a of actions) {
+    for (const a of activeActions) {
       if (a === pending.action || !items(next[a]).some((v) => same(v, input))) continue;
       const rest: string[] = [];
       for (const v of items(next[a])) {
@@ -147,7 +152,7 @@ export function Binder({ settings, onChange }: { settings: GameSettings; onChang
     setNotice(note);
     setPending(null);
     write(next, changed);
-  }, [pending, bindings, write, t, name, inputText]);
+  }, [pending, bindings, activeActions, write, t, name, inputText]);
 
   const remove = (a: Action, index: number) => {
     const next = { ...bindings, [a]: join(items(bindings[a]).filter((_, i) => i !== index)) };
@@ -157,7 +162,7 @@ export function Binder({ settings, onChange }: { settings: GameSettings; onChang
   const reset = () => {
     setPending(null);
     setNotice(null);
-    onChange(Object.fromEntries(actions.map((a) => [`${device}.${a}`, defaults[device][a]])));
+    onChange(Object.fromEntries(activeActions.map((a) => [`${device}.${a}`, activeDefaults[device][a]])));
   };
   const start = (action: Action, index: number) => { setChosen(action); setNotice(null); setPending({ action, index }); };
 
@@ -283,8 +288,19 @@ export function Binder({ settings, onChange }: { settings: GameSettings; onChang
         <div className="tx"><b>{name(chosen)}</b><small>{t("settings.binder.chosenNote")}</small></div>
         {chips(chosen)}
       </div>
+      {is3ds && (
+        <>
+          <div className="vt binder-vt">{t("settings.binder.controls3ds")}</div>
+          {buttons3ds.map((a) => (
+            <div key={a} className="opt bind-row">
+              <div className="tx"><b>{name(a)}</b>{t(`settings.binder.help.${a}`, { defaultValue: "" }) && <small>{t(`settings.binder.help.${a}`)}</small>}</div>
+              {chips(a)}
+            </div>
+          ))}
+        </>
+      )}
       <div className="vt binder-vt">{t("settings.binder.shortcuts")}</div>
-      {[...shortcuts, ...stylus].map((a) => (
+      {(is3ds ? [...shortcuts3ds] : [...shortcuts, ...stylus]).map((a) => (
         <div key={a} className="opt bind-row">
           {/* The port's own features say in a sentence what they do (as in the pause menu). */}
           <div className="tx"><b>{name(a)}</b>{t(`settings.binder.help.${a}`, { defaultValue: "" }) && <small>{t(`settings.binder.help.${a}`)}</small>}</div>

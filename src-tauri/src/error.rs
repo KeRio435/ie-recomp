@@ -87,12 +87,17 @@ pub const MESSAGES: &[(&str, &str)] = &[
     // Cartridge
     ("cartridge.notNds", "This file is not a DS cartridge (.nds)"),
     ("cartridge.wrongGame", "This is neither Inazuma Eleven 2 (Fire Storm, Blizzard) nor Inazuma Eleven (cartridge “{name}”, code {code})"),
+    ("cartridge.otherVersion", "This cartridge is {given}, not {wanted}. Give your {wanted} cartridge, or choose {given} in the game menu at the top."),
     ("cartridge.notSupported", "This is {title} ({region}, {language}, {code}): the launcher recognises it, but this cartridge is not supported yet"),
     ("cartridge.modified", "This cartridge is a modified version ({variant}) that is not supported yet"),
     ("cartridge.unknown", "This cartridge dump is not recognised (it may have been modified, or badly copied). SHA-1: {sha1}, expected: {expected}"),
     ("cartridge.badSha1", "Invalid SHA-1"),
     ("cartridge.copyDiskFull", "Could not copy the cartridge (is the disk full?): {detail}"),
     ("cartridge.copyFailed", "Could not copy the cartridge: {detail}"),
+    ("cartridge.not3ds", "This file is not a 3DS cartridge dump."),
+    ("cartridge.encrypted3ds", "This dump is encrypted. Decrypt it with GodMode9 (Decrypt file)."),
+    ("cartridge.ie3NotSupported", "This version of Inazuma Eleven 3 is not supported yet."),
+    ("cartridge.truncated3ds", "The dump is cut short. Dump the cartridge again."),
     // Editor
     ("editor.noCartridge", "Prepare the game first: the editor reads the copied cartridge"),
     ("editor.notIe2", "The copied cartridge has no tables of Inazuma Eleven 2"),

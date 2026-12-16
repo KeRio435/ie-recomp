@@ -427,6 +427,8 @@ pub struct Machine {
 pub fn machine_of(v: &crate::cartridge::Version, diagnostic: bool) -> Machine {
     let game_id = if v.game == "ie1" {
         "ie1"
+    } else if v.game == "ie3" {
+        "ie3"
     } else if v.stem.starts_with("ie2blizzard") {
         "ie2-blizzard"
     } else {
@@ -700,6 +702,7 @@ mod tests {
         assert_eq!((v("BEEF").game_id, v("BEEF").region, v("BEEF").language), ("ie2-firestorm", "BEEF", "fr"));
         assert_eq!((v("BEBP").game_id, v("BEBP").language), ("ie2-blizzard", "en"));
         assert_eq!((v("YEEI").game_id, v("YEEI").language), ("ie1", "it"));
+        assert_eq!((v("AXGP").game_id, v("AXGP").region, v("AXGP").language), ("ie3", "AXGP", "en"));
         assert!(["windows", "linux", "macos"].contains(&v("BEEF").os));
     }
 

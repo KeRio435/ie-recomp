@@ -8,8 +8,8 @@ import { Footer, type Hint } from "./components/Footer";
 import { GameMenu, LangMenu, SaveMenu } from "./components/Menus";
 import { News } from "./components/News";
 import { Act, Empty, Sk } from "./components/ui";
-import { Home } from "./pages/Home";
-import { Saves } from "./pages/Saves";
+import { Home, Home3ds } from "./pages/Home";
+import { Saves, Saves3ds } from "./pages/Saves";
 import { Mods } from "./pages/Mods";
 import { Achievements } from "./pages/Achievements";
 import { Gallery } from "./pages/Gallery";
@@ -22,7 +22,7 @@ import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type Repor
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
 import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
-import { family, families, ownedRegions, regionInUse, rememberRegion, sideOf, switchTo, type AddFor } from "./lib/cartridges";
+import { family, families, is3ds, ownedRegions, regionInUse, rememberRegion, sideOf, switchTo, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
 import { searchableSettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
@@ -113,6 +113,7 @@ export default function App() {
   }, []);
   const save = saves?.find((s) => s.id === saveId) ?? saves?.[0];
   const game = games.find((g) => g.current) ?? games[0] ?? defaultGame;
+  const ctr = is3ds(game);
   // No cartridge given yet (the first run): the game picker and the home page stay neutral
   // instead of showing the version picked by default.
   const noGame = !games.some((g) => g.ready);
@@ -302,7 +303,7 @@ export default function App() {
     setPlayError(null);
     startGame(id).then((used) => { if (!id) newGameFile.current = used; setRunning(inTauri); }).catch((e) => setPlayError(e ?? "?"));
   };
-  const play = () => start(save?.id);
+  const play = () => start(ctr ? undefined : save?.id);
   const newGame = () => { setConfirmNew(false); setMenu(null); setPage("home"); start(); };
   // Game closed: the button comes back, and the saves are read again (the game just wrote).
   useEffect(() => {
@@ -370,9 +371,9 @@ export default function App() {
     const goSettings = (section: string) => { setPage("settings"); setSettingsAt((a) => ({ section, n: (a?.n ?? 0) + 1 })); };
     return [
       { id: "action:play", group: g("actions"), label: t("search.play"), icon: "ball", run: () => { setPage("home"); play(); } },
-      ...(saves?.length ? [{ id: "action:newGame", group: g("actions"), label: t("home.newFile"), icon: "ball", run: () => setConfirmNew(true) } as SearchItem] : []),
+      ...(!ctr && saves?.length ? [{ id: "action:newGame", group: g("actions"), label: t("home.newFile"), icon: "ball", run: () => setConfirmNew(true) } as SearchItem] : []),
       { id: "action:updates", group: g("actions"), label: t("search.updates"), icon: "refresh", run: () => setNews(true) },
-      { id: "action:importSave", group: g("actions"), label: t("search.importSave"), icon: "import", run: saveActions.onImport },
+      ...(!ctr ? [{ id: "action:importSave", group: g("actions"), label: t("search.importSave"), icon: "import", run: saveActions.onImport } as SearchItem] : []),
       { id: "action:installMod", group: g("actions"), label: t("search.installMod"), icon: "mods", run: () => { setPage("mods"); onInstallMod(); } },
       { id: "action:shots", group: g("actions"), label: t("search.openShots"), icon: "image", run: () => void openFolder("shots") },
       { id: "action:data", group: g("actions"), label: t("search.openData"), icon: "folder", run: () => void openFolder("data") },
@@ -416,7 +417,11 @@ export default function App() {
       <Nav page={page} onPage={(p) => { setPage(p); setMenu(null); }} />
 
       {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} />}
-      {save ? (<>
+      {ctr ? (<>
+        {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onBackups={saveActions.onBackups} />}
+        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onBackups={saveActions.onBackups} />}
+        {page === "achievements" && <div className="page"><Empty icon="trophy" title={t("achievements.title")} text={t("achievements.ie3Note")} /></div>}
+      </>) : save ? (<>
         {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={saveActions.onImport} />}
         {page === "saves" && <Saves game={game} saves={saves!} current={save.id} running={running} onPick={setSaveId} onPlay={play} onNew={() => setConfirmNew(true)} actions={saveActions}
           deleted={deletedSaves?.length ?? 0} states={states?.length ?? 0} onFiles={setFiles} />}

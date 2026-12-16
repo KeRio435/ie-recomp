@@ -263,7 +263,12 @@ struct Real;
 impl Builder for Real {
     fn build(&self, paths: &Paths, sdk: &Sdk, rom: Option<&Path>, v: &'static Version, report: prepare::Report) -> Result<(), String> {
         game::set_version(v);
-        prepare::prepare(paths, sdk, rom, Some(v), report, &CANCEL)
+        if v.is_3ds() {
+            let sdk3 = crate::prepare_3ds::Sdk3ds::open(crate::prepare_3ds::sdk_dir(paths));
+            crate::prepare_3ds::prepare(paths, sdk3.as_ref(), rom, Some(v), report, &CANCEL)
+        } else {
+            prepare::prepare(paths, sdk, rom, Some(v), report, &CANCEL)
+        }
     }
 
     fn ready(&self, paths: &Paths, sdk: &Sdk, v: &'static Version) -> bool {
@@ -360,6 +365,16 @@ fn open_input(accepted: &[&'static Version], path: &Path) -> Result<(&'static Ve
     if !path.is_file() {
         return Err(format!("This file cannot be found: {}. Choose your {want} cartridge again.", path.display()));
     }
+    if accepted[0].is_3ds() {
+        let checked = crate::cartridge_3ds::check_file(path).map_err(|e| message(&e))?;
+        if let Some(v) = accepted.iter().find(|v| v.code == checked.code) {
+            return Ok((v, Cartridge { path: path.to_path_buf(), temp: false }));
+        }
+        return Err(match cartridge::version_of(&checked.code) {
+            Some(other) => format!("This is the {} cartridge ({}). Choose your {want} cartridge ({codes}).", title(other), other.code),
+            None => format!("This is not {} (code {}). Choose your {want} cartridge ({codes}).", english(accepted[0]), checked.code),
+        });
+    }
     let mut head = [0u8; 4];
     let zipped = std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && &head == b"PK\x03\x04";
     let cart = if zipped { unzip_nds(path, accepted)? } else { Cartridge { path: path.to_path_buf(), temp: false } };
@@ -449,35 +464,51 @@ pub fn run_prepare(paths: &Paths, sdk: Option<&Sdk>, inputs: &[(&'static Version
     }
     // The option each job came from, for its wrong-input lines.
     let input_of = |v: &Version| inputs.iter().find(|(n, _)| accepted_by(n).iter().any(|x| x.code == v.code)).map_or(v.stem, |(n, _)| n.stem);
-    // None given: the versions whose cartridge copy is kept are built again.
+    let sdk3 = crate::prepare_3ds::Sdk3ds::open(crate::prepare_3ds::sdk_dir(paths));
+    let kit_supports = |v: &Version| if v.is_3ds() { sdk3.as_ref().is_some_and(|s| s.supports(v)) } else { sdk.supports(v) };
+    // None given: the versions whose cartridge copy (or 3DS dump path) is kept are built again.
     if inputs.is_empty() {
         // (A copy that waits for a kit that builds its game stays as it is.)
-        jobs = versions().iter().filter(|v| sdk.supports(v) && prepare::cartridge_copy(paths, v).is_file()).map(|v| (v, None)).collect();
+        jobs = versions().iter().filter(|v| kit_supports(v) && prepare::has_cartridge(paths, v)).map(|v| (v, None)).collect();
         if jobs.is_empty() {
-            let _ = writeln!(err, "No cartridge was given: pass --ie2firestorm=, --ie2blizzard= or --ie1= with your own cartridge dump (.nds).");
+            let _ = writeln!(err, "No cartridge was given: pass --ie2firestorm=, --ie2blizzard=, --ie1= or --ie3ogre= with your own cartridge dump.");
             return EXIT_USAGE;
         }
     }
     if dry_run {
-        // The dumps themselves (SHA-1), and what this kit builds.
+        // The dumps themselves (SHA-1 for DS, header check for 3DS), and what this kit builds.
         for (v, c) in &jobs {
             if let Some(c) = c {
-                let checked = std::fs::read(&c.path).map_err(|e| e.to_string()).and_then(|rom| cartridge::check(&rom, &mut |_| {}));
-                match checked {
-                    Ok(k) if k.code == v.code => lines.line(&format!("recognised {} ({}, {}): SHA-1 {}", title(v), v.code, v.stem, k.sha1)),
-                    Ok(k) => {
-                        lines.line(&format!("wrong-input {} This dump is the {} cartridge ({}).", input_of(v), cartridge::version_of(&k.code).map_or(k.code.clone(), title), k.code));
-                        return EXIT_WRONG_INPUT;
+                if v.is_3ds() {
+                    match crate::cartridge_3ds::check_file(&c.path) {
+                        Ok(k) if k.code == v.code => lines.line(&format!("recognised {} ({}, {}): {}", title(v), v.code, v.stem, k.product_code)),
+                        Ok(k) => {
+                            lines.line(&format!("wrong-input {} This dump is the {} cartridge ({}).", input_of(v), cartridge::version_of(&k.code).map_or(k.code.clone(), title), k.code));
+                            return EXIT_WRONG_INPUT;
+                        }
+                        Err(e) => {
+                            lines.line(&format!("wrong-input {} {}", input_of(v), message(&e)));
+                            return EXIT_WRONG_INPUT;
+                        }
                     }
-                    Err(e) => {
-                        lines.line(&format!("wrong-input {} {}", input_of(v), unrecognised(v, &e)));
-                        return EXIT_WRONG_INPUT;
+                } else {
+                    let checked = std::fs::read(&c.path).map_err(|e| e.to_string()).and_then(|rom| cartridge::check(&rom, &mut |_| {}));
+                    match checked {
+                        Ok(k) if k.code == v.code => lines.line(&format!("recognised {} ({}, {}): SHA-1 {}", title(v), v.code, v.stem, k.sha1)),
+                        Ok(k) => {
+                            lines.line(&format!("wrong-input {} This dump is the {} cartridge ({}).", input_of(v), cartridge::version_of(&k.code).map_or(k.code.clone(), title), k.code));
+                            return EXIT_WRONG_INPUT;
+                        }
+                        Err(e) => {
+                            lines.line(&format!("wrong-input {} {}", input_of(v), unrecognised(v, &e)));
+                            return EXIT_WRONG_INPUT;
+                        }
                     }
                 }
             }
         }
     }
-    if let Some((v, _)) = jobs.iter().find(|(v, _)| !sdk.supports(v)) {
+    if let Some((v, _)) = jobs.iter().find(|(v, _)| !kit_supports(v)) {
         let _ = writeln!(err, "This kit (version {}) does not build {} yet: its cartridge is recognised, its game will come with a later kit.", sdk.version, title(v));
         return EXIT_FAILED;
     }
@@ -485,7 +516,7 @@ pub fn run_prepare(paths: &Paths, sdk: Option<&Sdk>, inputs: &[(&'static Version
     // Already built from the same cartridge with this kit: nothing to do.
     let todo: Vec<_> = jobs
         .into_iter()
-        .filter(|(v, c)| !builder.ready(paths, sdk, v) || c.as_ref().is_some_and(|c| !same_file(&c.path, &prepare::cartridge_copy(paths, v))))
+        .filter(|(v, c)| !builder.ready(paths, sdk, v) || (!v.is_3ds() && c.as_ref().is_some_and(|c| !same_file(&c.path, &prepare::cartridge_copy(paths, v)))))
         .collect();
     if dry_run {
         for (v, c) in &todo {
@@ -580,26 +611,36 @@ pub fn play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Vers
     }
     crate::sync_builtin_mods();
     let root = &paths.data;
-    // The save played last, else a new one (like the window's Play).
-    let save = game::current_save_of(root, v).filter(|s| paths.saves().join(s).is_file());
     let conf = settings::load(root).backups;
-    if let (true, Some(save)) = (conf.enabled, &save) {
-        let dir = paths.backups();
-        if let Err(e) = backups::backup_save(&dir, &paths.saves(), save) {
-            eprintln!("[backups] {e}");
+    if v.is_3ds() {
+        if conf.enabled {
+            let dir = paths.backups();
+            if let Err(e) = backups::backup_dir(&dir, &paths.saves(), v.stem) {
+                eprintln!("[backups] {e}");
+            }
+            backups::recycle(&dir, &conf);
         }
-        if conf.states {
-            let _ = backups::backup_states(&dir, &root.join("savestates"));
+    } else {
+        // The save played last, else a new one (like the window's Play).
+        let save = game::current_save_of(root, v).filter(|s| paths.saves().join(s).is_file());
+        if let (true, Some(save)) = (conf.enabled, &save) {
+            let dir = paths.backups();
+            if let Err(e) = backups::backup_save(&dir, &paths.saves(), save) {
+                eprintln!("[backups] {e}");
+            }
+            if conf.states {
+                let _ = backups::backup_states(&dir, &root.join("savestates"));
+            }
+            backups::recycle(&dir, &conf);
         }
-        backups::recycle(&dir, &conf);
-    }
-    let chosen = match save {
-        Some(s) => game::choose_save_of(root, &s, v),
-        None => game::new_save_of(root, v).map(|_| ()),
-    };
-    if let Err(e) = chosen {
-        eprintln!("{}", message(&e));
-        return EXIT_FAILED;
+        let chosen = match save {
+            Some(s) => game::choose_save_of(root, &s, v),
+            None => game::new_save_of(root, v).map(|_| ()),
+        };
+        if let Err(e) = chosen {
+            eprintln!("{}", message(&e));
+            return EXIT_FAILED;
+        }
     }
     // The settings of the catalog's page (catalog.rs): to this version's file, and back after.
     let ini = game::ini_of(root, v);
@@ -609,9 +650,23 @@ pub fn play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Vers
     let exe = prepare::exe_of(paths, sdk, v);
     let mut cmd = std::process::Command::new(&exe);
     crate::host_env::apply(&mut cmd);
-    cmd.arg(prepare::pak(paths, v)).current_dir(paths.game()).env("NTR_DATA_DIR", root).env("NTR_SHOTS_DIR", &paths.shots);
-    if sdk.is_some_and(|s| !s.version_files) {
-        cmd.env("NTR_CONFIG", &ini);
+    if v.is_3ds() {
+        let Some(dump) = crate::cartridge_3ds::resolve_dump(paths, v) else {
+            eprintln!("{} dump not found: set it up again with your cartridge.", title(v));
+            return EXIT_NOT_BUILT;
+        };
+        cmd.arg("--play")
+            .arg(dump)
+            .current_dir(paths.game())
+            .env("NTR_DATA_DIR", root)
+            .env("NTR_SHOTS_DIR", &paths.shots)
+            .env("NTR_CONFIG", &ini)
+            .env("IE3_MODULE_DIR", paths.game());
+    } else {
+        cmd.arg(prepare::pak(paths, v)).current_dir(paths.game()).env("NTR_DATA_DIR", root).env("NTR_SHOTS_DIR", &paths.shots);
+        if sdk.is_some_and(|s| !s.version_files) {
+            cmd.env("NTR_CONFIG", &ini);
+        }
     }
     // "Restart" in the game's menu: the game exits with this code and is started again here,
     // so the catalog keeps seeing one game until it really ends.

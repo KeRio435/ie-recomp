@@ -6,6 +6,10 @@ src-tauri/gen/
 
 # Game data: never in the repository (ROMs, saves, extracted images)
 *.nds
+*.3ds
+*.cci
+*.cia
+*.cxi
 *.sav
 *.dsv
 public/art/

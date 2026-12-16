@@ -10,32 +10,46 @@ import { useEffect, useState } from "react";
 
 /** The actions of the .ini, in the game's order (runtime/src/host.cpp, kBindNames). */
 export const dsButtons = ["UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y", "L", "R", "START", "SELECT"] as const;
+/** Extra Nintendo 3DS buttons and Circle Pad directions (ie_config.cpp). */
+export const buttons3ds = ["ZL", "ZR", "CIRCLE_UP", "CIRCLE_DOWN", "CIRCLE_LEFT", "CIRCLE_RIGHT"] as const;
 export const shortcuts = [
   "menu", "fast_forward", "fast_forward_toggle", "turbo", "turbo_toggle", "rewind", "save_state", "load_state",
   "state_slot_prev", "state_slot_next", "screenshot", "fullscreen", "pause", "swap_screens", "debug_dump",
 ] as const;
+/** Shortcuts supported by the 3DS engine (ie_config.cpp). */
+export const shortcuts3ds = ["menu", "fullscreen", "screenshot", "swap_screens"] as const;
 /** The stylus at the controller's cursor (the right stick moves it): held down, or a short tap. */
 export const stylus = ["touch", "touch_tap"] as const;
-export type Action = (typeof dsButtons)[number] | (typeof shortcuts)[number] | (typeof stylus)[number];
-export const actions: Action[] = [...dsButtons, ...shortcuts, ...stylus];
+export type Action = (typeof dsButtons)[number] | (typeof buttons3ds)[number] | (typeof shortcuts)[number] | (typeof stylus)[number];
+export const dsActions: Action[] = [...dsButtons, ...shortcuts, ...stylus];
+export const actions3ds: Action[] = [...dsButtons, ...buttons3ds, ...shortcuts3ds];
+export const actions: Action[] = [...dsButtons, ...buttons3ds, ...shortcuts, ...stylus];
 export type Device = "keyboard" | "gamepad";
 
 /** The game's defaults (runtime/src/config.cpp of the engine, game_settings.rs). */
 export const defaults: Record<Device, Record<Action, string>> = {
   keyboard: {
-    A: "V", B: "C", X: "X", Y: "Z", L: "Q", R: "E", START: "Return", SELECT: "Left Shift, Right Shift, Backspace",
-    UP: "W, Up", DOWN: "S, Down", LEFT: "A, Left", RIGHT: "D, Right", menu: "Escape", fast_forward: "Tab",
-    fast_forward_toggle: "F2", turbo: "F", turbo_toggle: "F3", screenshot: "F12", debug_dump: "F8", fullscreen: "F11",
+    A: "V", B: "C", X: "X", Y: "Z", L: "Q", R: "E", ZL: "1", ZR: "3", START: "Return", SELECT: "Left Shift, Right Shift, Backspace",
+    UP: "W, Up", DOWN: "S, Down", LEFT: "A, Left", RIGHT: "D, Right",
+    CIRCLE_UP: "W", CIRCLE_DOWN: "S", CIRCLE_LEFT: "A", CIRCLE_RIGHT: "D",
+    menu: "Escape", fast_forward: "Tab", fast_forward_toggle: "F2", turbo: "F", turbo_toggle: "F3", screenshot: "F12", debug_dump: "F8", fullscreen: "F11",
     save_state: "F5", load_state: "F9", state_slot_prev: "F6", state_slot_next: "F7", rewind: "R", pause: "P", swap_screens: "F4",
     touch: "", touch_tap: "",
   },
   gamepad: {
-    A: "east", B: "south", X: "north", Y: "west", L: "leftshoulder", R: "rightshoulder", START: "start", SELECT: "back",
-    UP: "dpup, lefty-", DOWN: "dpdown, lefty+", LEFT: "dpleft, leftx-", RIGHT: "dpright, leftx+", menu: "guide",
-    fast_forward: "righttrigger", fast_forward_toggle: "", turbo: "", turbo_toggle: "", screenshot: "", debug_dump: "",
+    A: "east", B: "south", X: "north", Y: "west", L: "leftshoulder", R: "rightshoulder", ZL: "lefttrigger", ZR: "righttrigger", START: "start", SELECT: "back",
+    UP: "dpup, lefty-", DOWN: "dpdown, lefty+", LEFT: "dpleft, leftx-", RIGHT: "dpright, leftx+",
+    CIRCLE_UP: "", CIRCLE_DOWN: "", CIRCLE_LEFT: "", CIRCLE_RIGHT: "",
+    menu: "guide", fast_forward: "righttrigger", fast_forward_toggle: "", turbo: "", turbo_toggle: "", screenshot: "", debug_dump: "",
     fullscreen: "", save_state: "", load_state: "", state_slot_prev: "", state_slot_next: "", rewind: "lefttrigger", pause: "", swap_screens: "",
     touch: "leftstick", touch_tap: "rightstick",
   },
+};
+
+/** Nintendo 3DS defaults that differ from DS (D-pad vs Circle Pad, triggers on ZL/ZR, swap on rightstick). */
+export const defaults3ds: Record<Device, Record<Action, string>> = {
+  keyboard: { ...defaults.keyboard, UP: "Up", DOWN: "Down", LEFT: "Left", RIGHT: "Right" },
+  gamepad: { ...defaults.gamepad, UP: "dpup", DOWN: "dpdown", LEFT: "dpleft", RIGHT: "dpright", swap_screens: "rightstick" },
 };
 
 export const items = (value: string | undefined) => (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
