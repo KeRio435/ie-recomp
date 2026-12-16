@@ -107,7 +107,7 @@ TEXTS = {
             ("Le jeu ou une ROM est-il fourni ?", "Non. IE Recomp ne contient aucun fichier du jeu. Tu copies ta propre cartouche et le launcher prépare le jeu à partir d'elle."),
             ("C'est Inazuma Eleven Re ?", "Non. Inazuma Eleven Re est le remake officiel de LEVEL-5. IE Recomp est un portage non officiel, par des fans, des jeux DS d'origine."),
             ("C'est gratuit ?", "Oui, gratuit et open source (MIT), sans publicité ni compte."),
-            ("Ça marche sous Linux ou sur Mac ?", "Oui, les deux sont testés. Linux : AppImage ou tar.xz, avec le compilateur C++ du système (testé sur Fedora). macOS : un .dmg pour macOS 11 ou plus récent, testé sur Apple silicon ; les Mac Intel devraient marcher aussi. Le guide du joueur a une partie pour chacun, pas encore publié."),
+            ("Ça marche sous Linux ou sur Mac ?", "Oui, les deux sont testés. Linux : AppImage ou tar.xz, avec le compilateur C++ du système (testé sur Fedora). macOS : un .dmg pour macOS 11 ou plus récent, testé sur Apple silicon ; les Mac Intel devraient marcher aussi. Le guide du joueur a une partie pour chacun."),
         ],
         "footer": "IE Recomp, projet de fans non officiel de NassCT et ses contributeurs. Inazuma Eleven est une marque de LEVEL-5. Sans lien avec LEVEL-5 ni Nintendo.",
         "other": ("../", "English"),

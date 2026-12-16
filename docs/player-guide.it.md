@@ -41,7 +41,7 @@ Il **tasto sinistro del mouse** tocca lo schermo inferiore (lo stilo).
 
 ### Gamepad
 
-I pulsanti seguono la loro **posizione**, come su un controller Nintendo: A del DS = pulsante destro, B = in basso, X = in alto, Y = a sinistra. L e R sono i dorsali, Start e Select i pulsanti Start e Back, la croce e la levetta sinistra muovono. Il **grilletto destro** fa avanzare veloce, il **grilletto sinistro** è l’A automatico, il pulsante Guide (Home) apre il menu di pausa.
+I pulsanti seguono la loro **posizione**, come su un controller Nintendo: A del DS = pulsante destro, B = in basso, X = in alto, Y = a sinistra. L e R sono i dorsali, Start e Select i pulsanti Start e Back, la croce e la levetta sinistra muovono. La **levetta destra** muove un cursore dello stilo sullo schermo inferiore (premi la levetta sinistra per tenere premuto e trascinare, la levetta destra per un tocco breve; levetta, velocità e accelerazione si regolano in Impostazioni › Comandi). Il **grilletto destro** fa avanzare veloce (tenuto premuto), il **grilletto sinistro** riavvolge (tenuto premuto), il pulsante Guide (Home) apre il menu di pausa.
 
 ## Le regioni
 
@@ -56,7 +56,7 @@ Ogni regione di un gioco è una versione a sé: la *Tempête de Feu* francese (`
 - **I savestate** (F5 / F9, o il menu di pausa) congelano il gioco in qualsiasi momento. Funzionano solo con la versione del gioco che li ha creati: dopo un aggiornamento il gioco dice che uno slot viene «da un’altra build» e riparti dal salvataggio del gioco. Usali come comodità, non come unico salvataggio.
 - **Nella scheda Salvataggi**: «Cartella dei salvataggi» apre la cartella; «Salvataggi eliminati» elenca i salvataggi che hai eliminato (sono conservati in `saves/deleted/`) e ne ripristina uno con il suo nome e i suoi obiettivi, mai sopra un altro salvataggio; «Salvataggi rapidi» elenca i salvataggi rapidi della versione, raggruppati per gruppo di mod (ogni gruppo di mod che cambia i file del gioco ha i propri slot), con immagine, data e luogo, e li elimina (definitivamente, dopo una conferma).
 - **Modificare un salvataggio** (Inazuma Eleven 2): il pulsante con i cursori di un salvataggio, nella scheda Salvataggi, cambia i suoi punti prestigio («Motivation» nel menu della versione francese), i punti amicizia («Amitié»), il numero di ogni oggetto (da 0 a 99; gli oggetti della storia e le chiavi sono mostrati ma non modificati) e il livello di ogni giocatore (da 1 a 99, con l’esperienza all’inizio di quel livello). Prima chiudi il gioco. Prima di ogni modifica una copia del salvataggio va in `backups/`, e «Ripristina la versione precedente» la rimette. Nomi e livelli richiedono il gioco preparato (la cartuccia copiata). I salvataggi di Inazuma Eleven 1 non si possono ancora modificare, né quelli di una regione il cui formato non è ancora verificato (le cartucce europee e italiana): l’editor li mostra in sola lettura, con una nota.
-- **Riavvolgi** (R tenuto) torna indietro fino a 30 secondi (menu di pausa: Generale).
+- **Riavvolgi** (R tenuto, o il grilletto sinistro sul controller) torna indietro fino a 30 secondi (menu di pausa: Generale).
 
 ## La galleria
 
@@ -66,7 +66,7 @@ La scheda Galleria mostra i tuoi screenshot (F12 nel gioco). Con più versioni, 
 
 Nel launcher (Impostazioni › Schermo, usate al prossimo avvio) o nel menu di pausa (Esc durante il gioco, pagina Schermo, applicate subito): entrambi mostrano le stesse impostazioni, ognuna con una frase che dice cosa fa.
 
-- **Risoluzione 3D**: prende il nome dalla dimensione di ogni schermo: DS originale (256 × 192, ×1), poi 512 × 384 (×2, predefinita), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) e 2560 × 1920 (×10). Più è alta, più è nitida; oltre 1024 × 768 serve un processore con più core. **Se il gioco rallenta, abbassala per prima.**
+- **Risoluzione 3D**: prende il nome dalla dimensione di ogni schermo: DS originale (256 × 192, ×1), poi 512 × 384 (×2, predefinita), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) e 2560 × 1920 (×10), più una scelta facoltativa **Auto** che sceglie durante il gioco la risoluzione più alta che il tuo processore regge a piena velocità (fino a ×8). Più è alta, più è nitida; oltre 1024 × 768 serve un processore con più core. **Se il gioco rallenta, abbassala per prima.**
 - **3D a 60 fps** (fotogrammi intermedi, prototipo): il 3D si muove a 60 fotogrammi al secondo invece di 30, con un fotogramma di ritardo. Solo sopra DS originale.
 - **Texture levigate**: ammorbidisce i pixel delle immagini sul 3D, cosa che il DS non faceva. Solo sopra DS originale.
 - **Schermo panoramico**: Auto (predefinito), 16:9, 21:9 o No. Auto sceglie in base alla forma del tuo schermo: 21:9 su uno schermo ultralargo, 16:9 su uno schermo 16:9 o 16:10, No su uno schermo 4:3. Attivo, la finestra è larga: uno schermo grande, l'altro piccolo sopra, e il 3D allargato per riempirla (sperimentale, vedi i limiti più sotto). Sposta lo schermo piccolo con il tasto destro del mouse, cambiane la dimensione con la rotellina e fai doppio clic con il tasto destro per riportarlo alla posizione e alla dimensione iniziali. Il mouse tocca tutto lo schermo inferiore allargato.
@@ -93,7 +93,7 @@ Con l’app Discord aperta sullo stesso PC, il tuo profilo può mostrare che sta
 
 ## Le mod
 
-La scheda Mod installa le mod («Installa una mod», oppure trascina una cartella o un `.zip` sulla finestra), le attiva e disattiva e ne cambia l’ordine; una mod installata parte disattivata. Le opzioni di una mod, se ne ha, sono nel menu di pausa del gioco (Impostazioni › Mod). Le mod incluse nel gioco (come il testo HD) sono indicate con «Inclusa nel gioco»: si possono disattivare, non disinstallare, e il launcher rimette la loro cartella se viene cancellata. Per crearne una, [la tua prima mod in 5 minuti](https://github.com/NassCT/ie-recomp-engine/blob/dev/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in inglese) va da una cartella vuota a una mod installata e verificata.
+La scheda Mod installa le mod («Installa una mod», oppure trascina una cartella o un `.zip` sulla finestra), le attiva e disattiva e ne cambia l’ordine; una mod installata parte disattivata. Le opzioni di una mod, se ne ha, sono nel menu di pausa del gioco (Impostazioni › Mod). Le mod incluse nel gioco (come il testo HD) sono indicate con «Inclusa nel gioco»: si possono disattivare, non disinstallare, e il launcher rimette la loro cartella se viene cancellata. Per crearne una, [la tua prima mod in 5 minuti](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in inglese) va da una cartella vuota a una mod installata e verificata.
 
 Le mod attivate sono numerate nel loro ordine di caricamento: quando due mod sostituiscono lo stesso file, il gioco prende l’ultima. Entrambe mostrano allora «Conflitto», e la pagina della mod elenca i file e dice quale versione viene usata; «Prima» e «Dopo» cambiano l’ordine. «Disinstallate» ripristina una mod che hai disinstallato (o la versione precedente sostituita da un aggiornamento), disattivata.
 

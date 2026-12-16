@@ -12,8 +12,8 @@ Gratuit, sans compte. Rien n'est envoyé nulle part, à part ce que Discord affi
 Dans ta propre cartouche : IE Recomp ne fournit aucune donnée du jeu et ne télécharge jamais le jeu. Il te faut le fichier `.nds` d'une cartouche prise en charge (voir la question suivante), fait depuis une cartouche que tu possèdes.
 
 ### Quelles versions marchent ?
-Jouables aujourd'hui : *Inazuma Eleven 2* en français (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) et *Inazuma Eleven* en français (`YEEF`). Reconnues et gardées, jouables dès que le kit du jeu construit leur région : *Inazuma Eleven 2 : Firestorm* et *Blizzard* européennes (`BEEP`, `BEBP`) et *Inazuma Eleven* européenne et italienne (`YEEP`, `YEEI`). L'*Inazuma Eleven* japonais (`YEEJ`) est reconnu mais pas encore pris en charge. Le launcher vérifie le fichier et te dit de quel jeu et de quelle région il s'agit. Les autres jeux viendront plus tard.
 Jouables du début à la fin : *Inazuma Eleven 2* en français (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) et *Inazuma Eleven* en français (`YEEF`), histoire et après-jeu. Jouables et testées (le même programme, vérifié avec une sauvegarde : chargement, balade, menus, sauvegarde) : *Inazuma Eleven 2 : Firestorm* et *Blizzard* européennes (`BEEP`, `BEBP`) et *Inazuma Eleven* européenne et italienne (`YEEP`, `YEEI`). L'*Inazuma Eleven* japonais (`YEEJ`) est reconnu mais pas encore pris en charge. Le launcher vérifie le fichier et te dit de quel jeu et de quelle région il s'agit. L'avancement de chaque version : [Où en est le projet](lang/README.fr.md#où-en-est-le-projet). *Inazuma Eleven 3* (3DS) est commencé ; les autres jeux viendront plus tard.
+
 ### En quelles langues est le launcher ?
 Anglais, français, italien et japonais : au premier lancement, il prend la langue de ton système quand c'est l'une d'elles, sinon l'anglais (Paramètres › Langue la change). Les traductions italienne et japonaise accueillent volontiers les corrections de locuteurs natifs.
 
@@ -31,5 +31,6 @@ Baisse d'abord la résolution 3D (menu pause du jeu, Affichage) : ×2 par défau
 
 ### Ça marche sur Linux ou macOS ?
 Oui, les deux sont testés. Linux : AppImage ou tar.xz sur la page des versions, avec le compilateur C++ du système (testé sur Fedora) : voir [Sur Linux](player-guide.fr.md#sur-linux). macOS : le .dmg sur la page des versions (macOS 11 ou plus récent), testé sur Apple silicon ; les Mac Intel devraient marcher aussi : voir [Sur Mac](player-guide.fr.md#sur-mac). Android : pas de version publique pour l'instant.
+
 ### Comment signaler un bug ?
 [Ouvre un ticket](https://github.com/NassCT/ie-recomp/issues/new) ou demande sur [Discord](https://discord.gg/wWQhqh8KJU). Voir [Contribuer](../CONTRIBUTING.md#report-a-bug) pour ce qu'il faut indiquer.

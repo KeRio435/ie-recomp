@@ -39,7 +39,7 @@ The **left mouse button** touches the bottom screen (the stylus).
 
 ### Gamepad
 
-The buttons follow their **position**, as on a Nintendo controller: DS A = right button, B = bottom, X = top, Y = left. L and R are the shoulder buttons, Start and Select the Start and Back buttons, the D-pad and the left stick move. The **right trigger** fast-forwards, the **left trigger** is auto A, the Guide (Home) button opens the pause menu.
+The buttons follow their **position**, as on a Nintendo controller: DS A = right button, B = bottom, X = top, Y = left. L and R are the shoulder buttons, Start and Select the Start and Back buttons, the D-pad and the left stick move. The **right stick** moves a stylus cursor over the bottom screen (click the left stick to hold and drag, click the right stick for a short tap; stick, speed and acceleration can be changed in Settings › Controls). The **right trigger** fast-forwards (held), the **left trigger** rewinds (held), the Guide (Home) button opens the pause menu.
 
 ## Regions
 
@@ -54,7 +54,7 @@ Each region of a game is its own version: the French *Tempête de Feu* (`BEEF`) 
 - **Savestates** (F5 / F9, or the pause menu) freeze the game at any moment. They only work with the version of the game that made them: after an update, the game says a slot comes "from another build" and you start again from your in-game save. Use them as a convenience, not as your only save.
 - **In the Saves tab**: « Saves folder » opens the folder; « Deleted saves » lists the saves you deleted (they are kept in `saves/deleted/`) and puts one back with its name and achievements, never over another save; « Quick saves » lists the version's quick saves, grouped by set of mods (each set of mods that changes the game's files has its own slots), with their picture, date and place, and deletes them (for good, after a confirmation).
 - **Editing a save** (Inazuma Eleven 2): the sliders button of a save in the Saves tab changes its prestige points (« Motivation » in the game's menu), friendship points (« Amitié »), item counts (0 to 99; story items and keys are shown but kept) and the level of each player (1 to 99, the experience set to the start of that level). Close the game first. A copy of the save goes to `backups/` before each change, and « Restore previous version » puts it back. Names and levels need the prepared game (the copied cartridge). Inazuma Eleven 1 saves cannot be edited yet, nor the saves of a region whose layout is not checked yet (the European and Italian cartridges): the editor shows them read only, with a note.
-- **Rewind** (R held) goes back up to 30 seconds (pause menu: General).
+- **Rewind** (R held, or the left trigger on a controller) goes back up to 30 seconds (pause menu: General).
 
 ## Gallery
 
@@ -64,7 +64,7 @@ The Gallery tab shows your screenshots (F12 in the game). With several versions,
 
 In the launcher (Settings › Display, used at the next start) or in the pause menu (Esc during the game, Display page, applied at once): both show the same settings, each with one sentence that says what it does.
 
-- **3D resolution**: named by the size it draws each screen at: DS original (256 × 192, ×1), then 512 × 384 (×2, default), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) and 2560 × 1920 (×10). Higher is sharper; above 1024 × 768 it needs a processor with several cores. **If the game slows down, lower it first.**
+- **3D resolution**: named by the size it draws each screen at: DS original (256 × 192, ×1), then 512 × 384 (×2, default), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) and 2560 × 1920 (×10), plus an optional **Auto** choice that picks, while you play, the highest resolution your processor keeps at full speed (up to ×8). Higher is sharper; above 1024 × 768 it needs a processor with several cores. **If the game slows down, lower it first.**
 - **3D at 60 fps** (in-between frames, prototype): the 3D moves at 60 frames per second instead of 30, one frame later. Only above DS original.
 - **Texture smoothing**: blends the pixels of the pictures on the 3D, which the DS did not do. Only above DS original.
 - **Widescreen**: Auto (default), 16:9, 21:9 or Off. Auto picks from your screen's shape: 21:9 on an ultrawide screen, 16:9 on a 16:9 or 16:10 one, Off on a 4:3 one. On, the window is wide: one screen large, the other small over it, and the 3D widened to fill it (experimental, see the limits below). Drag the small screen with the right mouse button, resize it with the wheel, and double-click it with the right button to put it back at its default place and size. The mouse touches the whole widened bottom screen.
@@ -91,7 +91,7 @@ With the Discord app open on the same PC, your profile can show that you are pla
 
 ## Mods
 
-The Mods tab installs mods (« Install a mod », or drag a folder or a `.zip` onto the window), turns them on and off and orders them; a mod you install starts turned off. A mod's options, when it has some, are in the game's pause menu (Settings › Mods). Mods that come with the game (such as HD text) are marked "Comes with the game": they can be turned off, not uninstalled, and the launcher puts their folder back if it is deleted. To make one, [your first mod in 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/dev/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in English) goes from an empty folder to a mod installed and checked.
+The Mods tab installs mods (« Install a mod », or drag a folder or a `.zip` onto the window), turns them on and off and orders them; a mod you install starts turned off. A mod's options, when it has some, are in the game's pause menu (Settings › Mods). Mods that come with the game (such as HD text) are marked "Comes with the game": they can be turned off, not uninstalled, and the launcher puts their folder back if it is deleted. To make one, [your first mod in 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in English) goes from an empty folder to a mod installed and checked.
 
 The enabled mods are numbered in their load order: when two mods replace the same file, the game takes the later one. Both then show « Conflict », and the mod's page lists the files and says which mod's version is used; « Earlier » and « Later » change the order. « Uninstalled » puts back a mod you uninstalled (or the older version an update replaced), turned off.
 

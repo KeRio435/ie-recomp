@@ -165,9 +165,9 @@
 | ✏️ **セーブエディター** | IE2 のセーブのイナズマポイントと友情ポイント、アイテムの個数、選手のレベルを、安全とわかっている項目だけで変更します。すべての値をチェックし、セーブのチェックサムを再計算し、バックアップを残します（「以前のバージョンに戻す」）。 |
 | 🏆 **実績** | セーブごとに、解除済み、進行中、未解除を進行状況とともに表示。 |
 | 🖼️ **ギャラリー** | ゲーム中のスクリーンショット（F12）: 拡大表示、前へ・次へ、バージョンで絞り込み、クリップボードへのコピー、削除と復元。 |
-| 🧩 **MOD** | フォルダーまたは `.zip` からインストール、オン・オフ、読み込み順の指定（競合も表示）。MOD のオプションはゲームのポーズメニューにあります。HD テキストは *Inazuma Eleven 2* に付属します（フォントを選ぶまでは効果なし）。HD テクスチャのパックやゲームのテキストの翻訳も MOD です。[5 分で初めての MOD](https://github.com/NassCT/ie-recomp-engine/blob/dev/docs/modding/MODS.md#your-first-mod-in-5-minutes)（英語）。 |
+| 🧩 **MOD** | フォルダーまたは `.zip` からインストール、オン・オフ、読み込み順の指定（競合も表示）。MOD のオプションはゲームのポーズメニューにあります。HD テキストは *Inazuma Eleven 2* に付属します（フォントを選ぶまでは効果なし）。HD テクスチャのパックやゲームのテキストの翻訳も MOD です。[5 分で初めての MOD](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes)（英語）。 |
 | 🛠️ **エディター** | 選手、必殺技、チーム、ユニフォーム、ストーリーの試合、アイテム、ショップを、あなたのカートリッジから読み込み、共有できる MOD として保存します。 |
-| ⚙️ **設定** | ボタンアイコン（Xbox、PlayStation、Nintendo、キーボード）、バックアップ、ランチャーとゲームのテキストの言語、プレイ中のランチャーの動作、アップデート、フォルダー、Discord、クレジット。 |
+| ⚙️ **設定** | ボタンアイコン（自動、Xbox、PlayStation、Nintendo、キーボード）、バックアップ、ランチャーとゲームのテキストの言語、プレイ中のランチャーの動作、アップデート、フォルダー、クレジット。 |
 | 🎮 **操作** | 設定 › 操作では、開いた DS の各ボタンの横に、割り当てられたキーやコントローラーのボタンを表示します。クリックして新しいキーを押すだけです。早送り、巻き戻し、クイックセーブとクイックロード、スクリーンショット、フルスクリーンなどのショートカットも、キーボードとコントローラーの両方で設定できます。ゲームのポーズメニューも同じ設定を読み込みます。 |
 | 🎵 **音楽** | カートリッジを渡した各ゲームのメインテーマ、オープニング、エンディングを、あなたのカートリッジからデコードして再生します。キュー、シャッフル、リピート、音量。ゲーム中は鳴りません。 |
 | 💬 **Discord** | プロフィールにプレイ中であることを表示し、章、場所、試合のスコアも表示します。 |
@@ -191,7 +191,8 @@
 | `IE-Recomp-<バージョン>-Windows-x64.zip` | ポータブルアーカイブ: `IE-Recomp.exe`、ゲームキット（`sdk/`）、`recomplauncher.json`。好きな場所に展開 | 自動更新なし（ゲームカタログが更新） |
 | `IE-Recomp-<バージョン>-Linux-x64.AppImage` | Linux 用、ポータブル、ゲームキット入り | 自動更新なし（ゲームカタログが更新） |
 | `IE-Recomp-<バージョン>-Linux-x64.tar.xz` | 同じものをフォルダーで: `AppRun` を起動 | 自動更新なし |
-| `IE-Recomp-Launcher-<バージョン>-macOS-universal.dmg` | macOS 用（Apple シリコンと Intel、macOS 11 以降）: アプリを「アプリケーション」にドラッグ | 自動更新なし: リリースページから新しいバージョンをダウンロード |
+| `IE-Recomp-Launcher-<バージョン>-macOS-universal.dmg` | macOS 用（Apple シリコンと Intel、macOS 11 以降）: アプリを「アプリケーション」にドラッグ | **アップデート**で新しい `.dmg` をダウンロードして開きます（アプリをドラッグして置き換え） |
+| `IE-Recomp-<バージョン>-macOS-universal.zip` | macOS 用ポータブルアーカイブ: `IE-Recomp.app`、ゲームキット（`sdk/`）、`recomplauncher.json` | 自動更新なし（ゲームカタログが更新） |
 | `IE-Recomp-Launcher-<バージョン>-SHA256.txt` | 上記ファイルのチェックサム | |
 
 **ポータブル版は自動で更新されず**、新しいバージョンの確認もしません（設定 › アップデートにその旨と、リリースページへのボタンが表示されます）。ファイル名に `-Portable` を含むとき、横に `portable`（または `portable.txt`）というファイルがあるとき、上記のアーカイブのいずれか（横に `recomplauncher.json` か `sdk/` がある）のとき、または Windows でインストーラーからインストールされていないとき（横に `uninstall.exe` がない）、そのコピーはポータブル版として扱われます。インストーラー版の自動確認は設定 › ランチャーでオフにできます。
@@ -202,7 +203,7 @@
 
 ### ゲームカタログ
 
-**[Quiver Launcher](https://quiverlauncher.com)** と **[RecompLauncher](https://recomplauncher.com)** は再コンパイル作品をインストールし、最新の状態に保ちます（IE Recomp は[RecompLauncher に掲載](https://recomplauncher.com/game/ie-recomp)されています。Quiver Launcher は審査中です）。ポータブルアーカイブをインストールし、`recomplauncher.json` を読み込み、カートリッジを求め、ゲームを一度構築してから起動します。この方法でインストールした IE Recomp は自分で更新することはなく、すべてをカタログのデータフォルダーに保存します。どのカタログが管理しているかは設定 › アップデートに表示されます。
+**[Quiver Launcher](https://quiverlauncher.com)** と **[RecompLauncher](https://recomplauncher.com)** は再コンパイル作品をインストールし、最新の状態に保ちます（IE Recomp は [RecompLauncher](https://recomplauncher.com/game/ie-recomp) と Quiver Launcher の両方に掲載されています）。ポータブルアーカイブをインストールし、`recomplauncher.json` を読み込み、カートリッジを求め、ゲームを一度構築してから起動します。この方法でインストールした IE Recomp は自分で更新することはなく、すべてをカタログのデータフォルダーに保存します。どのカタログが管理しているかは設定 › アップデートに表示されます。
 
 <details>
 <summary><b>カタログが使うコマンドライン</b></summary>
@@ -287,18 +288,18 @@ npm run tauri build                # the full application (and its installer on 
 
 ## ヘルプ
 
-[プレイヤーガイド](../player-guide.ja.md)（[English](../player-guide.md)、[français](../player-guide.fr.md)、[italiano](../player-guide.it.md)） · [FAQ](../faq.ja.md)（[English](../faq.md)、[français](../faq.fr.md)、[italiano](../faq.it.md)） · [操作](../player-guide.ja.md#操作) · [Linux 版](../player-guide.ja.md#linux-版) · [困ったときは](../player-guide.ja.md#困ったときは) · [開発](../development.md) · [バグを報告](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
+[プレイヤーガイド](../player-guide.ja.md)（[English](../player-guide.md)、[français](../player-guide.fr.md)、[italiano](../player-guide.it.md)） · [FAQ](../faq.ja.md)（[English](../faq.md)、[français](../faq.fr.md)、[italiano](../faq.it.md)） · [操作](../player-guide.ja.md#操作) · [Linux 版](../player-guide.ja.md#linux-版) · [Mac 版](../player-guide.ja.md#mac-版) · [困ったときは](../player-guide.ja.md#困ったときは) · [開発](../development.md) · [バグを報告](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
 
 <details>
 <summary><b>ファイルの保存場所</b></summary>
 
 データはランチャーとは別に保存されるので、再インストールしても失われません。
 
-| 内容 | Windows | Linux |
-|---|---|---|
-| 設定、`saves/`、`mods/`、`backups/`、`logs/` | `%APPDATA%\IE Recomp` | `~/.local/share/ie-recomp` |
-| スクリーンショット | `ピクチャ\IE Recomp` | `~/Pictures/IE Recomp` |
-| コピーしたカートリッジ、キット、準備済みのゲーム | `%LOCALAPPDATA%\IE Recomp` | `~/.local/share/ie-recomp` |
+| 内容 | Windows | Linux | macOS |
+|---|---|---|---|
+| 設定、`saves/`、`mods/`、`backups/`、`logs/` | `%APPDATA%\IE Recomp` | `~/.local/share/ie-recomp` | `~/Library/Application Support/IE Recomp` |
+| スクリーンショット | `ピクチャ\IE Recomp` | `~/Pictures/IE Recomp` | `~/Pictures/IE Recomp` |
+| コピーしたカートリッジ、キット、準備済みのゲーム | `%LOCALAPPDATA%\IE Recomp` | `~/.local/share/ie-recomp` | `~/Library/Application Support/IE Recomp` |
 
 設定 › フォルダーからそれぞれを開けます。Quiver Launcher や RecompLauncher からインストールした場合は、すべてそのカタログのゲーム用データフォルダー（`recompdata`）にあり、キットはアーカイブに入っているものを使います。
 
