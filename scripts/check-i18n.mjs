@@ -7,6 +7,9 @@
 //    fail("...") calls across src-tauri/src/**/*.rs: every code must match in both directions.
 // 3. Static t("...") / i18n.t("...") string literals across src/**/*.{ts,tsx}: every static key
 //    must resolve to a leaf key or plural base in en.json.
+// 4. Optional `--orphans` (I18N-33): informative report of en.json keys not referenced by static
+//    literals, dynamic `t(\`...\${...}\`)` templates, or documented dynamic namespaces (add
+//    `--strict-orphans` to fail with exit code 1 when orphans exist).
 // Zero external dependencies (Node built-ins only). Exit code 1 on error.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -361,7 +364,164 @@ export function extractStaticTKeys(tsSrc) {
   return results;
 }
 
-export function runCheck() {
+/** Dynamic translation key namespaces resolved programmatically at runtime rather than via static
+ *  `t("...")` literals: Rust `error.rs` bijection, save/engine achievement IDs, keyboard key codes,
+ *  derived full game titles, built-in example mods, and backend API error codes. */
+export const DYNAMIC_KEY_PATTERNS = [
+  /^errors\./,
+  /^achievements\./,
+  /^keys\./,
+  /^games\.full\./,
+  /^mods\.examples\./,
+  /^(?:account|cloud|online)\.errors\./,
+];
+
+/** Scans comment-stripped TS/TSX source for string literals and dynamic `t(\`...\${...}\`)` templates. */
+function scanTsRefs(clean, start, end, strings, templates) {
+  let i = start;
+  while (i < end) {
+    const ch = clean[i];
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      i++;
+      const litStart = i;
+      while (i < end && clean[i] !== "\n") {
+        if (clean[i] === "\\") { i += 2; continue; }
+        if (clean[i] === quote) break;
+        i++;
+      }
+      strings.add(unescapeLiteral(clean.slice(litStart, i)));
+      if (i < end && clean[i] === quote) i++;
+      continue;
+    }
+    if (ch === "`") {
+      const before = clean.slice(Math.max(start, i - 32), i);
+      const isTCall = /(?:^|[^\w$.])(?:i18n\.)?t\s*\(\s*$/.test(before);
+      i++;
+      let tpl = "";
+      let hasExpr = false;
+      while (i < end) {
+        if (clean[i] === "\\") {
+          tpl += clean[i + 1] ?? "";
+          i += 2;
+          continue;
+        }
+        if (clean[i] === "$" && clean[i + 1] === "{") {
+          hasExpr = true;
+          tpl += "${}";
+          const exprStart = i + 2;
+          let depth = 1;
+          let j = exprStart;
+          while (j < end && depth > 0) {
+            if (clean[j] === '"' || clean[j] === "'") {
+              const q = clean[j++];
+              while (j < end && clean[j] !== "\n") {
+                if (clean[j] === "\\") { j += 2; continue; }
+                if (clean[j] === q) { j++; break; }
+                j++;
+              }
+              continue;
+            }
+            if (clean[j] === "`") {
+              j++;
+              while (j < end) {
+                if (clean[j] === "\\") { j += 2; continue; }
+                if (clean[j] === "`") { j++; break; }
+                j++;
+              }
+              continue;
+            }
+            if (clean[j] === "{") depth++;
+            else if (clean[j] === "}") depth--;
+            j++;
+          }
+          scanTsRefs(clean, exprStart, j - 1, strings, templates);
+          i = j;
+          continue;
+        }
+        if (clean[i] === "`") { i++; break; }
+        tpl += clean[i++];
+      }
+      if (hasExpr && isTCall) templates.push(tpl);
+      else if (!hasExpr) strings.add(tpl);
+      continue;
+    }
+    i++;
+  }
+}
+
+/** Extracts double-quoted string literals from Rust source without mistaking `'a` lifetimes for strings. */
+function scanRustStringLiterals(rustSrc, strings) {
+  let i = 0;
+  while (i < rustSrc.length) {
+    const ch = rustSrc[i];
+    const next = rustSrc[i + 1];
+    if (ch === "/" && next === "/") {
+      while (i < rustSrc.length && rustSrc[i] !== "\n") i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < rustSrc.length && !(rustSrc[i] === "*" && rustSrc[i + 1] === "/")) i++;
+      i += 2;
+      continue;
+    }
+    if (ch === '"') {
+      i++;
+      const litStart = i;
+      while (i < rustSrc.length && rustSrc[i] !== "\n") {
+        if (rustSrc[i] === "\\") { i += 2; continue; }
+        if (rustSrc[i] === '"') break;
+        i++;
+      }
+      strings.add(unescapeLiteral(rustSrc.slice(litStart, i)));
+      if (i < rustSrc.length && rustSrc[i] === '"') i++;
+      continue;
+    }
+    i++;
+  }
+}
+
+/** Detects potentially unreferenced keys in `enKeys` across TS/TSX and Rust sources (I18N-33). */
+export function findOrphanKeys({
+  enKeys,
+  tsSources = [],
+  rustSources = [],
+  dynamicPatterns = DYNAMIC_KEY_PATTERNS,
+}) {
+  const strings = new Set();
+  const templatePatterns = [];
+
+  for (const src of tsSources) {
+    const clean = stripComments(src, { backticks: true });
+    const tCalls = [];
+    scanTCalls(clean, 0, clean.length, tCalls);
+    for (const { key } of tCalls) strings.add(key);
+    const tpls = [];
+    scanTsRefs(clean, 0, clean.length, strings, tpls);
+    for (const tpl of tpls) {
+      const parts = tpl.split("${}");
+      if (parts[0] && /^[a-zA-Z][\w-]*\./.test(parts[0])) {
+        const reStr = "^" + parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\w.-]+") + "$";
+        templatePatterns.push(new RegExp(reStr));
+      }
+    }
+  }
+  for (const src of rustSources) {
+    scanRustStringLiterals(src, strings);
+  }
+
+  const baseKeys = [...new Set([...enKeys].map((k) => k.replace(plural, "")))];
+  return baseKeys
+    .filter((k) =>
+      !strings.has(k)
+      && !templatePatterns.some((re) => re.test(k))
+      && !dynamicPatterns.some((re) => re.test(k))
+    )
+    .sort();
+}
+
+export function runCheck({ orphans = false, strictOrphans = false } = {}) {
   const indexSrc = readFileSync(join(root, "src", "i18n", "index.ts"), "utf8");
   const fullLanguages = new Set(
     (indexSrc.match(/export\s+const\s+fullLanguages\s*=\s*\[([^\]]*)\]/)?.[1] ?? "")
@@ -440,9 +600,12 @@ export function runCheck() {
     }
   }
   const rustFiles = walkFiles(join(root, "src-tauri", "src"), [".rs"]);
+  const rustSources = [];
   let failCalls = 0;
   for (const file of rustFiles) {
-    for (const { code, line } of extractRustFailCodes(readFileSync(file, "utf8"))) {
+    const src = readFileSync(file, "utf8");
+    rustSources.push(src);
+    for (const { code, line } of extractRustFailCodes(src)) {
       failCalls++;
       if (!seenCodes.has(code)) {
         console.log(`  ✗ ${relative(root, file)}:${line}: fail("${code}") not declared in error.rs MESSAGES`);
@@ -453,9 +616,12 @@ export function runCheck() {
 
   // 3. Static t("...") / i18n.t("...") calls in src/**/*.{ts,tsx} -> en.json
   const tsFiles = walkFiles(join(root, "src"), [".ts", ".tsx"]);
+  const tsSources = [];
   let checkedTKeys = 0;
   for (const file of tsFiles) {
-    for (const { key, line } of extractStaticTKeys(readFileSync(file, "utf8"))) {
+    const src = readFileSync(file, "utf8");
+    tsSources.push(src);
+    for (const { key, line } of extractStaticTKeys(src)) {
       checkedTKeys++;
       if (!ref.has(key) && !refPluralBases.has(key)) {
         console.log(`  ✗ ${relative(root, file)}:${line}: unknown translation key "${key}"`);
@@ -466,10 +632,22 @@ export function runCheck() {
 
   console.log(`error.rs   ${seenCodes.size} codes synced with en.json (${failCalls} Rust fail() calls checked)`);
   console.log(`src/       ${checkedTKeys} static t(...) keys resolved in en.json`);
+
+  // 4. Optional orphan key report (--orphans / --strict-orphans, I18N-33)
+  if (orphans || strictOrphans) {
+    const unused = findOrphanKeys({ enKeys: ref.keys(), tsSources, rustSources });
+    console.log(`orphans    ${unused.length} potentially unused key(s) in en.json`);
+    for (const k of unused) {
+      console.log(`  ${strictOrphans ? "✗" : "⚠"} potentially unused: ${k}`);
+      if (strictOrphans) errors++;
+    }
+  }
+
   if (errors) { console.error(`\n${errors} error(s).`); process.exit(1); }
   console.log("\nTranslations are valid.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runCheck();
+  const args = new Set(process.argv.slice(2));
+  runCheck({ orphans: args.has("--orphans"), strictOrphans: args.has("--strict-orphans") });
 }

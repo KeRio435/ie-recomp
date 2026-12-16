@@ -7,18 +7,18 @@ Translations: one file per language next to this one (fr.md…), same versions a
 ## 0.1.32
 
 ### Added
-- **Technique names in HD**: with an HD font chosen in the « HD text » mod, the name shown over a technique's 3D animation in a match is drawn sharp at the 3D resolution, like the rest of the text.
+- **Technique names in HD**: with an HD font chosen in the "HD text" mod, the name shown over a technique's 3D animation in a match is drawn sharp at the 3D resolution, like the rest of the text.
 - **Game settings on RecompLauncher and Quiver**: the game's page in these catalogs now shows its most useful settings.
 - **macOS**: a launcher for Mac (macOS 11 or later), tested on Apple silicon; Intel Macs should work too. The player guide explains the first launch.
 - **Linux tested**: the Linux files are no longer a beta: tested on Fedora.
 - **Linux guide**: the player guide has a Linux part: which file to download, how to start it and the compiler to install.
-- **Automatic 3D resolution**: a new « Auto » choice raises or lowers the 3D resolution to what your PC can keep smooth. ×2 stays the default.
+- **Automatic 3D resolution**: a new "Auto" choice raises or lowers the 3D resolution to what your PC can keep smooth. ×2 stays the default.
 
 ### Changed
 - **Inazuma Eleven is no longer a preview**: its whole story was played to the end credits.
 - **European and Italian versions tested**: Inazuma Eleven 2 Firestorm and Blizzard (Europe) and Inazuma Eleven (Europe, Italy) were checked: loading a save, walking, menus, saving.
 - **A lighter game**: with the game's own letters (the default), the game asks a little less of the processor.
-- **A clearer name for the HD text mod**: « HD text (choose a font) ». By default it changes nothing; pick a font in its options to redraw the text.
+- **A clearer name for the HD text mod**: "HD text (choose a font)". By default it changes nothing; pick a font in its options to redraw the text.
 - **Each version gets its own built-in mods**: the European Inazuma Eleven 2 now gets its HD text mod too.
 - **Savestate cards** in the pause menu have slightly rounded corners.
 
@@ -42,32 +42,32 @@ Translations: one file per language next to this one (fr.md…), same versions a
 - **Restart from the pause menu**: the launcher's music no longer starts again while you play, and the game log goes on after the restart.
 - **Pause menu with a gamepad**: right from the list of pages always goes back into the page, and the yellow highlight is drawn without a break.
 - **Linux: the selected tab** shows its light outline all around again.
-- **Messages at the bottom of the launcher** (« … is ready ») disappear again after a few seconds instead of staying over the shortcut bar.
+- **Messages at the bottom of the launcher** ("… is ready") disappear again after a few seconds instead of staying over the shortcut bar.
 
 ## 0.1.31
 
 ### Added
-- **Smooth scrolling**: the new Vsync setting (Settings › Display, Auto by default) stops the picture from juddering or tearing while it scrolls in full screen.
+- **Smooth scrolling**: the new Vsync setting (Settings › Display, Auto by default) stops the picture from juddering or tearing while it scrolls in fullscreen.
 - **Widescreen in one setting**: Settings › Display now has one Widescreen choice, Auto, 16:9, 21:9 or Off, which widens the window and the 3D together, as in the pause menu; Auto picks from your screen's shape.
 - **Touch screen with a controller**: Settings › Controls sets the controller's stylus cursor: which stick moves it, its speed and its acceleration, and the buttons that touch.
 - **Every region of your cartridge**: the European Inazuma Eleven 2 Firestorm and Blizzard, and the European and Italian Inazuma Eleven are now recognised and kept, each as its own version beside the French ones. They become playable as soon as the game kit builds their region; the game menu says when one is waiting. The Japanese Inazuma Eleven is recognised but not supported yet.
 - **Region badges**: a small FR, EU, IT or JP badge next to the game's name says which cartridge you are playing, on the home page, in the saves, gallery, mods, music and search.
 - **Italian and Japanese**: the launcher now speaks Italian and Japanese too, and starts in your system's language when it is English, French, Italian or Japanese.
-- **What differs between Fire Storm and Blizzard**: the (i) beside the game's name now lists each version's own players, special moves, opponents and kits, and keeps the story's differences behind a « Show spoilers » button.
-- **Report a bug from the launcher**: « Report a bug » (bottom right, or Settings › Advanced) sends a title, a description, up to 3 screenshots and the game's latest log to the bug forum of the Discord server, with the game, versions and system filled in. If it cannot be sent, save it as a .zip to post yourself.
+- **What differs between Fire Storm and Blizzard**: the (i) beside the game's name now lists each version's own players, special moves, opponents and kits, and keeps the story's differences behind a "Show spoilers" button.
+- **Report a bug from the launcher**: "Report a bug" (bottom right, or Settings › Advanced) sends a title, a description, up to 3 screenshots and the game's latest log to the bug forum of the Discord server, with the game, versions and system filled in. If it cannot be sent, save it as a .zip to post yourself.
 - **Diagnostic mode and game logs** (Settings › Advanced): each game you play keeps its log (the last 10 per game), to read, copy, save or attach to a report; with Diagnostic mode on, the game writes detailed logs that help find a bug.
 
 ### Changed
-- **New defaults**: a new install starts in English, in full screen and with widescreen on Auto, and backups keep up to 250 MB, quick saves included. Backups still at the old 100 MB go to 250 MB once; other settings you already chose are kept.
+- **New defaults**: a new install starts in English, in fullscreen and with widescreen on Auto, and backups keep up to 250 MB, quick saves included. Backups still at the old 100 MB go to 250 MB once; other settings you already chose are kept.
 - **Rewind on the controller**: holding L2 now rewinds and holding R2 still fast-forwards (Settings › Controls).
 - **Discord always on**: your Discord profile shows that you are playing whenever the Discord app is open; the switch in Settings › About is gone.
-- **One entry per game**: the game menu is back to one entry per game, Inazuma Eleven and Inazuma Eleven 2 (Fire Storm | Blizzard), with the region and language of the cartridge you gave. « Add a cartridge » lists the compatible regions, recognises the file and files it under the right version by itself; a game you have in two regions gets a small FR / EU·EN switch.
+- **One entry per game**: the game menu is back to one entry per game, Inazuma Eleven and Inazuma Eleven 2 (Fire Storm | Blizzard), with the region and language of the cartridge you gave. "Add a cartridge" lists the compatible regions, recognises the file and files it under the right version by itself; a game you have in two regions gets a small FR / EU·EN switch.
 - **3D resolution by its size**: the choices now say the size each screen is drawn at, from DS original (256 × 192) to 2560 × 1920, with the multiple in small text, instead of names like 720p that meant something else for videos.
 - **Editors on checked cartridges only**: the save editor and the editor change the French cartridges; for the other regions they show the data read only until their layout is checked.
 
 ### Fixed
-- **Adding a cartridge from the game menu**: after choosing the file, the game's preparation now shows on the home page with its progress, as for your first cartridge, instead of running unseen behind an error; Cancel works at every step and leaves nothing half copied; the launcher no longer asks you to close a game that is already closed; and the game menu has a single « Add a cartridge ».
-- **A bigger window and a clearer welcome**: the launcher opens larger (about three quarters of the screen), the bottom shortcut bar no longer lets text show through, the welcome page fits without scrolling (the list of accepted cartridges opens on request), and before your first cartridge the game menu says « No game yet » instead of naming a game.
+- **Adding a cartridge from the game menu**: after choosing the file, the game's preparation now shows on the home page with its progress, as for your first cartridge, instead of running unseen behind an error; Cancel works at every step and leaves nothing half copied; the launcher no longer asks you to close a game that is already closed; and the game menu has a single "Add a cartridge".
+- **A bigger window and a clearer welcome**: the launcher opens larger (about three quarters of the screen), the bottom shortcut bar no longer lets text show through, the welcome page fits without scrolling (the list of accepted cartridges opens on request), and before your first cartridge the game menu says "No game yet" instead of naming a game.
 - **Quick saves with mods**: the quick saves list now names the mods each set of slots goes with, and the same mods find their quick saves again after the editor saves its mod again or a mod is put back under another name.
 
 ## 0.1.30
@@ -98,15 +98,15 @@ Translations: one file per language next to this one (fr.md…), same versions a
 - **Discord button**: a new button in the top bar opens the IE Recomp server.
 
 ### Changed
-- **Discord presence**: in the launcher, your friends see two buttons under your status, « Discord » (the IE Recomp server) and « Get IE Recomp » (the download page). In the game, they can « Ask to Join » and you can invite them from a chat; multiplayer itself comes later.
+- **Discord presence**: in the launcher, your friends see two buttons under your status, "Discord" (the IE Recomp server) and "Get IE Recomp" (the download page). In the game, they can "Ask to Join" and you can invite them from a chat; multiplayer itself comes later.
 - **File names after each version's English name**: Fire Storm's files are now called ie2firestorm, Blizzard's ie2blizzard. Your saves, settings and quick saves are renamed by themselves at start-up.
 - **Scrollbars in the launcher's style**: thin and rounded, everywhere something scrolls.
-- **Checking for updates shows that it worked**: Settings › Updates › Check says « Checking… », then the time of the check.
+- **Checking for updates shows that it worked**: Settings › Updates › Check says "Checking…", then the time of the check.
 - **Updating from an old launcher**: a launcher of version 0.1.27 or older cannot update by itself any more; download the new one from the releases page once.
 
 ### Fixed
 - **Wrong version's cartridge**: a Fire Storm cartridge given for Blizzard, or the reverse, is refused before anything is copied, with a message naming both versions.
-- **« IE RECOMP » on one line**: the logo in the top bar no longer breaks onto two lines when the window is narrow.
+- **"IE RECOMP" on one line**: the logo in the top bar no longer breaks onto two lines when the window is narrow.
 - **Quick saves and mods**: with game kit 0.1.59, each set of mods keeps its own quick-save slots, so turning mods on and off no longer overwrites them. The automatic safety copies include them too.
 
 ## 0.1.28
@@ -221,7 +221,7 @@ Translations: one file per language next to this one (fr.md…), same versions a
 ## 0.1.8
 
 ### Added
-- **Real settings**: the Settings pages now change the game itself. Display: window or full screen, wide or stacked screens, 3D resolution, image scaling, smoother 3D at 60 fps, achievement notifications, and advanced settings (graphics API, anti-aliasing, FSR 1 upscaling). Sound: the volume. Controls: fast-forward speed and rewind. The game uses them the next time it starts.
+- **Real settings**: the Settings pages now change the game itself. Display: window or fullscreen, wide or stacked screens, 3D resolution, image scaling, smoother 3D at 60 fps, achievement notifications, and advanced settings (graphics API, anti-aliasing, FSR 1 upscaling). Sound: the volume. Controls: fast-forward speed and rewind. The game uses them the next time it starts.
 - **Reset**: puts the settings of the page back to the game's defaults.
 - **About**: the versions of the launcher and the game, and Discord profile display.
 

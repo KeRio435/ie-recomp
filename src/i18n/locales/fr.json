@@ -230,7 +230,7 @@
     "compatible": "Compatible",
     "enabled": "Activé",
     "disabled": "Désactivé",
-    "optionsInGame": "Les options d’un mod, quand il en a, sont dans le menu pause du jeu : Réglages, Mods.",
+    "optionsInGame": "Les options d’un mod, quand il en a, sont dans le menu pause du jeu : Réglages › Mods.",
     "uninstall": "Désinstaller",
     "examples": {
       "wide": {

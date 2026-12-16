@@ -57,7 +57,7 @@
 <p align="center">
   <img src="docs/media/compare-match-ds.png" width="200" alt="A match against Epsilon on the DS: a special technique on the bottom screen">
   <img src="docs/media/compare-match-recomp.webp" width="533" alt="The same technique in IE Recomp, in sharp 3D across a 16:9 window">
-  <br><sub>A special technique in a match (« Pluie de météores », in the French game).</sub>
+  <br><sub>A special technique in a match ("Pluie de météores", in the French game).</sub>
 </p>
 
 <p align="center">
@@ -160,7 +160,7 @@ The French, European and Italian cartridges are playable; the Japanese one is re
 | --- | --- |
 | 🏠 **Home** | Continue the last save in one click, or start a new game in a new save file. The selected save shows its chapter, team, level and play time; the background is your own picture if you put one in `backgrounds/`. **Ctrl K** searches the whole launcher (pages, settings, saves, actions). |
 | 💾 **Saves** | Every save of the version with its level, roster, time, chapter and achievements; sort, import, duplicate, rename, export and delete (a deleted save can be put back). Your quick saves (savestates) with their picture and place. A safety copy of the save is made before every game. |
-| ✏️ **Save editor** | Changes an IE2 save's prestige and friendship points, item counts and players' levels, only with the fields that are known to be safe. Every value is checked, the save's checksums are computed again, and a safety copy is kept (« Restore previous version »). |
+| ✏️ **Save editor** | Changes an IE2 save's prestige and friendship points, item counts and players' levels, only with the fields that are known to be safe. Every value is checked, the save's checksums are computed again, and a safety copy is kept ("Restore previous version"). |
 | 🏆 **Achievements** | Per save: unlocked, in progress and locked, with their progress. |
 | 🖼️ **Gallery** | Your in-game screenshots (F12): large view, previous and next, filter by version, copy to the clipboard, delete and put back. |
 | 🧩 **Mods** | Install from a folder or a `.zip`, turn on and off, choose the load order (conflicts are shown); a mod's options are in the game's pause menu. HD text comes with *Inazuma Eleven 2* (off until you pick a font); HD texture packs and translations of the game's text are mods too. [Your first mod in 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes). |
@@ -229,7 +229,7 @@ IE-Recomp --help
 | **Inazuma Eleven 3: Team Ogre Attacks!** | 3DS, Europe | 🛠️ started | 🔜 Work started on the 3DS version. Not playable yet. |
 | Other *Inazuma Eleven* games | | — | 🔜 Later |
 
-*Progress*: how much of the game has been played on that version (story and post-game). « Tested »: checked with a save from another region (walk, menus, save, match); the rest is the same program as a 100 % version. With a save from another region, the current objective stays in the save's language until the next one.
+*Progress*: how much of the game has been played on that version (story and post-game). "Tested": checked with a save from another region (walk, menus, save, match); the rest is the same program as a 100 % version. With a save from another region, the current objective stays in the save's language until the next one.
 
 **Windows 10 / 11**: ✅ installer, portable single file, portable archive. **Linux**: ✅ AppImage and archive, tested (Fedora; [On Linux](docs/player-guide.md#on-linux)). **macOS**: ✅ universal app (macOS 11 or later), tested on Apple silicon; Intel Macs should work ([On Mac](docs/player-guide.md#on-a-mac)). **Android**: no public version for now.
 

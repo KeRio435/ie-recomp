@@ -180,18 +180,58 @@ export function useUpdates() {
   return { status, checking, running, error, refresh, run, runAll, available, setError };
 }
 
+/** Whether a candidate release-notes block has visible content (not only blank lines or comments). */
+function hasVisibleNotes(lines: readonly string[]): boolean {
+  return lines.some((line) => {
+    const trimmed = line.replace(/^\uFEFF/, "").trim();
+    return trimmed.length > 0 && !trimmed.startsWith("<!--");
+  });
+}
+
 /** The block of one language in a release text: the lines after `<!-- lang:xx -->` (written by
- *  scripts/release-notes.mjs and the game's tools/release_notes.py), else English, else everything. */
+ *  scripts/release-notes.mjs and the game's tools/release_notes.py), falling back to the base
+ *  language, English, any untagged preamble, or the first non-empty language block. */
 export function notesIn(md: string | null | undefined, lang: string): string {
+  const raw = md ?? "";
   const blocks = new Map<string, string[]>();
+  const preamble: string[] = [];
   let current: string[] | null = null;
-  for (const line of (md ?? "").split(/\r?\n/)) {
-    const m = line.trim().match(/^<!--\s*lang:([\w-]+)\s*-->$/);
-    if (m) { current = []; blocks.set(m[1].toLowerCase(), current); continue; }
-    current?.push(line);
+  let sawMarker = false;
+  for (const line of raw.split(/\r?\n/)) {
+    const cleaned = line.replace(/^\uFEFF/, "");
+    const m = cleaned.trim().match(/^<!--\s*lang:([\w-]+)\s*-->$/i);
+    if (m) {
+      sawMarker = true;
+      const key = m[1].toLowerCase().replace(/_/g, "-");
+      let bucket = blocks.get(key);
+      if (!bucket) { bucket = []; blocks.set(key, bucket); }
+      current = bucket;
+      continue;
+    }
+    if (current) current.push(line);
+    else preamble.push(line);
   }
-  const pick = blocks.get(lang.toLowerCase()) ?? blocks.get(lang.split("-")[0].toLowerCase()) ?? blocks.get("en");
-  return pick ? pick.join("\n") : md ?? "";
+  if (!sawMarker) return raw;
+
+  const findNonEmpty = (wanted: string): string[] | undefined => {
+    const norm = (wanted ?? "").trim().toLowerCase().replace(/_/g, "-");
+    if (!norm) return undefined;
+    const exact = blocks.get(norm);
+    if (exact && hasVisibleNotes(exact)) return exact;
+    const base = norm.split("-")[0];
+    const baseExact = blocks.get(base);
+    if (baseExact && hasVisibleNotes(baseExact)) return baseExact;
+    for (const [key, lines] of blocks) {
+      if (key.split("-")[0] === base && hasVisibleNotes(lines)) return lines;
+    }
+    return undefined;
+  };
+
+  const pick = findNonEmpty(lang)
+    ?? findNonEmpty("en")
+    ?? (hasVisibleNotes(preamble) ? preamble : undefined)
+    ?? [...blocks.values()].find((lines) => hasVisibleNotes(lines));
+  return pick ? pick.join("\n") : "";
 }
 
 /** A version's notes (GitHub Markdown) in the given language, as plain headings and lists,
@@ -199,7 +239,7 @@ export function notesIn(md: string | null | undefined, lang: string): string {
 export function notesOf(md: string | null | undefined, lang = "en"): { title?: string; items: { title?: string; text: string }[] }[] {
   const out: { title?: string; items: { title?: string; text: string }[] }[] = [];
   for (const raw of notesIn(md, lang).split(/\r?\n/)) {
-    const line = raw.trim()
+    const line = raw.replace(/^\uFEFF/, "").trim()
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1") // [text](link) → text
       .replace(/\s+by @\S+ in \S+$/, "")        // "by @x in https://…" from generated notes
       .replace(/https?:\/\/\S+/g, "").trim();
@@ -210,7 +250,7 @@ export function notesOf(md: string | null | undefined, lang = "en"): { title?: s
     if (!out.length) out.push({ items: [] });
     const text = li ? li[1] : line;
     const b = text.match(/^\*\*(.+?)\*\*\s*[:：]?\s*(.*)$/);
-    out[out.length - 1].items.push(b ? { title: b[1].replace(/\s*:$/, ""), text: b[2] } : { text });
+    out[out.length - 1].items.push(b ? { title: b[1].replace(/\s*[:：]$/, ""), text: b[2] } : { text });
   }
   return out.filter((s) => s.items.length);
 }

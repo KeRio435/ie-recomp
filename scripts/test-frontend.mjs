@@ -4,8 +4,9 @@
 // without external test frameworks or temporary build artifacts.
 import test, { describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { registerHooks, stripTypeScriptTypes } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -234,6 +235,7 @@ const updates = await import("../src/lib/updates.ts");
 const source = await import("../src/data/source.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
+const notesCheck = await import("./check-version-notes.mjs");
 
 // ---------- 1. src/lib/format.ts ----------
 
@@ -672,6 +674,61 @@ describe("src/lib/updates.ts", () => {
     const fallback = updates.notesOf(md, "es");
     assert.equal(fallback[0].title, "Added");
   });
+
+  test("notesIn and notesOf handle empty blocks, underscore/regional locales, preambles, and non-English game releases (I18N-28)", () => {
+    // Empty or comment-only requested language block must fall back to English (not render empty).
+    const emptyJa = [
+      "\uFEFF<!-- LANG:EN-US -->",
+      "### Fixed",
+      "- **Audio**: smoother pacing",
+      "<!-- lang:ja -->",
+      "<!-- pending translation -->",
+      "   ",
+    ].join("\n");
+    const jaFallback = updates.notesOf(emptyJa, "ja_JP");
+    assert.equal(jaFallback.length, 1);
+    assert.equal(jaFallback[0].title, "Fixed");
+    assert.deepEqual(jaFallback[0].items, [{ title: "Audio", text: "smoother pacing" }]);
+
+    // Underscore locale (fr_FR) and duplicate markers concatenate cleanly instead of overwriting.
+    const dupFr = [
+      "<!-- lang:fr -->",
+      "- **Premier** : un",
+      "<!-- lang:fr -->",
+      "- **Second** : deux",
+    ].join("\n");
+    const fr = updates.notesOf(dupFr, "fr_FR");
+    assert.deepEqual(fr[0].items, [
+      { title: "Premier", text: "un" },
+      { title: "Second", text: "deux" },
+    ]);
+
+    // Multilingual release lacking an English block must pick the first non-empty block (never dump every language).
+    const noEn = [
+      "<!-- lang:fr -->",
+      "- **Correction** : affichage 3D",
+      "<!-- lang:it -->",
+      "- **Correzione**: grafica 3D",
+    ].join("\n");
+    const jaFromNoEn = updates.notesOf(noEn, "ja");
+    assert.equal(jaFromNoEn.length, 1);
+    assert.deepEqual(jaFromNoEn[0].items, [{ title: "Correction", text: "affichage 3D" }]);
+
+    // Untagged English preamble before language markers is used as fallback when requested language is absent.
+    const withPreamble = [
+      "### Highlights",
+      "- **Kit update**: faster startup",
+      "<!-- lang:fr -->",
+      "### Points forts",
+      "- **Mise à jour** : démarrage plus rapide",
+    ].join("\n");
+    assert.equal(updates.notesOf(withPreamble, "it")[0].title, "Highlights");
+    assert.equal(updates.notesOf(withPreamble, "fr")[0].title, "Points forts");
+
+    // Plain untagged GitHub release body stays intact, and Japanese fullwidth colons inside bold titles strip cleanly.
+    const jaPlain = "- **コントローラー：**ポーズメニュー対応";
+    assert.deepEqual(updates.notesOf(jaPlain, "ja")[0].items, [{ title: "コントローラー", text: "ポーズメニュー対応" }]);
+  });
 });
 
 // ---------- 7. Hygiene script self-tests (LCH-I-02, LCH-I-07) ----------
@@ -746,6 +803,84 @@ describe("hygiene scripts", () => {
       i18nCheck.extractRustFailCodes(sampleRs).map((x) => x.code),
       ["fs.readFailed", "settings.badValue"],
     );
+  });
+
+  test("check-i18n findOrphanKeys flags truly unused keys while respecting dynamic namespaces, templates, and Rust lifetimes (I18N-33)", () => {
+    const enKeys = [
+      "app.close",
+      "saves.count_one",
+      "saves.count_other",
+      "settings.mode.name",
+      "settings.stylus.stick.name",
+      "errors.fs.readFailed",
+      "achievements.list.first_save.name",
+      "keys.escape",
+      "cloud.errors.conflict",
+      "unused.deadKey",
+    ];
+    const tsSources = [
+      `
+        const x = t("app.close");
+        const c = t("saves.count", { count: 2 });
+        const s = t(\`settings.\${k}.name\`);
+        // t("unused.deadKey")
+      `,
+    ];
+    const rustSources = [
+      `
+        fn helper<'a>(s: &'a str) -> Result<(), &'static str> {
+          let _ = api_err("cloud.errors.conflict", s);
+          Ok(())
+        }
+      `,
+    ];
+    assert.deepEqual(
+      i18nCheck.findOrphanKeys({ enKeys, tsSources, rustSources }),
+      ["unused.deadKey"],
+    );
+  });
+
+  test("check-version-notes verifies bullet and subsection parity across languages (I18N-32)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ie-notes-test-"));
+    try {
+      const enOk = [
+        "## 1.0.0",
+        "### Added",
+        "- **One**: a",
+        "* **Two**: b",
+        "### Fixed",
+        "- **Three**: c",
+      ].join("\n");
+      const frOk = [
+        "## 1.0.0",
+        "### Ajouté",
+        "- **Un** : a",
+        "- **Deux** : b",
+        "### Corrigé",
+        "- **Trois** : c",
+      ].join("\n");
+      writeFileSync(join(dir, "en.md"), enOk);
+      writeFileSync(join(dir, "fr.md"), frOk);
+      assert.deepEqual(notesCheck.checkVersionNotes(dir, "1.0.0").problems, []);
+
+      // Mismatched bullet count in translation must be flagged.
+      writeFileSync(join(dir, "it.md"), "## 1.0.0\n### Aggiunte\n- **Uno**: a\n### Correzioni\n- **Due**: b\n");
+      const mismatch = notesCheck.checkVersionNotes(dir, "1.0.0").problems;
+      assert.ok(mismatch.some((p) => p.includes("it.md") && p.includes("2 bullet(s), en.md has 3")));
+
+      // Same total bullets but different per-subsection distribution must also be flagged.
+      writeFileSync(join(dir, "it.md"), "## 1.0.0\n### Aggiunte\n- **Uno**: a\n### Correzioni\n- **Due**: b\n- **Tre**: c\n");
+      const subMismatch = notesCheck.checkVersionNotes(dir, "1.0.0").problems;
+      assert.ok(subMismatch.some((p) => p.includes("it.md") && p.includes("subsection bullets [1,2]")));
+
+      // Duplicate version heading and unknown version must be flagged.
+      writeFileSync(join(dir, "it.md"), `${frOk}\n\n## 1.0.0\n- dup\n\n## 0.9.9\n- ghost\n`);
+      const dupAndGhost = notesCheck.checkVersionNotes(dir, "1.0.0").problems;
+      assert.ok(dupAndGhost.some((p) => p.includes("duplicate section ## 1.0.0")));
+      assert.ok(dupAndGhost.some((p) => p.includes("section ## 0.9.9 is absent from en.md")));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -859,5 +994,35 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
   test("FireIce clears its transition timeout on unmount (LCH-F-06)", () => {
     const src = readFileSync(join(srcDir, "components", "FireIce.tsx"), "utf8");
     assert.match(src, /useEffect\(\(\)\s*=>\s*\(\)\s*=>\s*\{[^}]*clearTimeout\(timer\.current\)/);
+  });
+
+  test("locales and release notes follow glossary conventions (I18N-22, I18N-23, I18N-26, I18N-27, I18N-30)", () => {
+    const enJson = readFileSync(join(srcDir, "i18n", "locales", "en.json"), "utf8");
+    const enNotes = readFileSync(join(srcDir, "i18n", "notes", "en.md"), "utf8");
+    assert.doesNotMatch(enJson, /[«»]/, "en.json must not contain French guillemets");
+    assert.doesNotMatch(enNotes, /[«»]/, "notes/en.md must not contain French guillemets");
+    assert.doesNotMatch(enJson, /\bFull screen\b/i, "en.json must unify Fullscreen");
+    assert.doesNotMatch(enNotes, /\bfull screen\b/i, "notes/en.md must unify fullscreen");
+
+    const itJson = readFileSync(join(srcDir, "i18n", "locales", "it.json"), "utf8");
+    const itNotes = readFileSync(join(srcDir, "i18n", "notes", "it.md"), "utf8");
+    assert.doesNotMatch(itJson, /\b(Cubica|Ibrida)\b/, "it.json must use masculine Cubico/Ibrido");
+    assert.doesNotMatch(itJson, /\b(la|della|alla)\s+3D\b/i, "it.json must use masculine il 3D");
+    assert.doesNotMatch(itNotes, /\b(la|della|alla)\s+3D\b/i, "notes/it.md must use masculine il 3D");
+
+    const jaJson = readFileSync(join(srcDir, "i18n", "locales", "ja.json"), "utf8");
+    const jaNotes = readFileSync(join(srcDir, "i18n", "notes", "ja.md"), "utf8");
+    for (const bad of ["まだ未対応", "ゲームパッド", "ワイド画面", "オートA"]) {
+      assert.ok(!jaJson.includes(bad), `ja.json must not contain ${bad}`);
+      assert.ok(!jaNotes.includes(bad), `notes/ja.md must not contain ${bad}`);
+    }
+    const jaCat = JSON.parse(jaJson);
+    assert.equal(jaCat.settings.renderer.choices.auto, "自動");
+
+    for (const loc of ["en", "fr", "it", "ja"]) {
+      const text = readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8");
+      assert.doesNotMatch(text, /\b\d+×/, `${loc}.json must write ×N instead of N×`);
+      assert.doesNotMatch(text, /\s>\s/, `${loc}.json must use › instead of > for breadcrumbs`);
+    }
   });
 });
