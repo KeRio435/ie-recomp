@@ -1,6 +1,7 @@
 //! The Rust side of the launcher (roadmap 2.3.e-4): reads the installed game's files
 //! (saves, screenshots, mods, then the cartridge) and starts the game.
 
+pub mod account;
 pub mod android;
 pub mod apk;
 pub mod art;
@@ -9,6 +10,7 @@ pub mod cartridge;
 pub mod cartridge_3ds;
 pub mod catalog;
 pub mod cli;
+pub mod cloud;
 pub mod editor;
 pub mod error;
 pub mod game;
@@ -1318,6 +1320,251 @@ fn open_link(name: String) -> Result<(), String> {
     cmd.arg(url).spawn().map(|_| ()).map_err(|e| fail("links.openFailed").detail(e).into())
 }
 
+// ---------- IE Recomp Account, Cloud Saves, and Online IE1 (account.rs, cloud.rs) ----------
+
+fn cloud_group_or_current(group: Option<String>) -> Option<String> {
+    group.filter(|g| !g.is_empty()).or_else(|| cloud::group_for_version(game::version()).map(String::from))
+}
+
+#[tauri::command]
+async fn account_status() -> account::AccountStatus {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::server_url();
+        account::account_status(&root(), base.as_deref())
+    })
+    .await
+    .unwrap_or(account::AccountStatus {
+        configured: false,
+        signed_in: false,
+        profile: None,
+        policy: None,
+        offline: false,
+    })
+}
+
+#[tauri::command]
+async fn account_sign_in(provider: String) -> Result<account::AccountProfile, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::sign_in_browser(&root(), &base, &provider)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_logout() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        if let Some(base) = account::server_url() {
+            account::logout(&root(), &base)
+        } else {
+            account::clear_session(&root());
+            Ok(())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_set_age(birth_year: i32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::set_age(&root(), &base, birth_year)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_devices() -> Result<Vec<account::DeviceInfo>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::list_devices(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_remove_device(device_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::remove_device(&root(), &base, &device_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_delete(password: Option<String>, totp: Option<String>) -> Result<account::DeletionScheduled, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::delete_account(&root(), &base, password.as_deref(), totp.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_cancel_deletion() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::cancel_deletion(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn cloud_overview(group: Option<String>) -> Result<cloud::CloudOverview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::server_url();
+        let grp = cloud_group_or_current(group);
+        cloud::cloud_overview(&root(), base.as_deref(), grp.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn cloud_push(local_id: String, group: Option<String>) -> Result<cloud::PushResult, String> {
+    if game_running() {
+        return Err(account::api_err("cloud.errors.closeGame", "Close the game before syncing cloud saves"));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        let grp = cloud_group_or_current(group)
+            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"))?;
+        cloud::push_save(&root(), &base, &grp, &local_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn cloud_pull(remote_id: String, group: Option<String>) -> Result<cloud::PullResult, String> {
+    if game_running() {
+        return Err(account::api_err("cloud.errors.closeGame", "Close the game before syncing cloud saves"));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        let grp = cloud_group_or_current(group)
+            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"))?;
+        cloud::pull_save(&root(), &base, &grp, &remote_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn cloud_resolve_conflict(conflict: cloud::SyncConflict, choice: cloud::ConflictChoice) -> Result<cloud::ResolveResult, String> {
+    if game_running() {
+        return Err(account::api_err("cloud.errors.closeGame", "Close the game before syncing cloud saves"));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        cloud::resolve_conflict(&root(), &base, &conflict, choice)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn cloud_delete_remote(remote_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        cloud::delete_remote_save(&root(), &base, &remote_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn cloud_sync_all(group: Option<String>) -> Result<cloud::SyncAllResult, String> {
+    if game_running() {
+        return Err(account::api_err("cloud.errors.closeGame", "Close the game before syncing cloud saves"));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        let grp = cloud_group_or_current(group)
+            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"))?;
+        cloud::sync_all(&root(), &base, &grp)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_status() -> Result<account::OnlineServerStatus, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::online_status(&base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_character_me() -> Result<Option<account::OnlineCharacter>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::online_character_me(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_create_character(cartridge: String, name: String, team_name: String) -> Result<account::OnlineCharacter, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::online_create_character(&root(), &base, &cartridge, &name, &team_name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_queue_join() -> Result<account::OnlineQueueState, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::online_queue_join(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_queue_status() -> Result<account::OnlineQueueState, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::online_queue_status(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_queue_leave() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::online_queue_leave(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_request_ticket() -> Result<account::OnlineTicketResult, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::online_request_ticket(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1392,7 +1639,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_devices, account_remove_device, account_delete, account_cancel_deletion, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }
