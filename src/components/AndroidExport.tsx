@@ -1,6 +1,7 @@
-// The Android app, in preview (Settings › Android; src-tauri/src/android.rs): made on this PC from
-// the game the player prepared, then copied by them to their phone. The NDK's licence is shown in
-// full and only the player can accept it; nothing of the NDK is downloaded before that.
+// Android game modules (.iemod, decision 0010; Settings › Android; src-tauri/src/android.rs):
+// built on this PC from the game the player prepared, then imported into the single IE Recomp
+// Android host app. The NDK's licence is shown in full and only the player can accept it;
+// nothing of the NDK is downloaded before that.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bar, Sk } from "./ui";
@@ -29,7 +30,7 @@ export function AndroidSection({ onNote }: { onNote: (n: Note) => void }) {
       (d) => {
         if (!mounted.current) return;
         setStep(null);
-        if (d.ok && d.apk) setMade(d.apk);
+        if (d.ok && d.module) setMade(d.module);
         else if (!d.cancelled && d.error) fail(d.error);
         void refresh();
       });
@@ -46,7 +47,7 @@ export function AndroidSection({ onNote }: { onNote: (n: Note) => void }) {
     androidLicence().then((l) => { setLicence(l); void refresh(); }).catch((e) => { setAsking(false); fail(e); });
   };
   const accept = () => { setAsking(false); androidAcceptLicence().then(start).catch(fail); };
-  const apk = made ?? st.apk;
+  const modulePath = made ?? st.module;
 
   return (
     <>
@@ -55,7 +56,7 @@ export function AndroidSection({ onNote }: { onNote: (n: Note) => void }) {
           <small>{st.gameReady ? t("settings.android.desc") : t("settings.android.notReady")}</small></div>
         {running
           ? <Sk size="sm" onClick={() => { void androidCancel(); }}>{t("settings.android.cancel")}</Sk>
-          : <Sk size="sm" icon="refresh" disabled={!st.gameReady} onClick={make}>{apk ? t("settings.android.remake") : t("settings.android.make")}</Sk>}
+          : <Sk size="sm" icon="refresh" disabled={!st.gameReady} onClick={make}>{modulePath ? t("settings.android.remake") : t("settings.android.make")}</Sk>}
       </div>
       {running && step && (
         <div className="opt usage">
@@ -65,9 +66,9 @@ export function AndroidSection({ onNote }: { onNote: (n: Note) => void }) {
         </div>
       )}
       {st.ndkInstalled && <p className="opt-note">{t("settings.android.ndkInstalled")}</p>}
-      {apk && !running && (
+      {modulePath && !running && (
         <div className="opt">
-          <div className="tx"><b>{t("settings.android.done", { path: apk })}</b><small>{t("settings.android.howTo")}</small></div>
+          <div className="tx"><b>{t("settings.android.done", { path: modulePath })}</b><small>{t("settings.android.howTo")}</small></div>
           <Sk size="sm" icon="folder" onClick={() => { openFolder("android").catch(fail); }}>{t("settings.android.openFolder")}</Sk>
         </div>
       )}

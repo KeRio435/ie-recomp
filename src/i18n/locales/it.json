@@ -589,8 +589,12 @@
     },
     "widescreen": {
       "name": "Schermo panoramico",
-      "desc": "Uno schermo grande, l’altro piccolo sopra, e il 3D allargato alla forma dello schermo (sperimentale: i menu restano in 4:3); Auto sceglie 16:9, 21:9 o No in base alla forma del tuo schermo.",
+      "desc": "Uno schermo grande, l’altro piccolo sopra, e il 3D allargato alla forma dello schermo (sperimentale: i menu restano in 4:3); Auto sceglie 16:9, 16:10, 21:9 o No in base alla forma del tuo schermo.",
       "auto": "Auto"
+    },
+    "secondWindow": {
+      "name": "Seconda finestra",
+      "desc": "Apre lo schermo inferiore in una finestra separata, da spostare su un altro monitor; chiudendola si torna a una sola finestra."
     },
     "wideSide": {
       "name": "Lato degli schermi piccoli",
@@ -624,9 +628,16 @@
         "lcd": "LCD"
       }
     },
+    "fpsCap": {
+      "name": "Frequenza dei fotogrammi",
+      "desc": "Quanti fotogrammi al secondo mostra la finestra. 30 fps mostra un fotogramma su due mentre il gioco, l’audio e i comandi restano a piena velocità: utile con gli strumenti di generazione di fotogrammi (come Lossless Scaling) per raddoppiare da 30 a 60 fps.",
+      "fps60": "60 fps",
+      "fps30": "30 fps"
+    },
     "interpolate": {
       "name": "3D a 60 fps",
-      "desc": "Aggiunge fotogrammi intermedi perché il 3D si muova a 60 fotogrammi al secondo invece di 30, con un fotogramma di ritardo. Serve una risoluzione 3D sopra DS originale."
+      "desc": "Aggiunge fotogrammi intermedi perché il 3D si muova a 60 fotogrammi al secondo invece di 30, con un fotogramma di ritardo. Serve una risoluzione 3D sopra DS originale.",
+      "cap30": "Non usato mentre Frequenza dei fotogrammi è su 30 fps."
     },
     "textures": {
       "name": "Texture levigate",
@@ -696,21 +707,21 @@
     },
     "advancedNote": "I registri non contengono mai i tuoi salvataggi né la tua cartuccia: solo ciò che il gioco stampa mentre gira.",
     "android": {
-      "name": "App Android",
+      "name": "Modulo di gioco Android",
       "preview": "Anteprima",
-      "desc": "Trasforma il gioco in un'app per telefono Android (Android 7 o successivo, 64 bit), su questo PC, dal gioco che hai preparato: niente del gioco viene scaricato. Poi copi l'app sul telefono.",
-      "make": "Crea l'app Android",
-      "remake": "Creala di nuovo",
+      "desc": "Crea un modulo di gioco privato .iemod per Android (Android 7 o successivo, 64 bit), su questo PC, dal gioco che hai preparato: niente del gioco viene scaricato. Poi importi il modulo nell’unica app Android IE Recomp.",
+      "make": "Crea il modulo Android",
+      "remake": "Crealo di nuovo",
       "cancel": "Annulla",
-      "notReady": "Prepara prima il gioco su questo PC (pagina iniziale): l'app Android si crea a partire da esso.",
+      "notReady": "Prepara prima il gioco su questo PC (pagina iniziale): il modulo Android si crea a partire da esso.",
       "licenceTitle": "Licenza dell'NDK Android",
       "licenceIntro": "Per compilare il gioco per i telefoni, il launcher scarica una volta l'NDK Android di Google (circa {{size}}). Solo tu puoi accettarne la licenza: leggila, poi scegli.",
       "accept": "Accetto",
       "decline": "Rifiuto",
       "ndkInstalled": "L'NDK Android è su questo PC.",
-      "done": "L'app è pronta: {{path}}",
+      "done": "Il modulo è pronto: {{path}}",
       "openFolder": "Apri la cartella",
-      "howTo": "Copia il file .apk sul telefono (cavo, cloud…), aprilo lì e consenti l'installazione di app da quella fonte. I salvataggi restano sul telefono, in Android/data/io.github.nassct.ierecomp/files. Crea le versioni successive su questo PC: si installano sopra l'app solo se firmate con la sua chiave (conservata nella cartella android dei tuoi dati).",
+      "howTo": "Copia il file .iemod sul telefono (Wi-Fi, cavo…) e importalo dentro l’app Android IE Recomp. I moduli di gioco girano solo dentro quell’unica app host, dove i tuoi salvataggi restano intatti a ogni aggiornamento.",
       "steps": {
         "addon": "Download della parte Android del gioco",
         "ndkDownload": "Download dell'NDK Android",
@@ -719,8 +730,8 @@
         "recompile": "Traduzione del gioco",
         "compile": "Compilazione per Android",
         "link": "Collegamento",
-        "package": "Scrittura dell'app",
-        "sign": "Firma dell'app"
+        "package": "Scrittura del modulo (.iemod)",
+        "sign": "Firma del modulo"
       }
     },
     "gameLanguage": {
@@ -1284,6 +1295,7 @@
       "noTitle": "La segnalazione ha bisogno di un titolo",
       "tooManyShots": "Al massimo {{max}} screenshot",
       "badShot": "{{name}} non è un'immagine PNG, JPEG o WebP",
+      "pathNotAllowed": "Questo file è fuori dalle cartelle consentite: {{path}}",
       "shotTooBig": "{{name}} supera {{max}} MB",
       "notConfigured": "Questa versione non può inviare segnalazioni: salvala e pubblicala su Discord",
       "network": "Impossibile inviare la segnalazione: {{detail}}",
@@ -1300,10 +1312,10 @@
       "ndkDamaged": "L'NDK scaricato è danneggiato (SHA-1 diverso): riprova",
       "ndkExtractFailed": "Impossibile estrarre l'NDK Android: {{detail}}",
       "badKey": "La chiave di firma Android non è leggibile: {{detail}}",
-      "gameNotReady": "Prepara prima il gioco su questo PC: l'app Android si crea a partire da esso",
-      "packageFailed": "Impossibile scrivere l'app Android: {{detail}}",
-      "alreadyRunning": "L'app Android è già in creazione",
-      "wait": "L'app Android è in creazione: attendi la fine, o annullala"
+      "gameNotReady": "Prepara prima il gioco su questo PC: il modulo Android si crea a partire da esso",
+      "packageFailed": "Impossibile scrivere il modulo Android: {{detail}}",
+      "alreadyRunning": "Il modulo Android è già in creazione",
+      "wait": "Il modulo Android è in creazione: attendi la fine, o annullala"
     }
   },
   "search": {

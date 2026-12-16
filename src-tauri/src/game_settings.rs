@@ -50,11 +50,14 @@ const SETTINGS: &[Setting] = &[
     Setting { section: "video", key: "swap_screens", kind: BOOL, default: "false" },
     Setting { section: "video", key: "wide_side", kind: Kind::Choice(&["left", "right"]), default: "left" },
     // One setting widens the window's layout and the 3D at once; layout is used when it is off.
-    // Auto picks 16:9, 21:9 or off from the screen's shape (the game's rule).
-    Setting { section: "video", key: "widescreen", kind: Kind::Choice(&["auto", "16:9", "21:9", "off"]), default: "auto" },
+    // Auto picks 16:9, 16:10, 21:9 or off from the screen's shape (the game's rule).
+    Setting { section: "video", key: "widescreen", kind: Kind::Choice(&["auto", "16:9", "16:10", "21:9", "off"]), default: "auto" },
+    Setting { section: "video", key: "second_window", kind: BOOL, default: "false" },
     Setting { section: "video", key: "window_scale", kind: Kind::Range(1, 4), default: "2" },
     Setting { section: "video", key: "integer_scale", kind: BOOL, default: "false" },
     Setting { section: "video", key: "vsync", kind: Kind::Choice(&["auto", "on", "off"]), default: "auto" },
+    // Presentation frame rate cap: 60 (default) or 30 (for external frame generation tools).
+    Setting { section: "video", key: "fps_cap", kind: Kind::Choice(&["60", "30"]), default: "60" },
     // Auto: the game picks, while it runs, the highest scale the processor keeps at full speed
     // (up to 8); the default stays 2.
     Setting { section: "video", key: "resolution_3d", kind: Kind::RangeOr(1, 10, "auto"), default: "2" },
@@ -403,10 +406,12 @@ mod tests {
         assert_eq!(got["ui.button_icons"], "auto");
         assert_eq!(got["video.fullscreen"], "true");
         assert_eq!(got["video.widescreen"], "auto");
+        assert_eq!(got["video.fps_cap"], "60");
+        assert_eq!(got["video.second_window"], "false");
         assert_eq!(read_text("[ui]\nlanguage = fr\n")["ui.language"], "fr", "a saved value is kept");
-        // 2 settings, 15 display ones, 3 audio/game DS ones, 3 of the stylus cursor, 6 IE3/3DS ones,
+        // 2 settings, 17 display ones, 3 audio/game DS ones, 3 of the stylus cursor, 6 IE3/3DS ones,
         // 35 keyboard and 35 gamepad actions, keyboard.by_position.
-        assert_eq!(got.len(), 2 + 15 + 3 + 3 + 6 + 35 * 2 + 1);
+        assert_eq!(got.len(), 2 + 17 + 3 + 3 + 6 + 35 * 2 + 1);
     }
 
     #[test]
@@ -513,6 +518,43 @@ mod tests {
         assert!(write_text("", &one("video.api", "metal")).is_err());
         assert_eq!(read_text("[video]\nwide_layout = false\n")["video.layout"], "stacked");
         assert_eq!(read_text("[video]\nwide_layout = true\n")["video.layout"], "hybrid");
+    }
+
+    #[test]
+    fn fps_cap_widescreen_16_10_and_second_window() {
+        // Defaults when absent.
+        let fresh = read_text("");
+        assert_eq!(fresh["video.fps_cap"], "60");
+        assert_eq!(fresh["video.widescreen"], "auto");
+        assert_eq!(fresh["video.second_window"], "false");
+
+        // fps_cap: 60 or 30 only; invalid values fall back to 60 on read and fail on write.
+        let out = write_text("", &one("video.fps_cap", "30")).unwrap();
+        assert_eq!(read_text(&out)["video.fps_cap"], "30");
+        let out = write_text(&out, &one("video.fps_cap", " 60 ")).unwrap();
+        assert_eq!(read_text(&out)["video.fps_cap"], "60");
+        assert_eq!(read_text("[video]\nfps_cap = 45\n")["video.fps_cap"], "60");
+        for bad in ["0", "24", "45", "120", "auto", ""] {
+            assert!(write_text("", &one("video.fps_cap", bad)).is_err(), "fps_cap should reject {bad:?}");
+        }
+
+        // widescreen: 16:10 accepted alongside auto, 16:9, 21:9, off.
+        let out = write_text("", &one("video.widescreen", "16:10")).unwrap();
+        assert_eq!(read_text(&out)["video.widescreen"], "16:10");
+        assert_eq!(read_text("[video]\nwidescreen = 16:10\n")["video.widescreen"], "16:10");
+        for bad in ["4:3", "16:11", "32:9", "true", "on"] {
+            assert!(write_text("", &one("video.widescreen", bad)).is_err(), "widescreen should reject {bad:?}");
+        }
+
+        // second_window: boolean toggle, case-insensitive on read/write, rejects non-booleans.
+        let out = write_text("", &one("video.second_window", "TRUE")).unwrap();
+        assert_eq!(read_text(&out)["video.second_window"], "true");
+        let out = write_text(&out, &one("video.second_window", "false")).unwrap();
+        assert_eq!(read_text(&out)["video.second_window"], "false");
+        assert_eq!(read_text("[video]\nsecond_window = maybe\n")["video.second_window"], "false");
+        for bad in ["1", "0", "yes", "no", "auto", ""] {
+            assert!(write_text("", &one("video.second_window", bad)).is_err(), "second_window should reject {bad:?}");
+        }
     }
 
     #[test]

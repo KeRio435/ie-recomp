@@ -297,10 +297,14 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)? {
         let e = e?;
+        let ft = e.file_type()?;
+        if ft.is_symlink() {
+            continue;
+        }
         let target = to.join(e.file_name());
-        if e.file_type()?.is_dir() {
+        if ft.is_dir() {
             copy_dir(&e.path(), &target)?;
-        } else {
+        } else if ft.is_file() {
             std::fs::copy(e.path(), target)?;
         }
     }

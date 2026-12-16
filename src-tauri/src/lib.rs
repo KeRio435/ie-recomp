@@ -944,16 +944,16 @@ fn android_accept_licence() -> Result<(), String> {
     android::accept_licence(&dirs())
 }
 
-/// The end of the making, sent with `android-done`: the APK's path when it worked.
+/// The end of the build, sent with `android-done`: the `.iemod` module path when it succeeded.
 #[derive(serde::Serialize, Clone)]
 struct AndroidDone {
     ok: bool,
     error: Option<String>,
     cancelled: bool,
-    apk: Option<String>,
+    module: Option<String>,
 }
 
-/// Makes the APK of the version played. Sends `android-step` at each step, then `android-done`.
+/// Builds the `.iemod` game module of the version played. Sends `android-step` at each step, then `android-done`.
 #[tauri::command]
 fn android_build(app: tauri::AppHandle) -> Result<(), String> {
     if PREPARATION.busy() {
@@ -974,11 +974,11 @@ fn android_build(app: tauri::AppHandle) -> Result<(), String> {
             .unwrap_or_else(|_| Err(fail("prepare.crashed").into()));
         let cancelled = result.as_ref().err().is_some_and(|e| prepare::is_cancelled(e));
         drop(_job);
-        let (apk, error) = match result {
+        let (module, error) = match result {
             Ok(p) => (Some(p.display().to_string()), None),
             Err(e) => (None, Some(e)),
         };
-        let _ = app.emit("android-done", AndroidDone { ok: apk.is_some(), error, cancelled, apk });
+        let _ = app.emit("android-done", AndroidDone { ok: module.is_some(), error, cancelled, module });
     });
     Ok(())
 }
@@ -1129,6 +1129,46 @@ mod status_tests {
         assert!(save_checked(&p, "mark-1.sav"));
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn tauri_csp_is_strict_and_non_null() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = conf["app"]["security"]["csp"].as_str().expect("app.security.csp must be a non-null string");
+        for required in [
+            "default-src 'self'",
+            "script-src 'self'",
+            "object-src 'none'",
+            "frame-src 'none'",
+            "frame-ancestors 'none'",
+            "asset:",
+            "http://asset.localhost",
+            "https://asset.localhost",
+            "ipc:",
+            "http://ipc.localhost",
+            "https://ipc.localhost",
+        ] {
+            assert!(csp.contains(required), "CSP missing {required:?}: {csp}");
+        }
+        for forbidden in ["unsafe-eval", " *;", " * ", "http://*", "https://*"] {
+            assert!(!csp.contains(forbidden), "CSP must not contain {forbidden:?}: {csp}");
+        }
+    }
+
+    #[test]
+    fn picture_roots_includes_launcher_dirs_and_excludes_home_and_root() {
+        let dir = std::env::temp_dir().join(format!("ie-pic-roots-{}", std::process::id()));
+        let p = paths::Paths::single(dir.clone());
+        let roots = picture_roots(&p);
+        assert!(roots.contains(&p.shots));
+        assert!(roots.contains(&p.data));
+        let home = dirs::home_dir().and_then(|h| std::fs::canonicalize(h).ok());
+        for r in &roots {
+            assert!(r.parent().is_some(), "filesystem root must never be allowed: {}", r.display());
+            if let (Some(h), Ok(c)) = (&home, std::fs::canonicalize(r)) {
+                assert_ne!(&c, h, "home directory root must never be allowed directly");
+            }
+        }
+    }
 }
 
 /// An update is running.
@@ -1277,10 +1317,33 @@ fn report_info() -> ReportInfo {
     ReportInfo { launcher_version: env!("CARGO_PKG_VERSION"), platform: report::platform(), can_send: report::REPORT_URL.is_some_and(|u| !u.is_empty()) }
 }
 
-/// A picture chosen or dropped on the bug report form, read for it (PNG, JPEG, WebP; 8 MB at most).
+/// Folders from which bug-report pictures may be read: the launcher's own `shots` and `data`
+/// folders plus standard OS Pictures / Desktop / Downloads folders (never `/` or `$HOME` itself).
+fn picture_roots(d: &paths::Paths) -> Vec<PathBuf> {
+    let home = dirs::home_dir().and_then(|h| std::fs::canonicalize(h).ok());
+    let mut roots = vec![d.shots.clone(), d.data.clone()];
+    for dir in [dirs::picture_dir(), dirs::desktop_dir(), dirs::download_dir()].into_iter().flatten() {
+        if dir.parent().is_none() {
+            continue;
+        }
+        if let (Some(h), Ok(c)) = (&home, std::fs::canonicalize(&dir)) {
+            if &c == h {
+                continue;
+            }
+        }
+        if !roots.contains(&dir) {
+            roots.push(dir);
+        }
+    }
+    roots
+}
+
+/// A picture chosen or dropped on the bug report form, read for it (PNG, JPEG, WebP; 8 MB at most;
+/// canonical path restricted to launcher screenshots/data and standard user picture folders).
 #[tauri::command]
 fn load_picture(path: String) -> Result<report::Shot, String> {
-    report::load_picture(std::path::Path::new(&path))
+    let d = dirs();
+    report::load_picture_in(std::path::Path::new(&path), &picture_roots(&d))
 }
 
 /// Sends a bug report to the project's Discord bot.

@@ -346,9 +346,29 @@ pub fn read(dir: &Path, name: &str, max: usize) -> Result<LogText, String> {
     Ok(LogText { text, truncated, size })
 }
 
-/// Copies a log where the player chose.
+/// Rejects unsafe export destinations (path traversal, symlink targets, directories, or wrong file extensions).
+fn check_export_target(to: &Path, allowed_exts: &[&str]) -> Result<(), &'static str> {
+    if to.as_os_str().is_empty() || to.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err("invalid export path");
+    }
+    let ext_ok = to.extension().and_then(|e| e.to_str()).is_some_and(|e| allowed_exts.iter().any(|ok| e.eq_ignore_ascii_case(ok)));
+    if !ext_ok {
+        return Err("unexpected file extension");
+    }
+    if let Ok(meta) = to.symlink_metadata() {
+        if meta.file_type().is_symlink() || meta.is_dir() {
+            return Err("refusing to write to symlink or directory");
+        }
+    }
+    Ok(())
+}
+
+/// Copies a log where the player chose (`.log` or `.txt` only).
 pub fn export(dir: &Path, name: &str, to: &Path) -> Result<(), String> {
     let path = log_path(dir, name)?;
+    if let Err(reason) = check_export_target(to, &["log", "txt"]) {
+        return Err(fail("logs.exportFailed").with("path", to.display()).detail(reason).into());
+    }
     std::fs::copy(&path, to).map(|_| ()).map_err(|e| fail("logs.exportFailed").with("path", to.display()).detail(e).into())
 }
 
@@ -487,15 +507,27 @@ fn to_base64(bytes: &[u8]) -> String {
     out
 }
 
-/// A picture chosen or dropped on the form (a path: the window gives paths, not files), checked
-/// and read for the form.
-pub fn load_picture(path: &Path) -> Result<Shot, String> {
+/// Whether `canon` (already canonicalized) lies inside at least one canonicalized root of `allowed`.
+pub fn is_within_roots(canon: &Path, allowed: &[PathBuf]) -> bool {
+    allowed.iter().filter_map(|r| std::fs::canonicalize(r).ok()).any(|root| canon.starts_with(&root))
+}
+
+/// A picture chosen or dropped on the form, validated to stay inside `allowed_roots` (canonical
+/// prefix check after resolving symlinks), checked for size and magic bytes, and read as base64.
+pub fn load_picture_in(path: &Path, allowed_roots: &[PathBuf]) -> Result<Shot, String> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let size = std::fs::metadata(path).map_err(|e| fail("fs.readFailed").with("path", path.display()).detail(e))?.len();
-    if size > MAX_SHOT_BYTES as u64 {
+    let canon = std::fs::canonicalize(path).map_err(|e| fail("fs.readFailed").with("path", path.display()).detail(e))?;
+    if !is_within_roots(&canon, allowed_roots) {
+        return Err(fail("report.pathNotAllowed").with("path", path.display()).into());
+    }
+    let meta = std::fs::metadata(&canon).map_err(|e| fail("fs.readFailed").with("path", path.display()).detail(e))?;
+    if !meta.is_file() {
+        return Err(fail("report.badShot").with("name", &name).into());
+    }
+    if meta.len() > MAX_SHOT_BYTES as u64 {
         return Err(fail("report.shotTooBig").with("name", &name).with("max", MAX_SHOT_BYTES / 1024 / 1024).into());
     }
-    let bytes = std::fs::read(path).map_err(|e| fail("fs.readFailed").with("path", path.display()).detail(e))?;
+    let bytes = std::fs::read(&canon).map_err(|e| fail("fs.readFailed").with("path", path.display()).detail(e))?;
     picture_type(&bytes).ok_or_else(|| fail("report.badShot").with("name", &name))?;
     Ok(Shot { name, data: to_base64(&bytes) })
 }
@@ -685,6 +717,9 @@ fn send_bot(r: &Report, data: &Path, url: &str) -> Result<(), String> {
 
 /// Saves the report as a .zip: `report.json` (the fields and the files' names) and its files.
 pub fn save_zip(r: &Report, data: &Path, to: &Path) -> Result<(), String> {
+    if let Err(reason) = check_export_target(to, &["zip"]) {
+        return Err(fail("report.zipFailed").with("path", to.display()).detail(reason).into());
+    }
     let files = files(r, &logs_dir(data))?;
     let mut json = serde_json::Map::new();
     for (k, v) in fields(r, &machine(r, data)) {
@@ -903,6 +938,63 @@ mod tests {
         r.log = Some("ie2firestorm-2026-12-10_14-03-22.log".into());
         let attached = files(&r, &logs).unwrap();
         assert_eq!(String::from_utf8_lossy(&attached[0].bytes), "path=/home/<user>/ie2.nds\n");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn load_picture_and_export_enforce_path_bounds() {
+        let d = temp("pic-sec");
+        let shots = d.join("shots");
+        let data = d.join("data");
+        let outside = d.join("outside");
+        std::fs::create_dir_all(&shots).unwrap();
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let png = b"\x89PNG\r\n\x1a\npayload";
+        let in_shots = shots.join("ok.png");
+        let in_data = data.join("thumb.png");
+        let in_outside = outside.join("secret.png");
+        std::fs::write(&in_shots, png).unwrap();
+        std::fs::write(&in_data, png).unwrap();
+        std::fs::write(&in_outside, png).unwrap();
+        std::fs::write(shots.join("not-img.png"), b"plain text").unwrap();
+
+        let roots = vec![shots.clone(), data.clone()];
+        assert_eq!(load_picture_in(&in_shots, &roots).unwrap().name, "ok.png");
+        assert_eq!(load_picture_in(&in_data, &roots).unwrap().name, "thumb.png");
+
+        // Paths outside allowed roots and traversal paths are rejected.
+        let err = load_picture_in(&in_outside, &roots).unwrap_err();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("report.pathNotAllowed"));
+        let traversal = shots.join("..").join("outside").join("secret.png");
+        let err = load_picture_in(&traversal, &roots).unwrap_err();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("report.pathNotAllowed"));
+
+        // Non-image content inside an allowed folder is still rejected by magic bytes.
+        let err = load_picture_in(&shots.join("not-img.png"), &roots).unwrap_err();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("report.badShot"));
+
+        // Symlink inside shots pointing outside allowed roots is rejected after canonicalization.
+        #[cfg(unix)]
+        {
+            let link = shots.join("escape.png");
+            std::os::unix::fs::symlink(&in_outside, &link).unwrap();
+            let err = load_picture_in(&link, &roots).unwrap_err();
+            assert_eq!(crate::error::code_of(&err).as_deref(), Some("report.pathNotAllowed"));
+        }
+
+        // Log export and report zip reject unexpected extensions and parent-dir traversal.
+        let logs = logs_dir(&data);
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("ie2firestorm-2026-12-10_14-03-22.log"), "ok\n").unwrap();
+        assert!(export(&logs, "ie2firestorm-2026-12-10_14-03-22.log", &outside.join("x.exe")).is_err());
+        assert!(export(&logs, "ie2firestorm-2026-12-10_14-03-22.log", &outside.join("../x.log")).is_err());
+        assert!(export(&logs, "ie2firestorm-2026-12-10_14-03-22.log", &outside.join("ok.log")).is_ok());
+        assert!(save_zip(&report(), &data, &outside.join("bad.exe")).is_err());
+        assert!(save_zip(&report(), &data, &outside.join("../bad.zip")).is_err());
+        assert!(save_zip(&report(), &data, &outside.join("ok.zip")).is_ok());
+
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

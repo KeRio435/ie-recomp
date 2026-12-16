@@ -17,17 +17,18 @@ pub struct ShotFile {
     pub modified: u64,
 }
 
-/// The screenshots of a folder, most recent first.
+/// The screenshots of a folder, most recent first (regular files only, never symlinks).
 pub fn list(dir: &Path) -> Vec<ShotFile> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut out: Vec<ShotFile> = entries
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("png") || x.eq_ignore_ascii_case("bmp")))
         .filter_map(|e| {
-            let meta = e.metadata().ok()?;
-            if !meta.is_file() {
+            let ft = e.file_type().ok()?;
+            if !ft.is_file() {
                 return None;
             }
+            let meta = e.metadata().ok()?;
             let modified = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
             Some(ShotFile { id: e.file_name().to_string_lossy().into_owned(), path: e.path().to_string_lossy().into_owned(), modified })
         })
@@ -36,14 +37,29 @@ pub fn list(dir: &Path) -> Vec<ShotFile> {
     out
 }
 
+/// Checks that `id` is a plain non-symlink file canonically located directly inside `dir`.
+fn checked_shot(dir: &Path, id: &str) -> Option<std::path::PathBuf> {
+    if id.is_empty() || id.contains(['/', '\\']) || id.starts_with('.') || id.contains("..") {
+        return None;
+    }
+    let path = dir.join(id);
+    if path.symlink_metadata().ok()?.file_type().is_symlink() {
+        return None;
+    }
+    let canon_dir = std::fs::canonicalize(dir).ok()?;
+    let canon_path = std::fs::canonicalize(&path).ok()?;
+    if canon_path.parent() != Some(canon_dir.as_path()) || !canon_path.is_file() {
+        return None;
+    }
+    list(dir).iter().any(|s| s.id == id).then_some(path)
+}
+
 /// Sets a screenshot aside in `.deleted/` of its folder (nothing is erased for good; the list
 /// does not look into folders).
 pub fn delete(dir: &Path, id: &str) -> Result<(), String> {
-    let from = dir.join(id);
-    let is_shot = !id.contains(['/', '\\']) && !id.starts_with('.') && from.is_file() && list(dir).iter().any(|s| s.id == id);
-    if !is_shot {
+    let Some(from) = checked_shot(dir, id) else {
         return Err(fail("shots.notAShot").with("id", id).into());
-    }
+    };
     let bin = dir.join(".deleted");
     std::fs::create_dir_all(&bin).map_err(|e| fail("fs.createFailed").with("path", bin.display()).detail(e))?;
     let to = (0..).map(|n| if n == 0 { bin.join(id) } else { bin.join(format!("{n}-{id}")) }).find(|p| !p.exists()).unwrap();
@@ -68,12 +84,12 @@ fn first_name(name: &str) -> &str {
 /// "<n>-<name>" (never over another file); returns its name.
 pub fn restore(dir: &Path, id: &str) -> Result<String, String> {
     let bin = dir.join(".deleted");
-    if id.contains(['/', '\\']) || id.starts_with('.') || !list(&bin).iter().any(|s| s.id == id) {
+    let Some(from) = checked_shot(&bin, id) else {
         return Err(fail("shots.notDeleted").with("id", id).into());
-    }
+    };
     let first = first_name(id);
     let name = (0..).map(|n| if n == 0 { first.to_string() } else { format!("{n}-{first}") }).find(|n| !dir.join(n).exists()).unwrap();
-    std::fs::rename(bin.join(id), dir.join(&name)).map_err(|e| fail("shots.restoreFailed").with("id", id).detail(e))?;
+    std::fs::rename(from, dir.join(&name)).map_err(|e| fail("shots.restoreFailed").with("id", id).detail(e))?;
     Ok(name)
 }
 
@@ -91,10 +107,10 @@ pub(crate) fn with_clipboard<T>(err_code: &'static str, f: impl FnOnce(&mut arbo
 
 /// Copies a screenshot (PNG or BMP) to the system's clipboard, as a picture.
 pub fn copy(dir: &Path, id: &str) -> Result<(), String> {
-    if id.contains(['/', '\\']) || id.starts_with('.') || !list(dir).iter().any(|s| s.id == id) {
+    let Some(path) = checked_shot(dir, id) else {
         return Err(fail("shots.notAShot").with("id", id).into());
-    }
-    let picture = image::open(dir.join(id)).map_err(|e| fail("shots.copyFailed").detail(e))?.into_rgba8();
+    };
+    let picture = image::open(path).map_err(|e| fail("shots.copyFailed").detail(e))?.into_rgba8();
     let (width, height) = (picture.width() as usize, picture.height() as usize);
     let data = arboard::ImageData { width, height, bytes: picture.into_raw().into() };
     with_clipboard("shots.copyFailed", |c| c.set_image(data))
@@ -165,5 +181,21 @@ mod tests {
     #[test]
     fn missing_folder() {
         assert!(list(Path::new("/nowhere/ie2")).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_rejected() {
+        let dir = std::env::temp_dir().join(format!("ie2-shots-sym-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let shots = dir.join("shots");
+        std::fs::create_dir_all(&shots).unwrap();
+        let outside = dir.join("outside.png");
+        std::fs::write(&outside, b"x").unwrap();
+        std::os::unix::fs::symlink(&outside, shots.join("link.png")).unwrap();
+        assert!(list(&shots).is_empty(), "symlinks must not be listed");
+        assert!(delete(&shots, "link.png").is_err(), "symlinks must not be deleted");
+        assert!(copy(&shots, "link.png").is_err(), "symlinks must not be copied");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
