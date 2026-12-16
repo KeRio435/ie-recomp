@@ -88,7 +88,8 @@ fn rename_in(dir: &Path, v: &Version, dirs: bool, r: &mut Report) {
     }
 }
 
-/// The savestates of a version: `<old>-slotN.state` in `savestates/` and in each `mods-*/`.
+/// The savestates of a version: `<old>-slotN.state` (and their `.state.png` / `.state.txt`
+/// companions) in `savestates/` and in each `mods-*/`.
 fn rename_states(states: &Path, v: &Version, r: &mut Report) {
     let mut dirs = vec![states.to_path_buf()];
     dirs.extend(
@@ -106,7 +107,7 @@ fn rename_states(states: &Path, v: &Version, r: &mut Report) {
             .flatten()
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.starts_with(&prefix) && n.ends_with(".state"))
+            .filter(|n| n.starts_with(&prefix) && (n.ends_with(".state") || n.ends_with(".state.png") || n.ends_with(".state.txt")))
             .collect();
         names.sort();
         for name in names {
@@ -217,8 +218,11 @@ mod tests {
         write(&p.backups().join("ie2glace/1765000000001.sav"), b"copy");
         write(&p.backups().join("mark-1/1765000000002.sav"), b"copy");
         write(&p.data.join("savestates/ie2-slot1.state"), b"s1");
+        write(&p.data.join("savestates/ie2-slot1.state.png"), b"png1");
+        write(&p.data.join("savestates/ie2-slot1.state.txt"), b"txt1");
         write(&p.data.join("savestates/ie2glace-slot2.state"), b"s2");
         write(&p.data.join("savestates/mods-0123456789abcdef/ie2-slot3.state"), b"s3");
+        write(&p.data.join("savestates/mods-0123456789abcdef/ie2-slot3.state.png"), b"png3");
         write(&p.cartridge().join("ie2.nds"), b"rom");
         write(&p.cartridge().join("ie2glace.nds"), b"rom");
         write(&p.game().join("ie2.pak"), b"pak");
@@ -243,7 +247,9 @@ mod tests {
         assert!(p.backups().join("mark-1/1765000000002.sav").is_file());
         let states = p.data.join("savestates");
         assert!(states.join("ie2firestorm-slot1.state").is_file() && states.join("ie2blizzard-slot2.state").is_file());
+        assert!(states.join("ie2firestorm-slot1.state.png").is_file() && states.join("ie2firestorm-slot1.state.txt").is_file());
         assert!(states.join("mods-0123456789abcdef/ie2firestorm-slot3.state").is_file());
+        assert!(states.join("mods-0123456789abcdef/ie2firestorm-slot3.state.png").is_file());
         assert!(crate::prepare::cartridge_copy(p, fire).is_file() && crate::prepare::cartridge_copy(p, ice).is_file());
         assert!(p.cartridge().join("ie2firestorm.nds").is_file());
         assert!(p.game().join("ie2firestorm.pak").is_file() && !p.game().join("ie2.pak").exists());
@@ -260,7 +266,7 @@ mod tests {
         old_install(&p);
         let r = rename_old_files(&p);
         assert!(r.kept.is_empty(), "{:?}", r.kept);
-        assert_eq!(r.renamed.len(), 19, "{:#?}", r.renamed);
+        assert_eq!(r.renamed.len(), 22, "{:#?}", r.renamed);
         check_renamed(&p);
         // Once is enough: a second start changes nothing.
         assert_eq!(rename_old_files(&p), Report::default());

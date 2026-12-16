@@ -19,12 +19,12 @@
 //! The field and match music is sequenced (IE2's `sound.pkb`, IE1's `sound.pb`: SMD files played
 //! by the game's own synthesizer) and is not here yet.
 
-use crate::art::rom_file;
+use crate::art::rom_lang_file;
 use crate::error::fail;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-const DIR: &str = "data_iz/sound/fr";
+const DIR: &str = "data_iz/sound";
 
 /// The tracks, in the order the launcher plays them: the main theme, the opening, the ending
 /// credits. The `a2m*` (IE2) and `am*` (IE1) files are the sound of the story's video scenes, the
@@ -157,7 +157,7 @@ pub fn list_rom(game: &Game, rom: &[u8]) -> Vec<Entry> {
     game.tracks
         .iter()
         .filter_map(|name| {
-            let sad = rom_file(rom, &format!("{DIR}/{name}.SAD"))?;
+            let sad = rom_lang_file(rom, DIR, &format!("{name}.SAD"))?;
             Some(Entry { id: track_id(game.id, name), game: game.id, name, seconds: seconds(sad)? })
         })
         .collect()
@@ -184,7 +184,7 @@ pub fn track(cartridge: &dyn Fn(&str) -> Option<PathBuf>, dir: &Path, id: &str) 
     let path = dir.join(wav_name(id));
     if !path.is_file() {
         let rom = std::fs::read(cartridge).map_err(|e| String::from(fail("fs.readFailed").with("path", cartridge.display()).detail(e)))?;
-        let Some(pcm) = rom_file(&rom, &format!("{DIR}/{name}.SAD")).and_then(decode) else { return Ok(None) };
+        let Some(pcm) = rom_lang_file(&rom, DIR, &format!("{name}.SAD")).and_then(decode) else { return Ok(None) };
         std::fs::create_dir_all(dir).map_err(|e| String::from(fail("fs.createFailed").with("path", dir.display()).detail(e)))?;
         let tmp = path.with_extension("new");
         std::fs::write(&tmp, wav(&pcm)).map_err(|e| String::from(fail("fs.writeFailed").with("path", tmp.display()).detail(e)))?;
@@ -239,8 +239,8 @@ mod tests {
     }
 
     /// A tiny cartridge image with a file system (FNT at 0x40, FAT at 0x48) holding
-    /// `data_iz/sound/fr/<name>.SAD` for each of `tracks`: one silent stereo frame per second.
-    fn fake_rom(tracks: &[(&str, usize)]) -> Vec<u8> {
+    /// `data_iz/sound/<lang>/<name>.SAD` for each of `tracks`: one silent stereo frame per second.
+    fn fake_rom_lang(code: &[u8; 4], lang: &str, tracks: &[(&str, usize)]) -> Vec<u8> {
         let sad = |secs: usize| {
             let mut s = vec![0u8; 0x100];
             s[0..4].copy_from_slice(b"sadl");
@@ -250,11 +250,11 @@ mod tests {
             s.extend(std::iter::repeat(0x80u8).take(secs * 1091 * 32));
             s
         };
-        // Directories: root (F000) > data_iz (F001) > sound (F002) > fr (F003) > files 0..n.
+        // Directories: root (F000) > data_iz (F001) > sound (F002) > <lang> (F003) > files 0..n.
         let mut fnt = Vec::new();
         let dirs = 4usize;
         let mut subs: Vec<Vec<u8>> = Vec::new();
-        for (name, child) in [("data_iz", 0xF001u16), ("sound", 0xF002), ("fr", 0xF003)] {
+        for (name, child) in [("data_iz", 0xF001u16), ("sound", 0xF002), (lang, 0xF003)] {
             let mut t = vec![0x80 | name.len() as u8];
             t.extend_from_slice(name.as_bytes());
             t.extend_from_slice(&child.to_le_bytes());
@@ -283,6 +283,7 @@ mod tests {
         let fat_at = fnt_at + fnt.len().next_multiple_of(4);
         let mut data_at = fat_at + tracks.len() * 8;
         let mut rom = vec![0u8; data_at];
+        rom[0x0C..0x10].copy_from_slice(code);
         rom[0x40..0x44].copy_from_slice(&(fnt_at as u32).to_le_bytes());
         rom[0x48..0x4C].copy_from_slice(&(fat_at as u32).to_le_bytes());
         rom[fnt_at..fnt_at + fnt.len()].copy_from_slice(&fnt);
@@ -294,6 +295,10 @@ mod tests {
             data_at += s.len();
         }
         rom
+    }
+
+    fn fake_rom(tracks: &[(&str, usize)]) -> Vec<u8> {
+        fake_rom_lang(b"BEEF", "fr", tracks)
     }
 
     /// Both games' cartridges: IE2's tracks first under their bare ids, then IE1's; a track is
@@ -331,6 +336,14 @@ mod tests {
         assert_eq!(list(&ie1_only).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["ie1:TITLE", "ie1:op00"]);
         assert!(list(&|_: &str| None).is_empty());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn non_french_cartridges_find_music() {
+        let en_rom = fake_rom_lang(b"BEEP", "en", &[("TITLE", 3), ("op00", 5)]);
+        let it_rom = fake_rom_lang(b"YEEI", "it", &[("TITLE", 2)]);
+        assert_eq!(list_rom(&GAMES[0], &en_rom).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["TITLE", "op00"]);
+        assert_eq!(list_rom(&GAMES[1], &it_rom).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["ie1:TITLE"]);
     }
 
     /// With real cartridges: IE_TEST_ROM=…/ie2.nds [IE_TEST_ROM_IE1=…/ie1.nds]

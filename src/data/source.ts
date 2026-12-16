@@ -384,7 +384,8 @@ export async function runUpdate(target: "kit" | "launcher"): Promise<void> {
 export function newer(v: Versions): boolean {
   if (!v.latest) return false;
   if (!v.current) return true;
-  const a = v.latest.split(/[.-]/).map(Number), b = v.current.split(/[.-]/).map(Number);
+  const parts = (s: string) => s.replace(/^v/i, "").split(/[.-]/).map(Number);
+  const a = parts(v.latest), b = parts(v.current);
   for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
   return false;
 }

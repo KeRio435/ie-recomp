@@ -114,8 +114,8 @@ export function Home({ game, regions = [], onRegion, save, count, running, error
 }) {
   const { t, i18n } = useTranslation();
   const when = ago(t, save.lastPlayed, i18n.language);
-  usePageKeys({ a: onPlay });
   const [info, setInfo] = useState(false);
+  usePageKeys({ a: onPlay, back: () => { if (!info) return false; setInfo(false); return true; } });
   return (
     <>
       <div className={`hero${info ? " raised" : ""}`}>

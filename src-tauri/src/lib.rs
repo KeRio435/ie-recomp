@@ -198,6 +198,11 @@ fn current_save() -> Option<String> {
 /// `game-exited` to the interface when it closes.
 #[tauri::command]
 fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
+    if let Some(s) = &save {
+        if !saves::valid_name(s) {
+            return Err(fail("saves.notASave").with("id", s).into());
+        }
+    }
     let d = dirs();
     let root = d.data.clone();
     let v = game::version();
@@ -216,9 +221,10 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     let Some(reserved) = GAME.reserve() else {
         return Err(fail("game.alreadyRunning").into());
     };
-    sync_builtin_mods(); // a kit update may bring new ones
+    sync_builtin_mods(&d); // a kit update may bring new ones
+    let app_settings = settings::load(&d.data);
     // A safety copy before playing (decision 0005); a failure does not prevent playing.
-    let conf = settings::load(&d.data).backups;
+    let conf = app_settings.backups;
     if let (true, Some(save)) = (conf.enabled, &save) {
         let dir = d.backups();
         if let Err(e) = backups::backup_save(&dir, &d.saves(), save) {
@@ -240,7 +246,7 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     let old_kit = sdk.as_ref().is_some_and(|s| !s.version_files);
     // The game's output goes to a log for the bug reports (report.rs); with the diagnostic mode
     // (Settings › Advanced), the game writes its detailed logs too.
-    let diagnostic = settings::load(&d.data).launcher.diagnostic;
+    let diagnostic = app_settings.launcher.diagnostic;
     let header = report::header(env!("CARGO_PKG_VERSION"), sdk.as_ref().map(|s| s.version.as_str()), v, diagnostic);
     let exe_shown = exe.clone();
     let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
@@ -269,7 +275,7 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     };
     let started = chosen.and_then(|name| spawn().map(|c| (c, name)).map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e).into()));
     let (child, name) = started?;
-    finish_play(app, &d, reserved, child, spawn);
+    finish_play(app, app_settings.launcher.on_play, reserved, child, spawn);
     Ok(name)
 }
 
@@ -291,7 +297,8 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     let Some(reserved) = GAME.reserve() else {
         return Err(fail("game.alreadyRunning").into());
     };
-    let conf = settings::load(&d.data).backups;
+    let app_settings = settings::load(&d.data);
+    let conf = app_settings.backups;
     if conf.enabled {
         let dir = d.backups();
         if let Err(e) = backups::backup_dir(&dir, &d.saves(), v.stem) {
@@ -300,7 +307,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
         backups::recycle(&dir, &conf);
     }
     let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
-    let diagnostic = settings::load(&d.data).launcher.diagnostic;
+    let diagnostic = app_settings.launcher.diagnostic;
     let header = report::header(env!("CARGO_PKG_VERSION"), sdk3.as_ref().map(|s| s.version.as_str()), v, diagnostic);
     let exe_shown = exe.clone();
     let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
@@ -326,20 +333,19 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
         cmd.spawn()
     };
     let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
-    finish_play(app, &d, reserved, child, spawn);
+    finish_play(app, app_settings.launcher.on_play, reserved, child, spawn);
     Ok(v.stem.to_string())
 }
 
 fn finish_play(
     app: tauri::AppHandle,
-    d: &paths::Paths,
+    on_play: settings::OnPlay,
     reserved: process::Starting<'_>,
     child: std::process::Child,
     spawn: impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static,
 ) {
     GAME.started(reserved, child);
     discord::set_game_running(true); // the game shows its own presence
-    let on_play = settings::load(&d.data).launcher.on_play;
     let window = app.get_webview_window("main");
     match (on_play, &window) {
         (settings::OnPlay::Minimize, Some(w)) => {
@@ -474,10 +480,10 @@ fn kit_mods() -> Vec<PathBuf> {
 
 /// Puts the kit's mods in mods/ (enabled the first time the version played gets them); a
 /// failure does not stop the launcher.
-pub(crate) fn sync_builtin_mods() {
-    let d = dirs();
+pub(crate) fn sync_builtin_mods(d: &paths::Paths) {
     let mut conf = settings::load(&d.data);
-    match mods::sync_builtin(&d.data, &kit_mods(), game::version(), &mut conf.builtin_mods_seen) {
+    let kit_dirs = mods::kit_mod_dirs(&prepare::sdk_dir(d));
+    match mods::sync_builtin(&d.data, &kit_dirs, game::version(), &mut conf.builtin_mods_seen) {
         Ok(true) => {
             let _ = settings::save(&d.data, &conf);
         }
@@ -616,6 +622,9 @@ fn save_edit_read(id: String) -> Result<save_edit::View, String> {
 
 /// The save's version (its game code) and the version shown are both checked by the editor.
 fn save_checked(d: &paths::Paths, id: &str) -> bool {
+    if !saves::valid_name(id) {
+        return false;
+    }
     let code = std::fs::read(d.saves().join(id)).map(|data| saves::read(&data).code).unwrap_or_default();
     game::version().editor && cartridge::version_of(&code).is_some_and(|v| v.editor)
 }
@@ -1104,6 +1113,22 @@ mod status_tests {
         assert!(st.kit.dev && st.kit.latest.is_none());
         assert_eq!(st.error.as_deref(), Some("updates.devKitMissing"));
     }
+
+    #[test]
+    fn save_checked_rejects_traversal() {
+        let dir = std::env::temp_dir().join(format!("ie-lib-sec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = paths::Paths::single(dir.clone());
+        std::fs::create_dir_all(p.saves()).unwrap();
+        // Put valid save bytes at ../launcher.json outside saves/ to prove traversal is blocked.
+        std::fs::write(p.data.join("launcher.json"), saves::tests_save()).unwrap();
+        std::fs::write(p.saves().join("mark-1.sav"), saves::tests_save()).unwrap();
+        assert!(!save_checked(&p, "../launcher.json"));
+        assert!(!save_checked(&p, "."));
+        assert!(!save_checked(&p, ""));
+        assert!(save_checked(&p, "mark-1.sav"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// An update is running.
@@ -1345,8 +1370,8 @@ pub fn run() {
             let _ = app.asset_protocol_scope().allow_directory(dirs().backgrounds(), false);
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                sync_builtin_mods();
                 let d = dirs();
+                sync_builtin_mods(&d);
                 let current = game::version();
                 // The stills of the version shown, and the icon of every version whose
                 // cartridge was given (the game menu shows them all).

@@ -25,17 +25,21 @@ const mounted = new Set<() => void>();
 // Where the pictures are: the art folder (Tauri), or public/art/ in the browser.
 let base: string | null = inTauri ? null : "/art";
 const url = (id: ArtId) => (base === "/art" ? `/art/${id}.png` : convertFileSrc(`${base}/${id}.png`));
+const cssUrl = (src: string) => `url("${src.replace(/["\\]/g, "\\$&")}")`;
 
 // The home page's picture chosen by the player for the version (Rust `background`:
 // `backgrounds/<stem>.png|.jpg|.webp` in the data folder), if there is one.
 let background: string | null = null;
+let gen = 0;
 
 function locate() {
   invoke<string | null>("art_dir").then((dir) => {
     // Another version: its own pictures (none yet until its cartridge is given).
     if (dir === base) return;
     base = dir;
+    gen++;
     status.clear();
+    waiting.clear();
     mounted.forEach((f) => f());
   }).catch(() => {});
   invoke<string | null>("background").then((file) => {
@@ -58,9 +62,16 @@ if (inTauri) {
 
 function load(id: ArtId) {
   if (!base || status.has(id) || waiting.has(id)) return;
-  waiting.set(id, new Set());
+  const g = gen;
+  const callbacks = new Set<() => void>();
+  waiting.set(id, callbacks);
   const img = new Image();
-  const done = (s: "ok" | "missing") => { status.set(id, s); waiting.get(id)!.forEach((f) => f()); waiting.delete(id); };
+  const done = (s: "ok" | "missing") => {
+    if (g !== gen) return;
+    status.set(id, s);
+    callbacks.forEach((f) => f());
+    waiting.delete(id);
+  };
   img.onload = () => done("ok");
   img.onerror = () => done("missing");
   img.src = url(id);
@@ -77,7 +88,7 @@ export function useArt(id: ArtId): CSSProperties {
     waiting.get(id)?.add(cb);
     return () => { mounted.delete(again); waiting.get(id)?.delete(cb); };
   }, [id]);
-  if (status.get(id) === "ok") return { backgroundImage: `url("${url(id)}")`, backgroundColor: "#0a1430" };
+  if (status.get(id) === "ok") return { backgroundImage: cssUrl(url(id)), backgroundColor: "#0a1430" };
   const [a, b] = tints[id] ?? ["#14306e", "#2a7bd5"];
   return { backgroundImage: `linear-gradient(135deg, ${a}, ${b})` };
 }
@@ -104,9 +115,9 @@ export function Backdrop({ className, version, neutral = false }: { className: s
   }, []);
   if (neutral) return <i className={`art art-neutral ${className}`} />;
   const own = version ? versionBackgrounds[version] : undefined;
-  if (!background && own) return <i className={`art ${className}`} style={{ backgroundImage: `url("${own}")`, backgroundColor: "#0a1430" }} />;
+  if (!background && own) return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(own), backgroundColor: "#0a1430" }} />;
   if (!background) return <Art id="a05" className={className} />;
-  return <i className={`art ${className}`} style={{ backgroundImage: `url("${convertFileSrc(background)}")`, backgroundColor: "#0a1430" }} />;
+  return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(convertFileSrc(background)), backgroundColor: "#0a1430" }} />;
 }
 
 /** A version's thumbnail: its cartridge's icon (pixel art, kept crisp), otherwise its illustration. */

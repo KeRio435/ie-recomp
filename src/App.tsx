@@ -16,7 +16,7 @@ import { Gallery } from "./pages/Gallery";
 import { Settings } from "./pages/Settings";
 import { Editor } from "./pages/Editor";
 import { useUpdates } from "./lib/updates";
-import { navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
+import { modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
 import { gameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
 import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
@@ -345,9 +345,14 @@ export default function App() {
     return () => { off.then((f) => f()); };
   }, [t]);
 
-  // Esc (B) closes what is open, the keys at the places of Q / E (A / E on AZERTY; LB / RB)
-  // change tab (lib/nav.ts); Ctrl K searches.
-  const back = useCallback(() => { setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setRenaming(null); setRestoring(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false); }, []);
+  // Esc (B) closes what is open (Logs before Report so the draft stays), Q / E (LB / RB)
+  // change tab when no dialog or menu is open (lib/nav.ts); Ctrl K searches.
+  const logsOpen = useRef(false);
+  logsOpen.current = !!logs;
+  const back = useCallback(() => {
+    if (logsOpen.current) { setLogs(null); return; }
+    setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setRenaming(null); setRestoring(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
+  }, []);
   const tab = useCallback((step: 1 | -1) => {
     setMenu(null);
     setPage((p) => pages[(pages.findIndex(([id]) => id === p) + step + pages.length) % pages.length][0]);
@@ -359,7 +364,7 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setMenu(null); setSearch((v) => !v); return; }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === "KeyQ" || e.code === "KeyE") { const step = e.code === "KeyE" ? 1 : -1; if (!pageSide(step)) tab(step); }
+      if (e.code === "KeyQ" || e.code === "KeyE") { const step = e.code === "KeyE" ? 1 : -1; if (!pageSide(step) && !modalOpen()) tab(step); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -41,9 +41,14 @@ type Dir = "up" | "down" | "left" | "right";
 
 const focusable = "button:not([disabled]), [role=button][tabindex='0'], [role=switch][tabindex='0'], input:not([type=hidden]):not([disabled]), select, a[href]";
 
+const layerSelector = ".modal:not([hidden]), .menu:not([hidden]), .game-info";
+
+/** A dialog or menu is currently open over the page. */
+export const modalOpen = () => !!document.querySelector(layerSelector);
+
 /** Where the focus may go: the open dialog or menu, else the whole window. */
 function scope(): ParentNode {
-  const layers = document.querySelectorAll(".modal, .menu");
+  const layers = document.querySelectorAll(layerSelector);
   return layers.length ? layers[layers.length - 1] : document;
 }
 
@@ -95,7 +100,7 @@ const onItem = () => document.activeElement instanceof HTMLElement && document.a
 
 function arrow(dir: Dir) {
   if ((dir === "left" || dir === "right") && pageSide(dir === "left" ? -1 : 1)) return;
-  if ((dir === "up" || dir === "down") && page[dir] && !document.querySelector(".modal, .menu")) page[dir]!();
+  if ((dir === "up" || dir === "down") && page[dir] && !modalOpen()) page[dir]!();
   else move(dir);
 }
 
@@ -108,17 +113,18 @@ export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void)
       if (e.key === "Escape") { goBack(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       const dirs: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+      const onSwitch = e.target instanceof HTMLElement && e.target.getAttribute("role") === "switch";
       // A range (volume, music position) keeps its own left / right.
       if (dirs[e.key] && !(e.target instanceof HTMLInputElement && (e.key === "ArrowLeft" || e.key === "ArrowRight"))) {
         e.preventDefault();
         arrow(dirs[e.key]);
-      } else if (e.key === "Enter" && (nothingFocused() || onItem()) && page.a) {
+      } else if (!modalOpen() && e.key === "Enter" && (nothingFocused() || onItem()) && page.a) {
         e.preventDefault();
         page.a();
-      } else if (e.key === " " && page.x && !(e.target instanceof HTMLInputElement)) {
+      } else if (!modalOpen() && e.key === " " && page.x && !(e.target instanceof HTMLInputElement) && !onSwitch) {
         e.preventDefault();
         page.x();
-      } else if (e.key === "Delete" && page.y) {
+      } else if (!modalOpen() && e.key === "Delete" && page.y) {
         e.preventDefault();
         page.y();
       }
@@ -127,13 +133,24 @@ export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void)
     window.addEventListener("keydown", onKey);
     window.addEventListener("mousedown", onMouse);
 
-    // Controllers: read on each frame; a held direction repeats.
+    // Controllers: read on each frame only while a gamepad is connected and the window is visible.
     const held = new Map<string, number>();
     let frame = 0;
+    const activePad = () => {
+      const pads = navigator.getGamepads?.() ?? [];
+      return pads.find((p) => p?.mapping === "standard") ?? pads.find(Boolean) ?? null;
+    };
+    const stopLoop = () => {
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      held.clear();
+    };
     const poll = () => {
+      frame = 0;
+      if (document.hidden) { held.clear(); return; }
+      const pad = activePad();
+      if (!pad) { held.clear(); return; }
       frame = requestAnimationFrame(poll);
-      const pad = (navigator.getGamepads?.() ?? []).find((p) => p?.mapping === "standard") ?? (navigator.getGamepads?.() ?? []).find(Boolean);
-      if (!pad || paused) { held.clear(); return; }
+      if (paused) { held.clear(); return; }
       const b = (i: number) => !!pad.buttons[i]?.pressed;
       const ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;
       const state: Record<string, boolean> = {
@@ -149,19 +166,29 @@ export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void)
         held.set(name, since === undefined ? now : now - 380 + 110); // first repeat after 380 ms, then every 110 ms
         if (repeats) arrow(name as Dir);
         else if (name === "a") {
-          if ((nothingFocused() || onItem()) && page.a) page.a();
+          if (!modalOpen() && (nothingFocused() || onItem()) && page.a) page.a();
           else if (!nothingFocused()) (document.activeElement as HTMLElement).click();
           else move("down");
         } else if (name === "b") goBack();
-        else if (name === "x") page.x?.();
-        else if (name === "y") page.y?.();
-        else if (name === "lb") { if (!pageSide(-1)) onTab(-1); }
-        else if (name === "rb") { if (!pageSide(1)) onTab(1); }
+        else if (name === "x") { if (!modalOpen()) page.x?.(); }
+        else if (name === "y") { if (!modalOpen()) page.y?.(); }
+        else if (name === "lb") { if (!pageSide(-1) && !modalOpen()) onTab(-1); }
+        else if (name === "rb") { if (!pageSide(1) && !modalOpen()) onTab(1); }
       }
     };
-    frame = requestAnimationFrame(poll);
+    const syncLoop = () => {
+      if (document.hidden || !activePad()) stopLoop();
+      else if (!frame) frame = requestAnimationFrame(poll);
+    };
+    window.addEventListener("gamepadconnected", syncLoop);
+    window.addEventListener("gamepaddisconnected", syncLoop);
+    document.addEventListener("visibilitychange", syncLoop);
+    syncLoop();
     return () => {
-      cancelAnimationFrame(frame);
+      stopLoop();
+      window.removeEventListener("gamepadconnected", syncLoop);
+      window.removeEventListener("gamepaddisconnected", syncLoop);
+      document.removeEventListener("visibilitychange", syncLoop);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("mousedown", onMouse);
     };

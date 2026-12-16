@@ -74,15 +74,19 @@ export function Preparation({ visible, state, game, asks, cartridges = [], prep,
   // The cartridge dropped on the window.
   useEffect(() => {
     if (!inTauri || state !== "needsCartridge" || !visible) return;
+    let alive = true;
     let off: (() => void) | undefined;
-    import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
+    void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
       if (document.querySelector(".modal.report:not([hidden])")) return; // the bug report takes the pictures
       const p = e.payload;
       if (p.type === "over" || p.type === "enter") setOver(true);
       else if (p.type === "leave") setOver(false);
       else if (p.type === "drop") { setOver(false); if (p.paths[0]) start(p.paths[0]); }
-    })).then((f) => { off = f; });
-    return () => off?.();
+    })).then((f) => {
+      if (alive) off = f;
+      else f();
+    });
+    return () => { alive = false; off?.(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, busy, visible]);
 

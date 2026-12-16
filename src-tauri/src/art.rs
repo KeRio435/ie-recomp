@@ -19,10 +19,52 @@ use std::path::{Path, PathBuf};
 
 /// The stills: `aNN` comes from `eduNN.pac_`.
 pub const COUNT: usize = 26;
-const DIR: &str = "data_iz/pic2d/ending/fr";
+const DIR: &str = "data_iz/pic2d/ending";
+const FALLBACK_LANGS: &[&str] = &["fr", "en", "it", "es", "de", "jp"];
 const SCALE: usize = 1;
 /// The cartridge's icon, in the version's folder.
 pub const ICON: &str = "icon.png";
+
+/// Language folders to try inside a cartridge's file system: the cartridge's own language(s)
+/// first (from its header game code at 0x0C), falling back through the other known folders.
+pub(crate) fn rom_langs(rom: &[u8]) -> Vec<&'static str> {
+    let mut langs = Vec::new();
+    if let Some(code) = rom.get(0x0C..0x10).and_then(|b| std::str::from_utf8(b).ok()) {
+        if let Some(v) = crate::cartridge::version_of(code) {
+            for &l in v.languages {
+                let folder = if l == "ja" { "jp" } else { l };
+                if !langs.contains(&folder) {
+                    langs.push(folder);
+                }
+            }
+        }
+        let by_region = match code.as_bytes().get(3) {
+            Some(b'F') => Some("fr"),
+            Some(b'P' | b'E' | b'X' | b'Y') => Some("en"),
+            Some(b'I') => Some("it"),
+            Some(b'S') => Some("es"),
+            Some(b'D') => Some("de"),
+            Some(b'J') => Some("jp"),
+            _ => None,
+        };
+        if let Some(l) = by_region {
+            if !langs.contains(&l) {
+                langs.push(l);
+            }
+        }
+    }
+    for &l in FALLBACK_LANGS {
+        if !langs.contains(&l) {
+            langs.push(l);
+        }
+    }
+    langs
+}
+
+/// Finds `<prefix>/<lang>/<file>` in `rom`, trying the cartridge's language(s) first.
+pub(crate) fn rom_lang_file<'a>(rom: &'a [u8], prefix: &str, file: &str) -> Option<&'a [u8]> {
+    rom_langs(rom).into_iter().find_map(|lang| rom_file(rom, &format!("{prefix}/{lang}/{file}")))
+}
 
 fn u16_at(d: &[u8], at: usize) -> Option<u16> {
     d.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]))
@@ -54,7 +96,7 @@ pub fn rom_file<'a>(rom: &'a [u8], path: &str) -> Option<&'a [u8]> {
                 let child = u16_at(rom, at)? as usize;
                 at += 2;
                 if !last && name.eq_ignore_ascii_case(part.as_bytes()) {
-                    found = Some(child - 0xF000);
+                    found = Some(child.checked_sub(0xF000)?);
                     break;
                 }
             } else {
@@ -217,9 +259,10 @@ pub fn extract(rom: &[u8], dir: &Path) -> Result<usize, String> {
     let tmp = dir.with_extension("new");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| String::from(fail("fs.createFailed").with("path", tmp.display()).detail(e)))?;
+    let langs = rom_langs(rom);
     let mut count = 0;
     for n in 0..COUNT {
-        let Some(file) = rom_file(rom, &format!("{DIR}/edu{n:02}.pac_")) else { continue };
+        let Some(file) = langs.iter().find_map(|lang| rom_file(rom, &format!("{DIR}/{lang}/edu{n:02}.pac_"))) else { continue };
         let pac = lz10(file).unwrap_or_else(|| file.to_vec());
         let Some((w, h, rgb)) = picture(&pac, 32) else { continue };
         let path = tmp.join(format!("a{n:02}.png"));
@@ -333,5 +376,29 @@ mod tests {
             std::fs::copy(dir.join(ICON), keep).unwrap();
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rom_langs_and_corrupt_fnt() {
+        let header = |code: &[u8; 4]| {
+            let mut rom = vec![0u8; 0x20];
+            rom[0x0C..0x10].copy_from_slice(code);
+            rom
+        };
+        assert_eq!(rom_langs(&header(b"BEEP"))[0], "en");
+        assert_eq!(rom_langs(&header(b"YEEI"))[0], "it");
+        assert_eq!(rom_langs(&header(b"YEEJ"))[0], "jp");
+        assert_eq!(rom_langs(&header(b"BEEF"))[0], "fr");
+        assert_eq!(rom_langs(&[]), FALLBACK_LANGS);
+
+        // A corrupt FNT directory id < 0xF000 returns None instead of panicking.
+        let mut rom = vec![0u8; 0x240];
+        rom[0x40..0x44].copy_from_slice(&0x200u32.to_le_bytes());
+        rom[0x48..0x4C].copy_from_slice(&0x230u32.to_le_bytes());
+        rom[0x200..0x204].copy_from_slice(&8u32.to_le_bytes()); // root subtable offset
+        rom[0x208] = 0x81; // dir, len 1
+        rom[0x209] = b'a';
+        rom[0x20A..0x20C].copy_from_slice(&0x0001u16.to_le_bytes()); // invalid child < 0xF000
+        assert!(rom_file(&rom, "a/b").is_none());
     }
 }

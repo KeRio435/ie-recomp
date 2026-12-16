@@ -49,10 +49,14 @@ let state: MusicState = {
 let suspended = false;
 const listeners = new Set<() => void>();
 
+const persistedKeys: (keyof MusicState)[] = ["off", "current", "playing", "volume", "loop", "shuffle"];
+
 function set(patch: Partial<MusicState>) {
   state = { ...state, ...patch };
-  const { off, current, playing, volume, loop, shuffle } = state;
-  localStorage.setItem(KEY, JSON.stringify({ off, current, playing, volume, loop, shuffle }));
+  if (persistedKeys.some((k) => k in patch)) {
+    const { off, current, playing, volume, loop, shuffle } = state;
+    localStorage.setItem(KEY, JSON.stringify({ off, current, playing, volume, loop, shuffle }));
+  }
   listeners.forEach((f) => f());
 }
 
@@ -95,6 +99,9 @@ function watch(on: boolean) {
   }, 500);
 }
 
+let waitingClick = false;
+const onFirstClick = () => { waitingClick = false; void sync(); };
+
 /** Linux: `sync` with the launcher's player. */
 async function syncNative() {
   const want = state.playing && !suspended && state.current;
@@ -114,7 +121,9 @@ async function syncNative() {
     }
     if (state.current !== id) { void sync(); return; }
   }
+  if (!state.playing || suspended) { watch(false); await invoke("player_set", { playing: false, volume: state.volume }).catch(() => {}); return; }
   await invoke("player_set", { playing: true, volume: state.volume }).catch(() => {});
+  if (!state.playing || suspended) { watch(false); await invoke("player_set", { playing: false, volume: state.volume }).catch(() => {}); return; }
   watch(true);
 }
 
@@ -142,11 +151,16 @@ async function sync() {
     }
     if (state.current !== id) { void sync(); return; }
   }
+  if (!state.playing || suspended) { a.pause(); return; }
   try {
     await a.play();
+    if (!state.playing || suspended) a.pause();
   } catch {
     // The web view may want a click first: play on the first one.
-    window.addEventListener("pointerdown", () => { void sync(); }, { once: true });
+    if (!waitingClick) {
+      waitingClick = true;
+      window.addEventListener("pointerdown", onFirstClick, { once: true });
+    }
   }
 }
 
@@ -171,7 +185,7 @@ async function advance(ended: boolean, back = false) {
     for (let i = 1; i <= all.length && !next; i++) {
       const j = at + step * i;
       if (ended && state.loop === "none" && (j >= all.length || j < 0)) break;
-      const t = all[(j + all.length) % all.length];
+      const t = all[((j % all.length) + all.length) % all.length];
       if (!state.off.includes(t.id)) next = t;
     }
   }

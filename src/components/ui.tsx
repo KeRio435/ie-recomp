@@ -41,7 +41,8 @@ export function Bar({ value }: { value: number }) {
 export function Toggle({ on, mini, onChange }: { on: boolean; mini?: boolean; onChange?: (v: boolean) => void }) {
   return (
     <span role="switch" aria-checked={on} tabIndex={onChange ? 0 : -1} className={`toggle${on ? " on" : ""}${mini ? " mini" : ""}`}
-      onClick={(e) => { e.stopPropagation(); onChange?.(!on); }}><i /></span>
+      onClick={(e) => { e.stopPropagation(); onChange?.(!on); }}
+      onKeyDown={(e) => { if (onChange && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); onChange(!on); } }}><i /></span>
   );
 }
 

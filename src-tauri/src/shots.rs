@@ -80,6 +80,15 @@ pub fn restore(dir: &Path, id: &str) -> Result<String, String> {
 /// The clipboard, kept open: on Linux (X11), what was copied stays only while it is.
 static CLIPBOARD: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
 
+/// Runs `f` with the shared system clipboard (kept open so Linux X11 keeps what was copied).
+pub(crate) fn with_clipboard<T>(err_code: &'static str, f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>) -> Result<T, String> {
+    let mut slot = CLIPBOARD.lock().map_err(|e| fail(err_code).detail(e))?;
+    if slot.is_none() {
+        *slot = Some(arboard::Clipboard::new().map_err(|e| fail(err_code).detail(e))?);
+    }
+    f(slot.as_mut().unwrap()).map_err(|e| fail(err_code).detail(e).into())
+}
+
 /// Copies a screenshot (PNG or BMP) to the system's clipboard, as a picture.
 pub fn copy(dir: &Path, id: &str) -> Result<(), String> {
     if id.contains(['/', '\\']) || id.starts_with('.') || !list(dir).iter().any(|s| s.id == id) {
@@ -88,11 +97,7 @@ pub fn copy(dir: &Path, id: &str) -> Result<(), String> {
     let picture = image::open(dir.join(id)).map_err(|e| fail("shots.copyFailed").detail(e))?.into_rgba8();
     let (width, height) = (picture.width() as usize, picture.height() as usize);
     let data = arboard::ImageData { width, height, bytes: picture.into_raw().into() };
-    let mut slot = CLIPBOARD.lock().map_err(|e| fail("shots.copyFailed").detail(e))?;
-    if slot.is_none() {
-        *slot = Some(arboard::Clipboard::new().map_err(|e| fail("shots.copyFailed").detail(e))?);
-    }
-    slot.as_mut().unwrap().set_image(data).map_err(|e| fail("shots.copyFailed").detail(e).into())
+    with_clipboard("shots.copyFailed", |c| c.set_image(data))
 }
 
 /// Opens a folder in the system's file explorer (created if it does not exist yet).

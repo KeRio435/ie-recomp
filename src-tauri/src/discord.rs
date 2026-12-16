@@ -131,6 +131,11 @@ pub fn start(on_join: impl Fn() + Send + 'static) {
     });
 }
 
+#[cfg(any(windows, test))]
+fn protocol_command(exe: &std::path::Path) -> String {
+    format!("\"{}\" \"%1\"", exe.display())
+}
+
 /// Tells Discord how to open the launcher when a friend clicks "Join" (Windows: the URL
 /// protocol discord-<APP_ID> of the current user, as the official SDK's Register does).
 fn register() {
@@ -139,7 +144,7 @@ fn register() {
         use std::os::windows::process::CommandExt;
         let Ok(exe) = std::env::current_exe() else { return };
         let key = format!(r"HKCU\Software\Classes\discord-{APP_ID}");
-        let command = format!("\"{}\" %1", exe.display());
+        let command = protocol_command(&exe);
         let entries: [(String, &str, String); 4] = [
             (key.clone(), "", format!("URL:Run game {APP_ID} protocol")),
             (key.clone(), "URL Protocol", String::new()),
@@ -419,5 +424,11 @@ mod tests {
         assert_eq!(buttons[0]["label"].as_str().unwrap().chars().count(), 32);
         t.buttons = Default::default();
         assert!(activity(&t, 5, "p").get("buttons").is_none());
+    }
+
+    #[test]
+    fn protocol_command_quotes_arg() {
+        let cmd = protocol_command(std::path::Path::new(r"C:\Program Files\IE Recomp\IE-Recomp.exe"));
+        assert_eq!(cmd, "\"C:\\Program Files\\IE Recomp\\IE-Recomp.exe\" \"%1\"");
     }
 }

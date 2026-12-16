@@ -208,7 +208,7 @@
       "deleteAll": "Elimina tutti",
       "deleteTitle": "Eliminare definitivamente?",
       "deleteText": "Lo slot {{n}} ({{set}}) sarà cancellato. Un salvataggio rapido non si può ripristinare.",
-      "deleteAllText_one": "Il salvataggio rapido di “{{set}}” sarà cancellato ({{count}}). Non si può ripristinare.",
+      "deleteAllText_one": "Il salvataggio rapido di “{{set}}” sarà cancellato. Non si può ripristinare.",
       "deleteAllText_other": "I {{count}} salvataggi rapidi di “{{set}}” saranno cancellati. Non si possono ripristinare.",
       "deleted_one": "Salvataggio rapido eliminato",
       "deleted_other": "{{count}} salvataggi rapidi eliminati",
@@ -301,7 +301,7 @@
         "desc": "Raggiungi il capitolo {{n}}"
       },
       "story_finished": {
-        "name": "Fire Storm",
+        "name": "Tempesta di Fuoco",
         "desc": "Finisci la storia"
       },
       "level": {
@@ -676,7 +676,8 @@
       "name": "Sincronia verticale",
       "desc": "Ogni immagine è mostrata al ritmo dello schermo: l'immagine non scatta e non si strappa più quando scorre. Auto: sugli schermi a circa 60 Hz; Attiva: su tutti gli schermi; Disattivata: il ritmo del DS.",
       "auto": "Auto",
-      "on": "Attiva"
+      "on": "Attiva",
+      "off": "Disattivata"
     },
     "forVersion": "Impostazioni di gioco di {{game}}",
     "diagnostic": {
@@ -792,7 +793,7 @@
   },
   "empty": {
     "savesTitle": "Nessun salvataggio",
-    "saves": "Ancora nessun salvataggio. Inizia una nuova partita, importa un salvataggio .sav o recupera una vecchia installazione (Impostazioni > Cartelle).",
+    "saves": "Ancora nessun salvataggio. Inizia una nuova partita, importa un salvataggio .sav o recupera una vecchia installazione (Impostazioni › Cartelle).",
     "shotsTitle": "Nessuno screenshot",
     "shots": "Premi F12 in gioco per fare uno screenshot: compare qui e nella cartella “screenshots” del gioco.",
     "modsTitle": "Nessuna mod",
@@ -813,7 +814,7 @@
     "restoreTitle": "Ripristinare questa copia?",
     "restoreText": "“{{name}}” tornerà a questa copia. Il salvataggio attuale viene copiato prima: potrai tornarci.",
     "restored": "Copia ripristinata",
-    "explanation": "Prima di ogni sessione viene fatta una copia (impostazioni in Impostazioni > Salvataggi)."
+    "explanation": "Prima di ogni sessione viene fatta una copia (impostazioni in Impostazioni › Salvataggi)."
   },
   "prep": {
     "welcome": "Benvenuto in IE Recomp",

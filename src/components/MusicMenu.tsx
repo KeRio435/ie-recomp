@@ -28,7 +28,7 @@ export function MusicMenu() {
   const loopIcon = m.loop === "one" ? "repeat1" : "repeat";
   // The box over the queue: ticked when every track is, half when some are.
   const all = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (all.current) all.current.indeterminate = queued > 0 && queued < tracks.length; });
+  useEffect(() => { if (all.current) all.current.indeterminate = queued > 0 && queued < tracks.length; }, [queued, tracks.length]);
   // The games, in the list's order (IE2 first); a heading each only when there are several.
   const games = [...new Set(tracks.map(gameOf))];
   return (

@@ -208,7 +208,7 @@
       "deleteAll": "Delete all",
       "deleteTitle": "Delete for good?",
       "deleteText": "Slot {{n}} ({{set}}) will be erased. A quick save cannot be put back.",
-      "deleteAllText_one": "The {{count}} quick save of “{{set}}” will be erased. It cannot be put back.",
+      "deleteAllText_one": "The quick save of “{{set}}” will be erased. It cannot be put back.",
       "deleteAllText_other": "The {{count}} quick saves of “{{set}}” will be erased. They cannot be put back.",
       "deleted_one": "Quick save deleted",
       "deleted_other": "{{count}} quick saves deleted",
@@ -301,7 +301,7 @@
         "desc": "Reach chapter {{n}}"
       },
       "story_finished": {
-        "name": "Fire Storm",
+        "name": "Firestorm",
         "desc": "Finish the story"
       },
       "level": {
@@ -676,7 +676,8 @@
       "name": "Vsync",
       "desc": "Each frame is shown in step with the screen, so the picture no longer judders or tears when it scrolls. Auto: on screens at about 60 Hz; On: on every screen; Off: the DS's own pace.",
       "auto": "Auto",
-      "on": "On"
+      "on": "On",
+      "off": "Off"
     },
     "forVersion": "Game settings of {{game}}",
     "diagnostic": {
@@ -792,7 +793,7 @@
   },
   "empty": {
     "savesTitle": "No save",
-    "saves": "No save yet. Start a new game, import a .sav save, or bring back an old installation (Settings > Folders).",
+    "saves": "No save yet. Start a new game, import a .sav save, or bring back an old installation (Settings › Folders).",
     "shotsTitle": "No screenshot",
     "shots": "Press F12 in game to take a screenshot: it shows up here, and in the game’s “screenshots” folder.",
     "modsTitle": "No mod",
@@ -813,7 +814,7 @@
     "restoreTitle": "Restore this backup?",
     "restoreText": "“{{name}}” will go back to this backup. The current save is backed up first: you can come back to it.",
     "restored": "Backup restored",
-    "explanation": "A backup is made before each session (settings in Settings > Saves)."
+    "explanation": "A backup is made before each session (settings in Settings › Saves)."
   },
   "prep": {
     "welcome": "Welcome to IE Recomp",

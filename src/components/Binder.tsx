@@ -190,7 +190,6 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
     let held: Set<string> | null = null;
     const poll = () => {
       frame = requestAnimationFrame(poll);
-      if (device !== "gamepad") return;
       const pad = (navigator.getGamepads?.() ?? []).find((p) => p?.mapping === "standard") ?? (navigator.getGamepads?.() ?? []).find(Boolean);
       if (!pad) return;
       const now = padInputs(pad);
@@ -199,9 +198,9 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
       const fresh = [...now].find((i) => !held!.has(i));
       if (fresh) bind(fresh.endsWith("trigger+") ? fresh.slice(0, -1) : fresh);
     };
-    frame = requestAnimationFrame(poll);
+    if (device === "gamepad") frame = requestAnimationFrame(poll);
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("keyup", swallow, true);
       // The navigation comes back once the input that was bound is released.

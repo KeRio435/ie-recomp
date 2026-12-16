@@ -41,7 +41,7 @@ export function Search({ items, onClose }: { items: SearchItem[]; onClose: () =>
     <div className="menu search-box" role="dialog" aria-label={t("search.title")}>
       <label className="search-in"><LineIcon name="search" />
         <input autoFocus value={query} placeholder={t("search.placeholder")} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey} />
-        <i className="key">Esc</i>
+        <i className="key">{t("keys.escape")}</i>
       </label>
       <div className="search-list" ref={box}>
         {list.length ? list.map((item, i) => {

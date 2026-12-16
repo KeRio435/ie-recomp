@@ -12,7 +12,7 @@ import { errorText } from "../lib/errors";
 export function UpdateProgress({ running }: { running: Running }) {
   const { t } = useTranslation();
   const s = running.step;
-  const value = !s ? 0 : s.step === "download" ? Math.max(0, s.progress) : s.step === "install" ? 1 : 0;
+  const value = !s ? 0 : s.step === "download" ? Math.max(0, s.progress) : s.step === "install" || s.step === "open" ? 1 : 0;
   return (
     <div className="upd-run">
       <div className="prep-total"><Bar value={value} /><em>{Math.round(value * 100)} %</em></div>
@@ -85,12 +85,20 @@ export function News({ status, checking, running, error, onUpdate, onCheck, onCl
             {status.error && <p className="msg-err">{errorText(status.error, t)}</p>}
             {kit && <Notes title={t("update.target.kit")} v={status.kit} />}
             {launcher && <Notes title={t("update.target.launcher")} v={status.launcher} />}
+            {/* Installed by a game catalog: it brings the updates, the launcher checks nothing. */}
+            {status.managed != null && (
+              <div className="upd-ok"><Icon name="info" /><div>
+                <b>{status.managed ? t("settings.updates.managedBy", { name: status.managed }) : t("settings.updates.managed")}</b>
+                <p>{t("settings.updates.managedHint")}</p>
+                <p>{t("update.versions", { launcher: status.launcher.current ?? "—", kit: status.kit.current ?? "—" })}</p>
+              </div></div>
+            )}
             {/* A portable copy never looks: no "up to date", only where new versions are. */}
-            {status.portable && (
+            {status.managed == null && status.portable && (
               <div className="upd-ok"><Icon name="info" /><div><b>{t("settings.updates.portable")}</b>
                 <p>{t("update.versions", { launcher: status.launcher.current ?? "—", kit: status.kit.current ?? "—" })}</p></div></div>
             )}
-            {!kit && !launcher && !status.error && !status.portable && (
+            {!kit && !launcher && !status.error && !status.portable && status.managed == null && (
               <>
                 <div className="upd-ok"><Icon name="check" /><div><b>{t("update.upToDate")}</b>
                   <p>{t("update.versions", { launcher: status.launcher.current ?? "—", kit: status.kit.current ?? "—" })}</p></div></div>
@@ -105,7 +113,8 @@ export function News({ status, checking, running, error, onUpdate, onCheck, onCl
           </>}
       </div>
       <div className="ft">
-        {status?.portable
+        {status?.managed != null ? null
+          : status?.portable
           ? <Sk size="lg" icon="globe" onClick={() => openLink("releases").catch(() => {})}>{t("settings.updates.releases")}</Sk>
           : kit || launcher
           ? <Act compact icon="refresh" busy={!!running} label={t(running ? "update.running" : "news.update")} onClick={onUpdate} />

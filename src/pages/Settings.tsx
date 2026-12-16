@@ -15,6 +15,7 @@ import { Credits } from "../components/Credits";
 import { AndroidSection } from "../components/AndroidExport";
 import { scales, scales3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
+import { usePageKeys } from "../lib/nav";
 import { launcherSettings, setLauncherSettings, type LauncherSettings, type OnPlay } from "../data/source";
 
 // The game's sound, fast-forward, rewind and notifications are set in its pause menu, where they
@@ -114,7 +115,7 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
       <Opt k="interpolate" dim={ds3d}>{toggle("video.interpolate_3d", ds3d)}</Opt>
       {!ctr && <Opt k="textures" dim={ds3d}>{toggle("video.smooth_textures", ds3d)}</Opt>}
       <div className="vt binder-vt">{t("settings.display.gpu")}</div>
-      <Opt k="vsync"><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
+      <Opt k="vsync"><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.vsync.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
       <Opt k="renderer"><Pick values={apis} labels={apis.map((a) => t(`settings.renderer.choices.${a}`))} value={g["video.api"]} onChange={set("video.api")} /></Opt>
       {!ctr && <>
         <Opt k="antialiasing" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
@@ -163,6 +164,7 @@ function LauncherSection({ onNote, onRebuild }: { onNote: (n: Note) => void; onR
   const { t } = useTranslation();
   const [conf, setConf] = useState<LauncherSettings | null>(null);
   const [asking, setAsking] = useState(false);
+  usePageKeys({ back: () => { if (!asking) return false; setAsking(false); return true; } });
   const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
   useEffect(() => { launcherSettings().then(setConf).catch(fail); }, [fail]);
   if (!conf) return null;
@@ -292,7 +294,7 @@ function FoldersSection({ onNote }: { onNote: (n: Note) => void }) {
 
 /** The settings the search finds: page, translation key (settings.<key>.name), icon. */
 export const searchableSettings: [string, string, FilledName][] = [
-  ...["mode", "layout", "swap", "resolution3d", "filter", "interpolate", "textures", "renderer", "antialiasing", "upscaler"].map((k): [string, string, FilledName] => ["display", k, "monitor"]),
+  ...["mode", "widescreen", "layout", "swap", "resolution3d", "filter", "interpolate", "textures", "vsync", "renderer", "antialiasing", "upscaler"].map((k): [string, string, FilledName] => ["display", k, "monitor"]),
   ["controls", "buttonIcons", "pad"],
   ["controls", "binder", "pad"],
   ...["backups", "space", "states", "backupsFolder"].map((k): [string, string, FilledName] => ["saves", k, "save"]),

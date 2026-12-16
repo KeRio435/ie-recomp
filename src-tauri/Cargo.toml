@@ -2,7 +2,7 @@
 name = "ie2-launcher"
 version = "0.1.32"
 license = "MIT"
-description = "Launcher d'IE2 Recomp"
+description = "Inazuma Eleven Recomp launcher"
 edition = "2021"
 
 [lib]

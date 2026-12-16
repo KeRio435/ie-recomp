@@ -24,15 +24,19 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
   const [over, setOver] = useState(false);
   useEffect(() => {
     if (!inTauri) return;
+    let alive = true;
     let off: (() => void) | undefined;
-    import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
+    void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
       if (document.querySelector(".modal.report:not([hidden])")) return; // the bug report takes the pictures
       const p = e.payload;
       if (p.type === "over" || p.type === "enter") setOver(true);
       else if (p.type === "leave") setOver(false);
       else if (p.type === "drop") { setOver(false); p.paths.forEach((path) => onInstall(path)); }
-    })).then((f) => { off = f; });
-    return () => off?.();
+    })).then((f) => {
+      if (alive) off = f;
+      else f();
+    });
+    return () => { alive = false; off?.(); };
   }, [onInstall]);
   const m = mods.find((x) => x.id === sel) ?? mods[0];
   const step = (d: number) => { const i = mods.findIndex((x) => x.id === m?.id); if (m) setSel(mods[Math.min(mods.length - 1, Math.max(0, i + d))].id); };
