@@ -62,14 +62,17 @@ export const deletedShots: Shot[] = [
 export const games: Game[] = [
   // The icons: public/art/icon-BEEF.png and icon-BEBF.png if you put them there (ignored by Git).
   // ?game=<code> shows another one as the version played (BEEP, YEEI...).
-  { id: "BEEF", nameKey: "games.fire", game: "ie2", region: "FR", languages: ["fr"], stem: "ie2firestorm", editor: true, art: "a18", ready: true, current: true, icon: "/art/icon-BEEF.png" },
-  { id: "BEBF", nameKey: "games.ice", game: "ie2", region: "FR", languages: ["fr"], stem: "ie2blizzard", editor: true, art: "a05", ready: true, icon: "/art/icon-BEBF.png" },
-  { id: "BEEP", nameKey: "games.fireEu", game: "ie2", region: "EU", languages: ["en"], stem: "ie2firestorm-en", editor: false, art: "a18", ready: true, icon: "/art/icon-BEEP.png" },
-  { id: "BEBP", nameKey: "games.iceEu", game: "ie2", region: "EU", languages: ["en"], stem: "ie2blizzard-en", editor: false, art: "a05", ready: false, icon: "/art/icon-BEBP.png" },
-  { id: "YEEF", nameKey: "games.ie1", game: "ie1", region: "FR", languages: ["fr"], stem: "ie1", editor: true, art: "a12", ready: true, icon: "/art/icon-YEEF.png" },
-  { id: "YEEP", nameKey: "games.ie1Eu", game: "ie1", region: "EU", languages: ["en"], stem: "ie1en", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEP.png" },
-  { id: "YEEI", nameKey: "games.ie1It", game: "ie1", region: "IT", languages: ["it"], stem: "ie1it", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEI.png" },
-  { id: "YEEJ", nameKey: "games.ie1Jp", game: "ie1", region: "JP", languages: ["ja"], stem: "ie1jp", editor: false, playable: false, supported: false, art: "a12", ready: false, icon: "/art/icon-YEEJ.png" },
+  { id: "BEEF", nameKey: "games.fire", game: "ie2", platform: "nds", region: "FR", languages: ["fr"], stem: "ie2firestorm", editor: true, art: "a18", ready: true, current: true, icon: "/art/icon-BEEF.png" },
+  { id: "BEBF", nameKey: "games.ice", game: "ie2", platform: "nds", region: "FR", languages: ["fr"], stem: "ie2blizzard", editor: true, art: "a05", ready: true, icon: "/art/icon-BEBF.png" },
+  { id: "BEEP", nameKey: "games.fireEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2firestorm-en", editor: false, art: "a18", ready: true, icon: "/art/icon-BEEP.png" },
+  { id: "BEBP", nameKey: "games.iceEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2blizzard-en", editor: false, art: "a05", ready: false, icon: "/art/icon-BEBP.png" },
+  { id: "YEEF", nameKey: "games.ie1", game: "ie1", platform: "nds", region: "FR", languages: ["fr"], stem: "ie1", editor: true, art: "a12", ready: true, icon: "/art/icon-YEEF.png" },
+  { id: "YEEP", nameKey: "games.ie1Eu", game: "ie1", platform: "nds", region: "EU", languages: ["en"], stem: "ie1en", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEP.png" },
+  { id: "YEEI", nameKey: "games.ie1It", game: "ie1", platform: "nds", region: "IT", languages: ["it"], stem: "ie1it", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEI.png" },
+  { id: "YEEJ", nameKey: "games.ie1Jp", game: "ie1", platform: "nds", region: "JP", languages: ["ja"], stem: "ie1jp", editor: false, playable: false, supported: false, art: "a12", ready: false, icon: "/art/icon-YEEJ.png" },
+  { id: "AXGP", nameKey: "games.ogre", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "fr", "de"], stem: "ie3ogre", editor: false, playable: true, art: "a25", ready: false },
+  { id: "AXBP", nameKey: "games.bomb", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "fr", "de"], stem: "ie3bomb", editor: false, playable: true, art: "a12", ready: false },
+  { id: "AXSP", nameKey: "games.spark", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "fr", "de"], stem: "ie3spark", editor: false, playable: true, art: "a02", ready: false },
 ];
 
 export const version = { current: "0.2.0", available: "0.3.0" };

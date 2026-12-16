@@ -51,7 +51,8 @@
     "ie1": "Inazuma Eleven",
     "family": {
       "ie2": "Inazuma Eleven 2",
-      "ie1": "Inazuma Eleven"
+      "ie1": "Inazuma Eleven",
+      "ie3": "Inazuma Eleven 3"
     },
     "ready": "Cartuccia pronta",
     "toAdd": "Cartuccia da aggiungere",
@@ -71,7 +72,10 @@
       "ie1": "Inazuma Eleven",
       "ie1Eu": "Inazuma Eleven",
       "ie1It": "Inazuma Eleven",
-      "ie1Jp": "イナズマイレブン"
+      "ie1Jp": "イナズマイレブン",
+      "ogre": "Inazuma Eleven 3: Ogre all’attacco!",
+      "bomb": "Inazuma Eleven 3: Fuoco Esplosivo",
+      "spark": "Inazuma Eleven 3: Lampo Folgorante"
     },
     "waitsKit": "Cartuccia conservata · in attesa del suo kit di gioco",
     "notSupported": "Non ancora supportata",
@@ -91,8 +95,17 @@
       "spoilHide": "Nascondi gli spoiler",
       "spoilStory": "In {{fire}} Mark si avvicina a Nelly, che lì ha più scene; in {{ice}} è Silvia.",
       "spoilJoin": "Una manager può entrare in squadra come giocatrice: Nelly solo in {{fire}}, Silvia solo in {{ice}}.",
-      "spoilGuest": "Due reclute a sorpresa: Canon Evans in {{fire}}, Syon Blaze in {{ice}}."
-    }
+      "spoilGuest": "Due reclute a sorpresa: Canon Evans in {{fire}}, Syon Blaze in {{ice}}.",
+      "ie3": "Inazuma Eleven 3 segue la Inazuma Japan mentre Mark Evans e i suoi compagni rappresentano il Giappone nel torneo mondiale Football Frontier International.",
+      "ie3Short": "La versione europea per Nintendo 3DS porta tutte e tre le edizioni con testi in inglese, francese e tedesco.",
+      "ie3Versions": "Tre edizioni: Ogre all’attacco!, Fuoco Esplosivo e Lampo Folgorante",
+      "ie3Ogre": "Ogre all’attacco! include l’arco narrativo degli Ogre e contenuti extra dopo la storia.",
+      "ie3BombSpark": "Fuoco Esplosivo e Lampo Folgorante hanno ciascuno personaggi, squadre e storie secondarie esclusivi.",
+      "ie3Lang": "Scegli la lingua della console in Impostazioni › Lingua (Auto segue la lingua del launcher)."
+    },
+    "ogre": "Ogre all’attacco!",
+    "bomb": "Fuoco Esplosivo",
+    "spark": "Lampo Folgorante"
   },
   "languages": {
     "title": "Lingua del launcher",
@@ -122,7 +135,13 @@
     "newFileTitle": "Iniziare una nuova partita?",
     "newFileText_one": "Il gioco riparte dall’inizio in un nuovo file di salvataggio. Il tuo salvataggio resta com’è.",
     "newFileText_other": "Il gioco riparte dall’inizio in un nuovo file di salvataggio. I tuoi {{count}} salvataggi restano come sono.",
-    "newFileOk": "Inizia"
+    "newFileOk": "Inizia",
+    "ie3Ready": "Nintendo 3DS · Pronto per giocare",
+    "ie3Subtitle": "{{game}} · Nintendo 3DS",
+    "ie3SaveFolder": "Cartella di salvataggio",
+    "ie3HasSave": "Salvataggio {{game}}",
+    "ie3NoSave": "Nessun salvataggio",
+    "ie3SaveHint": "Il gioco crea automaticamente il salvataggio nella cartella saves."
   },
   "saves": {
     "title": "Salvataggi",
@@ -194,7 +213,8 @@
       "deleted_one": "Salvataggio rapido eliminato",
       "deleted_other": "{{count}} salvataggi rapidi eliminati",
       "hint": "I salvataggi rapidi della versione giocata (F5 / F9 in gioco). Ogni gruppo di mod che cambia i file del gioco ha i propri slot: tornano quando riattivi le stesse mod. Occupano circa 6 MB ciascuno."
-    }
+    },
+    "ie3FolderNote": "I salvataggi 3DS sono conservati in {{folder}} e copiati automaticamente prima di ogni partita."
   },
   "mods": {
     "title": "Mod",
@@ -296,7 +316,8 @@
         "name": "{{n}} ore di gioco",
         "desc": "Il tempo di gioco del salvataggio"
       }
-    }
+    },
+    "ie3Note": "Gli obiettivi di Inazuma Eleven 3 arriveranno in un prossimo aggiornamento."
   },
   "gallery": {
     "title": "Galleria",
@@ -473,7 +494,13 @@
         "swap_screens": "Scambia gli schermi",
         "debug_dump": "Segnala un problema",
         "touch": "Tocca (tieni premuto)",
-        "touch_tap": "Tocca (breve)"
+        "touch_tap": "Tocca (breve)",
+        "ZL": "ZL",
+        "ZR": "ZR",
+        "CIRCLE_UP": "Pad scorrevole Su",
+        "CIRCLE_DOWN": "Pad scorrevole Giù",
+        "CIRCLE_LEFT": "Pad scorrevole Sinistra",
+        "CIRCLE_RIGHT": "Pad scorrevole Destra"
       },
       "dpad": "Croce direzionale",
       "help": {
@@ -488,7 +515,8 @@
         "debug_dump": "Scrive un rapporto sullo stato del gioco, da allegare a una segnalazione di bug.",
         "touch": "Appoggia lo stilo sul cursore del controller; muovendo il cursore intanto si trascina.",
         "touch_tap": "Un tocco breve sul cursore del controller."
-      }
+      },
+      "controls3ds": "Nintendo 3DS"
     },
     "onPlay": {
       "name": "All’avvio del gioco",
@@ -582,7 +610,8 @@
       "name": "Risoluzione 3D",
       "desc": "Quanto è dettagliato il 3D. «DS originale» lo disegna alla dimensione del DS, 256 × 192 per schermo; le altre scelte moltiplicano questa dimensione per il numero piccolo. «Auto» sceglie durante il gioco la più alta che il processore regge a piena velocità (fino a ×8). Oltre 1024 × 768 serve un processore con più core.",
       "ds": "DS originale",
-      "auto": "Auto"
+      "auto": "Auto",
+      "ctr": "3DS originale"
     },
     "filter": {
       "name": "Filtro dello schermo",
@@ -692,6 +721,16 @@
         "package": "Scrittura dell'app",
         "sign": "Firma dell'app"
       }
+    },
+    "gameLanguage": {
+      "name": "Lingua della console",
+      "desc": "La lingua che il 3DS comunica a Inazuma Eleven 3 (ha effetto al prossimo avvio)",
+      "auto": "Auto",
+      "note": "Auto segue la lingua del launcher. Le cartucce europee (AXGP, AXBP, AXSP) includono inglese, francese e tedesco."
+    },
+    "pip": {
+      "name": "Schermo secondario sovrapposto",
+      "desc": "Mostra il secondo schermo 3DS come miniatura sopra lo schermo principale."
     }
   },
   "logs": {
@@ -757,7 +796,8 @@
     "shotsTitle": "Nessuno screenshot",
     "shots": "Premi F12 in gioco per fare uno screenshot: compare qui e nella cartella “screenshots” del gioco.",
     "modsTitle": "Nessuna mod",
-    "mods": "Metti una mod (una cartella o un .zip con il suo mod.ini) nella cartella “mods” del gioco: comparirà qui."
+    "mods": "Metti una mod (una cartella o un .zip con il suo mod.ini) nella cartella “mods” del gioco: comparirà qui.",
+    "saves3ds": "Nessun salvataggio per ora. Avvia il gioco e salva in partita: i dati verranno conservati nella cartella saves con copie di sicurezza automatiche."
   },
   "size": {
     "kb": "{{n}} KB",
@@ -777,11 +817,11 @@
   },
   "prep": {
     "welcome": "Benvenuto in IE Recomp",
-    "intro": "Per giocare ti serve la tua cartuccia di Inazuma Eleven 2 (Fire Storm, Blizzard) o di Inazuma Eleven: francese, europea o italiana. Il launcher la copia nella tua cartella, poi costruisce il gioco per il tuo PC. Il tuo file originale resta dov’è.",
+    "intro": "Per giocare ti serve la tua cartuccia di Inazuma Eleven, Inazuma Eleven 2 (DS) o Inazuma Eleven 3 (3DS Europa). Il launcher prepara il gioco per il tuo PC lasciando intatto il file originale.",
     "missingTitle": "Cartuccia non trovata",
     "missing": "La copia della tua cartuccia non è più nella tua cartella. Forniscila di nuovo: salvataggi, mod e screenshot restano intatti.",
     "drop": "Trascina qui la tua cartuccia",
-    "dropText": "Il file .nds, trascinato sulla finestra. Viene controllato prima di essere copiato.",
+    "dropText": "Il tuo file .nds, .3ds o .cci, trascinato sulla finestra. Viene controllato prima di preparare il gioco.",
     "choose": "Scegli la cartuccia",
     "oldInstall": "Giochi già con il vecchio launcher? Recupera salvataggi, mod e screenshot.",
     "title": "Preparazione del gioco",
@@ -869,7 +909,7 @@
   },
   "dialogs": {
     "saveFilter": "Salvataggio",
-    "cartridgeFilter": "Cartuccia Nintendo DS",
+    "cartridgeFilter": "Cartuccia Nintendo DS / 3DS",
     "modFilter": "Mod (.zip)",
     "logFilter": "Registro",
     "reportFilter": "Segnalazione di bug (.zip)",
@@ -1149,7 +1189,11 @@
       "unknown": "Questa copia della cartuccia non è riconosciuta (potrebbe essere stata modificata o copiata male). SHA-1: {{sha1}}, atteso: {{expected}}",
       "badSha1": "SHA-1 non valido",
       "copyDiskFull": "Impossibile copiare la cartuccia (il disco è pieno?): {{detail}}",
-      "copyFailed": "Impossibile copiare la cartuccia: {{detail}}"
+      "copyFailed": "Impossibile copiare la cartuccia: {{detail}}",
+      "not3ds": "Questo file non è un dump di una cartuccia 3DS.",
+      "encrypted3ds": "Questo dump è cifrato. Decifralo prima con GodMode9 (Decrypt file).",
+      "ie3NotSupported": "Questa versione di Inazuma Eleven 3 non è ancora supportata.",
+      "truncated3ds": "Il dump è incompleto. Rifai il dump della cartuccia."
     },
     "editor": {
       "noCartridge": "Prima prepara il gioco: l’editor legge la cartuccia copiata",
@@ -1327,8 +1371,8 @@
     "given": "Aggiunta",
     "title": "Aggiungi una cartuccia",
     "titleFor": "Aggiungi una cartuccia di {{game}}",
-    "intro": "Scegli il file .nds della tua cartuccia. Il launcher riconosce da solo il gioco, la versione e la regione, e la mette al posto giusto.",
-    "introHalf": "Scegli il file .nds della tua cartuccia di {{half}}. Se è un'altra versione o un'altra regione, il launcher la riconosce e la mette sotto quella giusta.",
+    "intro": "Scegli il file della tua cartuccia (.nds, .3ds o .cci). Il launcher riconosce da solo il gioco, la versione e la regione, e la mette al posto giusto.",
+    "introHalf": "Scegli il file della tua cartuccia di {{half}} (.nds, .3ds o .cci). Se è un’altra versione o un’altra regione, il launcher la riconosce e la mette sotto quella giusta.",
     "compatible": "Cartucce compatibili",
     "detect": "Il launcher riconosce una cartuccia dal suo contenuto (checksum e codice del gioco), non dal nome del file.",
     "choose": "Scegli il file",

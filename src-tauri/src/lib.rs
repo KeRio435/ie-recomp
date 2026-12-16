@@ -6,6 +6,7 @@ pub mod apk;
 pub mod art;
 pub mod backups;
 pub mod cartridge;
+pub mod cartridge_3ds;
 pub mod catalog;
 pub mod cli;
 pub mod editor;
@@ -21,6 +22,7 @@ pub mod paths;
 #[cfg(target_os = "linux")]
 mod player;
 pub mod prepare;
+pub mod prepare_3ds;
 pub mod process;
 pub mod rename;
 pub mod report;
@@ -99,10 +101,12 @@ fn list_saves() -> Vec<saves::SaveFile> {
 #[serde(rename_all = "camelCase")]
 struct VersionInfo {
     code: &'static str,
-    /// The interface's name: `games.<id>` (`fire`, `ice`, `ie1`).
+    /// The interface's name: `games.<id>` (`fire`, `ice`, `ie1`, `ogre`, `bomb`, `spark`).
     id: &'static str,
-    /// The game it is a version of (`ie2`, `ie1`).
+    /// The game it is a version of (`ie2`, `ie1`, `ie3`).
     game: &'static str,
+    /// Console platform (`nds` or `3ds`).
+    platform: &'static str,
     /// Its region (FR, EU, IT, JP), its title in the cartridge's language, its files' stem.
     region: &'static str,
     title: &'static str,
@@ -116,7 +120,7 @@ struct VersionInfo {
     current: bool,
     /// Its cartridge's icon (the DS menu's), once read from the cartridge (art.rs).
     icon: Option<String>,
-    /// The languages of the cartridge's text (en, fr, it, ja).
+    /// The languages of the cartridge's text (en, fr, it, ja, de).
     languages: &'static [&'static str],
     /// The launcher takes its cartridge (YEEJ is recognised only: the game menu shows it, greyed).
     supported: bool,
@@ -126,6 +130,7 @@ struct VersionInfo {
 fn versions() -> Vec<VersionInfo> {
     let d = dirs();
     let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
+    let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
     let current = game::version().code;
     cartridge::versions()
         .iter()
@@ -133,14 +138,15 @@ fn versions() -> Vec<VersionInfo> {
             code: v.code,
             id: v.id,
             game: v.game,
+            platform: v.platform,
             region: v.region,
             title: v.title,
             stem: v.stem,
             editor: v.editor,
-            playable: sdk.as_ref().is_some_and(|s| s.supports(v)),
-            ready: prepare::pak(&d, v).is_file() || prepare::cartridge_copy(&d, v).is_file(),
+            playable: if v.is_3ds() { sdk3.as_ref().is_some_and(|s| s.supports(v)) } else { sdk.as_ref().is_some_and(|s| s.supports(v)) },
+            ready: prepare::has_cartridge(&d, v),
             current: v.code == current,
-            icon: art::icon(&d.art_of(v)).map(|p| p.display().to_string()),
+            icon: if v.is_3ds() { None } else { art::icon(&d.art_of(v)).map(|p| p.display().to_string()) },
             languages: v.languages,
             supported: cartridge::supported(v),
         })
@@ -194,8 +200,12 @@ fn current_save() -> Option<String> {
 fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     let d = dirs();
     let root = d.data.clone();
+    let v = game::version();
+    if v.is_3ds() {
+        return play_3ds(app, d, v);
+    }
     let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
-    let exe = prepare::exe_of(&d, sdk.as_ref(), game::version());
+    let exe = prepare::exe_of(&d, sdk.as_ref(), v);
     if !exe.is_file() {
         return Err(fail("game.notFound").with("path", exe.display()).into());
     }
@@ -224,21 +234,21 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
         None => game::new_save(&root),
     };
     // The version's data pack says which version the game plays (ie2firestorm.pak, ie2blizzard.pak).
-    let pak = prepare::pak(&d, game::version());
+    let pak = prepare::pak(&d, v);
     // A game built from a kit older than the version's file names (ie2firestorm.ini) still
     // reads ie2.ini: it is given the version's settings file instead.
     let old_kit = sdk.as_ref().is_some_and(|s| !s.version_files);
     // The game's output goes to a log for the bug reports (report.rs); with the diagnostic mode
     // (Settings › Advanced), the game writes its detailed logs too.
     let diagnostic = settings::load(&d.data).launcher.diagnostic;
-    let header = report::header(env!("CARGO_PKG_VERSION"), sdk.as_ref().map(|s| s.version.as_str()), game::version(), diagnostic);
+    let header = report::header(env!("CARGO_PKG_VERSION"), sdk.as_ref().map(|s| s.version.as_str()), v, diagnostic);
     let exe_shown = exe.clone();
-    let log = report::create(&report::logs_dir(&d.data), game::version().stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
+    let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
     // Builds and starts the game's process; used again when the game asks to be restarted
     // from its pause menu (process::RESTART_ENV), so the session goes on with the same log.
     let game_dir = d.game();
     let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
-    let mut spawn = move || {
+    let spawn = move || {
         let mut cmd = std::process::Command::new(&exe);
         // The player's environment, not the AppImage's (host_env.rs).
         host_env::apply(&mut cmd);
@@ -259,6 +269,74 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     };
     let started = chosen.and_then(|name| spawn().map(|c| (c, name)).map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e).into()));
     let (child, name) = started?;
+    finish_play(app, &d, reserved, child, spawn);
+    Ok(name)
+}
+
+/// Starts a 3DS game (Inazuma Eleven 3): resolves the dump path, backs up `<data>/saves/<stem>/`,
+/// and runs `clockwork --play <dump>` with the launcher's environment and restart handling.
+fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Version) -> Result<String, String> {
+    let exe = prepare_3ds::clockwork_exe(&d);
+    if !exe.is_file() {
+        return Err(fail("game.notFound").with("path", exe.display()).into());
+    }
+    let module = prepare_3ds::module_path(&d, v);
+    if !module.is_file() {
+        return Err(fail("game.notFound").with("path", module.display()).into());
+    }
+    let dump = cartridge_3ds::resolve_dump(&d, v).ok_or_else(|| fail("prepare.cartridgeMissing"))?;
+    if PREPARATION.busy() {
+        return Err(fail("prepare.wait").into());
+    }
+    let Some(reserved) = GAME.reserve() else {
+        return Err(fail("game.alreadyRunning").into());
+    };
+    let conf = settings::load(&d.data).backups;
+    if conf.enabled {
+        let dir = d.backups();
+        if let Err(e) = backups::backup_dir(&dir, &d.saves(), v.stem) {
+            eprintln!("[backups] {e}");
+        }
+        backups::recycle(&dir, &conf);
+    }
+    let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
+    let diagnostic = settings::load(&d.data).launcher.diagnostic;
+    let header = report::header(env!("CARGO_PKG_VERSION"), sdk3.as_ref().map(|s| s.version.as_str()), v, diagnostic);
+    let exe_shown = exe.clone();
+    let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
+    let game_dir = d.game();
+    let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
+    let config_path = game::ini_of(&data_dir, v);
+    let spawn = move || {
+        let mut cmd = std::process::Command::new(&exe);
+        host_env::apply(&mut cmd);
+        cmd.arg("--play")
+            .arg(&dump)
+            .current_dir(&game_dir)
+            .env("NTR_DATA_DIR", &data_dir)
+            .env("NTR_SHOTS_DIR", &shots_dir)
+            .env("NTR_CONFIG", &config_path)
+            .env("IE3_MODULE_DIR", &game_dir)
+            .env(process::RESTART_ENV, process::RESTART_CODE.to_string());
+        if let Some((file, _)) = &log {
+            if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
+                cmd.stdout(out).stderr(err);
+            }
+        }
+        cmd.spawn()
+    };
+    let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
+    finish_play(app, &d, reserved, child, spawn);
+    Ok(v.stem.to_string())
+}
+
+fn finish_play(
+    app: tauri::AppHandle,
+    d: &paths::Paths,
+    reserved: process::Starting<'_>,
+    child: std::process::Child,
+    spawn: impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static,
+) {
     GAME.started(reserved, child);
     discord::set_game_running(true); // the game shows its own presence
     let on_play = settings::load(&d.data).launcher.on_play;
@@ -286,7 +364,6 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
         }
         let _ = app.emit("game-exited", code);
     });
-    Ok(name)
 }
 
 /// Imports a save chosen by the player; returns its name in saves/.
@@ -480,8 +557,13 @@ fn rebuild_game() -> Result<(), String> {
         return Err(fail("prepare.alreadyRunning").into());
     }
     let d = dirs();
-    prepare::Sdk::open(prepare::sdk_dir(&d)).ok_or(fail("prepare.noKit"))?;
     let v = game::version();
+    if v.is_3ds() {
+        prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d)).ok_or(fail("prepare.noGameKit"))?;
+        let _ = std::fs::remove_file(prepare_3ds::stamp_file(&d, v));
+        return Ok(());
+    }
+    prepare::Sdk::open(prepare::sdk_dir(&d)).ok_or(fail("prepare.noKit"))?;
     // The data pack is made again from the copy; without the copy, it is kept.
     if prepare::cartridge_copy(&d, v).is_file() {
         let _ = std::fs::remove_file(prepare::pak(&d, v));
@@ -589,12 +671,12 @@ fn background() -> Option<String> {
 /// it is of that game and its cartridge is there, else the first of its versions given (the
 /// European ones before the Japanese: the track list is theirs).
 fn game_cartridge(d: &paths::Paths, game: &str) -> Option<PathBuf> {
-    if game::version().game == game {
+    if !game::version().is_3ds() && game::version().game == game {
         if let Some(own) = Some(cartridge_file(d)).filter(|p| p.is_file()) {
             return Some(own);
         }
     }
-    cartridge::versions().iter().filter(|v| v.game == game).map(|v| prepare::cartridge_copy(d, v)).find(|p| p.is_file())
+    cartridge::versions().iter().filter(|v| !v.is_3ds() && v.game == game).map(|v| prepare::cartridge_copy(d, v)).find(|p| p.is_file())
 }
 
 /// The tracks of the launcher's music found on the cartridges, IE2's then IE1's (music.rs).
@@ -765,7 +847,23 @@ fn prepare_game(app: tauri::AppHandle, cartridge: Option<String>, any: Option<bo
     if ANDROID.busy() {
         return Err(fail("android.wait").into());
     }
-    let sdk = prepare::Sdk::open(prepare::sdk_dir(&dirs())).ok_or(fail("prepare.noKit"))?;
+    let d = dirs();
+    let from = cartridge.map(PathBuf::from);
+    let expected = if any.unwrap_or(false) { None } else { prepare::expected_version(&d) };
+    let is_3ds = match &from {
+        Some(p) => cartridge::is_3ds_file(p) || expected.is_some_and(|v| v.is_3ds()),
+        None => game::version().is_3ds(),
+    };
+    let sdk_ds = if is_3ds { None } else { Some(prepare::Sdk::open(prepare::sdk_dir(&d)).ok_or(fail("prepare.noKit"))?) };
+    let sdk_3ds = if is_3ds {
+        let s = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
+        if from.is_none() && s.is_none() {
+            return Err(fail("prepare.noGameKit").into());
+        }
+        s
+    } else {
+        None
+    };
     let Some(job) = PREPARATION.start() else {
         return Err(fail("prepare.alreadyRunning").into());
     };
@@ -785,11 +883,14 @@ fn prepare_game(app: tauri::AppHandle, cartridge: Option<String>, any: Option<bo
             }
             let _ = emitter.emit("prepare-step", s);
         };
-        let from = cartridge.map(PathBuf::from);
-        let d = dirs();
-        let expected = if any.unwrap_or(false) { None } else { prepare::expected_version(&d) };
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| prepare::prepare(&d, &sdk, from.as_deref(), expected, &report, &PREPARATION.cancel)))
-            .unwrap_or_else(|_| Err(fail("prepare.crashed").into()));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if is_3ds {
+                prepare_3ds::prepare(&d, sdk_3ds.as_ref(), from.as_deref(), expected, &report, &PREPARATION.cancel)
+            } else {
+                prepare::prepare(&d, sdk_ds.as_ref().unwrap(), from.as_deref(), expected, &report, &PREPARATION.cancel)
+            }
+        }))
+        .unwrap_or_else(|_| Err(fail("prepare.crashed").into()));
         let cancelled = result.as_ref().err().is_some_and(|e| prepare::is_cancelled(e));
         drop(_job);
         let _ = app.emit("prepare-done", Done { ok: result.is_ok(), error: result.err(), cancelled });
@@ -1250,7 +1351,7 @@ pub fn run() {
                 // The stills of the version shown, and the icon of every version whose
                 // cartridge was given (the game menu shows them all).
                 let mut written = false;
-                for v in cartridge::versions() {
+                for v in cartridge::versions().iter().filter(|v| !v.is_3ds()) {
                     let (rom, art_dir) = (prepare::cartridge_copy(&d, v), d.art_of(v));
                     let stills = v.code == current.code && art::ready(&art_dir).is_none();
                     if !rom.is_file() || !(stills || art::icon(&art_dir).is_none()) {

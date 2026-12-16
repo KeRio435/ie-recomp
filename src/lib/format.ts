@@ -24,7 +24,7 @@ export function saveName(t: TFunction, s: Save): string {
 
 /** The name and "(Copy 2)" apart, to cut the name without ever cutting the copy number. */
 export function saveNameParts(t: TFunction, s: Save): [string, string | null] {
-  const base = s.name ?? (s.chapter === 1 && s.level === 1 ? t("saves.newGame") : t("home.cardName", { player: s.player, chapter: s.chapter }));
+  const base = s.name ?? (s.chapter === 0 ? s.player : s.chapter === 1 && s.level === 1 ? t("saves.newGame") : t("home.cardName", { player: s.player, chapter: s.chapter }));
   if (!s.copy) return [base, null];
   return [base, `(${s.copy === 1 ? t("saves.copy") : t("saves.copyN", { n: s.copy })})`];
 }

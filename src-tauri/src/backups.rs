@@ -97,6 +97,71 @@ pub fn backup_save(root: &Path, saves: &Path, save: &str) -> Result<Option<Strin
     Ok(Some(format!("{stem}/{name}")))
 }
 
+fn dir_files(root: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![PathBuf::new()];
+    while let Some(rel) = stack.pop() {
+        let cur = if rel.as_os_str().is_empty() { root.to_path_buf() } else { root.join(&rel) };
+        let Ok(entries) = std::fs::read_dir(&cur) else { continue };
+        for e in entries.flatten() {
+            let child_rel = rel.join(e.file_name());
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                stack.push(child_rel);
+            } else if ft.is_file() {
+                out.push(child_rel);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn same_dir_contents(a: &Path, b: &Path) -> bool {
+    let (fa, fb) = (dir_files(a), dir_files(b));
+    if fa != fb {
+        return false;
+    }
+    fa.iter().all(|rel| std::fs::read(a.join(rel)).ok() == std::fs::read(b.join(rel)).ok())
+}
+
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for rel in dir_files(from) {
+        let dst = to.join(&rel);
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(from.join(&rel), &dst)?;
+    }
+    Ok(())
+}
+
+/// Copies a 3DS save folder (`<saves>/<stem>/`) into `backups/<stem>/<timestamp>/` before playing.
+/// Does nothing when the folder is absent, empty, or identical to the latest copy.
+pub fn backup_dir(root: &Path, saves: &Path, stem: &str) -> Result<Option<String>, String> {
+    let from = saves.join(stem);
+    if !from.is_dir() || dir_files(&from).is_empty() {
+        return Ok(None);
+    }
+    let dir = root.join(stem);
+    if let Some(last) = list_of(&dir, stem).last() {
+        let last_path = root.join(&last.id);
+        if last_path.is_dir() && same_dir_contents(&from, &last_path) {
+            return Ok(None);
+        }
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| fail("fs.createFailed").with("path", dir.display()).detail(e))?;
+    let name = stamp_name(&dir, "");
+    let tmp = dir.join(format!(".tmp-{name}"));
+    let dst = dir.join(&name);
+    if let Err(e) = copy_tree(&from, &tmp).and_then(|()| std::fs::rename(&tmp, &dst)) {
+        let _ = std::fs::remove_dir_all(&tmp);
+        return Err(fail("backups.copyFailed").detail(e).into());
+    }
+    Ok(Some(format!("{stem}/{name}")))
+}
+
 /// The quick saves under `states`: `ie2-slotN.state`, and those of each set of mods in its
 /// own folder (`mods-<fingerprint>/ie2-slotN.state`), as paths relative to `states`.
 fn state_files(states: &Path) -> Vec<PathBuf> {
@@ -154,11 +219,18 @@ fn list_of(dir: &Path, save: &str) -> Vec<Copy> {
             r.flatten()
                 .filter_map(|e| {
                     let name = e.file_name().to_string_lossy().into_owned();
-                    let taken = name.strip_suffix(".sav")?.parse().ok()?;
-                    let size = size_of(&e.path())
-                        + size_of(&e.path().with_extension("achievements.json"))
-                        + size_of(&e.path().with_extension("marks.json"));
-                    Some(Copy { id: format!("{stem}/{name}"), save: save.to_string(), taken, size })
+                    let path = e.path();
+                    if let Some(taken) = name.strip_suffix(".sav").and_then(|t| t.parse().ok()) {
+                        let size = size_of(&path)
+                            + size_of(&path.with_extension("achievements.json"))
+                            + size_of(&path.with_extension("marks.json"));
+                        return Some(Copy { id: format!("{stem}/{name}"), save: save.to_string(), taken, size });
+                    }
+                    if path.is_dir() {
+                        let taken = name.parse().ok()?;
+                        return Some(Copy { id: format!("{stem}/{name}"), save: save.to_string(), taken, size: size_of(&path) });
+                    }
+                    None
                 })
                 .collect()
         })
@@ -227,14 +299,27 @@ pub fn recycle(root: &Path, settings: &Settings) -> usize {
     removed
 }
 
-/// Puts a copy back in place of the save. The current save is copied first, so this can be
-/// undone.
+/// Puts a copy back in place of the save (file or 3DS save folder). The current save is copied
+/// first, so this can be undone.
 pub fn restore(root: &Path, saves: &Path, id: &str) -> Result<String, String> {
     let (stem, name) = id.split_once('/').ok_or_else(|| fail("backups.notACopy").with("id", id))?;
     if stem.is_empty() || stem.contains(['\\', '.']) || name.contains(['/', '\\']) || name.contains("..") || stem == STATES {
         return Err(fail("backups.notACopy").with("id", id).into());
     }
     let from = root.join(stem).join(name);
+    if from.is_dir() {
+        backup_dir(root, saves, stem)?;
+        std::fs::create_dir_all(saves).map_err(|e| e.to_string())?;
+        let target = saves.join(stem);
+        let staging = saves.join(format!(".{stem}.restoring"));
+        let _ = std::fs::remove_dir_all(&staging);
+        copy_tree(&from, &staging).map_err(|e| fail("backups.restoreFailed").detail(e))?;
+        if target.exists() {
+            std::fs::remove_dir_all(&target).map_err(|e| fail("backups.restoreFailed").detail(e))?;
+        }
+        std::fs::rename(&staging, &target).map_err(|e| fail("backups.restoreFailed").detail(e))?;
+        return Ok(stem.to_string());
+    }
     if !from.is_file() {
         return Err(fail("backups.notACopy").with("id", id).into());
     }
@@ -320,6 +405,38 @@ mod tests {
         let newest = std::fs::read_dir(backups.join(STATES)).unwrap().flatten().map(|e| e.path()).max().unwrap();
         assert_eq!(std::fs::read(newest.join("mods-0123456789abcdef/ie2-slot2.state")).unwrap(), b"c");
         assert!(!backup_states(&backups, &states).unwrap());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn backup_recycle_restore_dir() {
+        let d = dir("dir3ds");
+        let (saves, backups) = (d.join("saves"), d.join("backups"));
+        // Missing or empty folder: nothing copied.
+        assert_eq!(backup_dir(&backups, &saves, "ie3ogre").unwrap(), None);
+        std::fs::create_dir_all(saves.join("ie3ogre/save")).unwrap();
+        assert_eq!(backup_dir(&backups, &saves, "ie3ogre").unwrap(), None);
+
+        // First copy succeeds, unchanged copy is skipped.
+        std::fs::write(saves.join("ie3ogre/save/slot0.bin"), vec![1u8; 300 * 1024]).unwrap();
+        assert!(backup_dir(&backups, &saves, "ie3ogre").unwrap().is_some());
+        assert_eq!(backup_dir(&backups, &saves, "ie3ogre").unwrap(), None);
+
+        // 5 more distinct versions -> 6 total.
+        for i in 2..=6u8 {
+            std::fs::write(saves.join("ie3ogre/save/slot0.bin"), vec![i; 300 * 1024]).unwrap();
+            assert!(backup_dir(&backups, &saves, "ie3ogre").unwrap().is_some());
+        }
+        assert_eq!(list(&backups, "ie3ogre").len(), 6);
+        assert_eq!(usage(&backups, &Settings::default()).copies, 6);
+
+        // Recycle under 1 MB keeps the 3 newest copies.
+        assert_eq!(recycle(&backups, &Settings { max_mb: 1, ..Settings::default() }), 3);
+        let left = list(&backups, "ie3ogre");
+        assert_eq!(left.len(), 3);
+        let oldest = &left[2].id;
+        assert_eq!(restore(&backups, &saves, oldest).unwrap(), "ie3ogre");
+        assert_eq!(std::fs::read(saves.join("ie3ogre/save/slot0.bin")).unwrap()[0], 4);
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

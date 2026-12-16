@@ -74,6 +74,13 @@ const SETTINGS: &[Setting] = &[
     Setting { section: "gamepad", key: "cursor_stick", kind: Kind::Choice(&["right", "left", "off"]), default: "right" },
     Setting { section: "gamepad", key: "cursor_speed", kind: Kind::Range(1, 10), default: "4" },
     Setting { section: "gamepad", key: "cursor_acceleration", kind: BOOL, default: "true" },
+    // Inazuma Eleven 3 (3DS engine, ie_config.cpp): console language, HUD/camera/PiP, mono/latency.
+    Setting { section: "game", key: "language", kind: Kind::Choice(&["auto", "en", "fr", "de", "it", "es"]), default: "auto" },
+    Setting { section: "video", key: "hud_size", kind: Kind::Range(50, 120), default: "80" },
+    Setting { section: "video", key: "camera_zoom", kind: Kind::Range(60, 120), default: "90" },
+    Setting { section: "video", key: "pip", kind: BOOL, default: "true" },
+    Setting { section: "audio", key: "mono", kind: BOOL, default: "false" },
+    Setting { section: "audio", key: "latency", kind: Kind::Range(0, 2), default: "1" },
 ];
 
 fn find(id: &str) -> Option<&'static Setting> {
@@ -126,6 +133,13 @@ const ACTIONS: &[Action] = &[
     // The stylus at the controller's cursor: held down, or a short tap.
     Action { key: "touch", keyboard: "", gamepad: "leftstick", old_keyboard: "" },
     Action { key: "touch_tap", keyboard: "", gamepad: "rightstick", old_keyboard: "" },
+    // Nintendo 3DS extra triggers and Circle Pad (ie_config.cpp).
+    Action { key: "ZL", keyboard: "1", gamepad: "lefttrigger", old_keyboard: "1" },
+    Action { key: "ZR", keyboard: "3", gamepad: "righttrigger", old_keyboard: "3" },
+    Action { key: "CIRCLE_UP", keyboard: "W", gamepad: "", old_keyboard: "W" },
+    Action { key: "CIRCLE_DOWN", keyboard: "S", gamepad: "", old_keyboard: "S" },
+    Action { key: "CIRCLE_LEFT", keyboard: "A", gamepad: "", old_keyboard: "A" },
+    Action { key: "CIRCLE_RIGHT", keyboard: "D", gamepad: "", old_keyboard: "D" },
 ];
 
 fn action(key: &str) -> Option<&'static Action> {
@@ -180,13 +194,28 @@ fn same_items(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x.eq_ignore_ascii_case(y))
 }
 
+fn default_3ds_binding(section: &str, key: &str) -> Option<&'static str> {
+    match (section, key) {
+        ("keyboard", "UP") => Some("Up"),
+        ("keyboard", "DOWN") => Some("Down"),
+        ("keyboard", "LEFT") => Some("Left"),
+        ("keyboard", "RIGHT") => Some("Right"),
+        ("gamepad", "UP") => Some("dpup"),
+        ("gamepad", "DOWN") => Some("dpdown"),
+        ("gamepad", "LEFT") => Some("dpleft"),
+        ("gamepad", "RIGHT") => Some("dpright"),
+        ("gamepad", "swap_screens") => Some("rightstick"),
+        _ => None,
+    }
+}
+
 /// The controls of the file, `"keyboard.A" → "V"` and `"gamepad.A" → "east"`, defaults for the
 /// missing ones. `keyboard.by_position` is "false" for a file of an older game whose keys are
 /// still the names its layout printed (the game moves them over when it starts): keys at the
 /// old defaults read as the new ones, the others as they are, for the window to place them.
-fn read_controls(text: &str, out: &mut BTreeMap<String, String>) {
+fn read_controls(text: &str, out: &mut BTreeMap<String, String>, is_3ds: bool) {
     let by_position = ini_get(text, "keyboard", "by_position").map(|v| v.to_lowercase());
-    let old_file = by_position.is_none() && ACTIONS.iter().any(|a| ini_get(text, "keyboard", a.key).is_some());
+    let old_file = !is_3ds && by_position.is_none() && ACTIONS.iter().any(|a| ini_get(text, "keyboard", a.key).is_some());
     let by_position = match by_position.as_deref() {
         Some("false") | Some("0") | Some("no") => false,
         Some(_) => true,
@@ -194,15 +223,18 @@ fn read_controls(text: &str, out: &mut BTreeMap<String, String>) {
     };
     // Engine 0.1.61: the left trigger moved from turbo to rewind; a file with the old pair shows
     // the new one (the game rewrites it at its next start).
-    let old_pad = ini_get(text, "gamepad", "turbo").is_some_and(|v| v.trim().eq_ignore_ascii_case("lefttrigger"))
+    let old_pad = !is_3ds
+        && ini_get(text, "gamepad", "turbo").is_some_and(|v| v.trim().eq_ignore_ascii_case("lefttrigger"))
         && ini_get(text, "gamepad", "rewind").map_or(true, |v| v.trim().is_empty());
     for a in ACTIONS {
-        let mut key = ini_get(text, "keyboard", a.key).and_then(|v| binding_value("keyboard", &v)).unwrap_or_else(|| a.keyboard.to_string());
+        let kb_default = if is_3ds { default_3ds_binding("keyboard", a.key).unwrap_or(a.keyboard) } else { a.keyboard };
+        let mut key = ini_get(text, "keyboard", a.key).and_then(|v| binding_value("keyboard", &v)).unwrap_or_else(|| kb_default.to_string());
         if old_file && same_items(&key, a.old_keyboard) {
             key = a.keyboard.to_string();
         }
         out.insert(format!("keyboard.{}", a.key), key);
-        let mut pad = ini_get(text, "gamepad", a.key).and_then(|v| binding_value("gamepad", &v)).unwrap_or_else(|| a.gamepad.to_string());
+        let pad_default = if is_3ds { default_3ds_binding("gamepad", a.key).unwrap_or(a.gamepad) } else { a.gamepad };
+        let mut pad = ini_get(text, "gamepad", a.key).and_then(|v| binding_value("gamepad", &v)).unwrap_or_else(|| pad_default.to_string());
         if old_pad && (a.key == "turbo" || a.key == "rewind") {
             pad = a.gamepad.to_string();
         }
@@ -221,6 +253,11 @@ fn accepts(s: &Setting, value: &str) -> bool {
 
 /// Every setting, `"section.key" → value`, from the game's text (`ie2firestorm.ini`).
 pub fn read_text(text: &str) -> BTreeMap<String, String> {
+    read_text_for(text, false)
+}
+
+/// Every setting from the game's text, using Nintendo 3DS defaults when `is_3ds` is true.
+pub fn read_text_for(text: &str, is_3ds: bool) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, String> = SETTINGS
         .iter()
         .map(|s| {
@@ -244,7 +281,7 @@ pub fn read_text(text: &str) -> BTreeMap<String, String> {
     {
         out.insert("video.widescreen".into(), "off".into());
     }
-    read_controls(text, &mut out);
+    read_controls(text, &mut out, is_3ds);
     out
 }
 
@@ -294,10 +331,11 @@ pub fn write_text(text: &str, changes: &BTreeMap<String, String>) -> Result<Stri
             out = ini_set(&out, "video", "layout", "hybrid");
         }
     }
+    let had_old_keys = ini_get(text, "keyboard", "by_position").is_none() && ACTIONS.iter().any(|a| ini_get(text, "keyboard", a.key).is_some());
     if keys_written {
         // Keys from the launcher are named by their place. An older file's other keys are
         // written as read (the old defaults as the new ones), so that the whole section agrees.
-        if ini_get(&out, "keyboard", "by_position").is_none() {
+        if had_old_keys {
             let now = read_text(&out);
             for a in ACTIONS {
                 let id = format!("keyboard.{}", a.key);
@@ -312,7 +350,7 @@ pub fn write_text(text: &str, changes: &BTreeMap<String, String>) -> Result<Stri
 }
 
 pub fn read(root: &Path) -> BTreeMap<String, String> {
-    read_text(&std::fs::read_to_string(ini(root)).unwrap_or_default())
+    read_text_for(&std::fs::read_to_string(ini(root)).unwrap_or_default(), version().is_3ds())
 }
 
 pub fn write(root: &Path, changes: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, String> {
@@ -332,7 +370,7 @@ pub fn write(root: &Path, changes: &BTreeMap<String, String>) -> Result<BTreeMap
             std::fs::write(&other, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", other.display()).detail(e)))?;
         }
     }
-    Ok(read_text(&out))
+    Ok(read_text_for(&out, version().is_3ds()))
 }
 
 #[cfg(test)]
@@ -366,9 +404,9 @@ mod tests {
         assert_eq!(got["video.fullscreen"], "true");
         assert_eq!(got["video.widescreen"], "auto");
         assert_eq!(read_text("[ui]\nlanguage = fr\n")["ui.language"], "fr", "a saved value is kept");
-        // 2 settings, 15 display ones, 3 of the stylus cursor, 29 keyboard and 29 gamepad actions,
-        // keyboard.by_position.
-        assert_eq!(got.len(), 2 + 15 + 3 + 3 + 29 * 2 + 1);
+        // 2 settings, 15 display ones, 3 audio/game DS ones, 3 of the stylus cursor, 6 IE3/3DS ones,
+        // 35 keyboard and 35 gamepad actions, keyboard.by_position.
+        assert_eq!(got.len(), 2 + 15 + 3 + 3 + 6 + 35 * 2 + 1);
     }
 
     #[test]
@@ -489,5 +527,49 @@ mod tests {
         assert!(write_text(text, &one("audio.volume", "40")).is_ok());
         assert!(write_text(text, &one("audio.volume", "101")).is_err());
         assert!(write_text("", &one("ui.discord_presence", "false")).is_err(), "no longer a setting");
+    }
+
+    #[test]
+    fn ie3_settings_and_controls() {
+        let got = read_text_for("", true);
+        assert_eq!(got["game.language"], "auto");
+        assert_eq!(got["video.hud_size"], "80");
+        assert_eq!(got["video.camera_zoom"], "90");
+        assert_eq!(got["video.pip"], "true");
+        assert_eq!(got["audio.mono"], "false");
+        assert_eq!(got["audio.latency"], "1");
+        assert_eq!(got["keyboard.UP"], "Up");
+        assert_eq!(got["keyboard.CIRCLE_UP"], "W");
+        assert_eq!(got["keyboard.ZL"], "1");
+        assert_eq!(got["keyboard.ZR"], "3");
+        assert_eq!(got["gamepad.ZL"], "lefttrigger");
+        assert_eq!(got["gamepad.ZR"], "righttrigger");
+        assert_eq!(got["gamepad.swap_screens"], "rightstick");
+
+        let out = write_text("", &BTreeMap::from([
+            ("game.language".into(), "fr".into()),
+            ("video.hud_size".into(), "100".into()),
+            ("video.camera_zoom".into(), "75".into()),
+            ("video.pip".into(), "false".into()),
+            ("audio.mono".into(), "true".into()),
+            ("audio.latency".into(), "2".into()),
+            ("keyboard.ZL".into(), "Q".into()),
+            ("keyboard.CIRCLE_UP".into(), "I".into()),
+            ("gamepad.ZR".into(), "rightshoulder".into()),
+        ])).unwrap();
+        let after = read_text_for(&out, true);
+        assert_eq!(after["game.language"], "fr");
+        assert_eq!(after["video.hud_size"], "100");
+        assert_eq!(after["video.camera_zoom"], "75");
+        assert_eq!(after["video.pip"], "false");
+        assert_eq!(after["audio.mono"], "true");
+        assert_eq!(after["audio.latency"], "2");
+        assert_eq!(after["keyboard.ZL"], "Q");
+        assert_eq!(after["keyboard.CIRCLE_UP"], "I");
+        assert_eq!(after["gamepad.ZR"], "rightshoulder");
+        assert!(write_text("", &one("game.language", "pt")).is_err());
+        assert!(write_text("", &one("video.hud_size", "49")).is_err());
+        assert!(write_text("", &one("video.camera_zoom", "121")).is_err());
+        assert!(write_text("", &one("audio.latency", "3")).is_err());
     }
 }

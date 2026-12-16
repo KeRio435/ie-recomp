@@ -83,23 +83,25 @@ export interface Shot {
 }
 
 /** A version of a game (Rust `versions`, cartridge.rs): its id is the game code (BEEF, BEBF, BEEP,
- *  BEBP; YEEF, YEEP, YEEI for IE1; YEEJ, recognised but not supported yet). */
+ *  BEBP; YEEF, YEEP, YEEI for IE1; YEEJ, recognised but not supported yet; AXGP, AXBP, AXSP for IE3 3DS). */
 export interface Game {
   id: string;
   /** Its name in the interface (`games.<id>`); a version the launcher does not know yet (added by
    *  the kit) has none: its `title` stands in. */
   nameKey: string;
-  /** The game it is a version of: "ie2" (Fire Storm, Blizzard) or "ie1" (none: ie2). */
+  /** The game it is a version of: "ie2" (Fire Storm, Blizzard), "ie1" or "ie3" (none: ie2). */
   game?: string;
+  /** Console platform: "nds" or "3ds" (none: "nds"). */
+  platform?: "nds" | "3ds";
   /** Its region, shown as a badge: FR, EU, IT, JP. */
   region: string;
-  /** The languages of the cartridge's text (en, fr, it, ja), shown beside the region. */
+  /** The languages of the cartridge's text (en, fr, it, ja, de), shown beside the region. */
   languages?: string[];
   /** The launcher takes its cartridge (false: recognised only, the Japanese IE1; shown greyed). */
   supported?: boolean;
   /** Its title in the cartridge's own language ("Inazuma Eleven 2: Firestorm"). */
   title?: string;
-  /** The stem of its files (ie2firestorm, ie2firestorm-en): its screenshots' names start with it. */
+  /** The stem of its files (ie2firestorm, ie2firestorm-en, ie3ogre): its screenshots' names start with it. */
   stem?: string;
   /** Its save and tables are known to the editors (French IE2 and European IE1 cartridges). */
   editor?: boolean;

@@ -6,15 +6,20 @@ import type { Game } from "../data/types";
 
 export type Side = "fire" | "ice";
 
-/** The game a version is of: "ie2" (Fire Storm, Blizzard) or "ie1". */
+/** The game a version is of: "ie2" (Fire Storm, Blizzard), "ie1" or "ie3". */
 export const family = (g: Game) => g.game ?? "ie2";
 
-/** Inazuma Eleven 2's half of a version: Fire Storm (BEE?) or Blizzard (BEB?); none for IE1. */
+/** Whether a version runs on Nintendo 3DS. */
+export const is3ds = (g?: Pick<Game, "platform" | "game">) => g?.platform === "3ds" || g?.game === "ie3";
+
+/** Inazuma Eleven 2's half of a version: Fire Storm (BEE?) or Blizzard (BEB?); none for IE1/IE3. */
 export const sideOf = (g: Game): Side | null => (family(g) !== "ie2" ? null : g.id[2] === "B" ? "ice" : "fire");
 
-/** The games, Inazuma Eleven first, then Inazuma Eleven 2 (then any other a kit adds). */
+const familyOrder: Record<string, number> = { ie1: 0, ie2: 1, ie3: 2 };
+
+/** The games, Inazuma Eleven first, then Inazuma Eleven 2, then Inazuma Eleven 3 (then any other a kit adds). */
 export function families(games: Game[]): string[] {
-  return [...new Set(games.map(family))].sort((a, b) => (a === "ie1" ? -1 : b === "ie1" ? 1 : 0));
+  return [...new Set(games.map(family))].sort((a, b) => (familyOrder[a] ?? 99) - (familyOrder[b] ?? 99) || a.localeCompare(b));
 }
 
 /** One region of a game: its versions, the languages of their cartridges, whether the launcher
@@ -73,8 +78,10 @@ export function switchTo(games: Game[], f: string, region: string): Game | undef
  *  2, the half chosen (`from`: its version). The launcher still files the cartridge under the version it is. */
 export interface AddFor { family?: string; side?: Side | null; from?: string }
 
-/** The cartridge given is not the one the dialog was opened for (another half or another game). */
+/** The cartridge given is not the one the dialog was opened for (another half, edition or game). */
 export function otherThanAsked(asked: AddFor | null, got: Game | undefined): boolean {
   if (!asked || !got || !asked.family) return false;
-  return asked.family !== family(got) || (!!asked.side && asked.side !== sideOf(got));
+  if (asked.family !== family(got)) return true;
+  if (asked.side && asked.side !== sideOf(got)) return true;
+  return family(got) === "ie3" && !!asked.from && asked.from !== got.id;
 }

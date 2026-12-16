@@ -195,9 +195,47 @@ pub fn mark_imported(path: &Path) -> Result<Marks, String> {
     write_marks(path, Marks { modified: false, imported: true })
 }
 
+/// Latest modification time (ms since 1970) among regular files in `dir` (recursively); None if empty.
+fn folder_modified(dir: &Path) -> Option<u64> {
+    let mut latest: Option<u64> = None;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(cur) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&cur) else { continue };
+        for e in entries.flatten() {
+            let p = e.path();
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                stack.push(p);
+            } else if ft.is_file() {
+                let m = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+                latest = Some(latest.map_or(m, |prev| prev.max(m)));
+            }
+        }
+    }
+    latest
+}
+
 /// The saves of a version (its game code): those of every version with the same save layout
-/// (`Version::saves`).
+/// (`Version::saves`), or a single summary entry when a 3DS version's save folder has files.
 pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
+    if let Some(v) = crate::cartridge::version_of(code).filter(|v| v.is_3ds()) {
+        let folder = dir.join(v.stem);
+        let Some(modified) = folder_modified(&folder) else { return Vec::new() };
+        return vec![SaveFile {
+            id: v.stem.to_string(),
+            modified,
+            label: read_label(&folder),
+            marks: read_marks(&folder),
+            summary: Summary {
+                valid: true,
+                empty: false,
+                unknown: false,
+                code: v.code.to_string(),
+                player: v.title.to_string(),
+                ..Default::default()
+            },
+        }];
+    }
     // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
     // story in the Blizzard game), and the European cartridges share their layout, so a save
     // only has to be of the same game (IE2 or IE1) and not Japanese for a European cartridge.
@@ -372,6 +410,9 @@ pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
 
 /// The saves set aside in `deleted/` of a version's game (as `list_for`), most recent first.
 pub fn list_deleted(dir: &Path, code: &str) -> Vec<SaveFile> {
+    if crate::cartridge::version_of(code).is_some_and(|v| v.is_3ds()) {
+        return Vec::new();
+    }
     list_for(&dir.join("deleted"), code)
 }
 
@@ -631,5 +672,24 @@ mod tests {
         let listed = list(&dir);
         assert!(listed.iter().all(|s| s.marks == Marks { modified: true, imported: true }));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn folder_3ds_summary() {
+        let dir = std::env::temp_dir().join(format!("ie-saves-3ds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("ie3ogre/save")).unwrap();
+        // Empty save directory: no entry yet.
+        assert!(list_for(&dir, "AXGP").is_empty());
+        // Once the game writes save files, a single summary entry appears.
+        std::fs::write(dir.join("ie3ogre/save/ie3.sav"), b"data").unwrap();
+        let got = list_for(&dir, "AXGP");
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].id, "ie3ogre");
+        assert_eq!(got[0].summary.code, "AXGP");
+        assert!(got[0].summary.valid && !got[0].summary.empty);
+        assert!(list_for(&dir, "AXBP").is_empty());
+        assert!(list_deleted(&dir, "AXGP").is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

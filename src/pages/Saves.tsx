@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Act, Chapters, Sk } from "../components/ui";
+import { Act, Chapters, Empty, Sk } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { Art } from "../lib/art";
 import { ago, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
@@ -90,6 +90,33 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             <Sk size="lg" red icon="trash" className="icon-only" title={t("saves.delete")} onClick={() => actions.onDelete(s.id)} />
           </div>
         </div>
+      </div>
+    </>
+  );
+}
+
+/** Saves tab for Nintendo 3DS games: manages the per-edition save folder and safety backups. */
+export function Saves3ds({ game, save, running, onPlay, onBackups }: {
+  game: Game; save?: Save; running: boolean; onPlay: () => void; onBackups: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const when = save ? ago(t, save.lastPlayed, i18n.language) : null;
+  usePageKeys({ a: onPlay });
+  return (
+    <>
+      <div className="ttl"><h1>{t("saves.title")}</h1><span>{gameName(t, game)} <Region code={game.region} /></span></div>
+      <div className="tools">
+        <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
+        {save && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
+      </div>
+      <div className="page">
+        <Empty icon="save" title={save ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("empty.savesTitle")}
+          text={when ? `${t("home.lastPlayed", { when })} · ${t("saves.ie3FolderNote", { folder: `saves/${game.stem ?? "ie3"}/` })}` : t("empty.saves3ds")}
+          action={<div className="empty-actions">
+            <Act compact label={t(running ? "home.playing" : save ? "saves.play" : "home.newGame")} busy={running} onClick={onPlay} />
+            {save && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
+            <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
+          </div>} />
       </div>
     </>
   );
