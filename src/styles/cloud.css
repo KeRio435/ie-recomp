@@ -1,0 +1,80 @@
+/* Account, Cloud Saves, and IE1 Online styles (AccountCloud.tsx).
+   Matches the IE Recomp dark-blue / cyan / orange palette without modifying app.css. */
+
+.tbar-account { padding: 0 12px; color: #eaf1ff; }
+.tbar-account.signed .ic { color: #8fe6a8; }
+.tbar-account.conflict::after { content: ""; position: absolute; right: 5px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px var(--bg); }
+
+.cloud-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; padding: 8px 14px;
+  border: 1px solid rgba(120, 190, 255, .24); border-radius: 4px; background: rgba(6, 16, 44, .78); }
+.cloud-bar-meta { display: flex; align-items: center; gap: 8px; font-family: KS; font-size: 12.5px; color: #cfe0ff; margin-right: auto; }
+.cloud-bar-meta .ic { color: var(--cyan); --i2: #0a1a42; }
+.cloud-bar-meta small { color: #8fa3cb; font-family: BR; font-size: 12px; }
+.cloud-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cloud-bar-err { width: 100%; margin-top: 2px; padding: 6px 10px; border-left: 3px solid #ff7a7a; background: rgba(160, 30, 40, .28);
+  color: #ffd5d5; font-size: 12px; }
+.cloud-bar-note { width: 100%; margin-top: 2px; padding: 6px 10px; border-left: 3px solid var(--cyan); background: rgba(58, 208, 255, .12);
+  color: #d8f4ff; font-size: 12px; }
+
+.cloud-slots { width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding-top: 8px;
+  border-top: 1px solid rgba(120, 190, 255, .14); }
+.cloud-slot { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 3px;
+  background: rgba(10, 24, 62, .65); border: 1px solid rgba(120, 190, 255, .16); }
+.cloud-slot.is-conflict { border-color: rgba(255, 174, 46, .65); background: rgba(48, 26, 6, .55); }
+.cloud-slot-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cloud-slot-title { display: flex; align-items: center; gap: 6px; font-family: KS; font-size: 13px; color: #eaf1ff; }
+.cloud-slot-sub { font-size: 11.5px; color: #9fb4dc; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cloud-slot-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.cloud-pill { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 2px; font-family: BR; font-weight: 700;
+  font-size: 10.5px; letter-spacing: .3px; text-transform: uppercase; background: rgba(58, 208, 255, .15); color: #9fdfff;
+  border: 1px solid rgba(58, 208, 255, .35); }
+.cloud-pill.ok { background: rgba(70, 210, 130, .16); color: #9ef0be; border-color: rgba(110, 230, 160, .4); }
+.cloud-pill.warn { background: rgba(255, 174, 46, .18); color: #ffd48a; border-color: rgba(255, 190, 80, .5); }
+.cloud-pill.err { background: rgba(220, 60, 75, .24); color: #ffb8be; border-color: rgba(255, 110, 120, .5); }
+
+.modal.confirm.cloud-modal { width: 660px; max-width: calc(100vw - 48px); top: 64px; }
+.modal.confirm.cloud-modal .bd { max-height: calc(100vh - 220px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+.cloud-section { padding: 10px 12px; border-radius: 4px; background: rgba(6, 16, 44, .75); border: 1px solid rgba(120, 190, 255, .18); }
+.cloud-section h3 { margin: 0 0 8px; font-family: KS; font-size: 13.5px; font-weight: 400; color: var(--cyan); }
+.cloud-section p { margin: 0 0 8px; font-size: 12.5px; color: #cfe0ff; line-height: 1.45; }
+.cloud-section p:last-child { margin-bottom: 0; }
+
+.cloud-providers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cloud-kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 10px; font-size: 12.5px; color: #cfe0ff; }
+.cloud-kv dt { color: #8fa3cb; }
+.cloud-kv dd { margin: 0; color: #eaf1ff; word-break: break-word; }
+
+.cloud-devices { display: flex; flex-direction: column; gap: 6px; }
+.cloud-device { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 3px;
+  background: rgba(12, 26, 66, .65); border: 1px solid rgba(120, 190, 255, .14); }
+.cloud-device-tx { flex: 1; min-width: 0; }
+.cloud-device-tx b { display: block; font-family: KS; font-weight: 400; font-size: 13px; color: #eaf1ff; }
+.cloud-device-tx small { color: #8fa3cb; font-size: 11.5px; }
+
+.cloud-danger { border-color: rgba(255, 110, 120, .25); background: rgba(40, 10, 16, .38); }
+.cloud-danger summary { cursor: pointer; font-family: KS; font-size: 12.5px; color: #c7a0a8; list-style: none; user-select: none; }
+.cloud-danger summary:hover { color: #ffd0d5; }
+.cloud-danger-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.cloud-check { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #ffd5d8; cursor: pointer; }
+.cloud-check input { margin-top: 2px; }
+
+.cloud-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cloud-field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9fb4dc; }
+
+.conflict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.conflict-card { padding: 12px; border-radius: 4px; background: rgba(8, 20, 52, .82); border: 1px solid rgba(120, 190, 255, .24);
+  display: flex; flex-direction: column; gap: 6px; }
+.conflict-card h4 { margin: 0; font-family: KS; font-weight: 400; font-size: 14px; color: var(--yellow); }
+.conflict-card small { color: #8fa3cb; font-size: 11.5px; }
+.conflict-sha { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #7fa4d8; }
+.conflict-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.online-notice { padding: 10px 12px; border-left: 3px solid var(--yellow); background: rgba(65, 48, 8, .48); border-radius: 3px;
+  color: #ffefc4; font-size: 12.5px; line-height: 1.45; }
+.online-notice b { color: var(--yellow); font-weight: 700; }
+.online-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.online-stat { padding: 8px 10px; border-radius: 3px; background: rgba(10, 24, 62, .7); border: 1px solid rgba(120, 190, 255, .18); }
+.online-stat small { display: block; font-size: 11px; color: #8fa3cb; }
+.online-stat b { font-family: KS; font-weight: 400; font-size: 16px; color: #eaf1ff; }

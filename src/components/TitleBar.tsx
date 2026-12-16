@@ -6,6 +6,7 @@ import { gameName, openLink } from "../data/source";
 import { Region } from "./ui";
 import { cartridgeLanguages } from "../lib/format";
 import type { Game } from "../data/types";
+import { AccountBadge } from "./AccountCloud";
 
 type Props = {
   game: Game;
@@ -38,6 +39,7 @@ export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, musi
       <button className={`sk icb${hasUpdate ? " has-update" : ""}`} title={t("app.update")} onClick={onUpdate}><Icon name="refresh" /></button>
       <button className="sk icb discord" title={t("app.discord")} onClick={() => { openLink("discord").catch(() => {}); }}><Icon name="discord" /></button>
       <button className={`sk icb${music ? "" : " muted"}${menu === "music" ? " on" : ""}`} title={t("app.music")} aria-expanded={menu === "music"} onClick={onMusic}><Icon name="music" /></button>
+      <AccountBadge game={game} />
       <button className={`sk gsel${menu === "lang" ? " on" : ""}`} style={{ padding: "0 12px" }} onClick={() => onMenu("lang")}>
         <Icon name="globe" /><small>{t("app.language").toUpperCase()}</small>{langName} <LineIcon name="down" />
       </button>

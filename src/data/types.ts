@@ -202,3 +202,18 @@ export interface EditorData {
   /** The game the tables are of (older launchers' Rust sends none: IE2). */
   game?: "ie2" | "ie1";
 }
+
+export type {
+  AccountProfile,
+  AccountStatus,
+  CloudGroup,
+  CloudOverview,
+  CloudSaveView,
+  ConflictChoice,
+  DeviceInfo,
+  OnlineCharacter,
+  OnlineQueueState,
+  OnlineServerStatus,
+  OnlineTicketResult,
+  SyncConflict,
+} from "../lib/cloud";

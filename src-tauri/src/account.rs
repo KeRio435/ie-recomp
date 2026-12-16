@@ -1,0 +1,2043 @@
+//! IE Recomp Account client, OAuth 2.0 + PKCE loopback sign-in (RFC 8252), token persistence,
+//! and IE1 Online API client (decisions 0011 and 0012; server contract: `ie-recomp-server`).
+//!
+//! Offline by default: the server address comes strictly from the `IE_SERVER_URL` environment
+//! variable. When unset or empty, this module performs zero network requests and zero disk writes.
+
+use rand_core06::{OsRng, RngCore};
+use reqwest::blocking::{Client, RequestBuilder, Response};
+use reqwest::StatusCode;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// Environment variable configuring the IE Recomp server base URL (empty = offline/disabled).
+pub const SERVER_URL_ENV: &str = "IE_SERVER_URL";
+/// Public RFC 8252 native client identifier registered on `ie-recomp-server` (no client secret).
+pub const LAUNCHER_CLIENT_ID: &str = "ie-recomp-launcher";
+
+const ACCOUNT_FILE: &str = "account.json";
+const MAX_CALLBACK_REQUEST_BYTES: usize = 8 * 1024;
+const TOKEN_REFRESH_SKEW_SECS: u64 = 60;
+const DEFAULT_OAUTH_TIMEOUT_SECS: u64 = 180;
+const HTTP_CONNECT_TIMEOUT_SECS: u64 = 10;
+const HTTP_TOTAL_TIMEOUT_SECS: u64 = 25;
+
+/// Serialises refresh-token rotations so concurrent commands never reuse a spent refresh token
+/// (the server revokes the device if a rotated refresh token is presented twice).
+static REFRESH_LOCK: Mutex<()> = Mutex::new(());
+
+// ---------- structured errors (translated under account.errors.* / cloud.errors.* / online.errors.*) ----------
+
+pub(crate) fn api_err(code: &str, message: &str) -> String {
+    serde_json::json!({ "code": code, "params": {}, "message": message }).to_string()
+}
+
+pub(crate) fn api_err_with(code: &str, params: &[(&str, String)], message: &str) -> String {
+    let mut map = serde_json::Map::new();
+    for (k, v) in params {
+        map.insert((*k).to_string(), serde_json::Value::String(v.clone()));
+    }
+    serde_json::json!({ "code": code, "params": map, "message": message }).to_string()
+}
+
+/// Parses an API error body (`{"error": "<code>", ...}`) returned by `ie-recomp-server`.
+pub(crate) fn parse_server_error(body: &str) -> (Option<String>, Option<String>) {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else {
+        return (None, None);
+    };
+    let code = v.get("error").and_then(|e| e.as_str()).map(String::from);
+    let reason = v.get("reason").and_then(|r| r.as_str()).map(String::from);
+    (code, reason)
+}
+
+/// Maps an HTTP status and server error payload to a stable translatable error string.
+pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body: &str) -> String {
+    let (code, reason) = parse_server_error(body);
+    match (status, code.as_deref()) {
+        (StatusCode::TOO_MANY_REQUESTS, _) => {
+            let secs = retry_after.unwrap_or("60").trim().to_string();
+            api_err_with(
+                "account.errors.rateLimited",
+                &[("seconds", secs.clone())],
+                &format!("Too many requests: try again in {secs} s"),
+            )
+        }
+        (StatusCode::SERVICE_UNAVAILABLE, Some("cloud_paused")) => {
+            api_err("cloud.errors.paused", "Cloud saves are temporarily paused by the server")
+        }
+        (StatusCode::SERVICE_UNAVAILABLE, Some("online_disabled")) => {
+            api_err("online.errors.disabled", "Online multiplayer is currently disabled on this server")
+        }
+        (StatusCode::SERVICE_UNAVAILABLE, Some("provider_not_configured")) => {
+            api_err("account.errors.providerUnavailable", "This sign-in provider is not configured on the server")
+        }
+        (StatusCode::SERVICE_UNAVAILABLE, Some("waiting_list")) => {
+            api_err("account.errors.waitingList", "New accounts are on a waiting list while capacity is full")
+        }
+        (StatusCode::FORBIDDEN, Some("email_not_verified")) => {
+            api_err("account.errors.emailNotVerified", "Confirm your e-mail address before using cloud or online services")
+        }
+        (StatusCode::FORBIDDEN, Some("account_pending_deletion")) => {
+            api_err("account.errors.pendingDeletion", "This account is scheduled for deletion; cancel deletion first")
+        }
+        (StatusCode::FORBIDDEN, Some("age_not_declared")) => {
+            api_err("online.errors.ageRequired", "Declare your birth year on your account before playing online")
+        }
+        (StatusCode::FORBIDDEN, Some("account_banned")) => {
+            api_err("online.errors.banned", "This account is currently restricted from online play")
+        }
+        (StatusCode::FORBIDDEN, Some("too_young")) => {
+            api_err("account.errors.tooYoung", "You must be at least 13 years old to use online services")
+        }
+        (StatusCode::UNAUTHORIZED, Some("password_required")) => {
+            api_err("account.errors.passwordRequired", "Enter your account password to confirm")
+        }
+        (StatusCode::UNAUTHORIZED, Some("totp_required")) => {
+            api_err("account.errors.totpRequired", "Enter your two-factor authentication code")
+        }
+        (StatusCode::UNAUTHORIZED, Some("bad_totp")) => {
+            api_err("account.errors.badTotp", "Wrong two-factor authentication code")
+        }
+        (StatusCode::UNAUTHORIZED, Some("recent_sign_in_required")) => {
+            api_err("account.errors.recentSignInRequired", "Sign in again to confirm this sensitive action")
+        }
+        (StatusCode::UNAUTHORIZED, _) => {
+            api_err("account.errors.sessionExpired", "Your session expired: sign in again")
+        }
+        (StatusCode::CONFLICT, Some("save_limit")) => {
+            api_err("cloud.errors.saveLimit", "This game already has the maximum of 3 cloud saves")
+        }
+        (StatusCode::CONFLICT, Some("character_name_taken")) => {
+            api_err("online.errors.nameTaken", "That online character name is already taken")
+        }
+        (StatusCode::CONFLICT, Some("character_already_exists")) => {
+            api_err("online.errors.characterExists", "You already have an online character for Inazuma Eleven")
+        }
+        (StatusCode::CONFLICT, Some("age_already_declared")) => {
+            api_err("account.errors.ageAlreadyDeclared", "Your birth year is already set on this account")
+        }
+        (StatusCode::CONFLICT, Some("no_deletion_pending")) => {
+            api_err("account.errors.noDeletionPending", "No account deletion is scheduled")
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_character_name" | "bad_team_name")) => {
+            api_err("online.errors.badName", "That name is not allowed; choose another name")
+        }
+        (StatusCode::BAD_REQUEST, Some("unsupported_cartridge")) => {
+            api_err("online.errors.unsupportedCartridge", "Online mode supports European Inazuma Eleven cartridges (FR, EN, IT)")
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_birth_year")) => {
+            api_err("account.errors.badBirthYear", "Enter a valid birth year")
+        }
+        (StatusCode::PAYLOAD_TOO_LARGE, _) => {
+            api_err("cloud.errors.tooLarge", "The save file exceeds the server size limit")
+        }
+        (StatusCode::INSUFFICIENT_STORAGE, _) => {
+            api_err("cloud.errors.quotaFull", "Cloud storage quota (25 MB) is full")
+        }
+        (StatusCode::UNPROCESSABLE_ENTITY, _) => {
+            let detail = reason.or(code).unwrap_or_else(|| "invalid_file".into());
+            api_err_with(
+                "cloud.errors.invalidFile",
+                &[("detail", detail.clone())],
+                &format!("The server rejected the save file ({detail})"),
+            )
+        }
+        _ => {
+            let detail = code.unwrap_or_else(|| format!("HTTP {}", status.as_u16()));
+            api_err_with(
+                "account.errors.httpStatus",
+                &[("status", status.as_u16().to_string()), ("detail", detail.clone())],
+                &format!("Server answered {} ({detail})", status.as_u16()),
+            )
+        }
+    }
+}
+
+// ---------- server configuration ----------
+
+/// Validates a configured server base URL.
+///
+/// Accepts `https://<host>[:port][/path]` or loopback `http://127.0.0.1`, `http://localhost`,
+/// `http://[::1]` for local development and tests. Rejects plain `http://` to non-loopback hosts,
+/// userinfo (`@`), queries, fragments, and control characters.
+pub fn validate_server_url(raw: &str) -> Result<Option<String>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.chars().any(|c| c.is_whitespace() || c.is_control())
+        || trimmed.contains('?')
+        || trimmed.contains('#')
+    {
+        return Err(api_err("account.errors.badServerUrl", "Invalid IE_SERVER_URL configuration"));
+    }
+    let normalized = trimmed.trim_end_matches('/').to_string();
+    let (is_https, rest) = if let Some(r) = normalized.strip_prefix("https://") {
+        (true, r)
+    } else if let Some(r) = normalized.strip_prefix("http://") {
+        (false, r)
+    } else {
+        return Err(api_err("account.errors.badServerUrl", "Invalid IE_SERVER_URL configuration"));
+    };
+    let authority = rest.split('/').next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return Err(api_err("account.errors.badServerUrl", "Invalid IE_SERVER_URL configuration"));
+    }
+    let host = if let Some(bracketed) = authority.strip_prefix('[') {
+        let Some((h, after)) = bracketed.split_once(']') else {
+            return Err(api_err("account.errors.badServerUrl", "Invalid IE_SERVER_URL configuration"));
+        };
+        if !after.is_empty() && !after.starts_with(':') {
+            return Err(api_err("account.errors.badServerUrl", "Invalid IE_SERVER_URL configuration"));
+        }
+        format!("[{h}]")
+    } else {
+        authority.split(':').next().unwrap_or("").to_string()
+    };
+    if host.is_empty() {
+        return Err(api_err("account.errors.badServerUrl", "Invalid IE_SERVER_URL configuration"));
+    }
+    if !is_https {
+        let loopback = host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1" || host == "[::1]";
+        if !loopback {
+            return Err(api_err(
+                "account.errors.insecureServerUrl",
+                "Server URL must use HTTPS (plain HTTP is allowed only for localhost / 127.0.0.1)",
+            ));
+        }
+    }
+    Ok(Some(normalized))
+}
+
+/// Returns the validated server base URL from `IE_SERVER_URL`, or `None` when offline/disabled.
+pub fn server_url() -> Option<String> {
+    let raw = std::env::var(SERVER_URL_ENV).ok()?;
+    validate_server_url(&raw).ok().flatten()
+}
+
+/// Requires a configured `IE_SERVER_URL`, returning a structured error when disabled.
+pub fn require_server_url() -> Result<String, String> {
+    let raw = std::env::var(SERVER_URL_ENV).unwrap_or_default();
+    match validate_server_url(&raw)? {
+        Some(url) => Ok(url),
+        None => Err(api_err("account.errors.notConfigured", "Online account server is not configured")),
+    }
+}
+
+/// Validates a path-segment identifier (UUID or ASCII token without traversal or delimiters).
+pub(crate) fn valid_path_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+pub(crate) fn http_client() -> Result<Client, String> {
+    Client::builder()
+        .connect_timeout(Duration::from_secs(HTTP_CONNECT_TIMEOUT_SECS))
+        .timeout(Duration::from_secs(HTTP_TOTAL_TIMEOUT_SECS))
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent(format!("IE-Recomp-Launcher/{}", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("HTTP client setup failed: {e}")))
+}
+
+pub(crate) fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+pub(crate) fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+// ---------- encoding helpers (zero extra crate dependencies) ----------
+
+/// RFC 4648 URL-safe Base64 without padding (used for PKCE verifier, challenge, and state).
+pub fn base64url_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity((input.len() * 4).div_ceil(3));
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((triple >> 6) & 0x3F) as usize] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(triple & 0x3F) as usize] as char);
+        }
+    }
+    out
+}
+
+pub(crate) fn hex_lower(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0F) as usize] as char);
+    }
+    out
+}
+
+pub(crate) fn sha256_hex(data: &[u8]) -> String {
+    hex_lower(&Sha256::digest(data))
+}
+
+pub(crate) fn percent_encode(s: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push('%');
+            out.push(HEX[(b >> 4) as usize] as char);
+            out.push(HEX[(b & 0x0F) as usize] as char);
+        }
+    }
+    out
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+pub(crate) fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                    out.push((hi << 4) | lo);
+                    i += 3;
+                } else {
+                    out.push(bytes[i]);
+                    i += 1;
+                }
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub(crate) fn form_encode(pairs: &[(&str, &str)]) -> String {
+    pairs
+        .iter()
+        .map(|(k, v)| format!("{}={}", percent_encode(k), percent_encode(v)))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+fn parse_query(query: &str) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for pair in query.split('&').filter(|p| !p.is_empty()) {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        map.insert(percent_decode(k), percent_decode(v));
+    }
+    map
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+// ---------- OAuth 2.0 + PKCE (RFC 8252) ----------
+
+/// PKCE verifier, S256 challenge, and CSRF state for one browser sign-in attempt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PkceChallenge {
+    pub verifier: String,
+    pub challenge: String,
+    pub state: String,
+}
+
+impl PkceChallenge {
+    pub fn generate() -> Self {
+        let mut verifier_bytes = [0u8; 32];
+        let mut state_bytes = [0u8; 24];
+        OsRng.fill_bytes(&mut verifier_bytes);
+        OsRng.fill_bytes(&mut state_bytes);
+        let verifier = base64url_encode(&verifier_bytes);
+        let challenge = Self::challenge_for(&verifier);
+        let state = base64url_encode(&state_bytes);
+        Self { verifier, challenge, state }
+    }
+
+    pub fn challenge_for(verifier: &str) -> String {
+        base64url_encode(&Sha256::digest(verifier.as_bytes()))
+    }
+}
+
+/// Builds the server's `/oauth/authorize` URL for the requested sign-in provider.
+pub fn authorize_url(
+    base_url: &str,
+    redirect_uri: &str,
+    pkce: &PkceChallenge,
+    provider: &str,
+) -> Result<String, String> {
+    if !matches!(provider, "password" | "discord" | "google") {
+        return Err(api_err("account.errors.unknownProvider", "Unsupported sign-in provider"));
+    }
+    let qs = form_encode(&[
+        ("response_type", "code"),
+        ("client_id", LAUNCHER_CLIENT_ID),
+        ("redirect_uri", redirect_uri),
+        ("code_challenge", &pkce.challenge),
+        ("code_challenge_method", "S256"),
+        ("state", &pkce.state),
+        ("provider", provider),
+    ]);
+    Ok(format!("{}/oauth/authorize?{qs}", base_url.trim_end_matches('/')))
+}
+
+/// Ephemeral loopback HTTP listener (`127.0.0.1:0`) receiving the OAuth2 redirect callback.
+pub struct LoopbackListener {
+    listener: TcpListener,
+    port: u16,
+}
+
+impl LoopbackListener {
+    pub fn bind() -> Result<Self, String> {
+        let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| {
+            api_err_with(
+                "account.errors.loopbackFailed",
+                &[("detail", e.to_string())],
+                &format!("Could not open local sign-in callback port: {e}"),
+            )
+        })?;
+        let port = listener
+            .local_addr()
+            .map_err(|e| api_err_with("account.errors.loopbackFailed", &[("detail", e.to_string())], &e.to_string()))?
+            .port();
+        listener.set_nonblocking(true).map_err(|e| {
+            api_err_with("account.errors.loopbackFailed", &[("detail", e.to_string())], &e.to_string())
+        })?;
+        Ok(Self { listener, port })
+    }
+
+    pub fn redirect_uri(&self) -> String {
+        format!("http://127.0.0.1:{}/callback", self.port)
+    }
+
+    /// Waits up to `timeout` for `GET /callback?code=...&state=...` with matching CSRF `state`.
+    pub fn wait_for_code(self, expected_state: &str, timeout: Duration) -> Result<String, String> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            match self.listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+                    let mut buf = vec![0u8; MAX_CALLBACK_REQUEST_BYTES];
+                    let n = match stream.read(&mut buf) {
+                        Ok(n) if n > 0 => n,
+                        _ => continue,
+                    };
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let first_line = req.lines().next().unwrap_or("");
+                    let mut parts = first_line.split_whitespace();
+                    let method = parts.next().unwrap_or("");
+                    let target = parts.next().unwrap_or("");
+                    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+                    if path == "/favicon.ico" {
+                        let _ = write_http_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not found");
+                        continue;
+                    }
+                    if method != "GET" || path != "/callback" {
+                        let _ = write_http_response(
+                            &mut stream,
+                            "400 Bad Request",
+                            "text/html; charset=utf-8",
+                            &callback_html("Sign-in cancelled", "Unexpected callback request. You can close this tab.", true),
+                        );
+                        return Err(api_err_with(
+                            "account.errors.oauthFailed",
+                            &[("detail", "invalid_callback".into())],
+                            "Invalid OAuth callback request",
+                        ));
+                    }
+                    let params = parse_query(query);
+                    if let Some(err_code) = params.get("error") {
+                        let _ = write_http_response(
+                            &mut stream,
+                            "200 OK",
+                            "text/html; charset=utf-8",
+                            &callback_html("Sign-in cancelled", "Sign-in was not completed. You can close this tab and try again in the launcher.", true),
+                        );
+                        if err_code == "access_denied" {
+                            return Err(api_err("account.errors.accessDenied", "Sign-in was cancelled"));
+                        }
+                        return Err(api_err_with(
+                            "account.errors.oauthFailed",
+                            &[("detail", err_code.clone())],
+                            &format!("Sign-in was refused ({err_code})"),
+                        ));
+                    }
+                    let got_state = params.get("state").map(String::as_str).unwrap_or("");
+                    if !constant_time_eq(got_state.as_bytes(), expected_state.as_bytes()) {
+                        let _ = write_http_response(
+                            &mut stream,
+                            "400 Bad Request",
+                            "text/html; charset=utf-8",
+                            &callback_html("Security check rejected", "The sign-in state did not match. Return to the launcher and try again.", true),
+                        );
+                        return Err(api_err("account.errors.stateMismatch", "OAuth state check did not match"));
+                    }
+                    let code = params.get("code").map(|s| s.trim()).filter(|s| !s.is_empty());
+                    let Some(code) = code else {
+                        let _ = write_http_response(
+                            &mut stream,
+                            "400 Bad Request",
+                            "text/html; charset=utf-8",
+                            &callback_html("Sign-in incomplete", "No authorization code was received. Try again from the launcher.", true),
+                        );
+                        return Err(api_err_with(
+                            "account.errors.oauthFailed",
+                            &[("detail", "no_code".into())],
+                            "No authorization code received",
+                        ));
+                    };
+                    let _ = write_http_response(
+                        &mut stream,
+                        "200 OK",
+                        "text/html; charset=utf-8",
+                        &callback_html("Signed in to IE Recomp", "You are signed in. You can close this tab and return to the IE Recomp launcher.", false),
+                    );
+                    return Ok(code.to_string());
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    if Instant::now() >= deadline {
+                        return Err(api_err("account.errors.signInTimeout", "Sign-in timed out before completing in the browser"));
+                    }
+                    std::thread::sleep(Duration::from_millis(15));
+                }
+                Err(e) => {
+                    return Err(api_err_with(
+                        "account.errors.loopbackFailed",
+                        &[("detail", e.to_string())],
+                        &format!("Local callback listener stopped: {e}"),
+                    ));
+                }
+            }
+        }
+    }
+}
+
+fn write_http_response(stream: &mut impl Write, status: &str, content_type: &str, body: &str) -> std::io::Result<()> {
+    let headers = format!(
+        "HTTP/1.1 {status}\r\n\
+         Content-Type: {content_type}\r\n\
+         Content-Length: {}\r\n\
+         Cache-Control: no-store\r\n\
+         Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'\r\n\
+         X-Content-Type-Options: nosniff\r\n\
+         Connection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(headers.as_bytes())?;
+    stream.write_all(body.as_bytes())?;
+    stream.flush()
+}
+
+fn callback_html(title: &str, body: &str, is_err: bool) -> String {
+    let accent = if is_err { "#ff7a7a" } else { "#3ad0ff" };
+    format!(
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">\
+         <title>{title}</title>\
+         <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#050b1e;color:#eaf1ff;font-family:system-ui,sans-serif}}\
+         main{{max-width:420px;padding:28px 32px;background:#0c1838;border:1px solid {accent};border-radius:8px;box-shadow:0 16px 40px rgba(0,0,0,.5)}}\
+         h1{{margin:0 0 10px;font-size:20px;color:{accent}}}p{{margin:0;line-height:1.5;color:#cfe0ff}}</style>\
+         </head><body><main><h1>{title}</h1><p>{body}</p></main></body></html>"
+    )
+}
+
+/// Opens a validated `https://` or loopback `http://` URL in the user's system browser.
+pub fn open_system_browser(url: &str) -> Result<(), String> {
+    let mut cmd = if cfg!(windows) {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    crate::host_env::apply(&mut cmd);
+    cmd.arg(url).spawn().map(|_| ()).map_err(|e| {
+        api_err_with(
+            "account.errors.browserFailed",
+            &[("detail", e.to_string())],
+            &format!("Could not open the browser: {e}"),
+        )
+    })
+}
+
+fn default_device_name() -> String {
+    for var in ["COMPUTERNAME", "HOSTNAME"] {
+        if let Ok(v) = std::env::var(var) {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                return trimmed.chars().take(48).collect();
+            }
+        }
+    }
+    format!("IE Recomp ({})", crate::updates::OS)
+}
+
+// ---------- data types ----------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerPolicy {
+    pub paused: bool,
+    pub min_launcher_version: String,
+    pub version: String,
+    pub online_enabled: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct WirePolicy {
+    #[serde(default)]
+    paused: bool,
+    #[serde(default)]
+    min_launcher_version: String,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    online_enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountProfile {
+    pub id: String,
+    pub email: Option<String>,
+    pub email_verified: bool,
+    pub sign_in_methods: Vec<String>,
+    pub totp_enabled: bool,
+    pub recovery_codes_remaining: Option<i64>,
+    pub age_declared: bool,
+    pub locale: String,
+    pub created_at: String,
+    pub deletion_scheduled_for: Option<String>,
+    pub device_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireProfile {
+    id: String,
+    #[serde(default)]
+    email: Option<String>,
+    #[serde(default)]
+    email_verified: bool,
+    #[serde(default)]
+    sign_in_methods: Vec<String>,
+    #[serde(default)]
+    totp_enabled: bool,
+    #[serde(default)]
+    recovery_codes_remaining: Option<i64>,
+    #[serde(default)]
+    age_declared: bool,
+    #[serde(default)]
+    locale: String,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    deletion_scheduled_for: Option<String>,
+    #[serde(default)]
+    device_id: String,
+}
+
+impl From<WireProfile> for AccountProfile {
+    fn from(w: WireProfile) -> Self {
+        Self {
+            id: w.id,
+            email: w.email,
+            email_verified: w.email_verified,
+            sign_in_methods: w.sign_in_methods,
+            totp_enabled: w.totp_enabled,
+            recovery_codes_remaining: w.recovery_codes_remaining,
+            age_declared: w.age_declared,
+            locale: w.locale,
+            created_at: w.created_at,
+            deletion_scheduled_for: w.deletion_scheduled_for,
+            device_id: w.device_id,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
+    pub platform: String,
+    pub created_at: String,
+    pub last_seen_at: String,
+    pub current: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireDevices {
+    #[serde(default)]
+    devices: Vec<WireDevice>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireDevice {
+    id: String,
+    name: String,
+    platform: String,
+    created_at: String,
+    last_seen_at: String,
+    current: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountStatus {
+    pub configured: bool,
+    pub signed_in: bool,
+    pub profile: Option<AccountProfile>,
+    pub policy: Option<ServerPolicy>,
+    pub offline: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletionScheduled {
+    pub deletion_scheduled_for: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StoredSession {
+    pub server_url: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    pub expires_at: u64,
+    pub device_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_profile: Option<AccountProfile>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireTokens {
+    access_token: String,
+    refresh_token: String,
+    expires_in: u64,
+    #[serde(default)]
+    device_id: String,
+}
+
+// ---------- token storage (`<data>/account.json` with `0o600` on Unix) ----------
+
+pub fn session_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(ACCOUNT_FILE)
+}
+
+/// Persists account tokens atomically with owner-only (`0o600`) permissions on Unix.
+pub fn save_session(data_dir: &Path, session: &StoredSession) -> Result<(), String> {
+    std::fs::create_dir_all(data_dir).map_err(|e| {
+        api_err_with("account.errors.storageFailed", &[("detail", e.to_string())], &format!("Could not create account folder: {e}"))
+    })?;
+    let json = serde_json::to_string_pretty(session).map_err(|e| {
+        api_err_with("account.errors.storageFailed", &[("detail", e.to_string())], &e.to_string())
+    })?;
+    let dest = session_path(data_dir);
+    let tmp = data_dir.join(format!(".account.{}.tmp", now_ms()));
+    write_private_file(&tmp, json.as_bytes()).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        api_err_with("account.errors.storageFailed", &[("detail", e.to_string())], &format!("Could not write session file: {e}"))
+    })?;
+    replace_file(&tmp, &dest).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        api_err_with("account.errors.storageFailed", &[("detail", e.to_string())], &format!("Could not save session file: {e}"))
+    })?;
+    enforce_private_perms(&dest);
+    Ok(())
+}
+
+fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(0o600)
+            .open(path)?;
+        f.write_all(bytes)?;
+        f.sync_all()
+    }
+    #[cfg(not(unix))]
+    {
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .open(path)?;
+        f.write_all(bytes)?;
+        f.sync_all()
+    }
+}
+
+fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    match std::fs::rename(from, to) {
+        Ok(()) => Ok(()),
+        Err(_) if cfg!(windows) && to.exists() => {
+            std::fs::remove_file(to)?;
+            std::fs::rename(from, to)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn enforce_private_perms(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+}
+
+/// Loads stored tokens only if they belong to the exact configured `base_url`.
+pub fn load_session(data_dir: &Path, base_url: &str) -> Option<StoredSession> {
+    let text = std::fs::read_to_string(session_path(data_dir)).ok()?;
+    let session: StoredSession = serde_json::from_str(&text).ok()?;
+    let normalized = base_url.trim_end_matches('/');
+    if session.server_url.trim_end_matches('/') != normalized
+        || session.access_token.is_empty()
+        || session.refresh_token.is_empty()
+    {
+        return None;
+    }
+    Some(session)
+}
+
+pub fn clear_session(data_dir: &Path) {
+    let _ = std::fs::remove_file(session_path(data_dir));
+}
+
+// ---------- token exchange, automatic refresh rotation, and authenticated HTTP ----------
+
+fn exchange_token_form(client: &Client, base_url: &str, pairs: &[(&str, &str)]) -> Result<WireTokens, String> {
+    let url = format!("{}/oauth/token", base_url.trim_end_matches('/'));
+    let resp = client
+        .post(&url)
+        .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(form_encode(pairs))
+        .send()
+        .map_err(|e| api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}")))?;
+    let status = resp.status();
+    let retry_after = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        return Err(map_http_error(status, retry_after.as_deref(), &body));
+    }
+    serde_json::from_str::<WireTokens>(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable token response"))
+}
+
+/// Completes OAuth 2.0 + PKCE sign-in using a caller-provided URL opener (system browser in
+/// production; local loopback test harness in unit tests).
+pub fn sign_in_with(
+    data_dir: &Path,
+    base_url: &str,
+    provider: &str,
+    timeout: Duration,
+    open_url: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<AccountProfile, String> {
+    let pkce = PkceChallenge::generate();
+    let listener = LoopbackListener::bind()?;
+    let redirect_uri = listener.redirect_uri();
+    let auth_url = authorize_url(base_url, &redirect_uri, &pkce, provider)?;
+    open_url(&auth_url)?;
+    let code = listener.wait_for_code(&pkce.state, timeout)?;
+    let client = http_client()?;
+    let device_name = default_device_name();
+    let tokens = exchange_token_form(
+        &client,
+        base_url,
+        &[
+            ("grant_type", "authorization_code"),
+            ("client_id", LAUNCHER_CLIENT_ID),
+            ("code", &code),
+            ("redirect_uri", &redirect_uri),
+            ("code_verifier", &pkce.verifier),
+            ("device_name", &device_name),
+            ("platform", crate::updates::OS),
+        ],
+    )?;
+    let mut session = StoredSession {
+        server_url: base_url.trim_end_matches('/').to_string(),
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        expires_at: now_secs().saturating_add(tokens.expires_in),
+        device_id: tokens.device_id,
+        cached_profile: None,
+    };
+    save_session(data_dir, &session)?;
+    let profile = fetch_me(data_dir, base_url)?;
+    session.cached_profile = Some(profile.clone());
+    let _ = save_session(data_dir, &session);
+    Ok(profile)
+}
+
+/// Interactive browser OAuth 2.0 + PKCE sign-in flow.
+pub fn sign_in_browser(data_dir: &Path, base_url: &str, provider: &str) -> Result<AccountProfile, String> {
+    sign_in_with(
+        data_dir,
+        base_url,
+        provider,
+        Duration::from_secs(DEFAULT_OAUTH_TIMEOUT_SECS),
+        open_system_browser,
+    )
+}
+
+/// Refreshes the stored refresh token once under lock and persists the rotated token pair.
+fn refresh_session_locked(data_dir: &Path, base_url: &str, force: bool) -> Result<StoredSession, String> {
+    let _guard = REFRESH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let session = load_session(data_dir, base_url)
+        .ok_or_else(|| api_err("account.errors.notSignedIn", "Sign in to your IE Recomp account first"))?;
+    if !force && now_secs().saturating_add(TOKEN_REFRESH_SKEW_SECS) < session.expires_at {
+        return Ok(session);
+    }
+    let client = http_client()?;
+    let url = format!("{}/oauth/token", base_url.trim_end_matches('/'));
+    let resp = client
+        .post(&url)
+        .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(form_encode(&[
+            ("grant_type", "refresh_token"),
+            ("refresh_token", &session.refresh_token),
+        ]))
+        .send()
+        .map_err(|e| api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}")))?;
+    let status = resp.status();
+    let retry_after = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.text().unwrap_or_default();
+    if status == StatusCode::UNAUTHORIZED || status == StatusCode::BAD_REQUEST {
+        let (code, _) = parse_server_error(&body);
+        if matches!(code.as_deref(), None | Some("invalid_token" | "invalid_grant" | "revoked" | "expired_token")) {
+            clear_session(data_dir);
+            return Err(api_err("account.errors.sessionExpired", "Your session expired: sign in again"));
+        }
+    }
+    if !status.is_success() {
+        return Err(map_http_error(status, retry_after.as_deref(), &body));
+    }
+    let tokens: WireTokens = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable refresh response"))?;
+    let updated = StoredSession {
+        server_url: base_url.trim_end_matches('/').to_string(),
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        expires_at: now_secs().saturating_add(tokens.expires_in),
+        device_id: if tokens.device_id.is_empty() { session.device_id } else { tokens.device_id },
+        cached_profile: session.cached_profile,
+    };
+    save_session(data_dir, &updated)?;
+    Ok(updated)
+}
+
+/// Returns a currently valid access token, automatically rotating the refresh token if expired.
+pub fn ensure_access_token(data_dir: &Path, base_url: &str) -> Result<String, String> {
+    let session = load_session(data_dir, base_url)
+        .ok_or_else(|| api_err("account.errors.notSignedIn", "Sign in to your IE Recomp account first"))?;
+    if now_secs().saturating_add(TOKEN_REFRESH_SKEW_SECS) < session.expires_at {
+        return Ok(session.access_token);
+    }
+    Ok(refresh_session_locked(data_dir, base_url, false)?.access_token)
+}
+
+fn is_reauth_401(body: &str) -> bool {
+    let (code, _) = parse_server_error(body);
+    matches!(
+        code.as_deref(),
+        Some("password_required" | "totp_required" | "bad_totp" | "recent_sign_in_required")
+    )
+}
+
+/// Executes an authenticated request, automatically refreshing and retrying once on expired-token `401`.
+pub(crate) fn authed_send(
+    data_dir: &Path,
+    base_url: &str,
+    build: impl Fn(&Client) -> RequestBuilder,
+) -> Result<(StatusCode, reqwest::header::HeaderMap, Vec<u8>), String> {
+    let client = http_client()?;
+    let token = ensure_access_token(data_dir, base_url)?;
+    let resp = send_once(&client, build(&client).bearer_auth(&token))?;
+    let status = resp.status();
+    let headers = resp.headers().clone();
+    let bytes = resp.bytes().map(|b| b.to_vec()).unwrap_or_default();
+    if status == StatusCode::UNAUTHORIZED {
+        let text = String::from_utf8_lossy(&bytes);
+        if !is_reauth_401(&text) {
+            let refreshed = refresh_session_locked(data_dir, base_url, true)?;
+            let resp2 = send_once(&client, build(&client).bearer_auth(&refreshed.access_token))?;
+            let status2 = resp2.status();
+            let headers2 = resp2.headers().clone();
+            let bytes2 = resp2.bytes().map(|b| b.to_vec()).unwrap_or_default();
+            return Ok((status2, headers2, bytes2));
+        }
+    }
+    Ok((status, headers, bytes))
+}
+
+fn send_once(_client: &Client, req: RequestBuilder) -> Result<Response, String> {
+    req.send().map_err(|e| {
+        api_err_with(
+            "account.errors.network",
+            &[("detail", e.to_string())],
+            &format!("Could not reach server: {e}"),
+        )
+    })
+}
+
+// ---------- public policy & account endpoints ----------
+
+pub fn fetch_policy(base_url: &str) -> Result<ServerPolicy, String> {
+    let client = http_client()?;
+    let url = format!("{}/v1/policy", base_url.trim_end_matches('/'));
+    let resp = client.get(&url).send().map_err(|e| {
+        api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
+    })?;
+    let status = resp.status();
+    let retry = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        return Err(map_http_error(status, retry.as_deref(), &body));
+    }
+    let w: WirePolicy = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable policy response"))?;
+    Ok(ServerPolicy {
+        paused: w.paused,
+        min_launcher_version: w.min_launcher_version,
+        version: w.version,
+        online_enabled: w.online_enabled,
+    })
+}
+
+pub fn fetch_me(data_dir: &Path, base_url: &str) -> Result<AccountProfile, String> {
+    let url = format!("{}/v1/me", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let wire: WireProfile = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable profile response"))?;
+    let profile: AccountProfile = wire.into();
+    if let Some(mut s) = load_session(data_dir, base_url) {
+        s.cached_profile = Some(profile.clone());
+        let _ = save_session(data_dir, &s);
+    }
+    Ok(profile)
+}
+
+/// Returns the account status. When `base_url` is `None`, performs zero network and disk I/O.
+pub fn account_status(data_dir: &Path, base_url: Option<&str>) -> AccountStatus {
+    let Some(base_url) = base_url else {
+        return AccountStatus {
+            configured: false,
+            signed_in: false,
+            profile: None,
+            policy: None,
+            offline: false,
+        };
+    };
+    let policy = fetch_policy(base_url).ok();
+    let stored = load_session(data_dir, base_url);
+    let Some(session) = stored else {
+        return AccountStatus {
+            configured: true,
+            signed_in: false,
+            profile: None,
+            offline: policy.is_none(),
+            policy,
+        };
+    };
+    match fetch_me(data_dir, base_url) {
+        Ok(profile) => AccountStatus {
+            configured: true,
+            signed_in: true,
+            profile: Some(profile),
+            offline: false,
+            policy,
+        },
+        Err(err) => {
+            // If refresh cleared the session, report signed-out; otherwise stay signed-in offline.
+            let still_stored = load_session(data_dir, base_url).is_some();
+            if !still_stored {
+                return AccountStatus {
+                    configured: true,
+                    signed_in: false,
+                    profile: None,
+                    offline: false,
+                    policy,
+                };
+            }
+            let _ = err;
+            AccountStatus {
+                configured: true,
+                signed_in: true,
+                profile: session.cached_profile,
+                offline: true,
+                policy,
+            }
+        }
+    }
+}
+
+pub fn set_age(data_dir: &Path, base_url: &str, birth_year: i32) -> Result<(), String> {
+    let url = format!("{}/v1/account/age", base_url.trim_end_matches('/'));
+    let payload = serde_json::json!({ "birth_year": birth_year });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &String::from_utf8_lossy(&bytes)));
+    }
+    Ok(())
+}
+
+pub fn list_devices(data_dir: &Path, base_url: &str) -> Result<Vec<DeviceInfo>, String> {
+    let url = format!("{}/v1/devices", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let wire: WireDevices = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable devices response"))?;
+    Ok(wire
+        .devices
+        .into_iter()
+        .map(|d| DeviceInfo {
+            id: d.id,
+            name: d.name,
+            platform: d.platform,
+            created_at: d.created_at,
+            last_seen_at: d.last_seen_at,
+            current: d.current,
+        })
+        .collect())
+}
+
+pub fn remove_device(data_dir: &Path, base_url: &str, device_id: &str) -> Result<(), String> {
+    if !valid_path_id(device_id) {
+        return Err(api_err("account.errors.badId", "Invalid device identifier"));
+    }
+    let url = format!("{}/v1/devices/{device_id}", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.delete(&url))?;
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &String::from_utf8_lossy(&bytes)));
+    }
+    Ok(())
+}
+
+/// Signs out by revoking the refresh token on the server (`POST /oauth/revoke`) and clearing local tokens.
+pub fn logout(data_dir: &Path, base_url: &str) -> Result<(), String> {
+    if let Some(session) = load_session(data_dir, base_url) {
+        if let Ok(client) = http_client() {
+            let url = format!("{}/oauth/revoke", base_url.trim_end_matches('/'));
+            let _ = client
+                .post(&url)
+                .header(reqwest::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(form_encode(&[("token", &session.refresh_token)]))
+                .send();
+        }
+    }
+    clear_session(data_dir);
+    Ok(())
+}
+
+/// Schedules discreet account deletion (`DELETE /v1/account`, 30-day grace period, all devices signed out).
+pub fn delete_account(
+    data_dir: &Path,
+    base_url: &str,
+    password: Option<&str>,
+    totp: Option<&str>,
+) -> Result<DeletionScheduled, String> {
+    let url = format!("{}/v1/account", base_url.trim_end_matches('/'));
+    let mut payload = serde_json::Map::new();
+    if let Some(p) = password.filter(|s| !s.is_empty()) {
+        payload.insert("password".into(), serde_json::Value::String(p.to_string()));
+    }
+    if let Some(code) = totp.map(str::trim).filter(|s| !s.is_empty()) {
+        payload.insert("totp".into(), serde_json::Value::String(code.to_string()));
+    }
+    let body_val = serde_json::Value::Object(payload);
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.delete(&url).json(&body_val))?;
+    let text = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &text));
+    }
+    let v: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable deletion response"))?;
+    let scheduled = v
+        .get("deletion_scheduled_for")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    clear_session(data_dir);
+    Ok(DeletionScheduled { deletion_scheduled_for: scheduled })
+}
+
+/// Cancels a pending 30-day account deletion after signing back in (`POST /v1/account/deletion/cancel`).
+pub fn cancel_deletion(data_dir: &Path, base_url: &str) -> Result<(), String> {
+    let url = format!("{}/v1/account/deletion/cancel", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &String::from_utf8_lossy(&bytes)));
+    }
+    Ok(())
+}
+
+// ---------- IE1 Online multiplayer endpoints (strictly separated from solo saves) ----------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineServerStatus {
+    pub enabled: bool,
+    pub protocol_version: u32,
+    pub games: Vec<String>,
+    pub cartridges: Vec<String>,
+    pub online_players: usize,
+    pub max_players: usize,
+    pub queue_len: usize,
+    pub reserved_slots: usize,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineStatus {
+    #[serde(default)]
+    enabled: bool,
+    #[serde(default)]
+    protocol_version: u32,
+    #[serde(default)]
+    games: Vec<String>,
+    #[serde(default)]
+    cartridges: Vec<String>,
+    #[serde(default)]
+    online_players: usize,
+    #[serde(default)]
+    max_players: usize,
+    #[serde(default)]
+    queue_len: usize,
+    #[serde(default)]
+    reserved_slots: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineSaveInfo {
+    pub version: i32,
+    pub sha256: String,
+    pub summary: serde_json::Value,
+    pub saved_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineCharacter {
+    pub id: String,
+    pub game: String,
+    pub cartridge: String,
+    pub name: String,
+    pub team_name: String,
+    pub map_id: i32,
+    pub created_at: Option<String>,
+    pub save: Option<OnlineSaveInfo>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineSaveInfo {
+    version: i32,
+    sha256: String,
+    #[serde(default)]
+    summary: serde_json::Value,
+    #[serde(default)]
+    saved_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineCharacter {
+    id: String,
+    #[serde(default)]
+    game: String,
+    cartridge: String,
+    name: String,
+    team_name: String,
+    #[serde(default)]
+    map_id: i32,
+    #[serde(default)]
+    created_at: Option<String>,
+    #[serde(default)]
+    save: Option<WireOnlineSaveInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineQueueState {
+    pub status: String,
+    pub position: Option<usize>,
+    pub queue_len: Option<usize>,
+    pub online_players: usize,
+    pub max_players: usize,
+    pub estimated_wait_secs: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineQueueState {
+    status: String,
+    #[serde(default)]
+    position: Option<usize>,
+    #[serde(default)]
+    queue_len: Option<usize>,
+    #[serde(default)]
+    online_players: usize,
+    #[serde(default)]
+    max_players: usize,
+    #[serde(default)]
+    estimated_wait_secs: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineTicketResult {
+    pub status: String,
+    pub ticket: Option<String>,
+    pub expires_in: Option<i64>,
+    pub protocol_version: Option<u32>,
+    pub ws_path: Option<String>,
+    pub position: Option<usize>,
+    pub queue_len: Option<usize>,
+    pub online_players: Option<usize>,
+    pub max_players: Option<usize>,
+    pub estimated_wait_secs: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineTicket {
+    status: String,
+    #[serde(default)]
+    ticket: Option<String>,
+    #[serde(default)]
+    expires_in: Option<i64>,
+    #[serde(default)]
+    protocol_version: Option<u32>,
+    #[serde(default)]
+    ws_path: Option<String>,
+    #[serde(default)]
+    position: Option<usize>,
+    #[serde(default)]
+    queue_len: Option<usize>,
+    #[serde(default)]
+    online_players: Option<usize>,
+    #[serde(default)]
+    max_players: Option<usize>,
+    #[serde(default)]
+    estimated_wait_secs: Option<u64>,
+}
+
+/// Public IE1 online server status (`GET /v1/online/status`).
+pub fn online_status(base_url: &str) -> Result<OnlineServerStatus, String> {
+    let client = http_client()?;
+    let url = format!("{}/v1/online/status", base_url.trim_end_matches('/'));
+    let resp = client.get(&url).send().map_err(|e| {
+        api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
+    })?;
+    let status = resp.status();
+    let retry = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        return Err(map_http_error(status, retry.as_deref(), &body));
+    }
+    let w: WireOnlineStatus = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable online status"))?;
+    Ok(OnlineServerStatus {
+        enabled: w.enabled,
+        protocol_version: w.protocol_version,
+        games: w.games,
+        cartridges: w.cartridges,
+        online_players: w.online_players,
+        max_players: w.max_players,
+        queue_len: w.queue_len,
+        reserved_slots: w.reserved_slots,
+    })
+}
+
+/// Fetches the signed-in player's IE1 online character (`GET /v1/online/characters/me`); `None` if not created yet.
+pub fn online_character_me(data_dir: &Path, base_url: &str) -> Result<Option<OnlineCharacter>, String> {
+    let url = format!("{}/v1/online/characters/me", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    if status == StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineCharacter = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable online character"))?;
+    Ok(Some(OnlineCharacter {
+        id: w.id,
+        game: w.game,
+        cartridge: w.cartridge,
+        name: w.name,
+        team_name: w.team_name,
+        map_id: w.map_id,
+        created_at: w.created_at,
+        save: w.save.map(|s| OnlineSaveInfo {
+            version: s.version,
+            sha256: s.sha256,
+            summary: s.summary,
+            saved_at: s.saved_at,
+        }),
+    }))
+}
+
+/// Creates a fresh IE1 online character (`POST /v1/online/characters`). Supports `YEEF`, `YEEP`, `YEEI` only.
+pub fn online_create_character(
+    data_dir: &Path,
+    base_url: &str,
+    cartridge: &str,
+    name: &str,
+    team_name: &str,
+) -> Result<OnlineCharacter, String> {
+    let code = cartridge.trim().to_ascii_uppercase();
+    if !matches!(code.as_str(), "YEEF" | "YEEP" | "YEEI") {
+        return Err(api_err(
+            "online.errors.unsupportedCartridge",
+            "Online mode supports European Inazuma Eleven cartridges (YEEF, YEEP, YEEI)",
+        ));
+    }
+    let url = format!("{}/v1/online/characters", base_url.trim_end_matches('/'));
+    let payload = serde_json::json!({
+        "cartridge": code,
+        "name": name.trim(),
+        "team_name": team_name.trim(),
+    });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineCharacter = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable character response"))?;
+    Ok(OnlineCharacter {
+        id: w.id,
+        game: w.game,
+        cartridge: w.cartridge,
+        name: w.name,
+        team_name: w.team_name,
+        map_id: w.map_id,
+        created_at: w.created_at,
+        save: None,
+    })
+}
+
+fn parse_queue(status: StatusCode, headers: &reqwest::header::HeaderMap, bytes: &[u8]) -> Result<OnlineQueueState, String> {
+    let body = String::from_utf8_lossy(bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineQueueState = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable queue response"))?;
+    Ok(OnlineQueueState {
+        status: w.status,
+        position: w.position,
+        queue_len: w.queue_len,
+        online_players: w.online_players,
+        max_players: w.max_players,
+        estimated_wait_secs: w.estimated_wait_secs,
+    })
+}
+
+pub fn online_queue_join(data_dir: &Path, base_url: &str) -> Result<OnlineQueueState, String> {
+    let url = format!("{}/v1/online/queue/join", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
+    parse_queue(status, &headers, &bytes)
+}
+
+pub fn online_queue_status(data_dir: &Path, base_url: &str) -> Result<OnlineQueueState, String> {
+    let url = format!("{}/v1/online/queue/status", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    parse_queue(status, &headers, &bytes)
+}
+
+pub fn online_queue_leave(data_dir: &Path, base_url: &str) -> Result<(), String> {
+    let url = format!("{}/v1/online/queue", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.delete(&url))?;
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &String::from_utf8_lossy(&bytes)));
+    }
+    Ok(())
+}
+
+/// Requests a one-time WebSocket ticket (`POST /v1/online/ticket`) for the future IE1 online runtime.
+pub fn online_request_ticket(data_dir: &Path, base_url: &str) -> Result<OnlineTicketResult, String> {
+    let url = format!("{}/v1/online/ticket", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if status != StatusCode::OK && status != StatusCode::ACCEPTED {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineTicket = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable ticket response"))?;
+    Ok(OnlineTicketResult {
+        status: w.status,
+        ticket: w.ticket,
+        expires_in: w.expires_in,
+        protocol_version: w.protocol_version,
+        ws_path: w.ws_path,
+        position: w.position,
+        queue_len: w.queue_len,
+        online_players: w.online_players,
+        max_players: w.max_players,
+        estimated_wait_secs: w.estimated_wait_secs,
+    })
+}
+
+// ---------- unit & mock-HTTP integration tests (zero external network) ----------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpStream;
+    use std::sync::{Arc, Mutex as StdMutex};
+
+    fn tmp_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ie-account-{name}-{}-{}", std::process::id(), now_ms()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    struct MockReq {
+        method: String,
+        target: String,
+        headers: BTreeMap<String, String>,
+        body: Vec<u8>,
+    }
+
+    struct MockResp {
+        status: &'static str,
+        content_type: &'static str,
+        body: Vec<u8>,
+    }
+
+    impl MockResp {
+        fn json(status: &'static str, val: serde_json::Value) -> Self {
+            Self {
+                status,
+                content_type: "application/json",
+                body: val.to_string().into_bytes(),
+            }
+        }
+        fn empty(status: &'static str) -> Self {
+            Self { status, content_type: "text/plain", body: Vec::new() }
+        }
+    }
+
+    /// Tiny single-process local mock HTTP server on `127.0.0.1:0` (zero external network).
+    fn spawn_mock(
+        max_requests: usize,
+        handler: impl Fn(MockReq) -> MockResp + Send + 'static,
+    ) -> (String, std::thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let url = format!("http://127.0.0.1:{}", addr.port());
+        let handle = std::thread::spawn(move || {
+            for _ in 0..max_requests {
+                let Ok((mut stream, _)) = listener.accept() else { break };
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+                let req = read_http_req(&mut stream);
+                let resp = handler(req);
+                let head = format!(
+                    "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    resp.status,
+                    resp.content_type,
+                    resp.body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&resp.body);
+                let _ = stream.flush();
+            }
+        });
+        (url, handle)
+    }
+
+    fn read_http_req(stream: &mut TcpStream) -> MockReq {
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut line = String::new();
+        let _ = reader.read_line(&mut line);
+        let mut parts = line.split_whitespace();
+        let method = parts.next().unwrap_or("").to_string();
+        let target = parts.next().unwrap_or("").to_string();
+        let mut headers = BTreeMap::new();
+        let mut content_len = 0usize;
+        loop {
+            let mut h = String::new();
+            if reader.read_line(&mut h).unwrap_or(0) == 0 || h == "\r\n" || h == "\n" {
+                break;
+            }
+            if let Some((k, v)) = h.split_once(':') {
+                let key = k.trim().to_ascii_lowercase();
+                let val = v.trim().to_string();
+                if key == "content-length" {
+                    content_len = val.parse().unwrap_or(0);
+                }
+                headers.insert(key, val);
+            }
+        }
+        let mut body = vec![0u8; content_len];
+        if content_len > 0 {
+            let _ = reader.read_exact(&mut body);
+        }
+        MockReq { method, target, headers, body }
+    }
+
+    #[test]
+    fn server_url_validation() {
+        assert_eq!(validate_server_url("").unwrap(), None);
+        assert_eq!(validate_server_url("   ").unwrap(), None);
+        assert_eq!(
+            validate_server_url("https://api.example.org/").unwrap().as_deref(),
+            Some("https://api.example.org")
+        );
+        assert_eq!(
+            validate_server_url("http://127.0.0.1:8080/").unwrap().as_deref(),
+            Some("http://127.0.0.1:8080")
+        );
+        assert_eq!(
+            validate_server_url("http://localhost:3000").unwrap().as_deref(),
+            Some("http://localhost:3000")
+        );
+        assert_eq!(
+            validate_server_url("http://[::1]:8080").unwrap().as_deref(),
+            Some("http://[::1]:8080")
+        );
+        // Reject insecure non-loopback HTTP and sneaky host prefixes.
+        assert!(validate_server_url("http://api.example.org").is_err());
+        assert!(validate_server_url("http://localhost.evil.example").is_err());
+        assert!(validate_server_url("http://127.0.0.1.evil.example").is_err());
+        assert!(validate_server_url("https://user@api.example.org").is_err());
+        assert!(validate_server_url("https://api.example.org?x=1").is_err());
+        assert!(validate_server_url("ftp://api.example.org").is_err());
+    }
+
+    #[test]
+    fn offline_when_unconfigured_zero_io() {
+        let dir = tmp_dir("offline");
+        let st = account_status(&dir, None);
+        assert!(!st.configured && !st.signed_in && !st.offline);
+        assert!(st.profile.is_none() && st.policy.is_none());
+        assert!(!session_path(&dir).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pkce_challenge_and_authorize_url_match_server_contract() {
+        // RFC 7636 Appendix B test vector.
+        let challenge = PkceChallenge::challenge_for("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+        assert_eq!(challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+
+        let pkce = PkceChallenge::generate();
+        assert_eq!(pkce.verifier.len(), 43);
+        assert_eq!(pkce.challenge.len(), 43);
+        assert_eq!(pkce.state.len(), 32);
+        assert_eq!(PkceChallenge::challenge_for(&pkce.verifier), pkce.challenge);
+
+        let url = authorize_url("https://api.example.org", "http://127.0.0.1:49152/callback", &pkce, "discord").unwrap();
+        assert!(url.starts_with("https://api.example.org/oauth/authorize?"));
+        assert!(url.contains("client_id=ie-recomp-launcher"));
+        assert!(url.contains("code_challenge_method=S256"));
+        assert!(url.contains("provider=discord"));
+        assert!(authorize_url("https://api.example.org", "http://127.0.0.1:49152/callback", &pkce, "other").is_err());
+    }
+
+    #[test]
+    fn pkce_loopback_sign_in_and_state_mismatch_rejection() {
+        // 1. State mismatch must be rejected cleanly.
+        let listener = LoopbackListener::bind().unwrap();
+        let redirect = listener.redirect_uri();
+        let client_thread = std::thread::spawn(move || {
+            let client = http_client().unwrap();
+            let resp = client.get(format!("{redirect}?code=abc&state=wrong-state")).send().unwrap();
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        });
+        let err = listener.wait_for_code("expected-state", Duration::from_secs(2)).unwrap_err();
+        client_thread.join().unwrap();
+        assert!(err.contains("account.errors.stateMismatch"));
+
+        // 2. Full PKCE sign-in -> token exchange -> /v1/me -> 0o600 session persistence.
+        let dir = tmp_dir("pkce-ok");
+        let captured_challenge = Arc::new(StdMutex::new(String::new()));
+        let cc = captured_challenge.clone();
+        let (base_url, server_join) = spawn_mock(2, move |req| {
+            if req.method == "POST" && req.target == "/oauth/token" {
+                let form = parse_query(&String::from_utf8_lossy(&req.body));
+                assert_eq!(form.get("grant_type").map(String::as_str), Some("authorization_code"));
+                assert_eq!(form.get("client_id").map(String::as_str), Some(LAUNCHER_CLIENT_ID));
+                assert_eq!(form.get("code").map(String::as_str), Some("auth-code-42"));
+                let verifier = form.get("code_verifier").unwrap();
+                assert_eq!(PkceChallenge::challenge_for(verifier), *cc.lock().unwrap());
+                MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "access_token": "iea_initial",
+                        "token_type": "Bearer",
+                        "expires_in": 900,
+                        "refresh_token": "ier_initial",
+                        "device_id": "11111111-1111-1111-1111-111111111111"
+                    }),
+                )
+            } else if req.method == "GET" && req.target == "/v1/me" {
+                assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_initial"));
+                MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "id": "22222222-2222-2222-2222-222222222222",
+                        "email": "player@example.org",
+                        "email_verified": true,
+                        "sign_in_methods": ["password", "discord"],
+                        "totp_enabled": false,
+                        "recovery_codes_remaining": null,
+                        "age_declared": true,
+                        "locale": "en",
+                        "created_at": "2026-12-11T10:00:00Z",
+                        "deletion_scheduled_for": null,
+                        "device_id": "11111111-1111-1111-1111-111111111111"
+                    }),
+                )
+            } else {
+                MockResp::empty("404 Not Found")
+            }
+        });
+
+        let cc_open = captured_challenge.clone();
+        let profile = sign_in_with(&dir, &base_url, "password", Duration::from_secs(3), move |url| {
+            let (_, query) = url.split_once('?').unwrap();
+            let params = parse_query(query);
+            *cc_open.lock().unwrap() = params.get("code_challenge").unwrap().clone();
+            let redirect_uri = params.get("redirect_uri").unwrap().clone();
+            let state = params.get("state").unwrap().clone();
+            std::thread::spawn(move || {
+                let c = http_client().unwrap();
+                // Verify favicon probe is ignored gracefully before callback arrives.
+                let base_cb = redirect_uri.strip_suffix("/callback").unwrap();
+                let _ = c.get(format!("{base_cb}/favicon.ico")).send();
+                let resp = c.get(format!("{redirect_uri}?code=auth-code-42&state={state}")).send().unwrap();
+                assert_eq!(resp.status(), StatusCode::OK);
+                assert!(resp.text().unwrap().contains("Signed in to IE Recomp"));
+            });
+            Ok(())
+        })
+        .unwrap();
+
+        server_join.join().unwrap();
+        assert_eq!(profile.email.as_deref(), Some("player@example.org"));
+        assert!(profile.email_verified && profile.age_declared);
+
+        // Verify restrictive Unix 0o600 permissions on account.json.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(session_path(&dir)).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+        let saved = load_session(&dir, &base_url).unwrap();
+        assert_eq!(saved.access_token, "iea_initial");
+        assert_eq!(saved.refresh_token, "ier_initial");
+        // Session bound to another server URL is never loaded.
+        assert!(load_session(&dir, "https://other.example.org").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn token_refresh_rotation_and_logout_and_delete() {
+        let dir = tmp_dir("refresh");
+        let revoked = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let rev_clone = revoked.clone();
+        let (base_url, server_join) = spawn_mock(4, move |req| match (req.method.as_str(), req.target.as_str()) {
+            ("POST", "/oauth/token") => {
+                let form = parse_query(&String::from_utf8_lossy(&req.body));
+                assert_eq!(form.get("grant_type").map(String::as_str), Some("refresh_token"));
+                assert_eq!(form.get("refresh_token").map(String::as_str), Some("ier_old"));
+                MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "access_token": "iea_rotated",
+                        "token_type": "Bearer",
+                        "expires_in": 900,
+                        "refresh_token": "ier_rotated",
+                        "device_id": "dev-1"
+                    }),
+                )
+            }
+            ("GET", "/v1/me") => {
+                assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_rotated"));
+                MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "id": "acc-1", "email": "a@example.org", "email_verified": true,
+                        "sign_in_methods": ["password"], "totp_enabled": false,
+                        "age_declared": true, "locale": "en", "created_at": "2026-12-11T00:00:00Z",
+                        "device_id": "dev-1"
+                    }),
+                )
+            }
+            ("DELETE", "/v1/account") => {
+                let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                assert_eq!(body["password"], "secret-pass-123");
+                MockResp::json("200 OK", serde_json::json!({ "deletion_scheduled_for": "2027-01-15T00:00:00Z" }))
+            }
+            ("POST", "/oauth/revoke") => {
+                let form = parse_query(&String::from_utf8_lossy(&req.body));
+                rev_clone.lock().unwrap().push(form.get("token").cloned().unwrap_or_default());
+                MockResp::empty("200 OK")
+            }
+            _ => MockResp::empty("404 Not Found"),
+        });
+
+        // Expired access token triggers automatic refresh rotation.
+        save_session(
+            &dir,
+            &StoredSession {
+                server_url: base_url.clone(),
+                access_token: "iea_expired".into(),
+                refresh_token: "ier_old".into(),
+                expires_at: 1,
+                device_id: "dev-1".into(),
+                cached_profile: None,
+            },
+        )
+        .unwrap();
+
+        let me = fetch_me(&dir, &base_url).unwrap();
+        assert_eq!(me.id, "acc-1");
+        let rotated = load_session(&dir, &base_url).unwrap();
+        assert_eq!(rotated.access_token, "iea_rotated");
+        assert_eq!(rotated.refresh_token, "ier_rotated");
+
+        // Discreet account deletion clears local tokens and returns grace-period date.
+        let del = delete_account(&dir, &base_url, Some("secret-pass-123"), None).unwrap();
+        assert_eq!(del.deletion_scheduled_for, "2027-01-15T00:00:00Z");
+        assert!(load_session(&dir, &base_url).is_none());
+
+        // Re-save a session and test logout revoking refresh token.
+        save_session(&dir, &rotated).unwrap();
+        logout(&dir, &base_url).unwrap();
+        assert!(!session_path(&dir).exists());
+
+        server_join.join().unwrap();
+        assert_eq!(*revoked.lock().unwrap(), vec!["ier_rotated".to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_ie1_status_character_queue_and_ticket_flow() {
+        let dir = tmp_dir("online-ie1");
+        let (base_url, server_join) = spawn_mock(7, move |req| match (req.method.as_str(), req.target.as_str()) {
+            ("GET", "/v1/online/status") => MockResp::json(
+                "200 OK",
+                serde_json::json!({
+                    "enabled": true,
+                    "protocol_version": 1,
+                    "games": ["ie1"],
+                    "cartridges": ["YEEF", "YEEP", "YEEI"],
+                    "online_players": 12,
+                    "max_players": 100,
+                    "queue_len": 0,
+                    "reserved_slots": 1
+                }),
+            ),
+            ("GET", "/v1/online/characters/me") => MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" })),
+            ("POST", "/v1/online/characters") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                assert_eq!(b["cartridge"], "YEEF");
+                MockResp::json(
+                    "201 Created",
+                    serde_json::json!({
+                        "id": "char-1",
+                        "game": "ie1",
+                        "cartridge": "YEEF",
+                        "name": b["name"],
+                        "team_name": b["team_name"],
+                        "map_id": 0,
+                        "save_version": 0
+                    }),
+                )
+            }
+            ("POST", "/v1/online/queue/join") => MockResp::json(
+                "200 OK",
+                serde_json::json!({
+                    "status": "queued",
+                    "position": 3,
+                    "queue_len": 5,
+                    "online_players": 100,
+                    "max_players": 100,
+                    "estimated_wait_secs": 45
+                }),
+            ),
+            ("GET", "/v1/online/queue/status") => MockResp::json(
+                "200 OK",
+                serde_json::json!({
+                    "status": "ready",
+                    "position": 0,
+                    "queue_len": 2,
+                    "online_players": 99,
+                    "max_players": 100
+                }),
+            ),
+            ("POST", "/v1/online/ticket") => MockResp::json(
+                "200 OK",
+                serde_json::json!({
+                    "status": "admitted",
+                    "ticket": "iet_onetime_secret",
+                    "expires_in": 60,
+                    "protocol_version": 1,
+                    "ws_path": "/v1/online/ws"
+                }),
+            ),
+            ("DELETE", "/v1/online/queue") => MockResp::empty("204 No Content"),
+            _ => MockResp::empty("404 Not Found"),
+        });
+
+        save_session(
+            &dir,
+            &StoredSession {
+                server_url: base_url.clone(),
+                access_token: "iea_valid".into(),
+                refresh_token: "ier_valid".into(),
+                expires_at: now_secs() + 600,
+                device_id: "dev-1".into(),
+                cached_profile: None,
+            },
+        )
+        .unwrap();
+
+        let st = online_status(&base_url).unwrap();
+        assert!(st.enabled && st.online_players == 12 && st.max_players == 100);
+        assert_eq!(st.cartridges, vec!["YEEF", "YEEP", "YEEI"]);
+
+        // Unsupported cartridge (e.g. IE2 or JP IE1) is rejected client-side before any HTTP call.
+        assert!(online_create_character(&dir, &base_url, "YEEJ", "Endou", "Raimon").is_err());
+        assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon").is_err());
+
+        assert!(online_character_me(&dir, &base_url).unwrap().is_none());
+        let ch = online_create_character(&dir, &base_url, "YEEF", "Mark", "Raimon").unwrap();
+        assert_eq!(ch.id, "char-1");
+        assert_eq!(ch.cartridge, "YEEF");
+
+        let q1 = online_queue_join(&dir, &base_url).unwrap();
+        assert_eq!(q1.status, "queued");
+        assert_eq!(q1.position, Some(3));
+
+        let q2 = online_queue_status(&dir, &base_url).unwrap();
+        assert_eq!(q2.status, "ready");
+
+        let ticket = online_request_ticket(&dir, &base_url).unwrap();
+        assert_eq!(ticket.status, "admitted");
+        assert_eq!(ticket.ticket.as_deref(), Some("iet_onetime_secret"));
+        assert_eq!(ticket.ws_path.as_deref(), Some("/v1/online/ws"));
+
+        online_queue_leave(&dir, &base_url).unwrap();
+        server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reauth_401_preserves_session_and_maps_error() {
+        let dir = tmp_dir("reauth-401");
+        let (base_url, server_join) = spawn_mock(1, move |req| {
+            assert_eq!(req.method, "DELETE");
+            assert_eq!(req.target, "/v1/account");
+            MockResp::json("401 Unauthorized", serde_json::json!({ "error": "password_required" }))
+        });
+        save_session(
+            &dir,
+            &StoredSession {
+                server_url: base_url.clone(),
+                access_token: "iea_valid".into(),
+                refresh_token: "ier_valid".into(),
+                expires_at: now_secs() + 600,
+                device_id: "dev-1".into(),
+                cached_profile: None,
+            },
+        )
+        .unwrap();
+
+        let err = delete_account(&dir, &base_url, None, None).unwrap_err();
+        server_join.join().unwrap();
+        assert!(err.contains("account.errors.passwordRequired"));
+        // Session MUST stay intact because 401 password_required is not an expired token.
+        assert!(load_session(&dir, &base_url).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn loopback_timeout_and_access_denied() {
+        let listener = LoopbackListener::bind().unwrap();
+        let err = listener.wait_for_code("state-1", Duration::from_millis(60)).unwrap_err();
+        assert!(err.contains("account.errors.signInTimeout"));
+
+        let listener2 = LoopbackListener::bind().unwrap();
+        let redirect = listener2.redirect_uri();
+        let handle = std::thread::spawn(move || {
+            let c = http_client().unwrap();
+            let _ = c.get(format!("{redirect}?error=access_denied&state=state-2")).send();
+        });
+        let err2 = listener2.wait_for_code("state-2", Duration::from_secs(2)).unwrap_err();
+        handle.join().unwrap();
+        assert!(err2.contains("account.errors.accessDenied"));
+    }
+}
