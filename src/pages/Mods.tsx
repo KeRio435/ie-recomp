@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Empty, Region, Sk, Toggle } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { gameName, gameOfCode, openFolder } from "../data/source";
+import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Mod } from "../data/types";
 import { usePageKeys } from "../lib/nav";
 
@@ -97,7 +98,11 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
             {m.author && <><span>{t("mods.author")}</span><b>{m.author}</b></>}
             {m.version && <><span>{t("mods.version")}</span><b>{m.version}</b></>}
             <span>{t("mods.compatible")}</span><b className="mod-games">{m.games?.length
-              ? m.games.map((c, i) => { const g = gameOfCode(c); return <span key={c}>{i > 0 && ", "}{g ? <>{gameName(t, g)} <Region code={g.region} /></> : c}</span>; })
+              ? m.games.map((c, i) => {
+                const g = gameOfCode(c);
+                const title = g ? [t(`regions.${g.region}`, { defaultValue: g.region }), cartridgeLanguages(g.languages)].filter(Boolean).join(" · ") : undefined;
+                return <span key={c}>{i > 0 && ", "}{g ? <>{gameName(t, g)} <Region code={g.region} title={title} lang={cartridgeLanguagesCompact(g.languages)} /></> : c}</span>;
+              })
               : t("mods.everyIe2")}</b>
             {place >= 0 && order.length > 1 && <><span>{t("mods.order")}</span>
               <b className="order-line">{t("mods.orderValue", { n: place + 1, count: order.length })}

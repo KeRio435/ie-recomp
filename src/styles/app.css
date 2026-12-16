@@ -114,6 +114,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .gsel .thumb.dsicon { width: 24px; height: 24px; }
 .gsel .thumb.none { display: grid; place-items: center; background: rgba(120, 190, 255, .12); border: 1px solid rgba(120, 190, 255, .3); }
 .gsel .thumb.none .ic { width: 14px; height: 14px; color: #9fc4ec; --i2: var(--bg); transform: skewX(18deg); }
+.gsel .rgl { gap: 4px; }
+.gsel .rgl .rl { font-size: 11px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .search { flex: 0 1 300px; min-width: 120px; margin: 0 auto; padding: 0 14px; color: #8fa3cb; }
 .search::before { background: rgba(255, 255, 255, .05); }
 .key { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px;
@@ -520,6 +522,8 @@ i.art { display: block; font-style: normal; }
 /* Editor (roadmap 4.3.b): a long list with a search on top, a form on the right. */
 .ed { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
 .ed-list { min-height: 0; }
+.ed-err { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.ed-err .icb { width: 26px; height: 26px; flex: none; }
 .ed-search { display: flex; gap: 8px; align-items: center; height: 38px; padding: 0 12px; background: rgba(6, 16, 44, .7); border: 1px solid rgba(120, 190, 255, .2); border-radius: 3px; }
 .ed-rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 6px; }
 .ed-row { grid-template-columns: 76px 1fr auto; min-height: 46px; flex-shrink: 0; }
@@ -834,7 +838,7 @@ i.art { display: block; font-style: normal; }
 .prep-carts > p { margin: 4px 0 0; font-size: 12px; color: #8fa3cb; }
 /* Settings: the version whose game settings are shown. */
 .ttl .set-for { margin-left: 6px; color: #cfe0ff; font-size: 13px; }
-.ttl .set-for span { margin-bottom: 0; }
+.ttl .set-for span, .ttl .rgl, .ttl .rgl .rl { margin-bottom: 0; }
 /* The first run: the cartridges the launcher takes, with their region and language. */
 .prep-carts { margin: 2px 0 4px; padding-left: 12px; font-family: KS; font-size: 12.5px; color: #9fb4dc; }
 .prep-carts b { display: block; font-weight: 400; color: #cfe0ff; margin-bottom: 4px; }

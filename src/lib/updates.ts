@@ -59,6 +59,25 @@ export function getUpdateStatus(opts?: { force?: boolean; localOnly?: boolean })
   return req;
 }
 
+/** Whether this installation manages its own updates (not catalog-managed and not portable). */
+export function canSelfUpdate(status: UpdateStatus | null): boolean {
+  return status != null && status.managed == null && !status.portable;
+}
+
+/** The version ready to install for self-updating builds, or null for managed/portable installs. */
+export function availableUpdate(status: UpdateStatus | null): string | null {
+  if (!canSelfUpdate(status)) return null;
+  return newer(status!.launcher) ? status!.launcher.latest ?? null
+    : newer(status!.kit) ? status!.kit.latest ?? null
+    : null;
+}
+
+/** Reads update status respecting `checkUpdates`: reuses online cache if fresh, otherwise stays
+ *  local-only when automatic update checks are turned off. */
+export function getUpdateStatusForSettings(settings: Pick<LauncherSettings, "checkUpdates"> | null | undefined): Promise<UpdateStatus> {
+  return getUpdateStatus({ localOnly: settings?.checkUpdates === false });
+}
+
 export function useUpdates() {
   const [status, setStatus] = useState<UpdateStatus | null>(() => peekUpdateStatus());
   const [checking, setChecking] = useState(false);
@@ -98,9 +117,11 @@ export function useUpdates() {
   const lastCheck = useRef(Date.now());
   const busy = useRef(false);
   busy.current = !!running;
+  const externalUpdates = useRef(false);
+  externalUpdates.current = status != null && !canSelfUpdate(status);
   useEffect(() => {
     const check = (minAge: number) => {
-      if (!auto.current || busy.current || Date.now() - lastCheck.current < minAge) return;
+      if (!auto.current || externalUpdates.current || busy.current || Date.now() - lastCheck.current < minAge) return;
       lastCheck.current = Date.now();
       refresh(true).catch((e) => console.error("Update check failed", e));
     };
@@ -146,7 +167,7 @@ export function useUpdates() {
   /** Everything newer: the kit first, then the launcher (which restarts). */
   const runAll = useCallback(async (onKit?: () => void) => {
     const s = status;
-    if (!s) return;
+    if (!s || !canSelfUpdate(s)) return;
     if (newer(s.kit)) {
       if (!(await run("kit"))) return;
       onKit?.();
@@ -155,7 +176,7 @@ export function useUpdates() {
     else await refresh(true);
   }, [status, run, refresh]);
 
-  const available = status ? (newer(status.launcher) ? status.launcher.latest : newer(status.kit) ? status.kit.latest : null) : null;
+  const available = availableUpdate(status);
   return { status, checking, running, error, refresh, run, runAll, available, setError };
 }
 

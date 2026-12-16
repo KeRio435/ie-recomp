@@ -1,0 +1,749 @@
+// Zero-dependency automated frontend unit test suite (roadmap 2.3.e, T.1 / LCH-T-01).
+// Uses Node 22 built-in `node:test`, `node:assert/strict`, and `node:module` (`registerHooks` +
+// `stripTypeScriptTypes`) to import and exercise real TypeScript modules directly from `src/`
+// without external test frameworks or temporary build artifacts.
+import test, { describe, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(import.meta.dirname, "..");
+const srcDir = join(root, "src");
+
+// ---------- Controllable browser + Tauri test harness ----------
+
+const windowListeners = new Map();
+const storageMap = new Map();
+const harness = {
+  invokeCalls: [],
+  invokeHandler: async (cmd) => {
+    if (cmd === "music_native") return false;
+    if (cmd === "music_list") return [];
+    return null;
+  },
+  listenHandlers: new Map(),
+  setItemCalls: [],
+  gamepads: [],
+  audioInstances: [],
+  playShouldReject: false,
+  dispatchWindowEvent(type, ev = {}) {
+    const list = [...(windowListeners.get(type) ?? [])];
+    for (const entry of list) {
+      if (entry.once) windowListeners.get(type)?.delete(entry);
+      entry.fn(ev);
+    }
+  },
+  resetStorage() {
+    storageMap.clear();
+    this.setItemCalls.length = 0;
+  },
+  resetInvoke(handler) {
+    this.invokeCalls.length = 0;
+    this.invokeHandler = handler ?? (async (cmd) => {
+      if (cmd === "music_native") return false;
+      if (cmd === "music_list") return [];
+      return null;
+    });
+  },
+};
+globalThis.__TEST_HARNESS__ = harness;
+
+globalThis.localStorage = {
+  getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+  setItem: (k, v) => {
+    harness.setItemCalls.push([k, String(v)]);
+    storageMap.set(k, String(v));
+  },
+  removeItem: (k) => { storageMap.delete(k); },
+  clear: () => { storageMap.clear(); },
+};
+
+globalThis.window = {
+  __TAURI_INTERNALS__: {},
+  addEventListener(type, fn, opts) {
+    const once = typeof opts === "object" && opts !== null ? !!opts.once : false;
+    if (!windowListeners.has(type)) windowListeners.set(type, new Set());
+    windowListeners.get(type).add({ fn, once });
+  },
+  removeEventListener(type, fn) {
+    const set = windowListeners.get(type);
+    if (!set) return;
+    for (const entry of set) if (entry.fn === fn) set.delete(entry);
+  },
+  setInterval: globalThis.setInterval.bind(globalThis),
+  clearInterval: globalThis.clearInterval.bind(globalThis),
+  open() {},
+};
+
+globalThis.location = { search: "", hash: "" };
+
+Object.defineProperty(globalThis, "navigator", {
+  configurable: true,
+  value: {
+    getGamepads: () => harness.gamepads,
+    languages: ["en-US"],
+    language: "en-US",
+  },
+});
+
+class MockAudio {
+  constructor() {
+    this.src = "";
+    this.volume = 1;
+    this.currentTime = 0;
+    this.paused = true;
+    this.playCalls = 0;
+    this.pauseCalls = 0;
+    this.onended = null;
+    this.ontimeupdate = null;
+    harness.audioInstances.push(this);
+  }
+  play() {
+    this.playCalls++;
+    if (harness.playShouldReject) return Promise.reject(new Error("autoplay blocked"));
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause() {
+    this.pauseCalls++;
+    this.paused = true;
+  }
+}
+globalThis.Audio = MockAudio;
+
+// ---------- Node 22 built-in TypeScript + stub loader ----------
+
+const STUBS = {
+  "test-stub:tauri-core": `
+    export const invoke = async (cmd, args) => {
+      const h = globalThis.__TEST_HARNESS__;
+      h.invokeCalls.push({ cmd, args });
+      return h.invokeHandler(cmd, args);
+    };
+    export const convertFileSrc = (p) => "asset://" + p;
+  `,
+  "test-stub:tauri-event": `
+    export const listen = async (name, fn) => {
+      const h = globalThis.__TEST_HARNESS__;
+      if (!h.listenHandlers.has(name)) h.listenHandlers.set(name, new Set());
+      h.listenHandlers.get(name).add(fn);
+      return () => h.listenHandlers.get(name)?.delete(fn);
+    };
+  `,
+  "test-stub:tauri-window": `
+    export const getCurrentWindow = () => ({
+      minimize() {}, toggleMaximize() {}, close() {}, startDragging() {},
+    });
+  `,
+  "test-stub:tauri-dialog": `export const open = async () => null; export const save = async () => null;`,
+  "test-stub:react": `
+    export const useState = (init) => [typeof init === "function" ? init() : init, () => {}];
+    export const useEffect = () => {};
+    export const useCallback = (fn) => fn;
+    export const useRef = (v) => ({ current: v });
+    export const useMemo = (fn) => fn();
+    export const useSyncExternalStore = (_sub, get) => get();
+  `,
+  "test-stub:i18next": `export default { t: (k) => k };`,
+  "test-stub:react-i18next": `export const useTranslation = () => ({ t: (k) => k, i18n: { language: "en" } });`,
+  "test-stub:i18n": `
+    export const fullLanguages = ["en", "fr", "it", "ja"];
+    export default { t: (k) => k };
+  `,
+  "test-stub:asset": `export default "stub-asset";`,
+};
+
+const EXACT_STUBS = new Map([
+  ["@tauri-apps/api/core", "test-stub:tauri-core"],
+  ["@tauri-apps/api/event", "test-stub:tauri-event"],
+  ["@tauri-apps/api/window", "test-stub:tauri-window"],
+  ["@tauri-apps/plugin-dialog", "test-stub:tauri-dialog"],
+  ["react", "test-stub:react"],
+  ["i18next", "test-stub:i18next"],
+  ["react-i18next", "test-stub:react-i18next"],
+]);
+
+const i18nEntry = join(srcDir, "i18n", "index.ts");
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (EXACT_STUBS.has(specifier)) {
+      return { url: EXACT_STUBS.get(specifier), shortCircuit: true };
+    }
+    if (/\.(webp|png|jpg|svg|css)$/.test(specifier)) {
+      return { url: "test-stub:asset", shortCircuit: true };
+    }
+    if (specifier.startsWith(".") && context.parentURL?.startsWith("file:")) {
+      const baseDir = dirname(fileURLToPath(context.parentURL));
+      const basePath = resolve(baseDir, specifier);
+      const candidates = [basePath, `${basePath}.ts`, `${basePath}.tsx`, join(basePath, "index.ts"), join(basePath, "index.tsx")];
+      for (const candidate of candidates) {
+        if (existsSync(candidate) && statSync(candidate).isFile()) {
+          if (candidate === i18nEntry) {
+            return { url: "test-stub:i18n", shortCircuit: true };
+          }
+          return { url: pathToFileURL(candidate).href, shortCircuit: true };
+        }
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url in STUBS) {
+      return { format: "module", shortCircuit: true, source: STUBS[url] };
+    }
+    if (url.startsWith("file:") && (url.endsWith(".ts") || url.endsWith(".tsx"))) {
+      const raw = readFileSync(fileURLToPath(url), "utf8");
+      const source = stripTypeScriptTypes(raw, { mode: "strip" });
+      return { format: "module", shortCircuit: true, source };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+// Load real en.json catalog so our fake `t` renders authentic launcher translations.
+const enCatalog = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "en.json"), "utf8"));
+function lookupEn(key, params = {}) {
+  const resolveKey = (k) => {
+    let cur = enCatalog;
+    for (const part of k.split(".")) {
+      if (cur && typeof cur === "object" && part in cur) cur = cur[part];
+      else return undefined;
+    }
+    return typeof cur === "string" ? cur : undefined;
+  };
+  let val = resolveKey(key);
+  if (val === undefined && typeof params.count === "number") {
+    val = resolveKey(`${key}_${params.count === 1 ? "one" : "other"}`);
+  }
+  if (val === undefined) return params.defaultValue !== undefined ? String(params.defaultValue) : key;
+  return val.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => (k in params ? String(params[k]) : `{{${k}}}`));
+}
+const t = (key, params) => lookupEn(key, params);
+
+// Import real TypeScript modules under test!
+const format = await import("../src/lib/format.ts");
+const errors = await import("../src/lib/errors.ts");
+const scale = await import("../src/lib/scale.ts");
+const pad = await import("../src/lib/pad.ts");
+const musicMod = await import("../src/lib/music.ts");
+const updates = await import("../src/lib/updates.ts");
+const source = await import("../src/data/source.ts");
+const logHygiene = await import("./check-log-hygiene.mjs");
+const i18nCheck = await import("./check-i18n.mjs");
+
+// ---------- 1. src/lib/format.ts ----------
+
+describe("src/lib/format.ts", () => {
+  test("ago formats just now, hours, yesterday, and older dates", () => {
+    const agoIso = (hours) => new Date(Date.now() - hours * 3600_000).toISOString();
+    assert.equal(format.ago(t, agoIso(0.2), "en"), lookupEn("time.now"));
+    assert.equal(format.ago(t, agoIso(5.4), "en"), lookupEn("time.hours", { count: 5 }));
+    assert.equal(format.ago(t, agoIso(30), "en"), lookupEn("time.yesterday"));
+    const old = format.ago(t, "2026-03-05T12:00:00Z", "en-GB");
+    assert.match(old, /05\/03/);
+  });
+
+  test("playTime pads minutes to two digits", () => {
+    assert.equal(format.playTime(t, 0), lookupEn("time.play", { h: 0, m: "00" }));
+    assert.equal(format.playTime(t, 65), lookupEn("time.play", { h: 1, m: "05" }));
+    assert.equal(format.playTime(t, 760), lookupEn("time.play", { h: 12, m: "40" }));
+  });
+
+  test("saveName and saveNameParts handle custom names, new games, chapters, and copies", () => {
+    const baseSave = {
+      id: "1", player: "Mark", team: "Raimon", chapter: 3, finished: false,
+      level: 18, members: 16, playMinutes: 120, lastPlayed: new Date().toISOString(), art: "a18",
+    };
+    assert.deepEqual(format.saveNameParts(t, baseSave), ["Mark · Chapter 3", null]);
+    assert.equal(format.saveName(t, { ...baseSave, name: "Main Run" }), "Main Run");
+    assert.equal(format.saveName(t, { ...baseSave, chapter: 1, level: 1 }), lookupEn("saves.newGame"));
+    assert.equal(format.saveName(t, { ...baseSave, chapter: 0 }), "Mark");
+    assert.deepEqual(format.saveNameParts(t, { ...baseSave, copy: 1 }), ["Mark · Chapter 3", `(${lookupEn("saves.copy")})`]);
+    assert.deepEqual(format.saveNameParts(t, { ...baseSave, copy: 3 }), ["Mark · Chapter 3", `(${lookupEn("saves.copyN", { n: 3 })})`]);
+  });
+
+  test("size formats KB, decimal/integer MB, and GB", () => {
+    assert.equal(format.size(t, 64 * 1024, "en"), "64 KB");
+    assert.equal(format.size(t, Math.round(2.5 * 1024 * 1024), "en"), "2.5 MB");
+    assert.equal(format.size(t, 25 * 1024 * 1024, "en"), "25 MB");
+    assert.equal(format.size(t, 2 * 1024 ** 3, "en"), "2 GB");
+  });
+
+  test("saveOrigin identifies foreign cartridge saves and returns null for current cartridge", () => {
+    assert.equal(format.saveOrigin(t, "BEEF", "BEEF"), null);
+    assert.equal(format.saveOrigin(t, undefined, "BEEF"), null);
+    assert.equal(format.saveOrigin(t, "SHORT", "BEEF"), null);
+    assert.equal(format.saveOrigin(t, "BEEP", "BEEF"), "Firestorm · EU");
+    assert.equal(format.saveOrigin(t, "BEBS", "BEEF"), "Blizzard · ES");
+    assert.equal(format.saveOrigin(t, "YEEI", "YEEF"), "Inazuma Eleven · IT");
+    assert.equal(format.saveOrigin(t, "ZZZZ", "BEEF"), "ZZZZ");
+  });
+
+  test("cartridgeLanguages and cartridgeLanguagesCompact format single and multi-language labels", () => {
+    assert.equal(format.languageName("fr"), "Français");
+    assert.equal(format.languageName("xx"), "xx");
+    assert.equal(format.cartridgeLanguages(["fr"]), "Français");
+    assert.equal(format.cartridgeLanguages(["en", "fr", "de"]), "English, Français, Deutsch");
+    assert.equal(format.cartridgeLanguagesCompact(["fr"]), "Français");
+    assert.equal(format.cartridgeLanguagesCompact(["en", "fr", "de"]), "EN/FR/DE");
+    assert.equal(format.cartridgeLanguagesCompact([]), "");
+    assert.equal(format.cartridgeLanguagesCompact(undefined), "");
+  });
+});
+
+// ---------- 2. src/lib/errors.ts ----------
+
+describe("src/lib/errors.ts", () => {
+  test("errorCode extracts Rust Fail codes from strings, Error instances, and ignores plain text", () => {
+    const raw = JSON.stringify({ code: "prepare.alreadyRunning", params: {}, message: "The preparation is already running" });
+    assert.equal(errors.errorCode(raw), "prepare.alreadyRunning");
+    assert.equal(errors.errorCode(new Error(raw)), "prepare.alreadyRunning");
+    assert.equal(errors.errorCode(`Error: ${raw}`), "prepare.alreadyRunning");
+    assert.equal(errors.errorCode("plain network timeout"), null);
+    assert.equal(errors.errorCode("{not valid json"), null);
+    assert.equal(errors.errorCode(JSON.stringify({ message: "no code field" })), null);
+  });
+
+  test("errorText translates Rust error codes, maps given/wanted version ids, and falls back cleanly", () => {
+    const otherVersion = JSON.stringify({
+      code: "cartridge.otherVersion",
+      params: { given: "fireEu", wanted: "fire" },
+      message: "fallback",
+    });
+    const rendered = errors.errorText(otherVersion, t);
+    assert.match(rendered, /Firestorm · EU/);
+    assert.match(rendered, /Fire Storm · FR/);
+
+    const unknownWithFallback = JSON.stringify({
+      code: "future.untranslated",
+      params: {},
+      message: "English fallback from Rust",
+    });
+    assert.equal(errors.errorText(unknownWithFallback, t), "English fallback from Rust");
+
+    const unknownCodeOnly = JSON.stringify({ code: "future.onlyCode" });
+    assert.equal(errors.errorText(unknownCodeOnly, t), "future.onlyCode");
+
+    assert.equal(errors.errorText(new Error("Raw browser error"), t), "Raw browser error");
+  });
+});
+
+// ---------- 3. src/lib/scale.ts ----------
+
+describe("src/lib/scale.ts", () => {
+  test("DS scales start with Auto, keep native DS key for 1x, and compute exact 256x192 multiples", () => {
+    assert.equal(scale.scales[0].value, "auto");
+    assert.equal(scale.scales[0].key, true);
+    assert.equal(scale.scales[1].value, "1");
+    assert.equal(scale.scales[1].name, "settings.resolution3d.ds");
+    assert.deepEqual(
+      scale.scales.slice(2).map((s) => [s.n, s.name]),
+      [
+        [2, "512 × 384"],
+        [3, "768 × 576"],
+        [4, "1024 × 768"],
+        [6, "1536 × 1152"],
+        [8, "2048 × 1536"],
+        [10, "2560 × 1920"],
+      ],
+    );
+  });
+
+  test("3DS scales start with Auto, keep native 3DS key for 1x, and compute exact 400x240 multiples", () => {
+    assert.equal(scale.scales3ds[0].value, "auto");
+    assert.equal(scale.scales3ds[1].value, "1");
+    assert.equal(scale.scales3ds[1].name, "settings.resolution3d.ctr");
+    assert.deepEqual(
+      scale.scales3ds.slice(2).map((s) => [s.n, s.name]),
+      [
+        [2, "800 × 480"],
+        [3, "1200 × 720"],
+        [4, "1600 × 960"],
+      ],
+    );
+  });
+});
+
+// ---------- 4. src/lib/pad.ts ----------
+
+describe("src/lib/pad.ts", () => {
+  beforeEach(() => {
+    harness.resetStorage();
+    harness.resetInvoke();
+    harness.gamepads = [];
+    pad.setPadChoice("auto", false);
+  });
+
+  test("styleOf identifies Xbox, PlayStation, Nintendo, and defaults to Xbox", () => {
+    assert.equal(pad.styleOf("Xbox Wireless Controller (Vendor: 045e)"), "xbox");
+    assert.equal(pad.styleOf("DualSense Wireless Controller (054c)"), "playstation");
+    assert.equal(pad.styleOf("Nintendo Switch Pro Controller (057e)"), "nintendo");
+    assert.equal(pad.styleOf("Joy-Con (L/R)"), "nintendo");
+    assert.equal(pad.styleOf("Generic USB Gamepad"), "xbox");
+  });
+
+  test("getPadChoice / setPadChoice / takeGameChoice persist valid choices and ignore invalid ones", () => {
+    assert.equal(pad.getPadChoice(), "auto");
+    pad.setPadChoice("playstation", false);
+    assert.equal(pad.getPadChoice(), "playstation");
+    assert.equal(harness.invokeCalls.length, 0);
+
+    pad.takeGameChoice("not-a-valid-style");
+    assert.equal(pad.getPadChoice(), "playstation");
+
+    pad.takeGameChoice("nintendo");
+    assert.equal(pad.getPadChoice(), "nintendo");
+  });
+
+  test("Auto icon mode switches live between keyboard and controller styles via noteInputDevice", () => {
+    // No gamepad connected -> always keyboard in auto mode.
+    assert.equal(pad.getEffectivePadStyle(), "keyboard");
+
+    // Connect a DualSense controller -> switches to PlayStation.
+    harness.gamepads = [{ id: "Sony DualSense Wireless Controller (054c)", mapping: "standard" }];
+    pad.noteInputDevice("gamepad", harness.gamepads[0].id);
+    assert.equal(pad.getEffectivePadStyle(), "playstation");
+
+    // Pressing keyboard or mouse switches icons live to keyboard even while controller stays plugged in.
+    pad.noteInputDevice("keyboard");
+    assert.equal(pad.getEffectivePadStyle(), "keyboard");
+
+    // Gamepad input switches back to the active controller's icon style.
+    pad.noteInputDevice("gamepad");
+    assert.equal(pad.getEffectivePadStyle(), "playstation");
+
+    // Switching to a Nintendo controller updates live.
+    harness.gamepads = [{ id: "Nintendo Switch Pro Controller (057e)", mapping: "standard" }];
+    pad.noteInputDevice("gamepad", harness.gamepads[0].id);
+    assert.equal(pad.getEffectivePadStyle(), "nintendo");
+
+    // Explicit fixed choice overrides auto detection.
+    pad.setPadChoice("xbox", false);
+    assert.equal(pad.getEffectivePadStyle(), "xbox");
+    pad.noteInputDevice("keyboard");
+    assert.equal(pad.getEffectivePadStyle(), "xbox");
+  });
+});
+
+// ---------- 5. src/lib/music.ts ----------
+
+describe("src/lib/music.ts", () => {
+  const sampleTracks = [
+    { id: "TITLE", seconds: 50, game: "ie2", name: "TITLE" },
+    { id: "op00", seconds: 97, game: "ie2", name: "op00" },
+    { id: "bg_end", seconds: 219, game: "ie2", name: "bg_end" },
+  ];
+
+  beforeEach(() => {
+    harness.resetStorage();
+    harness.resetInvoke();
+    harness.playShouldReject = false;
+  });
+
+  test("wrapIndex always returns a safe index in [0, length - 1] for negative offsets", () => {
+    assert.equal(musicMod.wrapIndex(0, 3), 0);
+    assert.equal(musicMod.wrapIndex(3, 3), 0);
+    assert.equal(musicMod.wrapIndex(-1, 3), 2);
+    assert.equal(musicMod.wrapIndex(-2, 3), 1);
+    assert.equal(musicMod.wrapIndex(-7, 3), 2);
+  });
+
+  test("pickNextTrack handles negative wraparound, missing current track, off tracks, and loop=none", () => {
+    // Stepping backwards from track 0 wraps to last track (never all[-1]).
+    assert.equal(musicMod.pickNextTrack(sampleTracks, [], "TITLE", "all", false, false, true)?.id, "bg_end");
+    // Stepping backwards when current is missing (findIndex === -1 -> j === -2) still wraps safely.
+    assert.equal(musicMod.pickNextTrack(sampleTracks, [], "UNKNOWN", "all", false, false, true)?.id, "op00");
+    // Skips unchecked tracks.
+    assert.equal(musicMod.pickNextTrack(sampleTracks, ["op00"], "TITLE", "all", false, false, false)?.id, "bg_end");
+    // Loop none stops at the end of the queue when a track finishes naturally.
+    assert.equal(musicMod.pickNextTrack(sampleTracks, [], "bg_end", "none", false, true, false), undefined);
+    // Shuffle avoids repeating current when multiple tracks are queued.
+    assert.equal(musicMod.pickNextTrack(sampleTracks, [], "TITLE", "all", true, false, false, () => 0)?.id, "op00");
+  });
+
+  test("localStorage writes are debounced on rapid updates and flushed immediately on pause / beforeunload", () => {
+    const { music } = musicMod;
+    music.flush();
+    harness.setItemCalls.length = 0;
+
+    // Rapid volume slider drags should NOT hit localStorage synchronously on every tick.
+    music.setVolume(0.2);
+    music.setVolume(0.4);
+    music.setVolume(0.6);
+    assert.equal(harness.setItemCalls.length, 0);
+
+    // Firing beforeunload flushes exactly once with the latest volume.
+    harness.dispatchWindowEvent("beforeunload");
+    assert.equal(harness.setItemCalls.length, 1);
+    assert.equal(JSON.parse(harness.setItemCalls[0][1]).volume, 0.6);
+
+    // Second flush with no dirty changes does not write redundantly.
+    harness.dispatchWindowEvent("beforeunload");
+    assert.equal(harness.setItemCalls.length, 1);
+
+    // Suspending (pausing for game launch) flushes pending preference changes immediately.
+    music.setVolume(0.35);
+    assert.equal(harness.setItemCalls.length, 1);
+    music.suspend(true);
+    assert.equal(harness.setItemCalls.length, 2);
+    assert.equal(JSON.parse(harness.setItemCalls[1][1]).volume, 0.35);
+    music.suspend(false);
+  });
+
+  test("debounced localStorage write fires once after quiet period and ignores playback time updates", async () => {
+    const { music } = musicMod;
+    music.flush();
+    harness.setItemCalls.length = 0;
+
+    music.setVolume(0.25);
+    music.setVolume(0.5);
+    // Simulate playback progress updates while volume write is pending: must not force extra writes.
+    const audio = harness.audioInstances.at(-1);
+    if (audio?.ontimeupdate) {
+      audio.currentTime = 12;
+      audio.ontimeupdate();
+      audio.currentTime = 13;
+      audio.ontimeupdate();
+    }
+    assert.equal(harness.setItemCalls.length, 0);
+
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(harness.setItemCalls.length, 1);
+    assert.equal(JSON.parse(harness.setItemCalls[0][1]).volume, 0.5);
+
+    // Pure playback time tick after flush must never touch localStorage at all.
+    if (audio?.ontimeupdate) {
+      audio.currentTime = 20;
+      audio.ontimeupdate();
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(harness.setItemCalls.length, 1);
+  });
+
+  test("generation guard ignores stale async music_track resolution after track switch or suspend", async () => {
+    const { music } = musicMod;
+    let resolveSlowTrack;
+    harness.resetInvoke((cmd, args) => {
+      if (cmd === "music_native") return Promise.resolve(false);
+      if (cmd === "music_list") return Promise.resolve(sampleTracks);
+      if (cmd === "music_track" && args?.id === "TITLE") {
+        return new Promise((resolve) => { resolveSlowTrack = resolve; });
+      }
+      if (cmd === "music_track" && args?.id === "op00") {
+        return Promise.resolve("/tmp/op00.ogg");
+      }
+      return Promise.resolve(null);
+    });
+
+    await music.load();
+    music.suspend(false);
+    music.play("TITLE");
+    // Wait for `await isNative()` to settle and enter `invoke("music_track", { id: "TITLE" })`.
+    await new Promise((r) => setTimeout(r, 10));
+    assert.ok(resolveSlowTrack, "expected TITLE track request to be in flight");
+
+    // Before TITLE resolves, switch to op00 and suspend (pause).
+    music.play("op00");
+    music.suspend(true);
+    const audio = harness.audioInstances.at(-1);
+    const playsBefore = audio?.playCalls ?? 0;
+
+    // Now the stale TITLE load resolves: generation guard must drop it without playing TITLE.
+    resolveSlowTrack("/tmp/TITLE.ogg");
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(music.get().current, "op00");
+    assert.notEqual(audio?.src, "asset:///tmp/TITLE.ogg");
+    assert.equal(audio?.playCalls ?? 0, playsBefore);
+    music.suspend(false);
+    music.flush();
+  });
+});
+
+// ---------- 6. src/lib/updates.ts & src/data/source.ts ----------
+
+describe("src/lib/updates.ts", () => {
+  beforeEach(() => {
+    updates.clearUpdateStatusCache();
+    harness.resetInvoke();
+  });
+
+  test("newer compares semantic versions and strips leading v", () => {
+    assert.equal(source.newer({ current: "0.1.9", latest: "0.1.10" }), true);
+    assert.equal(source.newer({ current: "0.1.10", latest: "0.1.9" }), false);
+    assert.equal(source.newer({ current: "0.1.32", latest: "v0.1.32" }), false);
+    assert.equal(source.newer({ current: null, latest: "0.1.0" }), true);
+    assert.equal(source.newer({ current: "0.1.32", latest: null }), false);
+  });
+
+  test("canSelfUpdate and availableUpdate block updates for managed and portable installs (LCH-F-07)", () => {
+    const withUpdates = {
+      launcher: { current: "0.1.31", latest: "0.1.32" },
+      kit: { current: "0.1.60", latest: "0.1.61" },
+    };
+    assert.equal(updates.canSelfUpdate(withUpdates), true);
+    assert.equal(updates.availableUpdate(withUpdates), "0.1.32");
+    assert.equal(
+      updates.availableUpdate({ launcher: { current: "0.1.32", latest: "0.1.32" }, kit: { current: "0.1.60", latest: "0.1.61" } }),
+      "0.1.61",
+    );
+
+    // Managed by RecompLauncher or unnamed catalog (empty string) must never advertise self-updates.
+    assert.equal(updates.canSelfUpdate({ ...withUpdates, managed: "RecompLauncher" }), false);
+    assert.equal(updates.availableUpdate({ ...withUpdates, managed: "RecompLauncher" }), null);
+    assert.equal(updates.canSelfUpdate({ ...withUpdates, managed: "" }), false);
+    assert.equal(updates.availableUpdate({ ...withUpdates, managed: "" }), null);
+
+    // Portable copies never self-update either.
+    assert.equal(updates.canSelfUpdate({ ...withUpdates, portable: true }), false);
+    assert.equal(updates.availableUpdate({ ...withUpdates, portable: true }), null);
+    assert.equal(updates.canSelfUpdate(null), false);
+    assert.equal(updates.availableUpdate(null), null);
+  });
+
+  test("getUpdateStatus caches online status, deduplicates inflight calls, and respects checkUpdates=false", async () => {
+    let resolveOnline;
+    harness.resetInvoke((cmd, args) => {
+      assert.equal(cmd, "update_status");
+      if (args?.localOnly) {
+        return Promise.resolve({ launcher: { current: "0.1.32" }, kit: { current: "0.1.63" } });
+      }
+      return new Promise((resolve) => { resolveOnline = resolve; });
+    });
+
+    // When checkUpdates is false, must use localOnly and NOT populate the online session cache.
+    const local = await updates.getUpdateStatusForSettings({ checkUpdates: false });
+    assert.equal(local.launcher.current, "0.1.32");
+    assert.equal(updates.peekUpdateStatus(), null);
+    assert.deepEqual(harness.invokeCalls, [{ cmd: "update_status", args: { localOnly: true } }]);
+
+    // Second local-only call hits localCache with zero extra IPC.
+    await updates.getUpdateStatusForSettings({ checkUpdates: false });
+    assert.equal(harness.invokeCalls.length, 1);
+
+    // Concurrent online checks share a single inflight request.
+    const p1 = updates.getUpdateStatus();
+    const p2 = updates.getUpdateStatus();
+    assert.equal(harness.invokeCalls.length, 2);
+    assert.deepEqual(harness.invokeCalls[1], { cmd: "update_status", args: { localOnly: false } });
+    resolveOnline({ launcher: { current: "0.1.32", latest: "0.1.33" }, kit: { current: "0.1.63", latest: "0.1.63" } });
+    const [r1, r2] = await Promise.all([p1, p2]);
+    assert.equal(r1, r2);
+    assert.equal(updates.peekUpdateStatus()?.launcher.latest, "0.1.33");
+
+    // Subsequent non-forced call uses session cache (no extra GitHub request).
+    const cached = await updates.getUpdateStatus();
+    assert.equal(cached, r1);
+    assert.equal(harness.invokeCalls.length, 2);
+
+    // force: true bypasses the session cache.
+    harness.resetInvoke(async () => ({ launcher: { current: "0.1.32", latest: "0.1.34" }, kit: { current: "0.1.63", latest: "0.1.63" } }));
+    const fresh = await updates.getUpdateStatus({ force: true });
+    assert.equal(fresh.launcher.latest, "0.1.34");
+    assert.equal(harness.invokeCalls.length, 1);
+  });
+
+  test("notesIn and notesOf extract localized sections and strip markdown links and mentions", () => {
+    const md = [
+      "<!-- lang:en -->",
+      "## Added",
+      "- **Fast boot**: starts [faster](https://example.com) by @dev in https://github.com/x/y/pull/1",
+      "**Full Changelog**: https://github.com/x/y/compare/a...b",
+      "<!-- lang:fr -->",
+      "## Ajouts",
+      "- **Démarrage rapide** : démarre plus vite",
+    ].join("\n");
+
+    const en = updates.notesOf(md, "en");
+    assert.equal(en.length, 1);
+    assert.equal(en[0].title, "Added");
+    assert.deepEqual(en[0].items, [{ title: "Fast boot", text: "starts faster" }]);
+
+    const fr = updates.notesOf(md, "fr-FR");
+    assert.equal(fr.length, 1);
+    assert.equal(fr[0].title, "Ajouts");
+    assert.deepEqual(fr[0].items, [{ title: "Démarrage rapide", text: "démarre plus vite" }]);
+
+    // Unknown language falls back to English.
+    const fallback = updates.notesOf(md, "es");
+    assert.equal(fallback[0].title, "Added");
+  });
+});
+
+// ---------- 7. Hygiene script self-tests (LCH-I-02, LCH-I-07) ----------
+
+describe("hygiene scripts", () => {
+  test("check-log-hygiene flags Troubleshoot trigger words in normal logs while allowing real error paths and tests", () => {
+    const badRust = `
+      fn tick() {
+        eprintln!("[audio] buffer underrun (0 ms missing)");
+        prepare::log(paths, "cache not found, rebuilding");
+      }
+    `;
+    const badHits = logHygiene.scanRustSource(badRust, "sample.rs");
+    assert.equal(badHits.length, 2);
+    assert.equal(badHits[0].word.toLowerCase(), "missing");
+    assert.equal(badHits[1].word.toLowerCase(), "not found");
+
+    const okRust = `
+      fn build() -> Result<(), String> {
+        if check().is_err() {
+          prepare::log(paths, "[compile] compiler check failed");
+          return Err("nope".into());
+        }
+        eprintln!("[audio] buffer ok (0 ms of silence)");
+        Ok(())
+      }
+      #[cfg(test)]
+      mod tests {
+        fn t() { eprintln!("test missing error failed not found"); }
+      }
+    `;
+    assert.deepEqual(logHygiene.scanRustSource(okRust, "ok.rs"), []);
+
+    assert.equal(logHygiene.scanTsSource('console.info("asset missing");', "a.ts").length, 1);
+    assert.equal(logHygiene.scanTsSource('console.error("Update check failed", e);', "a.ts").length, 0);
+  });
+
+  test("check-i18n extracts static t() keys from literals, i18n.t(), ternaries, and template interpolations", () => {
+    const sample = `
+      // t("comment.ignored")
+      const a = t("app.close");
+      const b = i18n.t('news.title');
+      const c = t(ok ? "news.later" : "app.close");
+      const d = \`prefix \${t("saves.copy")} suffix\`;
+      const dyn = t(\`regions.\${code}\`, { defaultValue: code });
+      const skipped = t("fallback.key", { defaultValue: "ok" });
+    `;
+    const keys = i18nCheck.extractStaticTKeys(sample).map((x) => x.key);
+    assert.deepEqual(keys, ["app.close", "news.title", "news.later", "app.close", "saves.copy"]);
+  });
+
+  test("check-i18n parses multiline error.rs MESSAGES tuples and extracts Rust fail() codes", () => {
+    const sampleRs = `
+      // fail("commented.out")
+      pub const MESSAGES: &[(&str, &str)] = &[
+        ("fs.readFailed", "Could not read {path}: {detail}"),
+        (
+          "settings.badValue",
+          "The setting {id} does not accept \\"{value}\\"",
+        ),
+      ];
+      fn demo() {
+        let _ = fail("fs.readFailed");
+        let _ = fail("settings.badValue");
+      }
+    `;
+    assert.deepEqual(i18nCheck.parseErrorMessages(sampleRs), [
+      ["fs.readFailed", "Could not read {path}: {detail}"],
+      ["settings.badValue", 'The setting {id} does not accept "{value}"'],
+    ]);
+    assert.deepEqual(
+      i18nCheck.extractRustFailCodes(sampleRs).map((x) => x.code),
+      ["fs.readFailed", "settings.badValue"],
+    );
+  });
+});

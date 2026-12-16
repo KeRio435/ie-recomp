@@ -16,7 +16,7 @@ import { AndroidSection } from "../components/AndroidExport";
 import { scales, scales3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
-import { getUpdateStatus, peekUpdateStatus } from "../lib/updates";
+import { getUpdateStatus, getUpdateStatusForSettings, peekUpdateStatus } from "../lib/updates";
 import { launcherSettings, setLauncherSettings, type LauncherSettings, type OnPlay } from "../data/source";
 
 // The game's sound, fast-forward, rewind and notifications are set in its pause menu, where they
@@ -234,7 +234,7 @@ function UpdatesSection({ onNews }: { onNews: () => void }) {
     }
     launcherSettings()
       .catch(() => null)
-      .then((conf) => getUpdateStatus({ localOnly: conf?.checkUpdates === false }))
+      .then((conf) => getUpdateStatusForSettings(conf))
       .then((s) => { if (alive) setSt(s); })
       .catch(() => {});
     return () => { alive = false; };
