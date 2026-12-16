@@ -4,7 +4,7 @@ import { Empty, Region, Sk } from "../components/ui";
 import { Confirm, type Note } from "../components/Dialogs";
 import { LineIcon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago } from "../lib/format";
+import { ago, cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import { errorText } from "../lib/errors";
 import { usePageKeys } from "../lib/nav";
 import { codeLabel, copyShot, deleteShot, gameName, gameOfCode, knownCodes, loadDeletedShots, openFolder, restoreShot, shotVersion } from "../data/source";
@@ -40,8 +40,13 @@ export function Gallery({ shots, onChanged, onNote }: { shots: Shot[]; onChanged
   const at = shot ? shown.indexOf(shot) : -1;
   const time = (iso: string) => `${ago(t, iso, i18n.language)} · ${new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso))}`;
   const versionName = (v: string) => (v === "other" ? t("gallery.other") : codeLabel(t, v));
-  // A filter's name: the version's, with its region badge.
-  const versionChip = (v: string) => { const g = gameOfCode(v); return g ? <>{gameName(t, g)} <Region code={g.region} /></> : versionName(v); };
+  // A filter's name: the version's, with its region and language badge.
+  const versionChip = (v: string) => {
+    const g = gameOfCode(v);
+    if (!g) return versionName(v);
+    const title = [t(`regions.${g.region}`, { defaultValue: g.region }), cartridgeLanguages(g.languages)].filter(Boolean).join(" · ");
+    return <>{gameName(t, g)} <Region code={g.region} title={title} lang={cartridgeLanguagesCompact(g.languages)} /></>;
+  };
   const go = (step: 1 | -1) => setSel((cur) => {
     const i = Math.max(0, shown.findIndex((s) => s.id === cur));
     return shown.length ? shown[(i + step + shown.length) % shown.length].id : cur;

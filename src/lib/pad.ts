@@ -108,12 +108,17 @@ function stopTracking() {
   window.removeEventListener("gamepaddisconnected", onPadDisconnected);
 }
 
+/** Current resolved icon style (explicit choice, or live auto-detected device style). */
+export function getEffectivePadStyle(): PadStyle {
+  const c = getPadChoice();
+  return c === "auto" ? detected() : c;
+}
+
 /** The style to show, updated when the setting changes or input switches between keyboard and controller. */
 export function usePadStyle(): PadStyle {
-  const compute = () => { const c = getPadChoice(); return c === "auto" ? detected() : c; };
-  const [style, setStyle] = useState<PadStyle>(compute);
+  const [style, setStyle] = useState<PadStyle>(getEffectivePadStyle);
   useEffect(() => {
-    const update = () => setStyle(compute());
+    const update = () => setStyle(getEffectivePadStyle());
     listeners.add(update);
     startTracking();
     update();

@@ -57,3 +57,12 @@ export const languageName = (code: string) => languageNames[code] ?? code;
 
 /** The languages of a version's cartridge, by their names: "English", "Français, Deutsch". */
 export const cartridgeLanguages = (languages?: string[]) => (languages ?? []).map(languageName).join(", ");
+
+/** Compact cartridge language label for tight chrome (e.g. TitleBar): full native name when a
+ *  cartridge carries one language ("English", "Français"), uppercase codes when it carries several
+ *  ("EN/FR/DE") so the bar stays compact while keeping region + language visible. */
+export const cartridgeLanguagesCompact = (languages?: string[]) => {
+  const list = (languages ?? []).filter(Boolean);
+  if (list.length <= 1) return cartridgeLanguages(list);
+  return list.map((c) => c.toUpperCase()).join("/");
+};

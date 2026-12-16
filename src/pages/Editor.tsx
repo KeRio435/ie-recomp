@@ -5,6 +5,7 @@ import { Icon, LineIcon } from "../icons/Icon";
 import { editorData, editorSave, gameName } from "../data/source";
 import type { EditorData, Game, Element, Item, Match, Player, Shop, Team, Technique } from "../data/types";
 import { errorText } from "../lib/errors";
+import { cartridgeLanguages } from "../lib/format";
 
 // The editor (roadmap 4.3.b): the players and special techniques of the player's cartridge,
 // changed here and kept as the "editor" mod (BPS patches: no game data in it). Rust: editor.rs.
@@ -61,10 +62,16 @@ function Place({ uid, number, names, onChange }: { uid: number; number: number; 
 
 export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: string; error?: boolean }) => void }) {
   const { t } = useTranslation();
-  // The version whose tables are edited, with its region ("Tempête de Feu FR").
-  const which = <span className="ed-game">{gameName(t, game)} <Region code={game.region} /></span>;
+  // The version whose tables are edited, with its region and language ("Tempête de Feu FR Français").
+  const which = (
+    <span className="ed-game">
+      {gameName(t, game)}{" "}
+      <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />
+    </span>
+  );
   const [data, setData] = useState<EditorData | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("players");
   const [query, setQuery] = useState("");
   const [sel, setSel] = useState<number | null>(null);
@@ -76,10 +83,26 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   const [shops, setShops] = useState<Map<number, Shop>>(new Map());
   const [busy, setBusy] = useState(false);
 
-  const load = () => editorData().then((d) => { setData(d); setPlayers(new Map()); setTechs(new Map()); setTeams(new Map()); setMatches(new Map()); setItems(new Map()); setShops(new Map()); setError(null); }).catch(setError);
+  const load = async (isAlive?: () => boolean) => {
+    const d = await editorData();
+    if (isAlive && !isAlive()) return;
+    setData(d);
+    setPlayers(new Map()); setTechs(new Map()); setTeams(new Map());
+    setMatches(new Map()); setItems(new Map()); setShops(new Map());
+    setError(null);
+  };
   // Read again for another version; a region whose tables are not checked is not read at all.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (game.editor !== false) load(); else setData(null); }, [game.id]);
+  useEffect(() => {
+    let alive = true;
+    setSaveError(null);
+    if (game.editor !== false) {
+      load(() => alive).catch((e) => { if (alive) setError(e); });
+    } else {
+      setData(null);
+      setError(null);
+    }
+    return () => { alive = false; };
+  }, [game.id, game.editor]);
 
   const gameP = useMemo(() => new Map(data?.game_players.map((p) => [p.id, p])), [data]);
   const gameT = useMemo(() => new Map(data?.game_techniques.map((x) => [x.id, x])), [data]);
@@ -145,6 +168,7 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
 
   const save = async () => {
     setBusy(true);
+    setSaveError(null);
     try {
       // Every record that the mod changes or that was changed here: Rust drops those like the game.
       const ps = data.players.filter((p) => gameP.has(p.id) || players.has(p.id)).map(player);
@@ -154,10 +178,12 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
       const is = allI.filter((x) => gameI.has(x.id) || items.has(x.id)).map(item);
       const ss = allS.filter((x) => gameS.has(x.id) || shops.has(x.id)).map(shop);
       const n = await editorSave(ps, ts, tms, ms, is, ss);
-      onNote({ text: n ? t("editor.saved", { count: n }) : t("editor.savedNone") });
       await load();
+      onNote({ text: n ? t("editor.saved", { count: n }) : t("editor.savedNone") });
     } catch (e) {
-      onNote({ text: errorText(e, t), error: true });
+      const msg = errorText(e, t);
+      setSaveError(msg);
+      onNote({ text: msg, error: true });
     } finally {
       setBusy(false);
     }
@@ -167,8 +193,8 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   const x = tab === "techniques" ? data.techniques.find((y) => y.id === sel) ?? rowsT[0] : undefined;
   const tm = tab === "teams" ? data.teams.find((y) => y.id === sel) ?? rowsTm[0] : undefined;
   const mt = tab === "matches" ? allM.find((y) => y.id === sel) ?? rowsM[0] : undefined;
-  const editM = (change: Partial<Match>) => { if (mt) setMatches(new Map(matches).set(mt.id, { ...match(mt), ...change })); };
-  const resetM = () => { if (!mt) return; const m = new Map(matches); const g = gameM.get(mt.id); if (g) m.set(mt.id, { ...g }); else m.delete(mt.id); setMatches(m); };
+  const editM = (change: Partial<Match>) => { if (mt) setMatches((prev) => new Map(prev).set(mt.id, { ...(prev.get(mt.id) ?? mt), ...change })); };
+  const resetM = () => { if (!mt) return; setMatches((prev) => { const m = new Map(prev); const g = gameM.get(mt.id); if (g) m.set(mt.id, { ...g }); else m.delete(mt.id); return m; }); };
   // Every record back to the game's values (saved only with Save): the mod's records get the game's copy.
   const resetAll = () => {
     const back = <T extends { id: number }>(game: T[] | undefined) => new Map((game ?? []).map((x) => [x.id, structuredClone(x)]));
@@ -176,17 +202,17 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
     setMatches(back(data.game_matches)); setItems(back(data.game_items)); setShops(back(data.game_shops));
   };
   const it = tab === "items" ? allI.find((y) => y.id === sel) ?? rowsI[0] : undefined;
-  const editI = (f: (q: Item) => void) => { if (!it) return; const n = { ...item(it) }; f(n); setItems(new Map(items).set(it.id, n)); };
-  const resetI = () => { if (!it) return; const m = new Map(items); const g = gameI.get(it.id); if (g) m.set(it.id, { ...g }); else m.delete(it.id); setItems(m); };
+  const editI = (f: (q: Item) => void) => { if (!it) return; setItems((prev) => { const n = { ...(prev.get(it.id) ?? it) }; f(n); return new Map(prev).set(it.id, n); }); };
+  const resetI = () => { if (!it) return; setItems((prev) => { const m = new Map(prev); const g = gameI.get(it.id); if (g) m.set(it.id, { ...g }); else m.delete(it.id); return m; }); };
   const sh = tab === "shops" ? allS.find((y) => y.id === sel) ?? rowsS[0] : undefined;
-  const editS = (f: (q: Shop) => void) => { if (!sh) return; const n = structuredClone(shop(sh)); f(n); setShops(new Map(shops).set(sh.id, n)); };
-  const resetS = () => { if (!sh) return; const m = new Map(shops); const g = gameS.get(sh.id); if (g) m.set(sh.id, structuredClone(g)); else m.delete(sh.id); setShops(m); };
-  const editTm = (f: (q: Team) => void) => { if (!tm) return; const n = structuredClone(team(tm)); f(n); setTeams(new Map(teams).set(tm.id, n)); };
-  const resetTm = () => { if (!tm) return; const m = new Map(teams); const g = gameTm.get(tm.id); if (g) m.set(tm.id, structuredClone(g)); else m.delete(tm.id); setTeams(m); };
-  const editP = (f: (q: Player) => void) => { if (!p) return; const n = structuredClone(player(p)); f(n); setPlayers(new Map(players).set(p.id, n)); };
-  const editT = (f: (q: Technique) => void) => { if (!x) return; const n = { ...tech(x) }; f(n); setTechs(new Map(techs).set(x.id, n)); };
-  const resetP = () => { if (!p) return; const m = new Map(players); const g = gameP.get(p.id); if (g) m.set(p.id, structuredClone(g)); else m.delete(p.id); setPlayers(m); };
-  const resetT = () => { if (!x) return; const m = new Map(techs); const g = gameT.get(x.id); if (g) m.set(x.id, { ...g }); else m.delete(x.id); setTechs(m); };
+  const editS = (f: (q: Shop) => void) => { if (!sh) return; setShops((prev) => { const n = structuredClone(prev.get(sh.id) ?? sh); f(n); return new Map(prev).set(sh.id, n); }); };
+  const resetS = () => { if (!sh) return; setShops((prev) => { const m = new Map(prev); const g = gameS.get(sh.id); if (g) m.set(sh.id, structuredClone(g)); else m.delete(sh.id); return m; }); };
+  const editTm = (f: (q: Team) => void) => { if (!tm) return; setTeams((prev) => { const n = structuredClone(prev.get(tm.id) ?? tm); f(n); return new Map(prev).set(tm.id, n); }); };
+  const resetTm = () => { if (!tm) return; setTeams((prev) => { const m = new Map(prev); const g = gameTm.get(tm.id); if (g) m.set(tm.id, structuredClone(g)); else m.delete(tm.id); return m; }); };
+  const editP = (f: (q: Player) => void) => { if (!p) return; setPlayers((prev) => { const n = structuredClone(prev.get(p.id) ?? p); f(n); return new Map(prev).set(p.id, n); }); };
+  const editT = (f: (q: Technique) => void) => { if (!x) return; setTechs((prev) => { const n = { ...(prev.get(x.id) ?? x) }; f(n); return new Map(prev).set(x.id, n); }); };
+  const resetP = () => { if (!p) return; setPlayers((prev) => { const m = new Map(prev); const g = gameP.get(p.id); if (g) m.set(p.id, structuredClone(g)); else m.delete(p.id); return m; }); };
+  const resetT = () => { if (!x) return; setTechs((prev) => { const m = new Map(prev); const g = gameT.get(x.id); if (g) m.set(x.id, { ...g }); else m.delete(x.id); return m; }); };
   const el = (e: Element) => (e ? t(`editor.elements.${e}`) : "—");
 
   return (
@@ -196,11 +222,17 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
         {(["players", "techniques", "teams", ...(data.matches ? ["matches"] : []), ...(data.items ? ["items", "shops"] : [])] as Tab[]).map((k) => (
           <Sk key={k} size="sm" on={tab === k} onClick={() => { setTab(k); setSel(null); }}>{t(`editor.${k}`)}</Sk>
         ))}
-        {changedCount > 0 && <Sk size="sm" onClick={resetAll}>{t("editor.resetAll")}</Sk>}
-        <Sk size="sm" icon="save" on={pending > 0} onClick={busy ? undefined : save}>{pending ? t("editor.save", { count: pending }) : t("editor.saveNone")}</Sk>
+        {changedCount > 0 && <Sk size="sm" disabled={busy} onClick={resetAll}>{t("editor.resetAll")}</Sk>}
+        <Sk size="sm" icon="save" on={pending > 0} disabled={busy} onClick={save}>{pending ? t("editor.save", { count: pending }) : t("editor.saveNone")}</Sk>
       </div>
       <div className="page split ed">
         <div className="list ed-list">
+          {saveError && (
+            <div className="msg-err ed-err" role="alert">
+              <span>{saveError}</span>
+              <button type="button" className="sk icb" title={t("app.close")} onClick={() => setSaveError(null)}><LineIcon name="x" /></button>
+            </div>
+          )}
           <label className="search-in ed-search"><LineIcon name="search" /><input value={query} placeholder={t("editor.search")} onChange={(e) => setQuery(e.target.value)} /></label>
           <div className="ed-rows">
             {rowsP.slice(0, LIMIT).map((r) => { const v = player(r); return (
@@ -316,7 +348,7 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
               <label>{t("editor.teamName")}<input value={v.name} maxLength={31} onChange={(e) => editTm((n) => { n.name = e.target.value; })} /></label>
               <label>{t("editor.captain")}<select value={v.captain} onChange={(e) => editTm((n) => { n.captain = Number(e.target.value); })}>
                 {!v.places.some(([u]) => u === v.captain) && <option value={v.captain}>{byUid.get(v.captain) ?? `#${v.captain}`}</option>}
-                {v.places.filter(([u]) => u).map(([u]) => <option key={u} value={u}>{byUid.get(u) ?? `#${u}`}</option>)}</select></label>
+                {[...new Set(v.places.map(([u]) => u).filter(Boolean))].map((u) => <option key={u} value={u}>{byUid.get(u) ?? `#${u}`}</option>)}</select></label>
               {v.formation !== undefined && data.formations.length > 0 && <label>{t("editor.formation")}<select value={v.formation} onChange={(e) => editTm((n) => { n.formation = Number(e.target.value); })}>
                 {data.formations.map((f, i) => ({ f, id: i + 1 })).filter(({ f, id }) => /^[0-9-]+$/.test(f) || id === v.formation)
                   .map(({ f, id }) => <option key={id} value={id}>{t("editor.formationName", { name: f, id })}</option>)}</select></label>}
@@ -332,7 +364,7 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
               <Pitch spots={data.formation_spots[v.formation - 1]} title={t("editor.formationName", { name: data.formations[v.formation - 1], id: v.formation })} />) : null}
             <div className="ed-sub">{t("editor.places")}</div>
             <div className="ed-place ed-place-head"><span>{t("editor.player")}</span><span>{t("editor.shirt")}</span></div>
-            <datalist id="ed-people">{data.players.map((p, i) => <option key={i} value={`${p.name} · #${p.uid}`} />)}</datalist>
+            <datalist id="ed-people">{data.players.map((p, i) => <option key={`${p.id}-${p.uid}-${i}`} value={`${p.name} · #${p.uid}`} />)}</datalist>
             {v.places.slice(0, shown).map(([u, n], i) => (
               <Place key={i} uid={u} number={n} names={byUid} onChange={(uid, number) => editTm((m) => { m.places[i] = [uid, number]; })} />
             ))}

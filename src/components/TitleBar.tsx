@@ -4,7 +4,7 @@ import { GameThumb } from "../lib/art";
 import { win } from "../lib/backend";
 import { gameName, openLink } from "../data/source";
 import { Region } from "./ui";
-import { cartridgeLanguages } from "../lib/format";
+import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Game } from "../data/types";
 import { AccountBadge } from "./AccountCloud";
 
@@ -27,13 +27,15 @@ function dragWindow(e: React.MouseEvent) {
 /** Top bar: name, game, search, update, Discord, music, language, window. */
 export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, music, onMenu, onUpdate, onMusic, onSearch }: Props) {
   const { t } = useTranslation();
+  const fullLangs = cartridgeLanguages(game.languages);
+  const regionTitle = [t(`regions.${game.region}`, { defaultValue: game.region }), fullLangs].filter(Boolean).join(" · ");
   return (
     <div className="tbar" onMouseDown={dragWindow}>
       <div className="brand">IE <span>RECOMP</span></div>
       <button className={`sk gsel${menu === "game" ? " on" : ""}`} onClick={() => onMenu("game")}>
         {noGame ? <><i className="thumb none"><Icon name="cart" /></i><small>{t("app.game").toUpperCase()}</small>{t("games.none")} <LineIcon name="down" /></>
           : <><GameThumb game={game} className="thumb" /><small>{t("app.game").toUpperCase()}</small>
-            {gameName(t, game)} <Region code={game.region} title={`${t(`regions.${game.region}`, { defaultValue: game.region })} · ${cartridgeLanguages(game.languages)}`} /> <LineIcon name="down" /></>}
+            {gameName(t, game)} <Region code={game.region} title={regionTitle} lang={cartridgeLanguagesCompact(game.languages)} /> <LineIcon name="down" /></>}
       </button>
       <button className="sk search" onClick={onSearch}><LineIcon name="search" /> {t("app.search")}<i className="key">Ctrl K</i></button>
       <button className={`sk icb${hasUpdate ? " has-update" : ""}`} title={t("app.update")} onClick={onUpdate}><Icon name="refresh" /></button>

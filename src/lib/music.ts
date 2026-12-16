@@ -32,15 +32,24 @@ export type MusicState = {
 };
 
 const KEY = "music.v1";
+const PERSIST_DEBOUNCE_MS = 250;
+
+function readStorage(key: string): string | null {
+  try { return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null; } catch { return null; }
+}
+function writeStorage(key: string, value: string) {
+  try { if (typeof localStorage !== "undefined") localStorage.setItem(key, value); } catch { /* private mode / quota */ }
+}
+
 const saved = (() => {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; }
+  try { return JSON.parse(readStorage(KEY) ?? "{}"); } catch { return {}; }
 })();
 
 let state: MusicState = {
   tracks: null,
   off: Array.isArray(saved.off) ? saved.off : [],
   current: typeof saved.current === "string" ? saved.current : null,
-  playing: saved.playing ?? localStorage.getItem("music") !== "off",
+  playing: saved.playing ?? readStorage("music") !== "off",
   volume: typeof saved.volume === "number" ? saved.volume : 0.35,
   loop: saved.loop === "one" || saved.loop === "none" ? saved.loop : "all",
   shuffle: !!saved.shuffle,
@@ -50,12 +59,36 @@ let suspended = false;
 const listeners = new Set<() => void>();
 
 const persistedKeys: (keyof MusicState)[] = ["off", "current", "playing", "volume", "loop", "shuffle"];
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+let persistDirty = false;
+
+/** Writes any pending music preferences to localStorage immediately. */
+export function flushMusicPersistence() {
+  if (persistTimer !== undefined) {
+    clearTimeout(persistTimer);
+    persistTimer = undefined;
+  }
+  if (!persistDirty) return;
+  persistDirty = false;
+  const { off, current, playing, volume, loop, shuffle } = state;
+  writeStorage(KEY, JSON.stringify({ off, current, playing, volume, loop, shuffle }));
+}
+
+function schedulePersistence(immediate: boolean) {
+  persistDirty = true;
+  if (immediate) {
+    flushMusicPersistence();
+    return;
+  }
+  if (persistTimer !== undefined) clearTimeout(persistTimer);
+  persistTimer = setTimeout(flushMusicPersistence, PERSIST_DEBOUNCE_MS);
+}
 
 function set(patch: Partial<MusicState>) {
   state = { ...state, ...patch };
   if (persistedKeys.some((k) => k in patch)) {
-    const { off, current, playing, volume, loop, shuffle } = state;
-    localStorage.setItem(KEY, JSON.stringify({ off, current, playing, volume, loop, shuffle }));
+    // Coalesce rapid updates (e.g. volume slider drags); flush right away when pausing.
+    schedulePersistence(patch.playing === false);
   }
   listeners.forEach((f) => f());
 }
@@ -114,8 +147,14 @@ const onFirstClick = () => {
   void sync();
 };
 
+const onPageExit = () => {
+  clearWaitingClick();
+  flushMusicPersistence();
+};
+
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", clearWaitingClick);
+  window.addEventListener("pagehide", onPageExit);
+  window.addEventListener("beforeunload", flushMusicPersistence);
 }
 
 /** Linux: `sync` with the launcher's player. */
@@ -155,6 +194,7 @@ async function sync() {
     return syncNative(gen);
   }
   if (gen !== syncGen) return;
+  if (typeof Audio === "undefined") return;
   const a = element();
   a.volume = state.volume;
   const want = state.playing && !suspended && state.current;
@@ -201,31 +241,50 @@ async function sync() {
   }
 }
 
+/** Safe modulo wraparound for positive or negative track indices. */
+export function wrapIndex(index: number, length: number): number {
+  return ((index % length) + length) % length;
+}
+
+/** Picks the next (or previous) queued track using safe modulo wraparound. */
+export function pickNextTrack(
+  all: Track[],
+  off: string[],
+  current: string | null,
+  loop: Loop,
+  shuffle: boolean,
+  ended: boolean,
+  back = false,
+  rand: () => number = Math.random,
+): Track | undefined {
+  const q = all.filter((t) => !off.includes(t.id));
+  if (!q.length) return undefined;
+  if (shuffle && q.length > 1) {
+    const others = q.filter((t) => t.id !== current);
+    return others[Math.floor(rand() * others.length)];
+  }
+  const at = all.findIndex((t) => t.id === current);
+  const step = back ? -1 : 1;
+  for (let i = 1; i <= all.length; i++) {
+    const j = at + step * i;
+    if (ended && loop === "none" && (j >= all.length || j < 0)) return undefined;
+    const t = all[wrapIndex(j, all.length)];
+    if (!off.includes(t.id)) return t;
+  }
+  return undefined;
+}
+
 /** The next (or previous) track of the queue; `ended`: the current one finished. */
 async function advance(ended: boolean, back = false) {
   const q = queue();
   if (!q.length) { set({ playing: false }); void sync(); return; }
   if (ended && state.loop === "one" && state.current) {
     if (native) loaded = null; // loaded again from the start
-    else element().currentTime = 0;
+    else if (typeof Audio !== "undefined") element().currentTime = 0;
     void sync();
     return;
   }
-  const all = state.tracks ?? [];
-  let next: Track | undefined;
-  if (state.shuffle && q.length > 1) {
-    const others = q.filter((t) => t.id !== state.current);
-    next = others[Math.floor(Math.random() * others.length)];
-  } else {
-    const at = all.findIndex((t) => t.id === state.current);
-    const step = back ? -1 : 1;
-    for (let i = 1; i <= all.length && !next; i++) {
-      const j = at + step * i;
-      if (ended && state.loop === "none" && (j >= all.length || j < 0)) break;
-      const t = all[((j % all.length) + all.length) % all.length];
-      if (!state.off.includes(t.id)) next = t;
-    }
-  }
+  const next = pickNextTrack(state.tracks ?? [], state.off, state.current, state.loop, state.shuffle, ended, back);
   if (!next) { set({ playing: false }); void sync(); return; }
   set({ current: next.id });
   void sync();
@@ -268,19 +327,23 @@ export const music = {
   setVolume(v: number) {
     set({ volume: Math.min(1, Math.max(0, v)) });
     if (native) void invoke("player_set", { volume: state.volume });
-    else element().volume = state.volume;
+    else if (typeof Audio !== "undefined") element().volume = state.volume;
   },
   cycleLoop() { set({ loop: state.loop === "all" ? "one" : state.loop === "one" ? "none" : "all" }); },
   setShuffle(on: boolean) { set({ shuffle: on }); },
   check(id: string, on: boolean) { set({ off: on ? state.off.filter((x) => x !== id) : [...state.off, id] }); },
   checkAll(on: boolean) { set({ off: on ? [] : (state.tracks ?? []).map((t) => t.id) }); },
 
-  /** Pauses while the game runs. */
-  suspend(on: boolean) { suspended = on; void sync(); },
+  /** Pauses while the game runs, flushing pending preferences first. */
+  suspend(on: boolean) { suspended = on; if (on) flushMusicPersistence(); void sync(); },
+  /** Flushes any debounced localStorage persistence immediately. */
+  flush: flushMusicPersistence,
 };
 
-void music.load();
-if (inTauri) void listen("prepare-done", () => { void music.load(); });
+if (typeof window !== "undefined") {
+  void music.load();
+  if (inTauri) void listen("prepare-done", () => { void music.load(); });
+}
 
 /** The music's state, for the interface. */
 export function useMusicState(): MusicState {

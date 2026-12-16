@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Act, Chapters, Empty, Sk } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
+import { ago, cartridgeLanguages, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
 import { rulesFor, unlockedCount } from "../data/achievements";
 import type { Game, Save } from "../data/types";
 import { usePageKeys } from "../lib/nav";
@@ -44,7 +44,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   );
   return (
     <>
-      <div className="ttl"><h1>{t("saves.title")}</h1><span>{t("saves.count", { count: saves.length, game: gameName(t, game) })} <Region code={game.region} /></span></div>
+      <div className="ttl"><h1>{t("saves.title")}</h1><span>{t("saves.count", { count: saves.length, game: gameName(t, game) })} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} /></span></div>
       <div className="tools">
         {(["recent", "chapter", "level"] as Sort[]).map((k) => (
           <Sk key={k} size="sm" icon={k === "recent" ? "clock" : undefined} on={sort === k} onClick={() => setSort(k)}>{t(`saves.${k}`)}</Sk>
@@ -106,7 +106,7 @@ export function Saves3ds({ game, save, running, onPlay, onBackups }: {
   usePageKeys({ a: onPlay });
   return (
     <>
-      <div className="ttl"><h1>{t("saves.title")}</h1><span>{gameName(t, game)} <Region code={game.region} /></span></div>
+      <div className="ttl"><h1>{t("saves.title")}</h1><span>{gameName(t, game)} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} /></span></div>
       <div className="tools">
         <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
         {save && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}

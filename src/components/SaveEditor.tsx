@@ -103,6 +103,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
 
   const apply = () => {
     setBusy(true);
+    setError(null);
     writeSave(save.id, edit)
       .then((c) => { setCopy(c); setDone(t("saveEdit.saved")); window.dispatchEvent(new Event(SAVES_CHANGED)); return load(); })
       .catch((e) => setError(errorText(e, t)))
@@ -111,6 +112,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const restore = () => {
     if (!copy) return;
     setBusy(true);
+    setError(null);
     restoreBackup(copy)
       .then(() => { setCopy(null); setDone(t("saveEdit.restored")); window.dispatchEvent(new Event(SAVES_CHANGED)); return load(); })
       .catch((e) => setError(errorText(e, t)))
@@ -187,8 +189,8 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
           </div>}
           {activeTab === "team" && <div className="se-team">
             <div className="se-list">
-              {[...view.players].sort((a, b) => (a.place || 999) - (b.place || 999)).map((p) => (
-                <div key={p.uid} className={`brow${p.place ? "" : " off"}`}>
+              {[...view.players].sort((a, b) => (a.place || 999) - (b.place || 999)).map((p, i) => (
+                <div key={`${p.uid}-${p.place}-${i}`} className={`brow${p.place ? "" : " off"}`}>
                   <span className="se-place">{p.place || "–"}</span>
                   <div className="tx"><b>{p.name || t("saveEdit.playerN", { uid: p.uid })}</b><small>{t("saveEdit.xp", { xp: p.xp.toLocaleString(i18n.language) })}{p.place ? "" : ` · ${t("saveEdit.notInTeam")}`}</small></div>
                   <small className="se-lv">{t("saveEdit.level")}</small>
