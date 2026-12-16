@@ -44,6 +44,9 @@ pub const MODULE_ABI_VERSION: u32 = 1;
 pub const DEFAULT_SDL3_VERSION: &str = "3.4.18";
 pub const MANIFEST_FILE_NAME: &str = "module.json";
 const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
+const MAX_BUNDLE_ENTRIES: usize = 1024;
+const MAX_BUNDLE_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB uncompressed budget
+const ELF_MAGIC: [u8; 4] = [0x7F, b'E', b'L', b'F'];
 const EXE: &str = if cfg!(windows) { ".exe" } else { "" };
 /// The NDK's prebuilt compiler folder for this PC.
 const NDK_HOST: &str = if cfg!(windows) { "windows-x86_64" } else if cfg!(target_os = "macos") { "darwin-x86_64" } else { "linux-x86_64" };
@@ -385,22 +388,50 @@ fn sha256_bytes(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn sha256_reader(mut r: impl Read) -> Result<String, String> {
+fn sha256_and_head_limited(mut r: impl Read, max_bytes: u64) -> Result<(String, Vec<u8>), String> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 16];
+    let mut head = Vec::with_capacity(4);
+    let mut total = 0u64;
     loop {
         let n = r.read(&mut buf).map_err(|e| e.to_string())?;
         if n == 0 {
             break;
         }
+        total = total.checked_add(n as u64).ok_or_else(|| "module bundle exceeds uncompressed size limit".to_string())?;
+        if total > max_bytes {
+            return Err("module bundle exceeds uncompressed size limit".into());
+        }
+        if head.len() < 4 {
+            let need = (4 - head.len()).min(n);
+            head.extend_from_slice(&buf[..need]);
+        }
         h.update(&buf[..n]);
     }
-    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    Ok((h.finalize().iter().map(|b| format!("{b:02x}")).collect(), head))
 }
 
 fn sha256_file(path: &Path) -> Result<String, String> {
     let f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    sha256_reader(f)
+    let (digest, _) = sha256_and_head_limited(f, MAX_BUNDLE_BYTES)?;
+    Ok(digest)
+}
+
+fn verify_elf_magic_file(path: &Path) -> Result<(), String> {
+    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut magic = [0u8; 4];
+    let mut got = 0;
+    while got < 4 {
+        let n = f.read(&mut magic[got..]).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        got += n;
+    }
+    if got != 4 || magic != ELF_MAGIC {
+        return Err(format!("module library is not a valid ELF shared object: {}", path.display()));
+    }
+    Ok(())
 }
 
 /// The NDK, downloaded (checked by size and SHA-1, as Android's repository lists it) and unpacked
@@ -653,6 +684,7 @@ pub fn build_module_manifest(spec: &ModuleSpec<'_>, lib: &Path, pak: &Path, achi
     if !lib.is_file() {
         return Err(format!("module library is absent: {}", lib.display()));
     }
+    verify_elf_magic_file(lib)?;
     if !pak.is_file() {
         return Err(format!("data package is absent: {}", pak.display()));
     }
@@ -709,6 +741,7 @@ pub fn package_module(out: &Path, manifest: &ModuleManifest, lib: &Path, pak: &P
     if !lib.is_file() {
         return Err(format!("module library is absent: {}", lib.display()));
     }
+    verify_elf_magic_file(lib)?;
     if !pak.is_file() {
         return Err(format!("data package is absent: {}", pak.display()));
     }
@@ -754,22 +787,74 @@ pub fn package_module(out: &Path, manifest: &ModuleManifest, lib: &Path, pak: &P
     buf.flush().map_err(|e| e.to_string())
 }
 
+/// Rejects ZIPs whose End-of-Central-Directory entry count exceeds `MAX_BUNDLE_ENTRIES` or differs
+/// from `zip::ZipArchive::len()` (which silently collapses duplicate filenames in its `IndexMap`).
+fn check_cd_entry_count(file: &mut std::fs::File, parsed_len: usize) -> Result<(), String> {
+    use std::io::{Seek, SeekFrom};
+    let file_len = file.metadata().map_err(|e| e.to_string())?.len();
+    let tail_len = file_len.min(22 + 65535) as usize;
+    if tail_len < 22 {
+        return Err("invalid zip archive".into());
+    }
+    file.seek(SeekFrom::End(-(tail_len as i64))).map_err(|e| e.to_string())?;
+    let mut tail = vec![0u8; tail_len];
+    file.read_exact(&mut tail).map_err(|e| e.to_string())?;
+    for from_end in 22..=tail_len {
+        let pos = tail_len - from_end;
+        if tail[pos..pos + 4] == [0x50, 0x4B, 0x05, 0x06] {
+            let comment_len = u16::from_le_bytes([tail[pos + 20], tail[pos + 21]]) as usize;
+            if 22 + comment_len == from_end {
+                let cd_entries = u16::from_le_bytes([tail[pos + 10], tail[pos + 11]]) as usize;
+                if cd_entries != 0xFFFF {
+                    if cd_entries > MAX_BUNDLE_ENTRIES {
+                        return Err("module bundle exceeds entry count limit".into());
+                    }
+                    if cd_entries != parsed_len {
+                        return Err("duplicate entry in module bundle".into());
+                    }
+                }
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Verifies a `.iemod` archive's path safety, `module.json` schema, ABI version, `host_only` flag,
 /// required entries, and SHA-256 digests of the library and data package.
 pub fn verify_module(bundle: &Path, expected_engine_version: Option<&str>, expected_abi: Option<&str>) -> Result<ModuleManifest, String> {
     let f = std::fs::File::open(bundle).map_err(|e| e.to_string())?;
     let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+    if z.len() > MAX_BUNDLE_ENTRIES {
+        return Err("module bundle exceeds entry count limit".into());
+    }
+    {
+        let mut raw_f = std::fs::File::open(bundle).map_err(|e| e.to_string())?;
+        check_cd_entry_count(&mut raw_f, z.len())?;
+    }
     let mut names = std::collections::BTreeSet::new();
+    let mut total_declared_bytes = 0u64;
     for i in 0..z.len() {
         let entry = z.by_index(i).map_err(|e| e.to_string())?;
         if entry.is_dir() {
             continue;
         }
         let name = entry.name().to_string();
+        if entry.unix_mode().unwrap_or(0) & 0o170000 == 0o120000 {
+            return Err(format!("symlink entry is forbidden in module bundle: {name}"));
+        }
         if !is_safe_relative_path(&name) {
             return Err(format!("unsafe path in module bundle: {name}"));
         }
-        names.insert(name);
+        if !names.insert(name.clone()) {
+            return Err(format!("duplicate entry in module bundle: {name}"));
+        }
+        total_declared_bytes = total_declared_bytes
+            .checked_add(entry.size())
+            .ok_or_else(|| "module bundle exceeds uncompressed size limit".to_string())?;
+        if total_declared_bytes > MAX_BUNDLE_BYTES {
+            return Err("module bundle exceeds uncompressed size limit".into());
+        }
     }
     if !names.contains(MANIFEST_FILE_NAME) {
         return Err("module.json is absent from module bundle".into());
@@ -795,10 +880,13 @@ pub fn verify_module(bundle: &Path, expected_engine_version: Option<&str>, expec
     if !names.contains(&manifest.library) {
         return Err(format!("declared module library is absent from bundle: {}", manifest.library));
     }
-    let actual_lib_sha = {
+    let (actual_lib_sha, lib_head) = {
         let entry = z.by_name(&manifest.library).map_err(|e| e.to_string())?;
-        sha256_reader(entry)?
+        sha256_and_head_limited(entry, MAX_BUNDLE_BYTES)?
     };
+    if lib_head.as_slice() != ELF_MAGIC {
+        return Err(format!("module library is not a valid ELF shared object: {}", manifest.library));
+    }
     if actual_lib_sha != manifest.library_sha256 {
         return Err(format!("library SHA-256 mismatch (expected {}, got {actual_lib_sha})", manifest.library_sha256));
     }
@@ -807,9 +895,9 @@ pub fn verify_module(bundle: &Path, expected_engine_version: Option<&str>, expec
         if !names.contains(&manifest.pak) {
             return Err(format!("declared data package is absent from bundle: {}", manifest.pak));
         }
-        let actual_pak_sha = {
+        let (actual_pak_sha, _) = {
             let entry = z.by_name(&manifest.pak).map_err(|e| e.to_string())?;
-            sha256_reader(entry)?
+            sha256_and_head_limited(entry, MAX_BUNDLE_BYTES)?
         };
         if actual_pak_sha != manifest.pak_sha256 {
             return Err("data package SHA-256 mismatch".into());
@@ -862,25 +950,7 @@ fn build_in(paths: &Paths, sdk: &Sdk, v: &crate::cartridge::Version, ndk: &Ndk, 
     let cxx = ndk.cxx(paths);
     let target = format!("--target=aarch64-linux-android{}", ndk.api);
     let inc = |d: &Path| format!("-I{}", s(d));
-    // As game/CMakeLists.txt and prepare.rs: no stack canaries (savestates bring stacks back).
-    // NTR_ANDROID_MODULE=1 exports ntr_module_describe() / ntr_module_run() for the single host app.
-    let mut common = vec![
-        s(&cxx),
-        target.clone(),
-        "-std=c++20".into(),
-        "-fPIC".into(),
-        "-fno-stack-protector".into(),
-        "-DNTR_ANDROID_MODULE=1".into(),
-        format!("-DNTR_ENGINE_VERSION=\"{}\"", sdk.version),
-        format!("-DNTR_SDL3_VERSION=\"{}\"", ndk.sdl3),
-        inc(&sdk.dir.join("include")),
-        inc(&sdk.dir.join("imgui")),
-        inc(&addon(paths).join("sdl3").join("include")),
-    ];
-    if sdk.game != "boej" {
-        common.push(format!("-DNTR_KNOWN_DUMPS_HEADER=\"known_dumps_{}.h\"", sdk.game));
-        common.push(format!("-DNTR_GAME_HEADER=\"game_{}.h\"", sdk.game));
-    }
+    let common = ndk_compile_flags(&cxx, &target, &sdk.game, &sdk.version, &ndk.sdl3, &sdk.dir, &addon(paths));
     let mut jobs: Vec<(Vec<String>, PathBuf)> = Vec::new();
     let mut objects: Vec<PathBuf> = Vec::new();
     let mut add = |source: PathBuf, name: String, flags: &[String]| {
@@ -911,25 +981,7 @@ fn build_in(paths: &Paths, sdk: &Sdk, v: &crate::cartridge::Version, ndk: &Ndk, 
     std::fs::write(work.join("objects.rsp"), rsp).map_err(|e| e.to_string())?;
     let lib_file_name = format!("lib{}.so", sdk.stem);
     let lib = work.join(&lib_file_name);
-    // Decision 0010 host-loaded module library: loaded via dlopen by libie_recomp_host.so inside
-    // io.github.nassct.ierecomp. 16 KiB pages for Android 15+; static C++ runtime (no libc++_shared.so).
-    let link = vec![
-        s(&cxx),
-        target,
-        "-shared".into(),
-        "-o".into(),
-        s(&lib),
-        format!("@{}", s(&work.join("objects.rsp"))),
-        format!("-L{}", s(&addon(paths).join("sdl3").join("lib"))),
-        "-lSDL3".into(),
-        "-landroid".into(),
-        "-llog".into(),
-        "-static-libstdc++".into(),
-        format!("-Wl,-soname,{lib_file_name}"),
-        "-Wl,--no-undefined".into(),
-        "-Wl,-z,max-page-size=16384".into(),
-        "-Wl,--build-id=sha1".into(),
-    ];
+    let link = ndk_link_flags(&cxx, &target, &lib, &work.join("objects.rsp"), &addon(paths), &lib_file_name);
     run_or_cancel(&link, cancel).map_err(|e| match e {
         Stop::Cancelled => prepare::cancelled(),
         Stop::Failed(out) => {
@@ -975,6 +1027,55 @@ fn build_in(paths: &Paths, sdk: &Sdk, v: &crate::cartridge::Version, ndk: &Ndk, 
     std::fs::rename(&tmp, &out).map_err(|e| fail("android.packageFailed").detail(e))?;
     log(paths, &format!("[android] {} built", out.display()));
     Ok(out)
+}
+
+fn ndk_compile_flags(cxx: &Path, target: &str, game: &str, engine_version: &str, sdl3_version: &str, sdk_dir: &Path, addon_dir: &Path) -> Vec<String> {
+    let inc = |d: &Path| format!("-I{}", s(d));
+    // As game/CMakeLists.txt and runtime/CMakeLists.txt: no stack canaries (savestates bring stacks back);
+    // NTR_ANDROID_MODULE=1 and NTR_GAME_ID ensure ntr_module_describe() matches module.json's game_id.
+    let mut common = vec![
+        s(cxx),
+        target.into(),
+        "-std=c++20".into(),
+        "-fPIC".into(),
+        "-fno-stack-protector".into(),
+        "-DNTR_ANDROID_MODULE=1".into(),
+        format!("-DNTR_GAME_ID=\"{game}\""),
+        format!("-DNTR_ENGINE_VERSION=\"{engine_version}\""),
+        format!("-DNTR_SDL3_VERSION=\"{sdl3_version}\""),
+        inc(&sdk_dir.join("include")),
+        inc(&sdk_dir.join("imgui")),
+        inc(&addon_dir.join("sdl3").join("include")),
+    ];
+    if game != "boej" {
+        common.push(format!("-DNTR_KNOWN_DUMPS_HEADER=\"known_dumps_{game}.h\""));
+        common.push(format!("-DNTR_GAME_HEADER=\"game_{game}.h\""));
+    }
+    common
+}
+
+fn ndk_link_flags(cxx: &Path, target: &str, lib: &Path, rsp: &Path, addon_dir: &Path, lib_file_name: &str) -> Vec<String> {
+    // Decision 0010 host-loaded module library: loaded via dlopen by libie_recomp_host.so inside
+    // io.github.nassct.ierecomp. 16 KiB pages for Android 15+; static C++ runtime (no libc++_shared.so);
+    // -ldl provides dlopen/dlsym/dlclose for module_loader.cpp under -Wl,--no-undefined.
+    vec![
+        s(cxx),
+        target.into(),
+        "-shared".into(),
+        "-o".into(),
+        s(lib),
+        format!("@{}", s(rsp)),
+        format!("-L{}", s(&addon_dir.join("sdl3").join("lib"))),
+        "-lSDL3".into(),
+        "-landroid".into(),
+        "-llog".into(),
+        "-ldl".into(),
+        "-static-libstdc++".into(),
+        format!("-Wl,-soname,{lib_file_name}"),
+        "-Wl,--no-undefined".into(),
+        "-Wl,-z,max-page-size=16384".into(),
+        "-Wl,--build-id=sha1".into(),
+    ]
 }
 
 fn collect(base: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
@@ -1206,11 +1307,152 @@ mod tests {
         bad_id.module_id = "../ie1".into();
         assert!(validate_manifest(&bad_id, None, None).is_err());
 
+        // 9. ZIP symlink entry in .iemod is rejected.
+        let sym_path = dir.join("symlink.iemod");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&sym_path).unwrap());
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            z.start_file("module.json", opts).unwrap();
+            z.write_all(&json).unwrap();
+            z.add_symlink("game/link", "/etc/passwd", opts).unwrap();
+            z.start_file("lib/arm64-v8a/libie1.so", opts).unwrap();
+            z.write_all(lib_bytes).unwrap();
+            z.start_file("game/ie1.pak", opts).unwrap();
+            z.write_all(pak_bytes).unwrap();
+            z.finish().unwrap();
+        }
+        assert!(verify_module(&sym_path, None, None).is_err());
+
+        // 10. Duplicate entry in .iemod is rejected (hand-crafted raw ZIP since ZipWriter refuses duplicates).
+        let dup_path = dir.join("dup.iemod");
+        {
+            let mut raw = Vec::<u8>::new();
+            let mut cd = Vec::<u8>::new();
+            let entries: &[(&str, &[u8])] = &[
+                ("module.json", &json),
+                ("module.json", &json),
+                ("lib/arm64-v8a/libie1.so", lib_bytes),
+                ("game/ie1.pak", pak_bytes),
+            ];
+            for (name, body) in entries {
+                let off = raw.len() as u32;
+                let crc = crc32fast::hash(body);
+                let nb = name.as_bytes();
+                let len = body.len() as u32;
+                raw.extend_from_slice(&0x04034B50u32.to_le_bytes());
+                raw.extend_from_slice(&20u16.to_le_bytes());
+                raw.extend_from_slice(&0u16.to_le_bytes());
+                raw.extend_from_slice(&0u16.to_le_bytes()); // stored
+                raw.extend_from_slice(&0u16.to_le_bytes());
+                raw.extend_from_slice(&0u16.to_le_bytes());
+                raw.extend_from_slice(&crc.to_le_bytes());
+                raw.extend_from_slice(&len.to_le_bytes());
+                raw.extend_from_slice(&len.to_le_bytes());
+                raw.extend_from_slice(&(nb.len() as u16).to_le_bytes());
+                raw.extend_from_slice(&0u16.to_le_bytes());
+                raw.extend_from_slice(nb);
+                raw.extend_from_slice(body);
+
+                cd.extend_from_slice(&0x02014B50u32.to_le_bytes());
+                cd.extend_from_slice(&20u16.to_le_bytes());
+                cd.extend_from_slice(&20u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&crc.to_le_bytes());
+                cd.extend_from_slice(&len.to_le_bytes());
+                cd.extend_from_slice(&len.to_le_bytes());
+                cd.extend_from_slice(&(nb.len() as u16).to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u32.to_le_bytes());
+                cd.extend_from_slice(&off.to_le_bytes());
+                cd.extend_from_slice(nb);
+            }
+            let cd_off = raw.len() as u32;
+            let cd_len = cd.len() as u32;
+            let count = entries.len() as u16;
+            raw.extend_from_slice(&cd);
+            raw.extend_from_slice(&0x06054B50u32.to_le_bytes());
+            raw.extend_from_slice(&0u16.to_le_bytes());
+            raw.extend_from_slice(&0u16.to_le_bytes());
+            raw.extend_from_slice(&count.to_le_bytes());
+            raw.extend_from_slice(&count.to_le_bytes());
+            raw.extend_from_slice(&cd_len.to_le_bytes());
+            raw.extend_from_slice(&cd_off.to_le_bytes());
+            raw.extend_from_slice(&0u16.to_le_bytes());
+            std::fs::write(&dup_path, &raw).unwrap();
+        }
+        assert!(verify_module(&dup_path, None, None).is_err());
+
+        // 11. Non-ELF .so rejected even when SHA-256 matches.
+        let non_elf = b"not-an-elf-binary";
+        let mut m_non_elf = valid_manifest();
+        m_non_elf.library_sha256 = sha256_bytes(non_elf);
+        let non_elf_json = serde_json::to_vec(&m_non_elf).unwrap();
+        let p = write_zip("non-elf.iemod", &[("module.json", &non_elf_json), ("lib/arm64-v8a/libie1.so", non_elf), ("game/ie1.pak", pak_bytes)]);
+        assert!(verify_module(&p, None, None).is_err());
+        let non_elf_file = dir.join("fake.so");
+        let pak_file = dir.join("ok.pak");
+        std::fs::write(&non_elf_file, non_elf).unwrap();
+        std::fs::write(&pak_file, pak_bytes).unwrap();
+        assert!(build_module_manifest(&sample_spec(), &non_elf_file, &pak_file, &dir).is_err());
+
+        // 12. Archive exceeding MAX_BUNDLE_ENTRIES is rejected.
+        let too_many_path = dir.join("too-many.iemod");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&too_many_path).unwrap());
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            z.start_file("module.json", opts).unwrap();
+            z.write_all(&json).unwrap();
+            for idx in 0..=MAX_BUNDLE_ENTRIES {
+                z.start_file(format!("pad/f{idx}.txt"), opts).unwrap();
+                z.write_all(b"x").unwrap();
+            }
+            z.finish().unwrap();
+        }
+        assert!(verify_module(&too_many_path, None, None).is_err());
+
         // Valid baseline passes.
         let p = write_zip("ok.iemod", &[("module.json", &json), ("lib/arm64-v8a/libie1.so", lib_bytes), ("game/ie1.pak", pak_bytes)]);
         assert!(verify_module(&p, Some("0.1.62"), Some(ABI)).is_ok());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ndk_flags_export_game_id_and_link_libdl() {
+        let compile = ndk_compile_flags(
+            Path::new("/ndk/clang++"),
+            "--target=aarch64-linux-android24",
+            "ie2fr",
+            "0.1.62",
+            "3.4.18",
+            Path::new("/sdk"),
+            Path::new("/addon/android"),
+        );
+        assert!(compile.iter().any(|a| a == "-DNTR_ANDROID_MODULE=1"));
+        assert!(compile.iter().any(|a| a == "-DNTR_GAME_ID=\"ie2fr\""));
+        assert!(compile.iter().any(|a| a == "-DNTR_ENGINE_VERSION=\"0.1.62\""));
+        assert!(compile.iter().any(|a| a == "-DNTR_SDL3_VERSION=\"3.4.18\""));
+        assert!(compile.iter().any(|a| a == "-DNTR_KNOWN_DUMPS_HEADER=\"known_dumps_ie2fr.h\""));
+        assert!(compile.iter().any(|a| a == "-DNTR_GAME_HEADER=\"game_ie2fr.h\""));
+
+        let link = ndk_link_flags(
+            Path::new("/ndk/clang++"),
+            "--target=aarch64-linux-android24",
+            Path::new("/work/libie2.so"),
+            Path::new("/work/objects.rsp"),
+            Path::new("/addon/android"),
+            "libie2.so",
+        );
+        assert!(link.iter().any(|a| a == "-ldl"));
+        assert!(link.iter().any(|a| a == "-Wl,--no-undefined"));
+        assert!(link.iter().any(|a| a == "-Wl,-soname,libie2.so"));
+        assert!(link.iter().any(|a| a == "-Wl,-z,max-page-size=16384"));
     }
 
     #[test]
