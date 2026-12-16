@@ -33,9 +33,11 @@
 use crate::art::rom_file;
 use crate::editor::Tables;
 use crate::error::fail;
+use crate::nds::NdsFile;
 use crate::saves::{from_sjis, mark_modified, read_marks, Marks};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 
 const SIZE: usize = 0x10000;
@@ -277,6 +279,13 @@ impl Game {
         let t = Tables::from_rom(rom)?;
         let lvup = rom_file(rom, "data_iz/logic/lvup_exp.dat")?;
         Some(Game::from_tables(&t, lvup))
+    }
+
+    /// Streaming variant of [`Game::from_rom`] reading only the editor tables and `lvup_exp.dat`.
+    pub fn from_nds<R: Read + Seek>(nds: &mut NdsFile<R>) -> Option<Game> {
+        let t = Tables::from_nds(nds)?;
+        let lvup = nds.read_file("data_iz/logic/lvup_exp.dat").ok()??;
+        Some(Game::from_tables(&t, &lvup))
     }
 
     fn curve(&self, uid: u16) -> Option<&[u32]> {
@@ -621,7 +630,7 @@ fn path_of(saves: &Path, id: &str) -> Result<PathBuf, String> {
 }
 
 fn game_of(cartridge: &Path) -> Option<Game> {
-    std::fs::read(cartridge).ok().and_then(|rom| Game::from_rom(&rom))
+    NdsFile::open(cartridge).ok().and_then(|mut nds| Game::from_nds(&mut nds))
 }
 
 pub fn read(saves: &Path, id: &str, cartridge: &Path) -> Result<View, String> {
@@ -653,8 +662,14 @@ pub fn write(saves: &Path, backups: &Path, id: &str, cartridge: &Path, e: &Edit)
         return Err(fail("backups.copyFailed").with("detail", "no copy").into());
     }
     let tmp = path.with_extension("sav.tmp");
-    std::fs::write(&tmp, &d).map_err(|err| fail("fs.writeFailed").with("path", id).detail(err))?;
-    std::fs::rename(&tmp, &path).map_err(|err| fail("fs.writeFailed").with("path", id).detail(err))?;
+    if let Err(err) = std::fs::write(&tmp, &d) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", id).detail(err).into());
+    }
+    if let Err(err) = std::fs::rename(&tmp, &path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", id).detail(err).into());
+    }
     mark_modified(&path)?;
     Ok(copy)
 }
@@ -1192,10 +1207,10 @@ mod tests {
     #[ignore]
     fn real() {
         let Ok(rom_path) = std::env::var("IE_ROM") else { return };
-        let rom = std::fs::read(&rom_path).unwrap();
-        let code: [u8; 4] = rom[0x0C..0x10].try_into().unwrap();
+        let mut nds = NdsFile::open(Path::new(&rom_path)).unwrap();
+        let code = nds.code();
         let code_str = std::str::from_utf8(&code).unwrap();
-        let g = Game::from_rom(&rom).unwrap();
+        let g = Game::from_nds(&mut nds).unwrap();
         println!("ROM {code_str}: {} players, {} items", g.players.len(), g.items.len());
         assert!(g.players.len() >= 1000, "expected full player roster");
         assert!(g.items.len() >= 500, "expected full item catalog");

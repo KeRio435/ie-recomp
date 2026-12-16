@@ -211,7 +211,7 @@ impl Release {
     /// The macOS disk image of a launcher release.
     fn disk_image(&self) -> Option<&Asset> {
         self.asset(|n| n.starts_with(LAUNCHER_PREFIX) && n.ends_with("-macOS-universal.dmg"))
-            .or_else(|| self.asset(|n| n.starts_with(LAUNCHER_PREFIX) && n.contains("-macOS") && n.ends_with(".dmg")))
+            .or_else(|| self.asset(is_disk_image))
     }
 
     /// The Windows installer (NSIS), published next to the single file since 0.1.1.
@@ -231,6 +231,14 @@ impl Release {
 
 fn is_setup(name: &str) -> bool {
     name == SETUP || (name.starts_with(LAUNCHER_PREFIX) && name.ends_with("-Windows-x64-Setup.exe"))
+}
+
+fn is_disk_image(name: &str) -> bool {
+    name.starts_with(LAUNCHER_PREFIX) && name.contains("-macOS") && name.ends_with(".dmg")
+}
+
+fn is_stale_download(name: &str) -> bool {
+    is_setup(name) || is_disk_image(name) || name.ends_with(".tmp") || name.ends_with(".part")
 }
 
 pub fn parse_version(s: &str) -> Option<semver::Version> {
@@ -387,7 +395,30 @@ pub fn latest(kind: Kind) -> Result<Option<Release>, String> {
     Ok(latest_of(&releases()?, kind))
 }
 
-/// Downloads a release file to `dest` (written beside it, then renamed).
+/// Writes `bytes` to `dest` via a sibling `.tmp` file, removing `.tmp` on any failure.
+fn write_atomic(dest: &Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(dir) = dest.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| fail("fs.createFailed").with("path", dir.display()).detail(e))?;
+    }
+    let tmp = with_suffix(dest, ".tmp");
+    let _ = std::fs::remove_file(&tmp);
+    let write_res = std::fs::File::create(&tmp).and_then(|mut f| {
+        f.write_all(bytes)?;
+        f.flush()
+    });
+    if let Err(e) = write_res {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", tmp.display()).detail(e).into());
+    }
+    if let Err(e) = std::fs::rename(&tmp, dest) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", dest.display()).detail(e).into());
+    }
+    Ok(())
+}
+
+/// Downloads a release file to `dest` (staged beside it as `<name>.tmp`, then renamed; the `.tmp`
+/// file is always removed if the transfer, write, size check, or rename fails).
 pub fn download(asset: &Asset, dest: &Path, progress: &mut dyn FnMut(f64)) -> Result<(), String> {
     let mut r = client()?
         .get(&asset.browser_download_url)
@@ -398,28 +429,43 @@ pub fn download(asset: &Asset, dest: &Path, progress: &mut dyn FnMut(f64)) -> Re
         return Err(http_error(r.status()));
     }
     if let Some(dir) = dest.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir).map_err(|e| fail("fs.createFailed").with("path", dir.display()).detail(e))?;
     }
-    let part = dest.with_extension("part");
-    let mut out = std::fs::File::create(&part).map_err(|e| fail("fs.writeFailed").with("path", part.display()).detail(e))?;
-    let total = asset.size.max(1) as f64;
-    let mut got = 0u64;
-    let mut buf = vec![0u8; 1 << 16];
-    loop {
-        let n = r.read(&mut buf).map_err(|e| fail("updates.interrupted").detail(e))?;
-        if n == 0 {
-            break;
+    let part = with_suffix(dest, ".tmp");
+    let _ = std::fs::remove_file(&part);
+    let mut stream_to_part = || -> Result<u64, String> {
+        let mut out = std::fs::File::create(&part).map_err(|e| fail("fs.writeFailed").with("path", part.display()).detail(e))?;
+        let total = asset.size.max(1) as f64;
+        let mut got = 0u64;
+        let mut buf = vec![0u8; 1 << 16];
+        loop {
+            let n = r.read(&mut buf).map_err(|e| fail("updates.interrupted").detail(e))?;
+            if n == 0 {
+                break;
+            }
+            out.write_all(&buf[..n]).map_err(|e| fail("fs.writeFailed").with("path", part.display()).detail(e))?;
+            got += n as u64;
+            progress((got as f64 / total).min(1.0));
         }
-        out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
-        got += n as u64;
-        progress((got as f64 / total).min(1.0));
-    }
-    drop(out);
+        out.flush().map_err(|e| fail("fs.writeFailed").with("path", part.display()).detail(e))?;
+        Ok(got)
+    };
+    let got = match stream_to_part() {
+        Ok(g) => g,
+        Err(e) => {
+            let _ = std::fs::remove_file(&part);
+            return Err(e);
+        }
+    };
     if got != asset.size {
         let _ = std::fs::remove_file(&part);
         return Err(fail("updates.incomplete").with("got", got).with("size", asset.size).into());
     }
-    std::fs::rename(&part, dest).map_err(|e| e.to_string())
+    if let Err(e) = std::fs::rename(&part, dest) {
+        let _ = std::fs::remove_file(&part);
+        return Err(fail("fs.writeFailed").with("path", dest.display()).detail(e).into());
+    }
+    Ok(())
 }
 
 /// The expected checksum of `name` in a `sha256sums.txt` ("<hex>  <name>").
@@ -444,19 +490,33 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Downloads a release file and checks it against the same release's `sha256sums.txt`.
+/// Downloads a release file into a staging `.tmp` file, checks it against the same release's
+/// `sha256sums.txt`, and only renames it to `dest` once verified (cleaning `.tmp` on any failure).
 pub(crate) fn fetch_checked(rel: &Release, asset: &Asset, dest: &Path, progress: &mut dyn FnMut(f64)) -> Result<(), String> {
     let sums_asset = rel.sums_asset().ok_or(fail("updates.noChecksums"))?;
     let sums_path = dest.with_file_name(&sums_asset.name);
     download(sums_asset, &sums_path, &mut |_| {})?;
-    let sums = std::fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
+    let sums_res = std::fs::read_to_string(&sums_path).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&sums_path);
+    let sums = sums_res?;
     let want = expected_sum(&sums, &asset.name).ok_or_else(|| fail("updates.notInChecksums").with("file", &asset.name))?;
-    download(asset, dest, progress)?;
-    let got = sha256_file(dest)?;
+    let staged = with_suffix(dest, ".verify.tmp");
+    let _ = std::fs::remove_file(&staged);
+    download(asset, &staged, progress)?;
+    let got = match sha256_file(&staged) {
+        Ok(h) => h,
+        Err(e) => {
+            let _ = std::fs::remove_file(&staged);
+            return Err(e);
+        }
+    };
     if got != want {
-        let _ = std::fs::remove_file(dest);
+        let _ = std::fs::remove_file(&staged);
         return Err(fail("updates.damaged").with("file", &asset.name).into());
+    }
+    if let Err(e) = std::fs::rename(&staged, dest) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(fail("fs.writeFailed").with("path", dest.display()).detail(e).into());
     }
     Ok(())
 }
@@ -473,41 +533,52 @@ pub fn kit_dir(paths: &Paths) -> PathBuf {
 pub fn install_kit(paths: &Paths, zip_path: &Path) -> Result<(), String> {
     let fresh = paths.local.join("kit.new");
     let _ = std::fs::remove_dir_all(&fresh);
-    let mut archive = zip::ZipArchive::new(std::fs::File::open(zip_path).map_err(|e| e.to_string())?).map_err(|e| fail("updates.kitUnreadable").detail(e))?;
-    let names: Vec<PathBuf> = (0..archive.len()).filter_map(|i| archive.by_index(i).ok()?.enclosed_name()).collect();
-    let prefix = names.first().and_then(|p| p.components().next()).map(|c| PathBuf::from(c.as_os_str()));
-    let common = prefix.filter(|p| names.iter().all(|n| n.starts_with(p)) && names.iter().any(|n| n != p));
-    for i in 0..archive.len() {
-        let mut f = archive.by_index(i).map_err(|e| e.to_string())?;
-        let Some(name) = f.enclosed_name() else { continue };
-        let rel = match &common {
-            Some(c) => name.strip_prefix(c).map(Path::to_path_buf).unwrap_or(name),
-            None => name,
-        };
-        if rel.as_os_str().is_empty() {
-            continue;
+    let extract = || -> Result<(), String> {
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(zip_path).map_err(|e| e.to_string())?).map_err(|e| fail("updates.kitUnreadable").detail(e))?;
+        let names: Vec<PathBuf> = (0..archive.len()).filter_map(|i| archive.by_index(i).ok()?.enclosed_name()).collect();
+        let prefix = names.first().and_then(|p| p.components().next()).map(|c| PathBuf::from(c.as_os_str()));
+        let common = prefix.filter(|p| names.iter().all(|n| n.starts_with(p)) && names.iter().any(|n| n != p));
+        for i in 0..archive.len() {
+            let mut f = archive.by_index(i).map_err(|e| e.to_string())?;
+            let Some(name) = f.enclosed_name() else { continue };
+            let rel = match &common {
+                Some(c) => name.strip_prefix(c).map(Path::to_path_buf).unwrap_or(name),
+                None => name,
+            };
+            if rel.as_os_str().is_empty() {
+                continue;
+            }
+            if f.unix_mode().is_some_and(|m| (m & 0o170000) == 0o120000) {
+                continue;
+            }
+            let out = fresh.join(&rel);
+            if f.is_dir() {
+                std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+                continue;
+            }
+            if let Some(d) = out.parent() {
+                std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            }
+            let mut w = std::fs::File::create(&out).map_err(|e| e.to_string())?;
+            std::io::copy(&mut f, &mut w).map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            if let Some(mode) = f.unix_mode() {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(mode & 0o0777));
+            }
         }
-        let out = fresh.join(&rel);
-        if f.is_dir() {
-            std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-            continue;
-        }
-        if let Some(d) = out.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-        }
-        let mut w = std::fs::File::create(&out).map_err(|e| e.to_string())?;
-        std::io::copy(&mut f, &mut w).map_err(|e| e.to_string())?;
-        #[cfg(unix)]
-        if let Some(mode) = f.unix_mode() {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(mode));
-        }
+        Ok(())
+    };
+    if let Err(e) = extract() {
+        let _ = std::fs::remove_dir_all(&fresh);
+        return Err(e);
     }
     swap_in(paths, &fresh)
 }
 
 /// The kit prepared in `kit.new` takes the place of `kit/` in one go (checked first: a kit
-/// without `version.txt` is refused and the installed one stays).
+/// without `version.txt` is refused and the installed one stays; if moving `fresh` in fails,
+/// `kit.old` is restored automatically).
 fn swap_in(paths: &Paths, fresh: &Path) -> Result<(), String> {
     let kit = kit_dir(paths);
     let old = paths.local.join("kit.old");
@@ -516,10 +587,20 @@ fn swap_in(paths: &Paths, fresh: &Path) -> Result<(), String> {
         return Err(fail("updates.kitIncomplete").into());
     }
     let _ = std::fs::remove_dir_all(&old);
-    if kit.exists() {
-        std::fs::rename(&kit, &old).map_err(|e| fail("updates.oldKitInUse").detail(e))?;
+    let had_old = kit.exists();
+    if had_old {
+        if let Err(e) = std::fs::rename(&kit, &old) {
+            let _ = std::fs::remove_dir_all(fresh);
+            return Err(fail("updates.oldKitInUse").detail(e).into());
+        }
     }
-    std::fs::rename(fresh, &kit).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::rename(fresh, &kit) {
+        if had_old {
+            let _ = std::fs::rename(&old, &kit);
+        }
+        let _ = std::fs::remove_dir_all(fresh);
+        return Err(fail("fs.writeFailed").with("path", kit.display()).detail(e).into());
+    }
     let _ = std::fs::remove_dir_all(&old);
     Ok(())
 }
@@ -604,12 +685,15 @@ pub fn sync_dev_kit(paths: &Paths, src: &Path) -> Result<Option<String>, String>
     if src.is_dir() {
         let fresh = paths.local.join("kit.new");
         let _ = std::fs::remove_dir_all(&fresh);
-        copy_tree(src, &fresh).map_err(|e| fail("updates.devKitFailed").detail(e))?;
+        if let Err(e) = copy_tree(src, &fresh) {
+            let _ = std::fs::remove_dir_all(&fresh);
+            return Err(fail("updates.devKitFailed").detail(e).into());
+        }
         swap_in(paths, &fresh)?;
     } else {
         install_kit(paths, src)?;
     }
-    std::fs::write(&stamp, &print).map_err(|e| e.to_string())?;
+    write_atomic(&stamp, print.as_bytes())?;
     crate::prepare::forget_build(paths);
     Ok(Some(std::fs::read_to_string(kit_dir(paths).join("version.txt")).unwrap_or_default().trim().to_string()))
 }
@@ -640,8 +724,9 @@ pub fn update_kit(paths: &Paths, report: &dyn Fn(Step)) -> Result<String, String
     let zip = paths.downloads().join(&asset.name);
     fetch_checked(&rel, &asset, &zip, &mut |p| report(Step { step: "download", progress: p }))?;
     report(Step { step: "install", progress: -1.0 });
-    install_kit(paths, &zip)?;
+    let installed = install_kit(paths, &zip);
     let _ = std::fs::remove_file(&zip);
+    installed?;
     let _ = std::fs::remove_file(paths.local.join(DEV_STAMP)); // a published kit again
     Ok(rel.version().map(|v| v.to_string()).unwrap_or(rel.tag_name))
 }
@@ -659,6 +744,39 @@ pub enum Placed {
     /// macOS: the new disk image is open in the Finder; the launcher must close so that the
     /// player can drag the new app onto the Applications folder, over the old one.
     DiskImage,
+}
+
+/// Runs `program <image>` (macOS `open <dmg>`) and verifies that it exited with status 0.
+fn open_disk_image_with(program: &str, image: &Path) -> Result<(), String> {
+    let status = std::process::Command::new(program)
+        .arg(image)
+        .status()
+        .map_err(|e| fail("updates.openImageFailed").detail(e))?;
+    if !status.success() {
+        let detail = match status.code() {
+            Some(code) => format!("exit status {code}"),
+            None => "terminated by signal".to_string(),
+        };
+        return Err(fail("updates.openImageFailed").detail(detail).into());
+    }
+    Ok(())
+}
+
+/// Removes stale launcher update installers, macOS `.dmg` disk images, and `.tmp`/`.part` files
+/// from `downloads` (skipping `keep`, if any).
+fn cleanup_stale_downloads(downloads: &Path, keep: Option<&str>) {
+    if let Ok(dir) = std::fs::read_dir(downloads) {
+        for e in dir.flatten() {
+            let name = e.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if keep == Some(name) {
+                continue;
+            }
+            if is_stale_download(name) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
 }
 
 /// Updates the launcher to the latest version; returns its version and how it was put in place.
@@ -685,10 +803,11 @@ pub fn update_launcher(paths: &Paths, report: &dyn Fn(Step)) -> Result<(String, 
     }
     let asset = rel.launcher_asset().ok_or_else(|| fail("updates.noLauncherForSystem").with("version", &rel.tag_name))?.clone();
     if cfg!(target_os = "macos") {
+        cleanup_stale_downloads(&downloads, Some(&asset.name));
         let image = downloads.join(&asset.name);
         fetch_checked(&rel, &asset, &image, &mut |p| report(Step { step: "download", progress: p }))?;
         report(Step { step: "open", progress: -1.0 });
-        std::process::Command::new("open").arg(&image).status().map_err(|e| fail("updates.openImageFailed").detail(e))?;
+        open_disk_image_with("open", &image)?;
         return Ok((version, Placed::DiskImage));
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -709,37 +828,44 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// The new launcher takes the old one's place, which is kept beside it until the next launch.
+/// The new launcher takes the old one's place, staged beside `exe` first so the final swap is a
+/// same-filesystem rename with rollback and `.tmp` cleanup on any failure.
 pub fn swap_exe(exe: &Path, new: &Path) -> Result<(), String> {
+    let staged = with_suffix(exe, ".tmp");
+    let _ = std::fs::remove_file(&staged);
+    let staged_ok = std::fs::rename(new, &staged).or_else(|_| std::fs::copy(new, &staged).map(|_| ()));
+    if let Err(e) = staged_ok {
+        let _ = std::fs::remove_file(&staged);
+        return Err(fail("updates.placeFailed").detail(e).into());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755));
+    }
     let old = old_exe(exe);
     let _ = std::fs::remove_file(&old);
-    std::fs::rename(exe, &old).map_err(|e| fail("updates.replaceFailed").detail(e))?;
-    let placed = std::fs::rename(new, exe).or_else(|_| std::fs::copy(new, exe).map(|_| ()));
-    if let Err(e) = placed {
+    if let Err(e) = std::fs::rename(exe, &old) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(fail("updates.replaceFailed").detail(e).into());
+    }
+    if let Err(e) = std::fs::rename(&staged, exe) {
+        let _ = std::fs::remove_file(&staged);
         let _ = std::fs::rename(&old, exe); // put the old one back
         return Err(fail("updates.placeFailed").detail(e).into());
     }
     let _ = std::fs::remove_file(new);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(exe, std::fs::Permissions::from_mode(0o755));
-    }
     Ok(())
 }
 
-/// At startup: the old launcher and the installer left by an update are erased.
+/// At startup: the old launcher, leftover staging `.tmp`/`.part` files, Windows installers, and
+/// stale macOS `.dmg` disk images left by previous updates are erased.
 pub fn cleanup_old_exe(paths: &Paths) {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(old_exe(&exe));
+        let _ = std::fs::remove_file(with_suffix(&exe, ".tmp"));
     }
-    if let Ok(dir) = std::fs::read_dir(paths.downloads()) {
-        for e in dir.flatten() {
-            if e.file_name().to_str().is_some_and(is_setup) {
-                let _ = std::fs::remove_file(e.path());
-            }
-        }
-    }
+    cleanup_stale_downloads(&paths.downloads(), None);
 }
 
 #[cfg(test)]
@@ -1132,5 +1258,120 @@ mod tests {
 
         let _ = http.get(format!("{base}/shutdown")).send();
         server.join().unwrap();
+    }
+
+    #[test]
+    fn open_disk_image_checks_exit_status() {
+        let img = Path::new("/tmp/IE-Recomp-Launcher-0.1.32-macOS-universal.dmg");
+        #[cfg(unix)]
+        {
+            assert!(open_disk_image_with("true", img).is_ok());
+            let err = open_disk_image_with("false", img).unwrap_err();
+            assert_eq!(crate::error::code_of(&err).as_deref(), Some("updates.openImageFailed"), "{err}");
+        }
+        let err = open_disk_image_with("definitely-not-a-real-binary-ie-recomp", img).unwrap_err();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("updates.openImageFailed"), "{err}");
+    }
+
+    #[test]
+    fn cleanup_removes_stale_dmg_setup_and_tmp_files() {
+        let d = std::env::temp_dir().join(format!("ie-cleanup-dmg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let paths = Paths::single(d.clone());
+        let dl = paths.downloads();
+        std::fs::create_dir_all(&dl).unwrap();
+
+        let stale = [
+            "IE-Recomp-Launcher-0.1.31-macOS-universal.dmg",
+            "IE-Recomp-Launcher-0.1.30-macOS.dmg",
+            "IE-Recomp-Launcher-0.1.31-Windows-x64-Setup.exe",
+            "ie-recomp-setup.exe",
+            "IE-Recomp-Launcher-0.1.32-Linux-x64-Portable.tmp",
+            "partial.part",
+        ];
+        for name in stale {
+            std::fs::write(dl.join(name), b"stale").unwrap();
+        }
+        // Unrelated user files and non-launcher .dmg files must stay untouched.
+        let keep = ["notes.txt", "other-app.dmg"];
+        for name in keep {
+            std::fs::write(dl.join(name), b"keep").unwrap();
+        }
+
+        // Passing a keep name retains the currently downloaded image while removing older ones.
+        cleanup_stale_downloads(&dl, Some("IE-Recomp-Launcher-0.1.31-macOS-universal.dmg"));
+        assert!(dl.join("IE-Recomp-Launcher-0.1.31-macOS-universal.dmg").is_file());
+        assert!(!dl.join("IE-Recomp-Launcher-0.1.30-macOS.dmg").exists());
+        assert!(!dl.join("partial.part").exists());
+
+        // Startup cleanup removes all stale installers, .dmg images, and temp files.
+        cleanup_old_exe(&paths);
+        for name in stale {
+            assert!(!dl.join(name).exists(), "{name} should have been removed");
+        }
+        for name in keep {
+            assert!(dl.join(name).is_file(), "{name} should have been kept");
+        }
+
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn staging_cleans_up_tmp_on_failure_and_preserves_existing_files() {
+        use std::net::TcpListener;
+
+        let d = std::env::temp_dir().join(format!("ie-staging-clean-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+
+        // 1. Download staging cleans up `<dest>.tmp` on incomplete transfer and keeps any prior `dest`.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let srv = std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut req = [0u8; 512];
+                let _ = stream.read(&mut req);
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\npart");
+            }
+        });
+        let dest = d.join("IE-Recomp-Launcher-0.1.32-Linux-x64-Portable");
+        std::fs::write(&dest, b"existing").unwrap();
+        let asset = Asset {
+            name: "IE-Recomp-Launcher-0.1.32-Linux-x64-Portable".into(),
+            size: 100, // server only sends 4 bytes -> updates.incomplete
+            browser_download_url: format!("http://{addr}/bin"),
+        };
+        let err = download(&asset, &dest, &mut |_| {}).unwrap_err();
+        srv.join().unwrap();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("updates.incomplete"), "{err}");
+        assert!(!with_suffix(&dest, ".tmp").exists(), "staging .tmp must be cleaned up on failure");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"existing");
+
+        // 2. swap_exe failure when `new` does not exist leaves `exe` untouched and leaves no `.tmp`.
+        let exe = d.join("ie2-launcher");
+        std::fs::write(&exe, b"good-exe").unwrap();
+        let err = swap_exe(&exe, &d.join("absent-new")).unwrap_err();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("updates.placeFailed"), "{err}");
+        assert_eq!(std::fs::read(&exe).unwrap(), b"good-exe");
+        assert!(!with_suffix(&exe, ".tmp").exists());
+        assert!(!old_exe(&exe).exists());
+
+        // 3. write_atomic cleans up `.tmp` when rename target is a directory.
+        let dir_target = d.join("target-dir");
+        std::fs::create_dir_all(&dir_target).unwrap();
+        assert!(write_atomic(&dir_target, b"data").is_err());
+        assert!(!with_suffix(&dir_target, ".tmp").exists());
+
+        // 4. install_kit failure on a corrupt zip cleans up `kit.new` and keeps installed `kit/`.
+        let paths = Paths::single(d.join("app"));
+        std::fs::create_dir_all(kit_dir(&paths)).unwrap();
+        std::fs::write(kit_dir(&paths).join("version.txt"), "0.1.63").unwrap();
+        let corrupt_zip = d.join("corrupt.zip");
+        std::fs::write(&corrupt_zip, b"not-a-zip").unwrap();
+        assert!(install_kit(&paths, &corrupt_zip).is_err());
+        assert!(!paths.local.join("kit.new").exists());
+        assert_eq!(std::fs::read_to_string(kit_dir(&paths).join("version.txt")).unwrap(), "0.1.63");
+
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

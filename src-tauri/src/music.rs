@@ -21,7 +21,9 @@
 
 use crate::art::rom_lang_file;
 use crate::error::fail;
+use crate::nds::NdsFile;
 use serde::Serialize;
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 
 const DIR: &str = "data_iz/sound";
@@ -143,13 +145,18 @@ pub struct Entry {
     pub seconds: f64,
 }
 
+/// The length of a SAD file from its leading header bytes (`0x100`) and total byte length.
+fn seconds_with_len(sad_head: &[u8], total_len: usize) -> Option<f64> {
+    let channels = *sad_head.get(0x32)? as usize;
+    let rate = if sad_head.get(0x33)? & 6 == 4 { 32728.0 } else { 16364.0 };
+    let start = u32_at(sad_head, 0x48).filter(|s| *s >= 0x100).unwrap_or(0x100);
+    let end = u32_at(sad_head, 0x58).filter(|e| *e > start && *e <= total_len).unwrap_or(total_len);
+    (channels > 0 && end >= start).then(|| ((end - start) / (16 * channels) * 30) as f64 / rate)
+}
+
 /// The length of a SAD file, from its header and size.
 fn seconds(sad: &[u8]) -> Option<f64> {
-    let channels = *sad.get(0x32)? as usize;
-    let rate = if sad.get(0x33)? & 6 == 4 { 32728.0 } else { 16364.0 };
-    let start = u32_at(sad, 0x48).filter(|s| *s >= 0x100).unwrap_or(0x100);
-    let end = u32_at(sad, 0x58).filter(|e| *e > start && *e <= sad.len()).unwrap_or(sad.len());
-    (channels > 0).then(|| ((end - start) / (16 * channels) * 30) as f64 / rate)
+    seconds_with_len(sad, sad.len())
 }
 
 /// A game's tracks found in its cartridge's bytes, in its order.
@@ -163,14 +170,26 @@ pub fn list_rom(game: &Game, rom: &[u8]) -> Vec<Entry> {
         .collect()
 }
 
+/// Streaming variant of [`list_rom`] reading only each track's 0x100-byte SAD header.
+pub fn list_nds<R: Read + Seek>(game: &Game, nds: &mut NdsFile<R>) -> Vec<Entry> {
+    game.tracks
+        .iter()
+        .filter_map(|name| {
+            let (head, total) = nds.read_lang_file_prefix(DIR, &format!("{name}.SAD"), 0x100).ok()??;
+            let total = usize::try_from(total).ok()?;
+            Some(Entry { id: track_id(game.id, name), game: game.id, name, seconds: seconds_with_len(&head, total)? })
+        })
+        .collect()
+}
+
 /// The tracks of every game whose cartridge is there (`cartridge`: a game's cartridge copy, if
 /// any), grouped by game in GAMES order; empty without a cartridge.
 pub fn list(cartridge: &dyn Fn(&str) -> Option<PathBuf>) -> Vec<Entry> {
     GAMES
         .iter()
         .flat_map(|g| {
-            let rom = cartridge(g.id).and_then(|p| std::fs::read(p).ok());
-            rom.map(|rom| list_rom(g, &rom)).unwrap_or_default()
+            let mut nds = cartridge(g.id).and_then(|p| NdsFile::open(&p).ok());
+            nds.as_mut().map(|n| list_nds(g, n)).unwrap_or_default()
         })
         .collect()
 }
@@ -183,12 +202,21 @@ pub fn track(cartridge: &dyn Fn(&str) -> Option<PathBuf>, dir: &Path, id: &str) 
     let cartridge = cartridge.as_path();
     let path = dir.join(wav_name(id));
     if !path.is_file() {
-        let rom = std::fs::read(cartridge).map_err(|e| String::from(fail("fs.readFailed").with("path", cartridge.display()).detail(e)))?;
-        let Some(pcm) = rom_lang_file(&rom, DIR, &format!("{name}.SAD")).and_then(decode) else { return Ok(None) };
+        let mut nds = NdsFile::open(cartridge).map_err(|e| String::from(fail("fs.readFailed").with("path", cartridge.display()).detail(e)))?;
+        let sad = nds
+            .read_lang_file(DIR, &format!("{name}.SAD"))
+            .map_err(|e| String::from(fail("fs.readFailed").with("path", cartridge.display()).detail(e)))?;
+        let Some(pcm) = sad.as_deref().and_then(decode) else { return Ok(None) };
         std::fs::create_dir_all(dir).map_err(|e| String::from(fail("fs.createFailed").with("path", dir.display()).detail(e)))?;
         let tmp = path.with_extension("new");
-        std::fs::write(&tmp, wav(&pcm)).map_err(|e| String::from(fail("fs.writeFailed").with("path", tmp.display()).detail(e)))?;
-        std::fs::rename(&tmp, &path).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
+        if let Err(e) = std::fs::write(&tmp, wav(&pcm)) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(fail("fs.writeFailed").with("path", tmp.display()).detail(e).into());
+        }
+        if let Err(e) = std::fs::rename(&tmp, &path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(fail("fs.writeFailed").with("path", path.display()).detail(e).into());
+        }
     }
     if let Ok(entries) = std::fs::read_dir(dir) {
         for e in entries.flatten() {
@@ -285,7 +313,9 @@ mod tests {
         let mut rom = vec![0u8; data_at];
         rom[0x0C..0x10].copy_from_slice(code);
         rom[0x40..0x44].copy_from_slice(&(fnt_at as u32).to_le_bytes());
+        rom[0x44..0x48].copy_from_slice(&(fnt.len() as u32).to_le_bytes());
         rom[0x48..0x4C].copy_from_slice(&(fat_at as u32).to_le_bytes());
+        rom[0x4C..0x50].copy_from_slice(&((tracks.len() * 8) as u32).to_le_bytes());
         rom[fnt_at..fnt_at + fnt.len()].copy_from_slice(&fnt);
         for (i, (_, secs)) in tracks.iter().enumerate() {
             let s = sad(*secs);

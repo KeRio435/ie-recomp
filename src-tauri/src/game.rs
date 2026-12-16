@@ -143,20 +143,35 @@ pub fn new_save_of(root: &Path, v: &Version) -> Result<String, String> {
         return Ok(v.stem.to_string());
     }
     let dir = root.join("saves");
-    let free = |f: &str| match std::fs::read(dir.join(f)) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
-        Err(_) => false,
-        Ok(data) => {
-            let s = crate::saves::read(&data);
-            s.valid && s.empty
+    let free = |f: &str| -> Result<bool, String> {
+        let slot = dir.join(f);
+        match std::fs::read(&slot) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(true),
+            Err(e) => Err(fail("fs.readFailed").with("path", slot.display()).detail(e).into()),
+            Ok(data) => {
+                let s = crate::saves::read(&data);
+                Ok(s.valid && s.empty)
+            }
         }
     };
     let stem = v.stem;
     let first = format!("{stem}.sav");
-    let name = if free(&first) { first } else { (1..).map(|n| format!("{stem}-{n}.sav")).find(|f| free(f)).unwrap() };
+    let name = if free(&first)? {
+        first
+    } else {
+        let mut chosen = None;
+        for n in 1u32.. {
+            let candidate = format!("{stem}-{n}.sav");
+            if free(&candidate)? {
+                chosen = Some(candidate);
+                break;
+            }
+        }
+        chosen.ok_or_else(|| fail("fs.writeFailed").with("path", dir.display()).detail("no free save slot"))?
+    };
     let path = ini_of(root, v);
     let text = std::fs::read_to_string(&path).unwrap_or_default();
-    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(root).map_err(|e| fail("fs.createFailed").with("path", root.display()).detail(e))?;
     std::fs::write(&path, ini_set(&text, "game", "save", &name)).map_err(|e| fail("fs.writeFailed").with("path", path.display()).detail(e))?;
     Ok(name)
 }
@@ -266,12 +281,43 @@ mod tests {
     }
 
     #[test]
-    fn new_game_skips_unreadable_slot() {
-        let d = std::env::temp_dir().join(format!("ie-new-game-unreadable-{}", std::process::id()));
+    fn new_game_propagates_io_errors() {
+        let d = std::env::temp_dir().join(format!("ie-new-game-io-err-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
-        // A directory at ie2firestorm.sav fails fs::read with an error other than NotFound.
+
+        // 1. A directory at the save slot path fails fs::read with an error other than NotFound
+        //    and must be propagated instead of silently skipped or treated as free.
         std::fs::create_dir_all(d.join("saves/ie2firestorm.sav")).unwrap();
-        assert_eq!(new_save(&d).unwrap(), "ie2firestorm-1.sav");
-        std::fs::remove_dir_all(&d).unwrap();
+        let err = new_save(&d).unwrap_err();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("fs.readFailed"), "{err}");
+        assert!(current_save(&d).is_none());
+
+        // 2. When `saves` itself is a regular file, probing slots fails with NotADirectory (not
+        //    NotFound) and must fail fast instead of looping infinitely.
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("saves"), b"not-a-dir").unwrap();
+        let err = new_save(&d).unwrap_err();
+        assert_eq!(crate::error::code_of(&err).as_deref(), Some("fs.readFailed"), "{err}");
+
+        // 3. On Unix (when not running as root), a permission-denied saves/ directory propagates
+        //    PermissionDenied instead of looping or treating slots as free.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::remove_dir_all(&d);
+            let saves = d.join("saves");
+            std::fs::create_dir_all(&saves).unwrap();
+            let slot = saves.join("ie2firestorm.sav");
+            std::fs::write(&slot, crate::saves::tests_save()).unwrap();
+            std::fs::set_permissions(&slot, std::fs::Permissions::from_mode(0o000)).unwrap();
+            if std::fs::read(&slot).is_err() {
+                let err = new_save(&d).unwrap_err();
+                assert_eq!(crate::error::code_of(&err).as_deref(), Some("fs.readFailed"), "{err}");
+            }
+            let _ = std::fs::set_permissions(&slot, std::fs::Permissions::from_mode(0o644));
+        }
+
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

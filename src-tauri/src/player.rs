@@ -10,8 +10,9 @@
 //! the startup log, once.
 
 use std::io::BufReader;
-use std::path::Path;
-use std::sync::{mpsc, Mutex, OnceLock};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
@@ -47,15 +48,136 @@ fn output() -> &'static Result<OutputStreamHandle, String> {
     })
 }
 
-/// The track being played.
+/// The track being played. Held behind an `Arc` so status/control operations never block behind
+/// slow ALSA output initialization, disk I/O, or seek operations.
 struct Playing {
     id: String,
+    wav: PathBuf,
     sink: Sink,
+    want_playing: AtomicBool,
+    requeue: Mutex<()>,
 }
 
-fn playing() -> &'static Mutex<Option<Playing>> {
-    static P: OnceLock<Mutex<Option<Playing>>> = OnceLock::new();
-    P.get_or_init(|| Mutex::new(None))
+/// Isolated player state (instantiated once globally via [`core`], and directly in unit tests).
+struct Core {
+    state: Mutex<Option<Arc<Playing>>>,
+    load_gen: AtomicU64,
+}
+
+impl Core {
+    fn new() -> Self {
+        Self { state: Mutex::new(None), load_gen: AtomicU64::new(0) }
+    }
+
+    fn current(&self) -> Option<Arc<Playing>> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn load_with<F>(&self, id: &str, wav: &Path, volume: f32, make_sink: F) -> Result<(), String>
+    where
+        F: FnOnce() -> Result<Sink, String>,
+    {
+        let prev = {
+            let mut slot = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if slot.as_ref().is_some_and(|p| p.id == id && p.wav == wav && !p.sink.empty()) {
+                return Ok(());
+            }
+            slot.take()
+        };
+        // Drop the previous sink outside the state mutex.
+        drop(prev);
+
+        let gen = self.load_gen.fetch_add(1, Ordering::SeqCst) + 1;
+
+        // Perform all potentially blocking ALSA / disk / decoder work without holding `self.state`.
+        let file = std::fs::File::open(wav).map_err(|e| e.to_string())?;
+        let source = Decoder::new_wav(BufReader::new(file)).map_err(|e| e.to_string())?;
+        let sink = make_sink()?;
+        sink.pause();
+        sink.set_volume(volume.clamp(0.0, 1.0));
+        sink.append(source);
+        let next = Arc::new(Playing {
+            id: id.to_string(),
+            wav: wav.to_path_buf(),
+            sink,
+            want_playing: AtomicBool::new(false),
+            requeue: Mutex::new(()),
+        });
+
+        let superseded = {
+            let mut slot = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if self.load_gen.load(Ordering::SeqCst) != gen {
+                Some(next)
+            } else {
+                slot.replace(next)
+            }
+        };
+        drop(superseded);
+        Ok(())
+    }
+
+    fn set_playing(&self, on: bool) {
+        if let Some(cur) = self.current() {
+            cur.want_playing.store(on, Ordering::SeqCst);
+            if on {
+                cur.sink.play();
+            } else {
+                cur.sink.pause();
+            }
+        }
+    }
+
+    fn set_volume(&self, volume: f32) {
+        if let Some(cur) = self.current() {
+            cur.sink.set_volume(volume.clamp(0.0, 1.0));
+        }
+    }
+
+    fn seek(&self, seconds: f64) {
+        let Some(cur) = self.current() else { return };
+        let secs = if seconds.is_finite() && seconds > 0.0 { seconds } else { 0.0 };
+        let target = Duration::from_secs_f64(secs);
+        if !cur.sink.empty() {
+            let res = cur.sink.try_seek(target);
+            if res.is_ok() && !cur.sink.empty() {
+                return;
+            }
+        }
+        // The track has reached the end (or finished while trying to seek): re-open its WAV file
+        // and re-queue it onto the sink outside `self.state` so playback does not stay stuck.
+        let Ok(file) = std::fs::File::open(&cur.wav) else { return };
+        let Ok(source) = Decoder::new_wav(BufReader::new(file)) else { return };
+        let _requeue = cur.requeue.lock().unwrap_or_else(|e| e.into_inner());
+        if !self.current().is_some_and(|active| Arc::ptr_eq(&active, &cur)) {
+            return;
+        }
+        if !cur.sink.empty() {
+            let _ = cur.sink.try_seek(target);
+            return;
+        }
+        cur.sink.pause();
+        cur.sink.append(source);
+        let _ = cur.sink.try_seek(target);
+        if cur.want_playing.load(Ordering::SeqCst) {
+            cur.sink.play();
+        }
+    }
+
+    fn loaded(&self) -> Option<String> {
+        self.current().map(|p| p.id.clone())
+    }
+
+    fn status(&self) -> Status {
+        match self.current() {
+            Some(p) => Status { time: p.sink.get_pos().as_secs_f64(), ended: p.sink.empty() },
+            None => Status { time: 0.0, ended: false },
+        }
+    }
+}
+
+fn core() -> &'static Core {
+    static CORE: OnceLock<Core> = OnceLock::new();
+    CORE.get_or_init(Core::new)
 }
 
 /// Where the track is: seconds in, and whether it ended.
@@ -68,58 +190,147 @@ pub struct Status {
 /// Loads the track `id` from its WAV file (paused, at `volume`): the one already loaded stays as
 /// it is (the interface reloaded).
 pub fn load(id: &str, wav: &Path, volume: f32) -> Result<(), String> {
-    let mut p = playing().lock().map_err(|e| e.to_string())?;
-    if p.as_ref().is_some_and(|p| p.id == id && !p.sink.empty()) {
-        return Ok(());
-    }
-    *p = None;
-    let handle = output().as_ref().map_err(|e| e.clone())?;
-    let file = std::fs::File::open(wav).map_err(|e| e.to_string())?;
-    let source = Decoder::new_wav(BufReader::new(file)).map_err(|e| e.to_string())?;
-    let sink = Sink::try_new(handle).map_err(|e| e.to_string())?;
-    sink.pause();
-    sink.set_volume(volume);
-    sink.append(source);
-    *p = Some(Playing { id: id.to_string(), sink });
-    Ok(())
-}
-
-fn with(f: impl FnOnce(&Sink)) {
-    if let Ok(p) = playing().lock() {
-        if let Some(p) = p.as_ref() {
-            f(&p.sink);
-        }
-    }
+    core().load_with(id, wav, volume, || {
+        let handle = output().as_ref().map_err(|e| e.clone())?;
+        Sink::try_new(handle).map_err(|e| e.to_string())
+    })
 }
 
 /// Plays (`true`) or pauses the track loaded.
 pub fn set_playing(on: bool) {
-    with(|s| if on { s.play() } else { s.pause() });
+    core().set_playing(on);
 }
 
 pub fn set_volume(volume: f32) {
-    with(|s| s.set_volume(volume.clamp(0.0, 1.0)));
+    core().set_volume(volume);
 }
 
-/// To `seconds` into the track; a track that ended starts again (loop on one track).
+/// To `seconds` into the track; a track that ended re-queues cleanly instead of staying finished.
 pub fn seek(seconds: f64) {
-    let Ok(mut p) = playing().lock() else { return };
-    let Some(cur) = p.as_mut() else { return };
-    if cur.sink.empty() {
-        return;
-    }
-    let _ = cur.sink.try_seek(Duration::from_secs_f64(seconds.max(0.0)));
+    core().seek(seconds);
 }
 
 /// The track's id loaded, if any (the interface's `loaded`).
 pub fn loaded() -> Option<String> {
-    playing().lock().ok().and_then(|p| p.as_ref().map(|p| p.id.clone()))
+    core().loaded()
 }
 
 pub fn status() -> Status {
-    let p = playing().lock().ok();
-    match p.as_ref().and_then(|p| p.as_ref()) {
-        Some(p) => Status { time: p.sink.get_pos().as_secs_f64(), ended: p.sink.empty() },
-        None => Status { time: 0.0, ended: false },
+    core().status()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write_test_wav(path: &Path, rate: u32, millis: u32) {
+        let frames = (rate as u64 * millis as u64 / 1000) as usize;
+        let pcm = crate::music::Pcm { channels: 2, rate, samples: vec![0i16; frames * 2] };
+        std::fs::write(path, crate::music::wav(&pcm)).unwrap();
+    }
+
+    fn spawn_idle_mixer(queue_rx: rodio::queue::SourcesQueueOutput<f32>) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            let mut n = 0usize;
+            for _sample in queue_rx {
+                n += 1;
+                if n % 2048 == 0 {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+        })
+    }
+
+    #[test]
+    fn seek_at_end_of_track_requeues_cleanly() {
+        let wav = std::env::temp_dir().join(format!("ie-player-seek-{}.wav", std::process::id()));
+        // 1 second stereo WAV at 32728 Hz.
+        write_test_wav(&wav, 32728, 1000);
+
+        let player = Core::new();
+        let (sink, queue_rx) = Sink::new_idle();
+        let mixer = spawn_idle_mixer(queue_rx);
+
+        player.load_with("TITLE", &wav, 0.5, || Ok(sink)).unwrap();
+        assert_eq!(player.loaded().as_deref(), Some("TITLE"));
+        assert!(!player.status().ended);
+
+        // Play all the way until the track finishes.
+        player.set_playing(true);
+        let start = std::time::Instant::now();
+        while !player.status().ended {
+            assert!(start.elapsed() < Duration::from_secs(5), "track did not finish in time");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(player.status().ended);
+
+        // Pause at the end and seek back to 0.4 s: must re-queue cleanly, not stay ended, and
+        // preserve the paused state with the requested position.
+        player.set_playing(false);
+        player.seek(0.4);
+        let st = player.status();
+        assert!(!st.ended, "seek after track end must re-queue instead of staying ended");
+        assert!((st.time - 0.4).abs() < 0.05, "expected seek position ~0.4 s, got {:?}", st);
+
+        // Resume to let it finish a second time, then seek to 0.0 while playing: must re-queue
+        // and resume playback cleanly (also verify NaN/negative values clamp safely to 0.0).
+        player.set_playing(true);
+        let start = std::time::Instant::now();
+        while !player.status().ended {
+            assert!(start.elapsed() < Duration::from_secs(5), "re-queued track did not finish");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        player.set_playing(false);
+        player.seek(f64::NAN);
+        let st = player.status();
+        assert!(!st.ended && st.time < 0.05, "NaN seek should clamp to 0.0 and re-queue: {st:?}");
+
+        drop(player);
+        mixer.join().unwrap();
+        let _ = std::fs::remove_file(&wav);
+    }
+
+    #[test]
+    fn status_does_not_block_during_slow_output_init() {
+        let wav = std::env::temp_dir().join(format!("ie-player-nonblock-{}.wav", std::process::id()));
+        write_test_wav(&wav, 32728, 200);
+
+        let player = Arc::new(Core::new());
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let p_load = Arc::clone(&player);
+        let wav_load = wav.clone();
+
+        let (sink, queue_rx) = Sink::new_idle();
+        let mixer = spawn_idle_mixer(queue_rx);
+
+        let loader = std::thread::spawn(move || {
+            p_load
+                .load_with("TITLE", &wav_load, 0.35, move || {
+                    let _ = entered_tx.send(());
+                    let _ = release_rx.recv();
+                    Ok(sink)
+                })
+                .unwrap();
+        });
+
+        // Wait until the loader is blocked inside output/sink creation.
+        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+
+        // Status and controls must return immediately without waiting on the blocked sink init.
+        let t0 = std::time::Instant::now();
+        let st = player.status();
+        player.set_volume(0.8);
+        player.set_playing(false);
+        assert!(t0.elapsed() < Duration::from_millis(200), "status/controls stalled for {:?}", t0.elapsed());
+        assert_eq!(st, Status { time: 0.0, ended: false });
+
+        let _ = release_tx.send(());
+        loader.join().unwrap();
+        assert_eq!(player.loaded().as_deref(), Some("TITLE"));
+
+        drop(player);
+        mixer.join().unwrap();
+        let _ = std::fs::remove_file(&wav);
     }
 }

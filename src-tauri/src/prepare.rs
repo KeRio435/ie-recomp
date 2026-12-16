@@ -787,12 +787,28 @@ fn build(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBool) -> Resul
             cancelled()
         }
         Stop::Failed(out) => {
+            let _ = std::fs::remove_file(&tmp);
             log(paths, &format!("[link] {out}"));
             String::from(fail("prepare.linkFailed"))
         }
     })?;
-    let _ = std::fs::remove_file(&target);
-    std::fs::rename(&tmp, &target).map_err(|e| fail("prepare.replaceFailed").detail(e))?;
+    let old = target.with_extension("old");
+    let _ = std::fs::remove_file(&old);
+    let had_old = target.exists();
+    if had_old {
+        if let Err(e) = std::fs::rename(&target, &old) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(fail("prepare.replaceFailed").detail(e).into());
+        }
+    }
+    if let Err(e) = std::fs::rename(&tmp, &target) {
+        let _ = std::fs::remove_file(&tmp);
+        if had_old {
+            let _ = std::fs::rename(&old, &target);
+        }
+        return Err(fail("prepare.replaceFailed").detail(e).into());
+    }
+    let _ = std::fs::remove_file(&old);
 
     // Next to the game: SDL3 and the achievement definitions, from the kit (or, for an old
     // package, next to sdk/).

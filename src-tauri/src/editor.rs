@@ -12,7 +12,9 @@
 
 use crate::art::rom_file;
 use crate::error::fail;
+use crate::nds::NdsFile;
 use serde::{Deserialize, Serialize};
+use std::io::{Read, Seek};
 use std::path::Path;
 
 pub const MOD_ID: &str = "editor";
@@ -459,16 +461,14 @@ impl Tables {
         }
     }
 
-    pub fn from_rom(rom: &[u8]) -> Option<Tables> {
-        let code_slice = rom.get(0x0C..0x10)?;
-        let code: [u8; 4] = code_slice.try_into().ok()?;
+    fn from_loader(code: [u8; 4], mut read: impl FnMut(&str) -> Option<Vec<u8>>) -> Option<Tables> {
         let layout = Layout::of_code(&code);
         let logic = logic_dir_of(&code);
         let games_dir = match layout {
             Layout::Ie2 => COMMON,
             Layout::Ie1 => logic,
         };
-        let get = |n: &str| rom_file(rom, &format!("{logic}/{n}")).map(|d| d.to_vec());
+        let mut get = |n: &str| read(&format!("{logic}/{n}"));
         let t = Tables {
             layout,
             code,
@@ -478,20 +478,31 @@ impl Tables {
             strs: get("command.STR")?,
             uids: get("unitno.dat")?,
             team: get("team.pkb")?,
-            fmt: rom_file(rom, &format!("{COMMON}/fmt.pkb")).map(|d| d.to_vec()).unwrap_or_default(),
-            games: rom_file(rom, &format!("{games_dir}/games.dat")).map(|d| d.to_vec()).unwrap_or_default(),
             gamerule: get("gamerule.dat").unwrap_or_default(),
             bgm: if layout == Layout::Ie1 { Vec::new() } else { get("bgm_collection.bin").unwrap_or_default() },
             item: get("item.dat").unwrap_or_default(),
             shop: get("shop.dat").unwrap_or_default(),
             shopname: get(layout.shop_names()).unwrap_or_default(),
-            wearset: rom_file(rom, &format!("{COMMON}/wearset.dat")).map(|d| d.to_vec()).unwrap_or_default(),
             usearch: get("usearch.dat").filter(|d| d.len() % SEARCH == 0).unwrap_or_default(),
-            headhunt: rom_file(rom, &format!("{COMMON}/HeadhuntData.dat")).map(|d| d.to_vec()).unwrap_or_default(),
-            scout: rom_file(rom, &format!("{COMMON}/ScoutData.dat")).map(|d| d.to_vec()).unwrap_or_default(),
+            fmt: read(&format!("{COMMON}/fmt.pkb")).unwrap_or_default(),
+            games: read(&format!("{games_dir}/games.dat")).unwrap_or_default(),
+            wearset: read(&format!("{COMMON}/wearset.dat")).unwrap_or_default(),
+            headhunt: read(&format!("{COMMON}/HeadhuntData.dat")).unwrap_or_default(),
+            scout: read(&format!("{COMMON}/ScoutData.dat")).unwrap_or_default(),
         };
         let n = t.unit.len() / UNIT;
         (t.unit.len() % UNIT == 0 && t.stat.len() >= n * STAT && t.command.len() % COMMAND == 0 && t.uids.len() >= n * 2 && t.team.len() % TEAM == 0).then_some(t)
+    }
+
+    pub fn from_rom(rom: &[u8]) -> Option<Tables> {
+        let code: [u8; 4] = rom.get(0x0C..0x10)?.try_into().ok()?;
+        Self::from_loader(code, |path| rom_file(rom, path).map(|d| d.to_vec()))
+    }
+
+    /// Streaming variant of [`Tables::from_rom`] reading only the editor's tables from `nds`.
+    pub fn from_nds<R: Read + Seek>(nds: &mut NdsFile<R>) -> Option<Tables> {
+        let code = nds.code();
+        Self::from_loader(code, |path| nds.read_file(path).ok().flatten())
     }
 
     pub fn player(&self, id: u16) -> Player {
@@ -1057,8 +1068,10 @@ pub fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
 // ---------- the mod ----------
 
 /// `cartridge` is the copy of a cartridge (`cartridge/ie2firestorm.nds`): the versions share these tables.
-fn read_rom(cartridge: &Path) -> Result<Vec<u8>, String> {
-    std::fs::read(cartridge).map_err(|_| fail("editor.noCartridge").into())
+fn load_tables(cartridge: &Path) -> Result<Tables, String> {
+    let file = std::fs::File::open(cartridge).map_err(|_| fail("editor.noCartridge"))?;
+    let mut nds = NdsFile::from_reader(file).map_err(|_| fail("editor.notIe2"))?;
+    Tables::from_nds(&mut nds).ok_or_else(|| String::from(fail("editor.notIe2")))
 }
 
 fn read_edits(dir: &Path) -> Edits {
@@ -1067,8 +1080,7 @@ fn read_edits(dir: &Path) -> Edits {
 
 /// The game's tables and the editor mod's changes.
 pub fn data(cartridge: &Path, root: &Path) -> Result<Data, String> {
-    let rom = read_rom(cartridge)?;
-    let game = Tables::from_rom(&rom).ok_or_else(|| String::from(fail("editor.notIe2")))?;
+    let game = load_tables(cartridge)?;
     data_of(&game, &read_edits(&root.join("mods").join(game.mod_id())))
 }
 
@@ -1118,8 +1130,7 @@ pub fn data_of(game: &Tables, edits: &Edits) -> Result<Data, String> {
 /// enables the mod; returns how many records it changes. Records like the game's are dropped;
 /// with none left, the mod is emptied and turned off.
 pub fn save(cartridge: &Path, root: &Path, edits: Edits) -> Result<usize, String> {
-    let rom = read_rom(cartridge)?;
-    let game = Tables::from_rom(&rom).ok_or_else(|| String::from(fail("editor.notIe2")))?;
+    let game = load_tables(cartridge)?;
     let id = game.mod_id();
     let dir = root.join("mods").join(id);
     let count = write_mod(&game, &dir, edits)?;
@@ -1604,11 +1615,11 @@ mod tests {
     #[test]
     #[ignore]
     fn real_cartridge() {
-        let Some(rom) = std::env::var("IE_TEST_ROM").ok().and_then(|p| std::fs::read(p).ok()) else {
+        let Some(mut nds) = std::env::var("IE_TEST_ROM").ok().and_then(|p| NdsFile::open(Path::new(&p)).ok()) else {
             eprintln!("IE_TEST_ROM not given or not there: skipped");
             return;
         };
-        let t = Tables::from_rom(&rom).unwrap();
+        let t = Tables::from_nds(&mut nds).unwrap();
         if t.layout == Layout::Ie1 {
             return real_ie1(&t);
         }

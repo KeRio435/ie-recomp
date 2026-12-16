@@ -20,6 +20,7 @@ mod game_settings;
 pub mod migrate;
 pub mod mods;
 pub mod music;
+pub mod nds;
 pub mod paths;
 #[cfg(target_os = "linux")]
 mod player;
@@ -222,8 +223,8 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     }
     // Reserved atomically against preparation, Android export, updates, and another game start.
     let reserved = OPS.reserve_game().map_err(fail)?;
-    sync_builtin_mods(&d); // a kit update may bring new ones
-    let app_settings = settings::load(&d.data);
+    let mut app_settings = settings::load(&d.data);
+    sync_builtin_mods_with(&d, &mut app_settings); // a kit update may bring new ones
     // A safety copy before playing (decision 0005); a failure does not prevent playing.
     let conf = app_settings.backups;
     if let (true, Some(save)) = (conf.enabled, &save) {
@@ -468,18 +469,24 @@ fn kit_mods() -> Vec<PathBuf> {
     mods::kit_mod_dirs(&prepare::sdk_dir(&dirs()))
 }
 
-/// Puts the kit's mods in mods/ (enabled the first time the version played gets them); a
-/// failure does not stop the launcher.
-pub(crate) fn sync_builtin_mods(d: &paths::Paths) {
-    let mut conf = settings::load(&d.data);
+/// Puts the kit's mods in mods/ (enabled the first time the version played gets them) using an
+/// already-loaded settings struct; a failure does not stop the launcher.
+pub(crate) fn sync_builtin_mods_with(d: &paths::Paths, conf: &mut settings::Settings) {
     let kit_dirs = mods::kit_mod_dirs(&prepare::sdk_dir(d));
     match mods::sync_builtin(&d.data, &kit_dirs, game::version(), &mut conf.builtin_mods_seen) {
         Ok(true) => {
-            let _ = settings::save(&d.data, &conf);
+            let _ = settings::save(&d.data, conf);
         }
         Ok(false) => {}
         Err(e) => eprintln!("[mods] {e}"),
     }
+}
+
+/// Puts the kit's mods in mods/ (enabled the first time the version played gets them); a
+/// failure does not stop the launcher.
+pub(crate) fn sync_builtin_mods(d: &paths::Paths) {
+    let mut conf = settings::load(&d.data);
+    sync_builtin_mods_with(d, &mut conf);
 }
 
 /// Enables or disables a mod (the `[mods] enabled` list in `ie2firestorm.ini`).
@@ -715,13 +722,16 @@ async fn player_load(id: String, volume: f32) -> Result<bool, String> {
 /// Linux (player.rs): plays or pauses, the volume, the position; where the track is.
 #[cfg(target_os = "linux")]
 #[tauri::command]
-fn player_set(playing: Option<bool>, volume: Option<f32>) {
-    if let Some(v) = volume {
-        player::set_volume(v);
-    }
-    if let Some(on) = playing {
-        player::set_playing(on);
-    }
+async fn player_set(playing: Option<bool>, volume: Option<f32>) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        if let Some(v) = volume {
+            player::set_volume(v);
+        }
+        if let Some(on) = playing {
+            player::set_playing(on);
+        }
+    })
+    .await;
 }
 
 #[cfg(target_os = "linux")]
@@ -732,8 +742,10 @@ async fn player_seek(seconds: f64) {
 
 #[cfg(target_os = "linux")]
 #[tauri::command]
-fn player_status() -> player::Status {
-    player::status()
+async fn player_status() -> player::Status {
+    tauri::async_runtime::spawn_blocking(player::status)
+        .await
+        .unwrap_or(player::Status { time: 0.0, ended: false })
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -1700,8 +1712,7 @@ pub fn run() {
                     if !rom.is_file() || !(stills || art::icon(&art_dir).is_none()) {
                         continue;
                     }
-                    let Ok(bytes) = std::fs::read(&rom) else { continue };
-                    written |= if stills { art::extract(&bytes, &art_dir).is_ok() } else { art::extract_icon(&bytes, &art_dir).unwrap_or(false) };
+                    written |= if stills { art::extract_from_path(&rom, &art_dir).is_ok() } else { art::extract_icon_from_path(&rom, &art_dir).unwrap_or(false) };
                 }
                 if written {
                     use tauri::Emitter;
