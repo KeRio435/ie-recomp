@@ -16,6 +16,9 @@ export const scales: { value: string; n?: number; name: string; key?: boolean }[
     n === 1 ? { value: "1", n, name: "settings.resolution3d.ds", key: true } : { value: String(n), n, name: `${256 * n} × ${192 * n}` }),
 ];
 
-/** Nintendo 3DS 3D resolution multiples of the top screen's 400 × 240 (1 to 4). */
-export const scales3ds: { value: string; n?: number; name: string; key?: boolean }[] = [1, 2, 3, 4].map((n) =>
-  n === 1 ? { value: "1", n, name: "settings.resolution3d.ctr", key: true } : { value: String(n), n, name: `${400 * n} × ${240 * n}` });
+/** Nintendo 3DS 3D resolution choices: Auto plus multiples of the top screen's 400 × 240 (1 to 4). */
+export const scales3ds: { value: string; n?: number; name: string; key?: boolean }[] = [
+  { value: "auto", name: "settings.resolution3d.auto", key: true },
+  ...[1, 2, 3, 4].map((n) =>
+    n === 1 ? { value: "1", n, name: "settings.resolution3d.ctr", key: true } : { value: String(n), n, name: `${400 * n} × ${240 * n}` }),
+];

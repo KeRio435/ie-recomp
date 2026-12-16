@@ -299,6 +299,11 @@ fn old_wide(text: &str) -> Option<&'static str> {
 
 /// The text with these settings changed; refuses an unknown setting or a value it does not accept.
 pub fn write_text(text: &str, changes: &BTreeMap<String, String>) -> Result<String, String> {
+    write_text_for(text, changes, false)
+}
+
+/// The text with these settings changed, using Nintendo 3DS rules when `is_3ds` is true.
+pub fn write_text_for(text: &str, changes: &BTreeMap<String, String>, is_3ds: bool) -> Result<String, String> {
     let mut out = text.to_string();
     let mut keys_written = false;
     for (id, value) in changes {
@@ -334,9 +339,9 @@ pub fn write_text(text: &str, changes: &BTreeMap<String, String>) -> Result<Stri
             out = ini_set(&out, "video", "layout", "hybrid");
         }
     }
-    let had_old_keys = ini_get(text, "keyboard", "by_position").is_none() && ACTIONS.iter().any(|a| ini_get(text, "keyboard", a.key).is_some());
+    let had_old_keys = !is_3ds && ini_get(text, "keyboard", "by_position").is_none() && ACTIONS.iter().any(|a| ini_get(text, "keyboard", a.key).is_some());
     if keys_written {
-        // Keys from the launcher are named by their place. An older file's other keys are
+        // Keys from the launcher are named by their place. An older DS file's other keys are
         // written as read (the old defaults as the new ones), so that the whole section agrees.
         if had_old_keys {
             let now = read_text(&out);
@@ -357,23 +362,37 @@ pub fn read(root: &Path) -> BTreeMap<String, String> {
 }
 
 pub fn write(root: &Path, changes: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, String> {
-    let path = ini(root);
+    write_for(root, version(), changes)
+}
+
+/// Writes `changes` to `current`'s INI file and propagates shared controls/button icons to
+/// existing sibling files without depending on global `game::version()` state.
+pub fn write_for(root: &Path, current: &crate::cartridge::Version, changes: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, String> {
+    let path = ini_of(root, current);
     let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let out = write_text(&text, changes)?;
+    let out = write_text_for(&text, changes, current.is_3ds())?;
     std::fs::create_dir_all(root).map_err(|e| String::from(fail("fs.writeFailed").with("path", root.display()).detail(e)))?;
     std::fs::write(&path, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
-    // The controls and the icons also go to the game's other versions that have a file.
+    // The controls and button icons also go to the game's other versions that have a file;
+    // button icons go to every other game's existing file as well.
     let shared_changes: BTreeMap<String, String> = changes.iter().filter(|(id, _)| shared(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
     if !shared_changes.is_empty() {
-        let current = version();
-        for v in versions().iter().filter(|v| v.code != current.code && (v.game == current.game || shared_changes.keys().all(|id| id == "ui.button_icons"))) {
+        let icons_only: BTreeMap<String, String> = shared_changes.iter().filter(|(id, _)| id.as_str() == "ui.button_icons").map(|(k, v)| (k.clone(), v.clone())).collect();
+        for v in versions().iter().filter(|v| v.code != current.code) {
+            let to_apply = if v.game == current.game {
+                &shared_changes
+            } else if !icons_only.is_empty() {
+                &icons_only
+            } else {
+                continue;
+            };
             let other = ini_of(root, v);
             let Ok(text) = std::fs::read_to_string(&other) else { continue };
-            let out = write_text(&text, &shared_changes)?;
+            let out = write_text_for(&text, to_apply, v.is_3ds())?;
             std::fs::write(&other, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", other.display()).detail(e)))?;
         }
     }
-    Ok(read_text_for(&out, version().is_3ds()))
+    Ok(read_text_for(&out, current.is_3ds()))
 }
 
 #[cfg(test)]
@@ -613,5 +632,77 @@ mod tests {
         assert!(write_text("", &one("video.hud_size", "49")).is_err());
         assert!(write_text("", &one("video.camera_zoom", "121")).is_err());
         assert!(write_text("", &one("audio.latency", "3")).is_err());
+    }
+
+    #[test]
+    fn ie3_sibling_propagation_and_0_1_33_settings() {
+        let root = std::env::temp_dir().join(format!("ie3-game-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let ogre = crate::cartridge::version_of("AXGP").unwrap();
+        let bomb = crate::cartridge::version_of("AXBP").unwrap();
+        let spark = crate::cartridge::version_of("AXSP").unwrap();
+        let ie2 = crate::cartridge::version_of("BEEF").unwrap();
+
+        // Partial 3DS sibling without by_position must keep its comments/keys and never be
+        // overwritten with DS defaults when controls propagate from ie3ogre.ini.
+        std::fs::write(ini_of(&root, bomb), "; Bomb Blast\n[video]\nhud_size = 95\n\n[keyboard]\nB = J\n").unwrap();
+        std::fs::write(ini_of(&root, ie2), "[ui]\nlanguage = fr\n").unwrap();
+
+        let after = write_for(
+            &root,
+            ogre,
+            &BTreeMap::from([
+                ("video.widescreen".into(), "16:10".into()),
+                ("video.fps_cap".into(), "30".into()),
+                ("video.second_window".into(), "true".into()),
+                ("video.resolution_3d".into(), "auto".into()),
+                ("ui.button_icons".into(), "nintendo".into()),
+                ("keyboard.A".into(), "Space".into()),
+                ("gamepad.A".into(), "south".into()),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(after["video.widescreen"], "16:10");
+        assert_eq!(after["video.fps_cap"], "30");
+        assert_eq!(after["video.second_window"], "true");
+        assert_eq!(after["video.resolution_3d"], "auto");
+        assert_eq!(after["video.fullscreen"], "true");
+        assert_eq!(after["video.vsync"], "auto");
+        assert_eq!(after["video.filter"], "nearest");
+        assert_eq!(after["video.smooth_textures"], "false");
+        assert_eq!(after["video.post_aa"], "off");
+        assert_eq!(after["video.upscaler"], "off");
+        assert_eq!(after["video.api"], "auto");
+        assert_eq!(after["audio.volume"], "35");
+        assert_eq!(after["game.fast_forward_speed"], "4");
+        assert_eq!(after["game.rewind_seconds"], "30");
+        assert_eq!(after["ui.language"], "en");
+        assert_eq!(after["ui.button_icons"], "nintendo");
+
+        // Existing IE3 sibling receives [keyboard], [gamepad] and button_icons, preserving its
+        // own comments and settings without injecting DS-only actions.
+        let bomb_raw = std::fs::read_to_string(ini_of(&root, bomb)).unwrap();
+        assert!(bomb_raw.starts_with("; Bomb Blast\n"));
+        assert_eq!(ini_get(&bomb_raw, "video", "hud_size").as_deref(), Some("95"));
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "A").as_deref(), Some("Space"));
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "B").as_deref(), Some("J"));
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "by_position").as_deref(), Some("true"));
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "UP"), None, "must not inject DS UP = W, Up");
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "fast_forward"), None, "must not inject DS actions");
+        assert_eq!(ini_get(&bomb_raw, "gamepad", "A").as_deref(), Some("south"));
+        assert_eq!(ini_get(&bomb_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
+
+        // Non-existent sibling ie3spark.ini is not created.
+        assert!(!ini_of(&root, spark).exists());
+
+        // Another game (IE2) gets only ui.button_icons, never IE3 controls.
+        let ie2_raw = std::fs::read_to_string(ini_of(&root, ie2)).unwrap();
+        assert_eq!(ini_get(&ie2_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
+        assert_eq!(ini_get(&ie2_raw, "keyboard", "A"), None);
+        assert_eq!(ini_get(&ie2_raw, "gamepad", "A"), None);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

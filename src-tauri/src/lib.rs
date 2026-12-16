@@ -317,16 +317,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
     let config_path = game::ini_of(&data_dir, v);
     let spawn = move || {
-        let mut cmd = std::process::Command::new(&exe);
-        host_env::apply(&mut cmd);
-        cmd.arg("--play")
-            .arg(&dump)
-            .current_dir(&game_dir)
-            .env("NTR_DATA_DIR", &data_dir)
-            .env("NTR_SHOTS_DIR", &shots_dir)
-            .env("NTR_CONFIG", &config_path)
-            .env("IE3_MODULE_DIR", &game_dir)
-            .env(process::RESTART_ENV, process::RESTART_CODE.to_string());
+        let mut cmd = prepare_3ds::launch_command(&exe, &dump, &data_dir, &shots_dir, &config_path, &game_dir, &game_dir, diagnostic);
         if let Some((file, _)) = &log {
             if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
                 cmd.stdout(out).stderr(err);

@@ -90,7 +90,7 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
   const widescreenValue = ctr && widescreen === "16:10" ? "16:9" : widescreen;
   const wide = (widescreenValue === "auto" ? picked : widescreenValue) !== "off";
   const secondWin = !ctr && on("video.second_window");
-  const layout = wide || secondWin ? "" : g["video.layout"];
+  const layout = !ctr && (wide || secondWin) ? "" : g["video.layout"];
   const ds3d = !ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) <= 1;
   const cap30 = !ctr && g["video.fps_cap"] === "30";
   const interpOff = ds3d || cap30;
@@ -100,14 +100,14 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
   const fsr = !ctr && gpu && g["video.upscaler"] === "fsr1";
   const needs = t("settings.antialiasing.needs");
   const activeScales = ctr ? scales3ds : scales;
-  const resValue = ctr && (g["video.resolution_3d"] === "auto" || +(g["video.resolution_3d"] ?? 2) > 4) ? "2" : g["video.resolution_3d"];
+  const resValue = ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) > 4 ? "2" : g["video.resolution_3d"];
   return (
     <>
       <div className="vt binder-vt">{t("settings.display.screens")}</div>
       <Opt k="mode"><Pick values={["false", "true"]} labels={[t("settings.mode.window"), t("settings.mode.fullscreen")]} value={g["video.fullscreen"]} onChange={set("video.fullscreen")} /></Opt>
       <Opt k="widescreen"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreenValue} onChange={set("video.widescreen")} /></Opt>
       {!ctr && <Opt k="secondWindow">{toggle("video.second_window")}</Opt>}
-      {!wide && !secondWin && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
+      {(ctr || (!wide && !secondWin)) && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
       <Opt k="swap">{toggle("video.swap_screens")}</Opt>
       {ctr && <Opt k="pip">{toggle("video.pip")}</Opt>}
       {!ctr && layout === "hybrid" && <Opt k="wideSide"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}

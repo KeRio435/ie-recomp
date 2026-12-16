@@ -536,7 +536,8 @@ pub fn run_prepare(paths: &Paths, sdk: Option<&Sdk>, inputs: &[(&'static Version
     if dry_run {
         for (v, c) in &todo {
             let game = sdk.for_version(v);
-            lines.line(&format!("would build {} ({}, {}) with the kit's {} from {}", title(v), v.code, v.stem, game.game, c.as_ref().map_or("the kept copy".into(), |c| c.path.display().to_string())));
+            let kit_game = if v.is_3ds() { v.config } else { game.game.as_str() };
+            lines.line(&format!("would build {} ({}, {}) with the kit's {kit_game} from {}", title(v), v.code, v.stem, c.as_ref().map_or("the kept copy".into(), |c| c.path.display().to_string())));
         }
         lines.progress(1.0, "Dry run: nothing was built");
         return EXIT_OK;
@@ -663,29 +664,25 @@ pub fn play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Vers
         eprintln!("[settings] {e}");
     }
     let exe = prepare::exe_of(paths, sdk, v);
-    let mut cmd = std::process::Command::new(&exe);
-    crate::host_env::apply(&mut cmd);
-    if v.is_3ds() {
+    let mut cmd = if v.is_3ds() {
         let Some(dump) = crate::cartridge_3ds::resolve_dump(paths, v) else {
             eprintln!("{} dump not found: set it up again with your cartridge.", title(v));
             return EXIT_NOT_BUILT;
         };
-        cmd.arg("--play")
-            .arg(dump)
-            .current_dir(paths.game())
-            .env("NTR_DATA_DIR", root)
-            .env("NTR_SHOTS_DIR", &paths.shots)
-            .env("NTR_CONFIG", &ini)
-            .env("IE3_MODULE_DIR", paths.game());
+        let game_dir = paths.game();
+        crate::prepare_3ds::launch_command(&exe, &dump, root, &paths.shots, &ini, &game_dir, &game_dir, false)
     } else {
+        let mut cmd = std::process::Command::new(&exe);
+        crate::host_env::apply(&mut cmd);
         cmd.arg(prepare::pak(paths, v)).current_dir(paths.game()).env("NTR_DATA_DIR", root).env("NTR_SHOTS_DIR", &paths.shots);
         if sdk.is_some_and(|s| !s.version_files) {
             cmd.env("NTR_CONFIG", &ini);
         }
-    }
-    // "Restart" in the game's menu: the game exits with this code and is started again here,
-    // so the catalog keeps seeing one game until it really ends.
-    cmd.env(crate::process::RESTART_ENV, crate::process::RESTART_CODE.to_string());
+        // "Restart" in the game's menu: the game exits with this code and is started again here,
+        // so the catalog keeps seeing one game until it really ends.
+        cmd.env(crate::process::RESTART_ENV, crate::process::RESTART_CODE.to_string());
+        cmd
+    };
     let mut status = cmd.status();
     while matches!(&status, Ok(s) if s.code() == Some(crate::process::RESTART_CODE)) {
         status = cmd.status();

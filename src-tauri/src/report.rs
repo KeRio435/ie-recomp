@@ -68,6 +68,9 @@ pub const SHOWN_LOG_BYTES: usize = 512 * 1024;
 /// state changes. Nothing that changes how the game plays.
 pub const DIAGNOSTIC_ENV: &[(&str, &str)] = &[("NTR_PACING_LOG", "1"), ("NTR_LOG_3D", "1"), ("NTR_LOG_WM", "1")];
 
+/// The 3DS engine's diagnostic log variable (`runtime/src/log.cpp`: `getenv("NTR_DIAGNOSTIC")`).
+pub const DIAGNOSTIC_ENV_3DS: &[(&str, &str)] = &[("NTR_DIAGNOSTIC", "1")];
+
 /// The game logs' folder.
 pub fn logs_dir(data: &Path) -> PathBuf {
     data.join("logs").join("game")
@@ -168,7 +171,8 @@ fn prune(dir: &Path, stem: &str) {
 
 /// The first lines of a game's log: versions, platform, mode.
 pub fn header(launcher: &str, kit: Option<&str>, v: &crate::cartridge::Version, diagnostic: bool) -> String {
-    let env = if diagnostic { DIAGNOSTIC_ENV.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" ") } else { "-".into() };
+    let vars = if v.is_3ds() { DIAGNOSTIC_ENV_3DS } else { DIAGNOSTIC_ENV };
+    let env = if diagnostic { vars.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" ") } else { "-".into() };
     format!(
         "IE Recomp launcher {launcher}, kit {}\nGame: {} ({}, {})\nPlatform: {}\nStarted: {} UTC\nDiagnostic mode: {}\nEnvironment: {env}\n----\n",
         kit.unwrap_or("-"),
@@ -874,6 +878,12 @@ mod tests {
         assert_eq!((v("YEEI").game_id, v("YEEI").language), ("ie1", "it"));
         assert_eq!((v("AXGP").game_id, v("AXGP").region, v("AXGP").language), ("ie3", "AXGP", "en"));
         assert!(["windows", "linux", "macos"].contains(&v("BEEF").os));
+        let ds_hdr = header("0.1.32", Some("0.1.63"), crate::cartridge::version_of("BEEF").unwrap(), true);
+        assert!(ds_hdr.contains("Environment: NTR_PACING_LOG=1 NTR_LOG_3D=1 NTR_LOG_WM=1\n"));
+        let ctr_hdr = header("0.1.32", Some("0.1.0"), crate::cartridge::version_of("AXGP").unwrap(), true);
+        assert!(ctr_hdr.contains("Environment: NTR_DIAGNOSTIC=1\n"));
+        let off_hdr = header("0.1.32", Some("0.1.0"), crate::cartridge::version_of("AXGP").unwrap(), false);
+        assert!(off_hdr.contains("Environment: -\n"));
     }
 
     #[test]
