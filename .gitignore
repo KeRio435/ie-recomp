@@ -3,6 +3,8 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 *.log
+__pycache__/
+*.py[cod]
 
 # Game data: never in the repository (ROMs, saves, extracted images)
 *.nds

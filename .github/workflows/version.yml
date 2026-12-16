@@ -9,9 +9,10 @@
 # GitHub gives each run (no secret); the players need nothing. To publish: change the version
 # and push. On any other push, it only builds and tests. Started by hand (workflow_dispatch),
 # it only keeps the file in the run's artifacts.
-# Once a release is published, the virustotal job sends its files to VirusTotal and links the
-# reports in its text; the Windows files are signed by SignPath Foundation first when the project
-# is set up there (both need the owner's keys and stay off without them: docs/signing.md).
+# Once a release is published, the virustotal job sends its files to VirusTotal, uploads a
+# SHA-256 + permalink summary file and links the reports in the release notes; the Windows
+# .exe/.msi files are signed by SignPath Foundation first when the project is configured there
+# (both stay off without the owner's keys: CODE_SIGNING.md, docs/signing.md).
 name: Version
 
 on:
@@ -21,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: read  # required by SignPath's GitHub Actions connector to fetch the unsigned artifact
 
 # The project's bot for the « Report a bug » form (src-tauri/src/report.rs, read at build time):
 # its public base address, the repository variable IE_REPORT_URL (not a secret; a Discord
@@ -65,33 +67,61 @@ jobs:
 
       - run: npm ci
 
-      - name: Tests (translations, types, Rust)
+      - name: Tests (translations, types, scripts, Rust)
         shell: bash
         run: |
           npm test
+          python -m unittest discover -s scripts/tests -p 'test_*.py'
           cd src-tauri && cargo test --lib
 
       - name: Build the launcher and its installer
         run: npx tauri build --bundles nsis
 
-      # Code signing by SignPath Foundation (decision 0008, docs/signing.md), off until the
-      # repository variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN exist.
-      # Only for a release: the launcher and its installer are sent to SignPath, an approver
-      # accepts the request there, and the signed files replace the built ones before the
-      # single file, the portable archive and the checksums are made from them.
-      - name: The files to sign
+      # Code signing by SignPath Foundation (decision 0008, CODE_SIGNING.md, docs/signing.md).
+      # Safely guarded by SIGNPATH_API_TOKEN (secret) and SIGNPATH_ORG_ID, SIGNPATH_PROJECT_SLUG,
+      # SIGNPATH_SIGNING_POLICY_SLUG (repository variables or secrets; legacy aliases
+      # SIGNPATH_ORGANIZATION_ID and SIGNPATH_POLICY_SLUG are also accepted).
+      # Builds never fail while credentials are unset or incomplete. Once configured, release
+      # builds submit Windows .exe/.msi files to SignPath, wait for manual approval, verify the
+      # Authenticode signatures, and replace the built files before packaging and checksumming.
+      - name: Prepare Windows files for SignPath signing
         id: tosign
-        if: steps.v.outputs.publish == 'true' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        if: steps.v.outputs.publish == 'true'
         shell: bash
         env:
           TOKEN_SET: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          ORG_SET: ${{ vars.SIGNPATH_ORG_ID != '' || vars.SIGNPATH_ORGANIZATION_ID != '' || secrets.SIGNPATH_ORG_ID != '' || secrets.SIGNPATH_ORGANIZATION_ID != '' }}
+          PROJECT_SET: ${{ vars.SIGNPATH_PROJECT_SLUG != '' || secrets.SIGNPATH_PROJECT_SLUG != '' }}
+          POLICY_SET: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG != '' || vars.SIGNPATH_POLICY_SLUG != '' || secrets.SIGNPATH_SIGNING_POLICY_SLUG != '' || secrets.SIGNPATH_POLICY_SLUG != '' }}
         run: |
-          if [ "$TOKEN_SET" != true ]; then
-            echo "::notice title=SignPath::SIGNPATH_ORGANIZATION_ID is set but not the SIGNPATH_API_TOKEN secret: not signed"
+          if [ "$TOKEN_SET" != true ] && [ "$ORG_SET" != true ] && [ "$PROJECT_SET" != true ] && [ "$POLICY_SET" != true ]; then
+            echo "::notice title=SignPath::SignPath credentials are not configured: skipping Windows code signing (CODE_SIGNING.md, docs/signing.md)"
             exit 0
           fi
-          mkdir unsigned
-          cp src-tauri/target/release/ie2-launcher.exe src-tauri/target/release/bundle/nsis/*-setup.exe unsigned/
+          missing=""
+          [ "$TOKEN_SET" = true ] || missing="$missing SIGNPATH_API_TOKEN"
+          [ "$ORG_SET" = true ] || missing="$missing SIGNPATH_ORG_ID"
+          [ "$PROJECT_SET" = true ] || missing="$missing SIGNPATH_PROJECT_SLUG"
+          [ "$POLICY_SET" = true ] || missing="$missing SIGNPATH_SIGNING_POLICY_SLUG"
+          if [ -n "$missing" ]; then
+            echo "::warning title=SignPath::Incomplete SignPath configuration ($missing unset): skipping Windows code signing (docs/signing.md)"
+            exit 0
+          fi
+          shopt -s nullglob
+          mkdir -p unsigned
+          files=()
+          if [ -f src-tauri/target/release/ie2-launcher.exe ]; then
+            files+=(src-tauri/target/release/ie2-launcher.exe)
+          fi
+          files+=(
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          )
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::warning title=SignPath::No Windows .exe/.msi artifacts found to sign"
+            exit 0
+          fi
+          cp "${files[@]}" unsigned/
           ls -l unsigned
           echo "sign=true" >> "$GITHUB_OUTPUT"
 
@@ -106,25 +136,49 @@ jobs:
 
       - name: Sign them with SignPath
         if: steps.tosign.outputs.sign == 'true'
-        # signpath/github-action-submit-signing-request v3.2, pinned
+        # signpath/github-action-submit-signing-request v3.2, pinned by commit SHA
         uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID || vars.SIGNPATH_ORGANIZATION_ID || secrets.SIGNPATH_ORG_ID || secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_POLICY_SLUG || secrets.SIGNPATH_SIGNING_POLICY_SLUG || secrets.SIGNPATH_POLICY_SLUG }}
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 3600  # time for the approver to accept
           output-artifact-directory: signed
 
-      - name: Put the signed files in place
+      - name: Put the signed files in place and verify signatures
         if: steps.tosign.outputs.sign == 'true'
         shell: bash
         run: |
+          shopt -s nullglob
           ls -l signed
-          cp signed/ie2-launcher.exe src-tauri/target/release/ie2-launcher.exe
-          for f in signed/*-setup.exe; do cp "$f" src-tauri/target/release/bundle/nsis/; done
+          if [ -f signed/ie2-launcher.exe ]; then
+            cp signed/ie2-launcher.exe src-tauri/target/release/ie2-launcher.exe
+          fi
+          for f in signed/*-setup.exe; do
+            cp "$f" src-tauri/target/release/bundle/nsis/
+          done
+          for f in signed/*.msi; do
+            mkdir -p src-tauri/target/release/bundle/msi
+            cp "$f" src-tauri/target/release/bundle/msi/
+          done
+          powershell -NoProfile -Command '
+            $signedFiles = Get-ChildItem -Path signed -File | Where-Object { $_.Extension -in ".exe", ".msi" }
+            if (-not $signedFiles) {
+              Write-Error "SignPath returned no .exe/.msi files in signed/"
+              exit 1
+            }
+            foreach ($file in $signedFiles) {
+              $sig = Get-AuthenticodeSignature $file.FullName
+              Write-Output "$($file.Name): $($sig.Status) ($($sig.SignerCertificate.Subject))"
+              if ($sig.Status -ne "Valid") {
+                Write-Error "Invalid Authenticode signature on $($file.Name): $($sig.Status)"
+                exit 1
+              }
+            }
+          '
           echo "Signed by SignPath: $(cd signed && echo *)" >> "$GITHUB_STEP_SUMMARY"
 
       # The catalogs install a portable archive with the kit inside: the latest published one,
@@ -143,17 +197,24 @@ jobs:
         env:
           PYTHON: python
         run: |
+          shopt -s nullglob
           V=$(grep -m1 '^version' src-tauri/Cargo.toml | cut -d'"' -f2)
           N="IE-Recomp-Launcher-$V"
-          mkdir version
-          cp src-tauri/target/release/bundle/nsis/*-setup.exe "version/$N-Windows-x64-Setup.exe"
+          mkdir -p version
+          for setup in src-tauri/target/release/bundle/nsis/*-setup.exe; do
+            cp "$setup" "version/$N-Windows-x64-Setup.exe"
+          done
+          for msi in src-tauri/target/release/bundle/msi/*.msi; do
+            cp "$msi" "version/$N-Windows-x64.msi"
+          done
           # The single file: a portable copy, which never updates itself (updates.rs, "portable");
           # launchers up to 0.1.30 without the installer still update to it once.
           cp src-tauri/target/release/ie2-launcher.exe "version/$N-Windows-x64-Portable.exe"
           # The catalogs' archive: IE-Recomp.exe, sdk/, recomplauncher.json (no "Launcher" in the name).
           scripts/catalog-package.sh windows "$V" src-tauri/target/release/ie2-launcher.exe build-kit/sdk version
           cd version
-          sha256sum -- *.exe *.zip > "$N-SHA256.txt"
+          checksum_files=( *.exe *.msi *.zip )
+          sha256sum -- "${checksum_files[@]}" > "$N-SHA256.txt"
           cat "$N-SHA256.txt"
 
       - uses: actions/upload-artifact@v4
@@ -234,8 +295,10 @@ jobs:
 
       - run: npm ci
 
-      - name: Tests (Rust)
-        run: cd src-tauri && cargo test --lib
+      - name: Tests (scripts, Rust)
+        run: |
+          python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+          cd src-tauri && cargo test --lib
 
       - name: The game kit for the archives
         env:
@@ -368,10 +431,11 @@ jobs:
           gh release upload "launcher-v$V" "$N-macOS-universal.dmg" "IE-Recomp-$V-macOS-universal.zip" "$N-SHA256.txt" --clobber --repo NassCT/ie-recomp
 
   virustotal:
-    # Each published file is sent to VirusTotal and its report linked at the end of the release
-    # text (decision 0008, roadmap 2.7; .github/scripts/virustotal.sh). Needs the secret
+    # Each published file is sent to VirusTotal, its SHA-256 + permalink summary is uploaded as
+    # a release asset, and the report table is linked at the end of the release notes
+    # (decision 0008, roadmap 2.6 / 2.7; scripts/virustotal_scan.py). Needs the secret
     # VIRUSTOTAL_API_KEY (docs/signing.md): without it, a notice and nothing else. Never fails
-    # the release: the job may fail on its own, and is bounded in time.
+    # the release: the job has continue-on-error and is bounded in time.
     needs: [windows, linux, macos]
     if: ${{ !cancelled() && needs.windows.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
@@ -390,10 +454,24 @@ jobs:
             echo "::notice title=VirusTotal::no VIRUSTOTAL_API_KEY secret: skipped (docs/signing.md)"
             exit 0
           fi
-          mkdir published
+          shopt -s nullglob
+          mkdir -p published
           gh release download "launcher-v$V" --repo NassCT/ie-recomp --dir published
-          rm -f published/*.txt  # the checksums: nothing to scan
-          VT_POLL_SECONDS=1200 .github/scripts/virustotal.sh vt.md published/*
+          rm -f published/*.txt  # checksums and previous VT summaries: nothing to scan
+          files=( published/* )
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::warning title=VirusTotal::no release files found to scan"
+            exit 0
+          fi
+          summary="IE-Recomp-Launcher-$V-VIRUSTOTAL.txt"
+          python3 scripts/virustotal_scan.py \
+            --markdown vt.md \
+            --summary-file "$summary" \
+            --poll-timeout 1200 \
+            "${files[@]}"
+          if [ -s "$summary" ]; then
+            gh release upload "launcher-v$V" "$summary" --clobber --repo NassCT/ie-recomp
+          fi
           test -s vt.md || exit 0
           # The section replaces the one a run before may have added (from <!-- virustotal -->).
           body=$(gh release view "launcher-v$V" --repo NassCT/ie-recomp --json body -q .body)
