@@ -129,6 +129,64 @@ pub fn modules_dir(paths: &Paths, v: &Version) -> PathBuf {
     paths.local.join(format!("modules-{}", v.config))
 }
 
+/// Builds the `clockwork` launch command for a 3DS title: passes explicit CLI flags
+/// (`--play`, `--data-dir`, `--shots-dir`, `--config`, `--module-dir`, `<dump>`) alongside the
+/// matching environment variables (`NTR_DATA_DIR`, `NTR_SHOTS_DIR`, `NTR_CONFIG`,
+/// `IE3_MODULE_DIR`, `NTR_RESTART_EXIT_CODE`, and `NTR_DIAGNOSTIC` in diagnostic mode).
+#[allow(clippy::too_many_arguments)]
+pub fn launch_command(
+    exe: &Path,
+    dump: &Path,
+    data_dir: &Path,
+    shots_dir: &Path,
+    config_path: &Path,
+    module_dir: &Path,
+    work_dir: &Path,
+    diagnostic: bool,
+) -> std::process::Command {
+    let mut cmd = std::process::Command::new(exe);
+    crate::host_env::apply(&mut cmd);
+    cmd.arg("--play")
+        .arg("--data-dir")
+        .arg(data_dir)
+        .arg("--shots-dir")
+        .arg(shots_dir)
+        .arg("--config")
+        .arg(config_path)
+        .arg("--module-dir")
+        .arg(module_dir)
+        .arg(dump)
+        .current_dir(work_dir)
+        .env("NTR_DATA_DIR", data_dir)
+        .env("NTR_SHOTS_DIR", shots_dir)
+        .env("NTR_CONFIG", config_path)
+        .env("IE3_MODULE_DIR", module_dir)
+        .env(crate::process::RESTART_ENV, crate::process::RESTART_CODE.to_string());
+    if diagnostic {
+        cmd.envs(crate::report::DIAGNOSTIC_ENV_3DS.iter().copied());
+    }
+    #[cfg(target_os = "linux")]
+    add_linux_lib_dir(&mut cmd, work_dir);
+    cmd
+}
+
+#[cfg(target_os = "linux")]
+fn add_linux_lib_dir(cmd: &mut std::process::Command, dir: &Path) {
+    if !dir.join("libSDL3.so.0").is_file() {
+        return;
+    }
+    let current = match cmd.get_envs().find(|(k, _)| *k == "LD_LIBRARY_PATH") {
+        Some((_, v)) => v.map(|s| s.to_os_string()),
+        None => std::env::var_os("LD_LIBRARY_PATH"),
+    };
+    let mut joined = std::ffi::OsString::from(dir.as_os_str());
+    if let Some(prev) = current.filter(|s| !s.is_empty()) {
+        joined.push(":");
+        joined.push(prev);
+    }
+    cmd.env("LD_LIBRARY_PATH", joined);
+}
+
 struct Toolchain3ds {
     id: String,
     cc: PathBuf,
@@ -654,5 +712,298 @@ mod tests {
         assert!(seen.contains(&"extract") && seen.contains(&"recompile") && seen.contains(&"compile") && seen.contains(&"link"));
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn launch_command_sets_cli_flags_and_env() {
+        let root = std::env::temp_dir().join(format!("ie-launch-3ds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let game_dir = root.join("game");
+        std::fs::create_dir_all(&game_dir).unwrap();
+        let exe = game_dir.join(format!("clockwork{EXE}"));
+        let dump = root.join("ie3.3ds");
+        let data = root.join("data");
+        let shots = root.join("shots");
+        let cfg = data.join("ie3ogre.ini");
+
+        let cmd = launch_command(&exe, &dump, &data, &shots, &cfg, &game_dir, &game_dir, false);
+        let args: Vec<std::ffi::OsString> = cmd.get_args().map(|a| a.to_os_string()).collect();
+        assert_eq!(
+            args,
+            vec![
+                std::ffi::OsString::from("--play"),
+                std::ffi::OsString::from("--data-dir"),
+                data.as_os_str().to_os_string(),
+                std::ffi::OsString::from("--shots-dir"),
+                shots.as_os_str().to_os_string(),
+                std::ffi::OsString::from("--config"),
+                cfg.as_os_str().to_os_string(),
+                std::ffi::OsString::from("--module-dir"),
+                game_dir.as_os_str().to_os_string(),
+                dump.as_os_str().to_os_string(),
+            ]
+        );
+        let envs: std::collections::BTreeMap<String, Option<std::ffi::OsString>> =
+            cmd.get_envs().map(|(k, v)| (k.to_string_lossy().into_owned(), v.map(|s| s.to_os_string()))).collect();
+        assert_eq!(envs.get("NTR_DATA_DIR").and_then(|v| v.as_ref()), Some(&data.as_os_str().to_os_string()));
+        assert_eq!(envs.get("NTR_SHOTS_DIR").and_then(|v| v.as_ref()), Some(&shots.as_os_str().to_os_string()));
+        assert_eq!(envs.get("NTR_CONFIG").and_then(|v| v.as_ref()), Some(&cfg.as_os_str().to_os_string()));
+        assert_eq!(envs.get("IE3_MODULE_DIR").and_then(|v| v.as_ref()), Some(&game_dir.as_os_str().to_os_string()));
+        assert_eq!(
+            envs.get(crate::process::RESTART_ENV).and_then(|v| v.as_ref()),
+            Some(&std::ffi::OsString::from(crate::process::RESTART_CODE.to_string()))
+        );
+        assert!(!envs.contains_key("NTR_DIAGNOSTIC"));
+
+        let diag_cmd = launch_command(&exe, &dump, &data, &shots, &cfg, &game_dir, &game_dir, true);
+        let diag_envs: std::collections::BTreeMap<String, Option<std::ffi::OsString>> =
+            diag_cmd.get_envs().map(|(k, v)| (k.to_string_lossy().into_owned(), v.map(|s| s.to_os_string()))).collect();
+        assert_eq!(diag_envs.get("NTR_DIAGNOSTIC").and_then(|v| v.as_ref()), Some(&std::ffi::OsString::from("1")));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn contains_troubleshoot_word(line: &str) -> Option<&'static str> {
+        let lower = line.to_ascii_lowercase();
+        let bytes = lower.as_bytes();
+        let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+        for word in ["missing", "not found", "error", "failed"] {
+            let mut start = 0;
+            while let Some(pos) = lower[start..].find(word) {
+                let abs = start + pos;
+                let end = abs + word.len();
+                let left_ok = abs == 0 || !is_word(bytes[abs - 1]);
+                let right_ok = end == bytes.len() || !is_word(bytes[end]);
+                if left_ok && right_ok {
+                    return Some(word);
+                }
+                start = abs + 1;
+            }
+        }
+        None
+    }
+
+    fn run_clockwork_burst(mut cmd: std::process::Command, timeout_secs: u64) -> (std::process::ExitStatus, String) {
+        use std::io::Read;
+        cmd.stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = cmd.spawn().expect("failed to spawn clockwork");
+        let drain = |pipe: Option<Box<dyn Read + Send>>| {
+            std::thread::spawn(move || {
+                let mut buf = Vec::new();
+                if let Some(mut p) = pipe {
+                    let _ = p.read_to_end(&mut buf);
+                }
+                buf
+            })
+        };
+        let out_h = drain(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let err_h = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(timeout_secs);
+        let status = loop {
+            if let Some(st) = child.try_wait().expect("try_wait failed") {
+                break st;
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                break child.wait().expect("wait after kill failed");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        };
+        let mut combined = out_h.join().unwrap_or_default();
+        combined.extend_from_slice(&err_h.join().unwrap_or_default());
+        (status, String::from_utf8_lossy(&combined).into_owned())
+    }
+
+    /// Live end-to-end verification of the launcher-to-IE3-3DS pipeline with a real decrypted
+    /// Inazuma Eleven 3 (.3ds) dump and built 3DS kit/module (strictly outside any git repo).
+    ///
+    /// Usage:
+    ///   IE3_ROM="/path/to/Inazuma Eleven 3 - Team Ogre Attacks! (Europe) (En,Fr,De).3ds" \
+    ///   IE3_KIT="/path/to/kit" \
+    ///   IE3_MODULE_DIR="/path/to/mod" \
+    ///   cargo test --manifest-path src-tauri/Cargo.toml --lib real_ie3 -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_ie3_3ds_launcher_e2e() {
+        let rom_path = PathBuf::from(std::env::var("IE3_ROM").expect("set IE3_ROM to a decrypted IE3 .3ds dump"));
+        assert!(rom_path.is_file(), "IE3_ROM does not exist: {}", rom_path.display());
+
+        // 1. Validate the real .3ds cartridge dump via streaming header checks.
+        let checked = cartridge_3ds::check_file(&rom_path).expect("cartridge_3ds::check_file failed");
+        assert_eq!(checked.code, "AXGP");
+        assert_eq!(checked.product_code, "CTR-P-AXGP");
+        assert_eq!(checked.program_id, 0x0004_0000_000F_7F00);
+        assert_eq!(checked.region, "EU");
+
+        let ogre = cartridge::version_of(&checked.code).expect("AXGP version must exist");
+        let bomb = cartridge::version_of("AXBP").expect("AXBP version must exist");
+        assert_eq!(ogre.id, "ogre");
+        assert_eq!(ogre.game, "ie3");
+        assert_eq!(ogre.platform, "3ds");
+        assert_eq!(ogre.stem, "ie3ogre");
+        assert_eq!(ogre.region, "EU");
+        assert_eq!(ogre.languages, &["en", "fr", "de"]);
+        assert_eq!(ogre.title, "Inazuma Eleven 3: Team Ogre Attacks!");
+        println!("[e2e] cartridge verified: {} ({}, {:016X}, {:?})", ogre.title, checked.product_code, checked.program_id, ogre.languages);
+
+        // 2. Stage isolated scratch directory strictly under /tmp (never inside the repo).
+        let scratch = std::env::var_os("IE3_E2E_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| std::env::temp_dir().join("ie3-launcher-e2e"));
+        let _ = std::fs::remove_dir_all(&scratch);
+        let paths = Paths::catalog(scratch.clone());
+        std::fs::create_dir_all(&paths.data).unwrap();
+        std::fs::create_dir_all(&paths.shots).unwrap();
+        std::fs::create_dir_all(paths.game()).unwrap();
+
+        // Persist and resolve dump path without copying the ~2 GiB dump.
+        let ptr_file = cartridge_3ds::save_dump_path(&paths.data, ogre, &rom_path).expect("save_dump_path failed");
+        assert!(ptr_file.is_file());
+        let resolved_dump = cartridge_3ds::resolve_dump(&paths, ogre).expect("resolve_dump returned None");
+        assert_eq!(resolved_dump, std::fs::canonicalize(&rom_path).unwrap());
+
+        // 3. Stage kit runtime and verify no shared_font.bin is present anywhere in scratch.
+        let kit_dir = std::env::var_os("IE3_KIT").map(PathBuf::from);
+        if let Some(ref kd) = kit_dir {
+            let sdk = Sdk3ds::open(kd.clone()).unwrap_or_else(|| panic!("invalid IE3_KIT: {}", kd.display()));
+            assert!(sdk.supports(ogre));
+            copy_runtime(&paths, &sdk).expect("copy_runtime failed");
+        }
+        let clockwork = if let Some(explicit) = std::env::var_os("IE3_CLOCKWORK").filter(|v| !v.is_empty()) {
+            PathBuf::from(explicit)
+        } else if kit_dir.is_some() {
+            clockwork_exe(&paths)
+        } else {
+            panic!("set IE3_KIT (or IE3_CLOCKWORK) to run the live clockwork E2E test");
+        };
+        assert!(clockwork.is_file(), "clockwork executable missing: {}", clockwork.display());
+
+        let module_dir = if let Some(d) = std::env::var_os("IE3_MODULE_DIR").filter(|v| !v.is_empty()) {
+            PathBuf::from(d)
+        } else if let Some(m) = std::env::var_os("IE3_MODULE").filter(|v| !v.is_empty()) {
+            let p = PathBuf::from(m);
+            if p.is_file() { p.parent().unwrap().to_path_buf() } else { p }
+        } else {
+            paths.game()
+        };
+        assert!(
+            module_dir.join(format!("{}{DLL_EXT}", ogre.config)).is_file(),
+            "3DS game module missing in {}",
+            module_dir.display()
+        );
+        assert!(!paths.data.join("sysdata/shared_font.bin").exists(), "test must run without shared_font.bin");
+
+        // 4. Write launcher config with 0.1.33 settings + sibling propagation, then boot clockwork.
+        std::fs::write(game::ini_of(&paths.data, bomb), "; sibling\n[video]\nhud_size = 95\n").unwrap();
+        let written = crate::game_settings::write_for(
+            &paths.data,
+            ogre,
+            &std::collections::BTreeMap::from([
+                ("video.widescreen".into(), "16:10".into()),
+                ("video.fps_cap".into(), "30".into()),
+                ("video.second_window".into(), "true".into()),
+                ("video.resolution_3d".into(), "auto".into()),
+                ("ui.language".into(), "fr".into()),
+                ("game.language".into(), "fr".into()),
+                ("keyboard.A".into(), "Space".into()),
+                ("gamepad.A".into(), "south".into()),
+            ]),
+        )
+        .expect("game_settings::write_for failed");
+        assert_eq!(written["video.widescreen"], "16:10");
+        assert_eq!(written["video.fps_cap"], "30");
+        assert_eq!(written["video.second_window"], "true");
+        assert_eq!(written["video.resolution_3d"], "auto");
+        let bomb_raw = std::fs::read_to_string(game::ini_of(&paths.data, bomb)).unwrap();
+        assert_eq!(game::ini_get(&bomb_raw, "keyboard", "A").as_deref(), Some("Space"));
+        assert_eq!(game::ini_get(&bomb_raw, "gamepad", "A").as_deref(), Some("south"));
+
+        let config_path = game::ini_of(&paths.data, ogre);
+        let shot_prefix = paths.shots.join("e2e_custom_");
+        let mut cmd = launch_command(&clockwork, &resolved_dump, &paths.data, &paths.shots, &config_path, &module_dir, &paths.game(), false);
+        cmd.env("SDL_VIDEODRIVER", "dummy")
+            .env("SDL_AUDIODRIVER", "dummy")
+            .env("YW2_WINDOW_SCREENSHOT", format!("{}:120:1:1", shot_prefix.display()));
+
+        let (status, output) = run_clockwork_burst(cmd, 30);
+        println!("[e2e] custom-config clockwork exit: {status}\n--- clockwork output ---\n{output}--- end output ---");
+        assert!(status.success(), "clockwork exited unsuccessfully ({status}):\n{output}");
+        assert!(output.contains("config: loaded settings from"), "expected launcher config to be loaded:\n{output}");
+        assert!(output.contains("dump: program 00040000000f7f00"), "expected AXGP program id in log:\n{output}");
+        assert!(output.contains("APT: using built-in fallback shared font"), "expected in-memory OFL shared font:\n{output}");
+        assert!(output.contains("ldr:ro:"), "expected static module load:\n{output}");
+        assert!(output.contains("cro: ina_menu"), "expected ina_menu CRO load:\n{output}");
+        assert!(!output.contains("fatal:") && !output.contains("guest memory fault"), "unexpected fault:\n{output}");
+        for line in output.lines() {
+            if let Some(word) = contains_troubleshoot_word(line) {
+                panic!("RecompLauncher Troubleshoot trigger word {word:?} found in normal startup line: {line}");
+            }
+        }
+        let shot_file = paths.shots.join("e2e_custom_0.png");
+        let shot_bytes = std::fs::read(&shot_file).expect("120-frame screenshot should exist");
+        assert!(shot_bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "screenshot is not a valid PNG");
+
+        // Verify launcher config round-trips cleanly after clockwork ran.
+        let after_raw = std::fs::read_to_string(&config_path).unwrap();
+        let after = crate::game_settings::read_text_for(&after_raw, true);
+        assert_eq!(after["video.widescreen"], "16:10");
+        assert_eq!(after["video.fps_cap"], "30");
+        assert_eq!(after["video.second_window"], "true");
+        assert_eq!(after["video.resolution_3d"], "auto");
+        assert_eq!(after["ui.language"], "fr");
+        assert_eq!(after["game.language"], "fr");
+        assert_eq!(after["keyboard.A"], "Space");
+        assert_eq!(after["gamepad.A"], "south");
+        assert_eq!(after["keyboard.by_position"], "true");
+
+        // 5. Second burst with no pre-existing INI: clockwork generates default ie3ogre.ini,
+        //    which must match AGENTS.md §6 defaults and round-trip cleanly through game_settings.
+        let default_data = scratch.join("data-default");
+        let default_shots = scratch.join("shots-default");
+        std::fs::create_dir_all(&default_data).unwrap();
+        std::fs::create_dir_all(&default_shots).unwrap();
+        let default_cfg = game::ini_of(&default_data, ogre);
+        let default_shot_prefix = default_shots.join("e2e_default_");
+        let mut cmd2 = launch_command(&clockwork, &resolved_dump, &default_data, &default_shots, &default_cfg, &module_dir, &paths.game(), false);
+        cmd2.env("SDL_VIDEODRIVER", "dummy")
+            .env("SDL_AUDIODRIVER", "dummy")
+            .env("YW2_WINDOW_SCREENSHOT", format!("{}:120:1:1", default_shot_prefix.display()));
+
+        let (status2, output2) = run_clockwork_burst(cmd2, 30);
+        println!("[e2e] default-config clockwork exit: {status2}\n--- clockwork output ---\n{output2}--- end output ---");
+        assert!(status2.success(), "default-config clockwork failed ({status2}):\n{output2}");
+        assert!(output2.contains("config: wrote default settings to"), "expected default INI creation:\n{output2}");
+        assert!(output2.contains("APT: using built-in fallback shared font"), "expected in-memory OFL shared font:\n{output2}");
+        for line in output2.lines() {
+            if let Some(word) = contains_troubleshoot_word(line) {
+                panic!("RecompLauncher Troubleshoot trigger word {word:?} found in default startup line: {line}");
+            }
+        }
+        let gen_raw = std::fs::read_to_string(&default_cfg).expect("clockwork should write default ie3ogre.ini");
+        assert_eq!(game::ini_get(&gen_raw, "audio", "mute_unfocused").as_deref(), Some("false"));
+        assert_eq!(game::ini_get(&gen_raw, "ui", "achievement_popups").as_deref(), Some("true"));
+        let gen = crate::game_settings::read_text_for(&gen_raw, true);
+        assert_eq!(gen["video.fullscreen"], "true");
+        assert_eq!(gen["video.vsync"], "auto");
+        assert_eq!(gen["video.widescreen"], "auto");
+        assert_eq!(gen["video.resolution_3d"], "2");
+        assert_eq!(gen["video.filter"], "nearest");
+        assert_eq!(gen["video.smooth_textures"], "false");
+        assert_eq!(gen["video.post_aa"], "off");
+        assert_eq!(gen["video.upscaler"], "off");
+        assert_eq!(gen["video.api"], "auto");
+        assert_eq!(gen["audio.volume"], "35");
+        assert_eq!(gen["ui.button_icons"], "auto");
+        assert_eq!(gen["game.fast_forward_speed"], "4");
+        assert_eq!(gen["game.rewind_seconds"], "30");
+        assert_eq!(gen["ui.language"], "en");
+        assert_eq!(gen["game.language"], "auto");
+        assert_eq!(gen["keyboard.by_position"], "true");
+
+        if std::env::var_os("IE3_E2E_KEEP").is_none() {
+            let _ = std::fs::remove_dir_all(&scratch);
+        }
     }
 }
