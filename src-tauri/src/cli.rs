@@ -625,9 +625,10 @@ pub fn play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Vers
     if let Err(e) = prepare::choose_version(paths, v) {
         eprintln!("[version] {e}");
     }
-    crate::sync_builtin_mods(paths);
     let root = &paths.data;
-    let conf = settings::load(root).backups;
+    let mut app_settings = settings::load(root);
+    crate::sync_builtin_mods_with(paths, &mut app_settings);
+    let conf = app_settings.backups;
     if v.is_3ds() {
         if conf.enabled {
             let dir = paths.backups();

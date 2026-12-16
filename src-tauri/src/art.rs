@@ -15,6 +15,8 @@
 //! 4 × 4 tiles of 8 × 8) is at +0x20 and its 16 BGR555 colours at +0x220, colour 0 transparent.
 
 use crate::error::fail;
+use crate::nds::NdsFile;
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 
 /// The stills: `aNN` comes from `eduNN.pac_`.
@@ -25,11 +27,11 @@ const SCALE: usize = 1;
 /// The cartridge's icon, in the version's folder.
 pub const ICON: &str = "icon.png";
 
-/// Language folders to try inside a cartridge's file system: the cartridge's own language(s)
-/// first (from its header game code at 0x0C), falling back through the other known folders.
-pub(crate) fn rom_langs(rom: &[u8]) -> Vec<&'static str> {
+/// Language folders to try inside a cartridge's file system from its 4-byte header game code
+/// (at 0x0C), falling back through the other known folders.
+pub(crate) fn rom_langs_of_code(code_bytes: Option<&[u8]>) -> Vec<&'static str> {
     let mut langs = Vec::new();
-    if let Some(code) = rom.get(0x0C..0x10).and_then(|b| std::str::from_utf8(b).ok()) {
+    if let Some(code) = code_bytes.and_then(|b| std::str::from_utf8(b).ok()) {
         if let Some(v) = crate::cartridge::version_of(code) {
             for &l in v.languages {
                 let folder = if l == "ja" { "jp" } else { l };
@@ -61,55 +63,48 @@ pub(crate) fn rom_langs(rom: &[u8]) -> Vec<&'static str> {
     langs
 }
 
+/// Language folders to try inside a cartridge's file system: the cartridge's own language(s)
+/// first (from its header game code at 0x0C), falling back through the other known folders.
+pub(crate) fn rom_langs(rom: &[u8]) -> Vec<&'static str> {
+    rom_langs_of_code(rom.get(0x0C..0x10))
+}
+
 /// Finds `<prefix>/<lang>/<file>` in `rom`, trying the cartridge's language(s) first.
 pub(crate) fn rom_lang_file<'a>(rom: &'a [u8], prefix: &str, file: &str) -> Option<&'a [u8]> {
     rom_langs(rom).into_iter().find_map(|lang| rom_file(rom, &format!("{prefix}/{lang}/{file}")))
 }
 
 fn u16_at(d: &[u8], at: usize) -> Option<u16> {
-    d.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]))
+    let end = at.checked_add(2)?;
+    d.get(at..end).map(|b| u16::from_le_bytes([b[0], b[1]]))
 }
 fn u32_at(d: &[u8], at: usize) -> Option<usize> {
-    d.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+    let end = at.checked_add(4)?;
+    d.get(at..end).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
 }
 
 /// The bytes of a file of the cartridge, by its path (`a/b/c.ext`).
 pub fn rom_file<'a>(rom: &'a [u8], path: &str) -> Option<&'a [u8]> {
-    let (fnt, fat) = (u32_at(rom, 0x40)?, u32_at(rom, 0x48)?);
-    let mut dir = 0usize; // directory id - 0xF000
-    let parts: Vec<&str> = path.split('/').collect();
-    for (i, part) in parts.iter().enumerate() {
-        let last = i + 1 == parts.len();
-        let sub = fnt + u32_at(rom, fnt + dir * 8)?;
-        let mut id = u16_at(rom, fnt + dir * 8 + 4)? as usize;
-        let mut at = sub;
-        let mut found = None;
-        loop {
-            let len = *rom.get(at)? as usize;
-            if len == 0 {
-                break;
-            }
-            let (n, is_dir) = (len & 0x7F, len & 0x80 != 0);
-            let name = rom.get(at + 1..at + 1 + n)?;
-            at += 1 + n;
-            if is_dir {
-                let child = u16_at(rom, at)? as usize;
-                at += 2;
-                if !last && name.eq_ignore_ascii_case(part.as_bytes()) {
-                    found = Some(child.checked_sub(0xF000)?);
-                    break;
-                }
-            } else {
-                if last && name.eq_ignore_ascii_case(part.as_bytes()) {
-                    let (start, end) = (u32_at(rom, fat + id * 8)?, u32_at(rom, fat + id * 8 + 4)?);
-                    return rom.get(start..end);
-                }
-                id += 1;
-            }
-        }
-        dir = found?;
-    }
-    None
+    let (fnt_off, fnt_sz) = (u32_at(rom, 0x40)?, u32_at(rom, 0x44)?);
+    let (fat_off, fat_sz) = (u32_at(rom, 0x48)?, u32_at(rom, 0x4C)?);
+    let fnt = if fnt_sz > 0 {
+        rom.get(fnt_off..fnt_off.checked_add(fnt_sz)?)?
+    } else if fnt_off > 0 {
+        rom.get(fnt_off..)?
+    } else {
+        return None;
+    };
+    let fat = if fat_sz > 0 {
+        rom.get(fat_off..fat_off.checked_add(fat_sz)?)?
+    } else if fat_off > 0 {
+        rom.get(fat_off..)?
+    } else {
+        return None;
+    };
+    let (start, len) = crate::nds::locate_entry(fnt, fat, rom.len() as u64, path)?;
+    let start = usize::try_from(start).ok()?;
+    let end = start.checked_add(usize::try_from(len).ok()?)?;
+    rom.get(start..end)
 }
 
 /// LZ10 (0x10, u24 size, then flags MSB first: 1 = (length - 3, distance - 1) on 2 bytes).
@@ -184,14 +179,7 @@ pub fn picture(pac: &[u8], cols: usize) -> Option<(usize, usize, Vec<u8>)> {
     Some((w, h, rgb))
 }
 
-/// The cartridge's icon (the DS menu's): 32 × 32 RGBA pixels, colour 0 transparent.
-pub fn banner_icon(rom: &[u8]) -> Option<Vec<u8>> {
-    let banner = u32_at(rom, 0x68)?;
-    if banner == 0 {
-        return None;
-    }
-    let bitmap = rom.get(banner + 0x20..banner + 0x220)?;
-    let pal = rom.get(banner + 0x220..banner + 0x240)?;
+fn decode_banner_icon(bitmap: &[u8], pal: &[u8]) -> Vec<u8> {
     let mut rgba = vec![0u8; 32 * 32 * 4];
     for y in 0..32 {
         for x in 0..32 {
@@ -205,7 +193,24 @@ pub fn banner_icon(rom: &[u8]) -> Option<Vec<u8>> {
             rgba[(y * 32 + x) * 4..][..4].copy_from_slice(&px);
         }
     }
-    Some(rgba)
+    rgba
+}
+
+/// The cartridge's icon (the DS menu's): 32 × 32 RGBA pixels, colour 0 transparent.
+pub fn banner_icon(rom: &[u8]) -> Option<Vec<u8>> {
+    let banner = u32_at(rom, 0x68)?;
+    if banner == 0 {
+        return None;
+    }
+    let bitmap = rom.get(banner.checked_add(0x20)?..banner.checked_add(0x220)?)?;
+    let pal = rom.get(banner.checked_add(0x220)?..banner.checked_add(0x240)?)?;
+    Some(decode_banner_icon(bitmap, pal))
+}
+
+/// Streaming variant of [`banner_icon`] reading only the banner bitmap and palette from `nds`.
+pub fn banner_icon_nds<R: Read + Seek>(nds: &mut NdsFile<R>) -> Option<Vec<u8>> {
+    let (bitmap, pal) = nds.read_banner_icon().ok()??;
+    Some(decode_banner_icon(&bitmap, &pal))
 }
 
 /// PNG of RGB (`channels` = 3) or RGBA (4) pixels, each one `scale` × `scale`.
@@ -237,15 +242,40 @@ fn icon_png(rom: &[u8]) -> Result<Option<Vec<u8>>, String> {
     banner_icon(rom).map(|rgba| png(32, 32, &rgba, 4, 1)).transpose()
 }
 
+fn icon_png_nds<R: Read + Seek>(nds: &mut NdsFile<R>) -> Result<Option<Vec<u8>>, String> {
+    banner_icon_nds(nds).map(|rgba| png(32, 32, &rgba, 4, 1)).transpose()
+}
+
+fn write_icon_bytes(bytes: Option<Vec<u8>>, dir: &Path) -> Result<bool, String> {
+    let Some(bytes) = bytes else { return Ok(false) };
+    std::fs::create_dir_all(dir).map_err(|e| String::from(fail("fs.createFailed").with("path", dir.display()).detail(e)))?;
+    let (path, tmp) = (dir.join(ICON), dir.join("icon.png.new"));
+    if let Err(e) = std::fs::write(&tmp, bytes) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", tmp.display()).detail(e).into());
+    }
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", path.display()).detail(e).into());
+    }
+    Ok(true)
+}
+
 /// Writes the cartridge's icon into `dir` (for a cartridge prepared before the icons, whose
 /// stills are already there). Returns whether it was written.
 pub fn extract_icon(rom: &[u8], dir: &Path) -> Result<bool, String> {
-    let Some(bytes) = icon_png(rom)? else { return Ok(false) };
-    std::fs::create_dir_all(dir).map_err(|e| String::from(fail("fs.createFailed").with("path", dir.display()).detail(e)))?;
-    let (path, tmp) = (dir.join(ICON), dir.join("icon.png.new"));
-    std::fs::write(&tmp, bytes).map_err(|e| String::from(fail("fs.writeFailed").with("path", tmp.display()).detail(e)))?;
-    std::fs::rename(&tmp, &path).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
-    Ok(true)
+    write_icon_bytes(icon_png(rom)?, dir)
+}
+
+/// Streaming variant of [`extract_icon`] reading only the header and banner from `nds`.
+pub fn extract_icon_nds<R: Read + Seek>(nds: &mut NdsFile<R>, dir: &Path) -> Result<bool, String> {
+    write_icon_bytes(icon_png_nds(nds)?, dir)
+}
+
+/// Streaming variant of [`extract_icon`] opening `rom_path` without reading the full cartridge.
+pub fn extract_icon_from_path(rom_path: &Path, dir: &Path) -> Result<bool, String> {
+    let mut nds = NdsFile::open(rom_path).map_err(|e| String::from(fail("fs.readFailed").with("path", rom_path.display()).detail(e)))?;
+    extract_icon_nds(&mut nds, dir)
 }
 
 /// The cartridge's icon of a version's folder, if it is there.
@@ -253,29 +283,72 @@ pub fn icon(dir: &Path) -> Option<PathBuf> {
     Some(dir.join(ICON)).filter(|p| p.is_file())
 }
 
-/// Writes `aNN.png` for each still, and the cartridge's icon (`icon.png`), into `dir` (a half-written folder is never left: the pictures
-/// go to `dir.new`, then take its place). Returns how many were written.
-pub fn extract(rom: &[u8], dir: &Path) -> Result<usize, String> {
+fn extract_with(
+    dir: &Path,
+    mut read_still: impl FnMut(usize) -> Option<Vec<u8>>,
+    icon_bytes: Option<Vec<u8>>,
+) -> Result<usize, String> {
     let tmp = dir.with_extension("new");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| String::from(fail("fs.createFailed").with("path", tmp.display()).detail(e)))?;
-    let langs = rom_langs(rom);
-    let mut count = 0;
-    for n in 0..COUNT {
-        let Some(file) = langs.iter().find_map(|lang| rom_file(rom, &format!("{DIR}/{lang}/edu{n:02}.pac_"))) else { continue };
-        let pac = lz10(file).unwrap_or_else(|| file.to_vec());
-        let Some((w, h, rgb)) = picture(&pac, 32) else { continue };
-        let path = tmp.join(format!("a{n:02}.png"));
-        std::fs::write(&path, png(w, h, &rgb, 3, SCALE)?).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
-        count += 1;
-    }
-    if let Some(bytes) = icon_png(rom)? {
-        let path = tmp.join(ICON);
-        std::fs::write(&path, bytes).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
-    }
+    let write_all = || -> Result<usize, String> {
+        let mut count = 0;
+        for n in 0..COUNT {
+            let Some(file) = read_still(n) else { continue };
+            let pac = lz10(&file).unwrap_or(file);
+            let Some((w, h, rgb)) = picture(&pac, 32) else { continue };
+            let path = tmp.join(format!("a{n:02}.png"));
+            std::fs::write(&path, png(w, h, &rgb, 3, SCALE)?).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
+            count += 1;
+        }
+        if let Some(bytes) = icon_bytes {
+            let path = tmp.join(ICON);
+            std::fs::write(&path, bytes).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
+        }
+        Ok(count)
+    };
+    let count = match write_all() {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&tmp);
+            return Err(e);
+        }
+    };
     let _ = std::fs::remove_dir_all(dir);
-    std::fs::rename(&tmp, dir).map_err(|e| String::from(fail("fs.writeFailed").with("path", dir.display()).detail(e)))?;
+    if let Err(e) = std::fs::rename(&tmp, dir) {
+        let _ = std::fs::remove_dir_all(&tmp);
+        return Err(fail("fs.writeFailed").with("path", dir.display()).detail(e).into());
+    }
     Ok(count)
+}
+
+/// Writes `aNN.png` for each still, and the cartridge's icon (`icon.png`), into `dir` (a half-written folder is never left: the pictures
+/// go to `dir.new`, then take its place). Returns how many were written.
+pub fn extract(rom: &[u8], dir: &Path) -> Result<usize, String> {
+    let langs = rom_langs(rom);
+    let icon_bytes = icon_png(rom)?;
+    extract_with(
+        dir,
+        |n| langs.iter().find_map(|lang| rom_file(rom, &format!("{DIR}/{lang}/edu{n:02}.pac_"))).map(|b| b.to_vec()),
+        icon_bytes,
+    )
+}
+
+/// Streaming variant of [`extract`] reading only the ending stills and banner from `nds`.
+pub fn extract_nds<R: Read + Seek>(nds: &mut NdsFile<R>, dir: &Path) -> Result<usize, String> {
+    let langs = nds.langs();
+    let icon_bytes = icon_png_nds(nds)?;
+    extract_with(
+        dir,
+        |n| langs.iter().find_map(|lang| nds.read_file(&format!("{DIR}/{lang}/edu{n:02}.pac_")).ok().flatten()),
+        icon_bytes,
+    )
+}
+
+/// Streaming variant of [`extract`] opening `rom_path` without reading the full cartridge into RAM.
+pub fn extract_from_path(rom_path: &Path, dir: &Path) -> Result<usize, String> {
+    let mut nds = NdsFile::open(rom_path).map_err(|e| String::from(fail("fs.readFailed").with("path", rom_path.display()).detail(e)))?;
+    extract_nds(&mut nds, dir)
 }
 
 /// The folder of the illustrations, if they are there.
@@ -334,22 +407,27 @@ mod tests {
         assert_eq!(&px[4..8], &[255, 0, 0, 255]);
         assert_eq!(&px[8 * 4..9 * 4], &[0, 0, 255, 255]);
         assert_eq!(px[(31 * 32 + 31) * 4 + 3], 0);
+        // Streaming reader matches in-memory banner decoding byte-for-byte.
+        let mut nds = NdsFile::from_bytes(&rom).unwrap();
+        assert_eq!(banner_icon_nds(&mut nds).as_deref(), Some(px.as_slice()));
         let file = png(32, 32, &px, 4, 1).unwrap();
         let dec = png::Decoder::new(std::io::Cursor::new(file)).read_info().unwrap();
         assert_eq!(dec.info().color_type, png::ColorType::Rgba);
         // No banner, or one past the end: no icon.
         assert!(banner_icon(&[0u8; 0x200]).is_none());
+        assert!(banner_icon_nds(&mut NdsFile::from_bytes(&[0u8; 0x200]).unwrap()).is_none());
         rom[0x68..0x6C].copy_from_slice(&0x300u32.to_le_bytes());
         assert!(banner_icon(&rom).is_none());
+        assert!(banner_icon_nds(&mut NdsFile::from_bytes(&rom).unwrap()).is_none());
     }
 
     /// With a real cartridge: IE_TEST_ROM=…/ie2.nds cargo test --lib art -- --ignored
     #[test]
     #[ignore]
     fn real_cartridge() {
-        let rom = std::fs::read(std::env::var("IE_TEST_ROM").unwrap()).unwrap();
+        let rom_path = PathBuf::from(std::env::var("IE_TEST_ROM").unwrap());
         let dir = std::env::temp_dir().join(format!("ie-art-{}", std::process::id()));
-        assert_eq!(extract(&rom, &dir).unwrap(), COUNT);
+        assert_eq!(extract_from_path(&rom_path, &dir).unwrap(), COUNT);
         let img = std::fs::read(dir.join("a05.png")).unwrap();
         assert_eq!(&img[1..4], b"PNG");
         assert!(icon(&dir).is_some());
@@ -365,13 +443,14 @@ mod tests {
     #[test]
     #[ignore]
     fn real_cartridge_icon() {
-        let rom = std::fs::read(std::env::var("IE_TEST_ROM").unwrap()).unwrap();
-        let px = banner_icon(&rom).unwrap();
+        let rom_path = PathBuf::from(std::env::var("IE_TEST_ROM").unwrap());
+        let mut nds = NdsFile::open(&rom_path).unwrap();
+        let px = banner_icon_nds(&mut nds).unwrap();
         // A picture, not a blank square (the IE2 icons fill the whole square: no colour 0).
         assert!(px.chunks_exact(4).filter(|p| p[3] == 255).count() > 512);
         assert!(px.chunks_exact(4).map(|p| [p[0], p[1], p[2]]).collect::<std::collections::HashSet<_>>().len() > 4);
         let dir = std::env::temp_dir().join(format!("ie-icon-{}", std::process::id()));
-        assert!(extract_icon(&rom, &dir).unwrap());
+        assert!(extract_icon_from_path(&rom_path, &dir).unwrap());
         if let Ok(keep) = std::env::var("IE_TEST_ICON_OUT") {
             std::fs::copy(dir.join(ICON), keep).unwrap();
         }
@@ -394,11 +473,15 @@ mod tests {
         // A corrupt FNT directory id < 0xF000 returns None instead of panicking.
         let mut rom = vec![0u8; 0x240];
         rom[0x40..0x44].copy_from_slice(&0x200u32.to_le_bytes());
+        rom[0x44..0x48].copy_from_slice(&0x30u32.to_le_bytes());
         rom[0x48..0x4C].copy_from_slice(&0x230u32.to_le_bytes());
+        rom[0x4C..0x50].copy_from_slice(&0x10u32.to_le_bytes());
         rom[0x200..0x204].copy_from_slice(&8u32.to_le_bytes()); // root subtable offset
         rom[0x208] = 0x81; // dir, len 1
         rom[0x209] = b'a';
         rom[0x20A..0x20C].copy_from_slice(&0x0001u16.to_le_bytes()); // invalid child < 0xF000
         assert!(rom_file(&rom, "a/b").is_none());
+        let mut nds = NdsFile::from_bytes(&rom).unwrap();
+        assert!(nds.read_file("a/b").unwrap().is_none());
     }
 }
