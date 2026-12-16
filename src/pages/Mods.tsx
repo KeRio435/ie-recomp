@@ -26,16 +26,24 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
     if (!inTauri) return;
     let alive = true;
     let off: (() => void) | undefined;
-    void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
-      if (document.querySelector(".modal.report:not([hidden])")) return; // the bug report takes the pictures
-      const p = e.payload;
-      if (p.type === "over" || p.type === "enter") setOver(true);
-      else if (p.type === "leave") setOver(false);
-      else if (p.type === "drop") { setOver(false); p.paths.forEach((path) => onInstall(path)); }
-    })).then((f) => {
-      if (alive) off = f;
-      else f();
-    });
+    void import("@tauri-apps/api/webview")
+      .then(({ getCurrentWebview }) => {
+        if (!alive) return undefined;
+        return getCurrentWebview().onDragDropEvent((e) => {
+          if (!alive) return;
+          if (document.querySelector(".modal.report:not([hidden])")) return; // the bug report takes the pictures
+          const p = e.payload;
+          if (p.type === "over" || p.type === "enter") setOver(true);
+          else if (p.type === "leave") setOver(false);
+          else if (p.type === "drop") { setOver(false); p.paths.forEach((path) => onInstall(path)); }
+        });
+      })
+      .then((f) => {
+        if (!f) return;
+        if (alive) off = f;
+        else f();
+      })
+      .catch(() => {});
     return () => { alive = false; off?.(); };
   }, [onInstall]);
   const m = mods.find((x) => x.id === sel) ?? mods[0];
@@ -67,13 +75,15 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
       <div className="page split">
         <div className="list">
           {mods.map((x) => (
-            <button key={x.id} className={`row mod-row${x.id === m.id ? " selected" : ""}`} onClick={() => setSel(x.id)}>
+            <div key={x.id} role="button" tabIndex={0} className={`row mod-row${x.id === m.id ? " selected" : ""}`}
+              onClick={() => setSel(x.id)}
+              onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSel(x.id); } }}>
               <i className="mod-ic">{x.enabled && order.length > 1 ? <em className="mod-order" title={t("mods.orderTitle")}>{order.indexOf(x) + 1}</em> : <Icon name="mods" />}</i>
               <div><b>{txt(x, x.name)}{x.hasUpdate && <i className="badge">{t("mods.update").toUpperCase()}</i>}{x.builtin && <i className="badge">{t("mods.builtin").toUpperCase()}</i>}
                 {!!x.conflicts?.length && <i className="badge conflict" title={t("mods.conflictTitle")}>{t("mods.conflict").toUpperCase()}</i>}</b><small>{txt(x, x.description)}</small></div>
               <span className="ver">{x.version && `v${x.version}`}</span>
               <Toggle on={x.enabled} onChange={(v) => onToggle(x.id, v)} />
-            </button>
+            </div>
           ))}
           <button className={`drop${over ? " over" : ""}`} onClick={() => onInstall()}><Icon name="import" /> {t("mods.drop")}</button>
           <div className="tip"><Icon name="lock" /> {t("mods.cartridge")}</div>

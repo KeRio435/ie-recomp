@@ -8,6 +8,7 @@
 // While the controls binder waits for a key or a button (pauseNavigation), nothing here acts.
 // Controllers are read with the Gamepad API (standard mapping: buttons by position, A south).
 import { useEffect } from "react";
+import { noteInputDevice } from "./pad";
 
 /** A page's actions, for the keys and buttons of its hints. */
 export interface PageKeys {
@@ -151,6 +152,8 @@ export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void)
       if (!pad) { held.clear(); return; }
       frame = requestAnimationFrame(poll);
       if (paused) { held.clear(); return; }
+      const anyActive = pad.buttons.some((btn) => btn.pressed || btn.value > 0.5) || pad.axes.some((a) => Math.abs(a) > 0.6);
+      if (anyActive) noteInputDevice("gamepad", pad.id);
       const b = (i: number) => !!pad.buttons[i]?.pressed;
       const ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;
       const state: Record<string, boolean> = {

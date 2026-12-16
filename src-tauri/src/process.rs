@@ -5,7 +5,7 @@
 
 use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
 /// Given to the game: when set, "Restart" in its pause menu exits with this code instead of
@@ -15,78 +15,163 @@ use std::time::Duration;
 pub const RESTART_ENV: &str = "NTR_RESTART_EXIT_CODE";
 pub const RESTART_CODE: i32 = 75;
 
+struct GameState {
+    /// Between the check and the start (the safety copy, the log): a second start is refused.
+    starting: bool,
+    /// `follow()` is actively watching the session (and will handle `RESTART_CODE`).
+    following: bool,
+    child: Option<Child>,
+    /// Exit code reaped by `running()` before `wait()` or `follow()` observed it.
+    exited: Option<Option<i32>>,
+}
+
 /// The game started by the launcher.
 pub struct Game {
-    /// Between the check and the start (the safety copy, the log): a second start is refused.
-    starting: AtomicBool,
-    child: Mutex<Option<Child>>,
+    state: Mutex<GameState>,
+    changed: Condvar,
 }
 
 /// Held while the game starts; dropped (even by a panic), the start is over.
-pub struct Starting<'a>(&'a AtomicBool);
+pub struct Starting<'a> {
+    game: &'a Game,
+    active: bool,
+}
 
 impl Drop for Starting<'_> {
     fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
+        if self.active {
+            let mut s = self.game.lock();
+            s.starting = false;
+            self.game.changed.notify_all();
+        }
+    }
+}
+
+struct Following<'a>(&'a Game);
+
+impl Drop for Following<'_> {
+    fn drop(&mut self) {
+        let mut s = self.0.lock();
+        s.following = false;
+        self.0.changed.notify_all();
     }
 }
 
 impl Game {
     pub const fn new() -> Game {
-        Game { starting: AtomicBool::new(false), child: Mutex::new(None) }
-    }
-
-    fn slot(&self) -> std::sync::MutexGuard<'_, Option<Child>> {
-        self.child.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// The game's process is alive (or being started). A process that ended is forgotten here,
-    /// whether or not the waiting thread has seen it yet.
-    pub fn running(&self) -> bool {
-        if self.starting.load(Ordering::SeqCst) {
-            return true;
+        Game {
+            state: Mutex::new(GameState { starting: false, following: false, child: None, exited: None }),
+            changed: Condvar::new(),
         }
-        let mut slot = self.slot();
-        match slot.as_mut().map(|c| c.try_wait()) {
+    }
+
+    fn lock(&self) -> MutexGuard<'_, GameState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Polls the tracked child under the lock; preserves its exit status instead of discarding it.
+    fn poll_child_locked(s: &mut GameState, changed: &Condvar) -> bool {
+        match s.child.as_mut().map(|c| c.try_wait()) {
             Some(Ok(None)) => true,
-            Some(_) => {
-                *slot = None;
+            Some(Ok(Some(status))) => {
+                s.child = None;
+                s.exited = Some(status.code());
+                changed.notify_all();
+                false
+            }
+            Some(Err(_)) => {
+                s.child = None;
+                s.exited = Some(None);
+                changed.notify_all();
                 false
             }
             None => false,
         }
     }
 
-    /// Reserves the start: `None` while a game runs or starts.
-    pub fn reserve(&self) -> Option<Starting<'_>> {
-        if self.running() || self.starting.swap(true, Ordering::SeqCst) {
-            return None;
+    /// The game's process is alive (or being started, or restarting inside [`Game::follow`]).
+    /// If the process ended here, its exit status is preserved for [`Game::wait`] / [`Game::follow`].
+    pub fn running(&self) -> bool {
+        let mut s = self.lock();
+        if s.starting {
+            return true;
         }
-        Some(Starting(&self.starting))
+        if Self::poll_child_locked(&mut s, &self.changed) {
+            return true;
+        }
+        s.following && s.exited == Some(Some(RESTART_CODE))
     }
 
-    /// The game started: it is followed from now on (the reservation ends).
-    pub fn started(&self, reserved: Starting<'_>, child: Child) {
-        *self.slot() = Some(child);
-        drop(reserved);
+    /// Atomically reserves the start: `None` while a game runs, starts, or is being followed.
+    pub fn reserve(&self) -> Option<Starting<'_>> {
+        let mut s = self.lock();
+        if s.starting || s.following || Self::poll_child_locked(&mut s, &self.changed) {
+            return None;
+        }
+        s.exited = None;
+        s.starting = true;
+        Some(Starting { game: self, active: true })
+    }
+
+    /// The game started: it is followed from now on (the reservation ends atomically).
+    pub fn started(&self, mut reserved: Starting<'_>, child: Child) {
+        let mut s = self.lock();
+        s.child = Some(child);
+        s.exited = None;
+        s.starting = false;
+        reserved.active = false;
+        self.changed.notify_all();
+    }
+
+    /// Waits under `s` until the current child exits (or returns a status already reaped by `running()`).
+    fn wait_locked<'a>(&self, mut s: MutexGuard<'a, GameState>) -> (MutexGuard<'a, GameState>, Option<i32>) {
+        loop {
+            if let Some(code) = s.exited.take() {
+                return (s, code);
+            }
+            match s.child.as_mut().map(|c| c.try_wait()) {
+                None => return (s, None),
+                Some(Ok(Some(status))) => {
+                    s.child = None;
+                    return (s, status.code());
+                }
+                Some(Err(_)) => {
+                    s.child = None;
+                    return (s, None);
+                }
+                Some(Ok(None)) => {
+                    s = self.changed.wait_timeout(s, Duration::from_millis(200)).unwrap_or_else(|e| e.into_inner()).0;
+                }
+            }
+        }
     }
 
     /// Follows the game until it really ends: when it exits with [`RESTART_CODE`] ("Restart"
     /// in its pause menu, see [`RESTART_ENV`]), it is started again with `spawn` and the same
     /// session goes on (music off, same log). Returns the final exit code.
     pub fn follow(&self, mut spawn: impl FnMut() -> std::io::Result<Child>) -> Option<i32> {
+        {
+            let mut s = self.lock();
+            s.following = true;
+        }
+        let _following = Following(self);
         loop {
-            let code = self.wait();
-            if code != Some(RESTART_CODE) {
-                return code;
-            }
-            // Another start cannot slip in between: it is reserved until the new process runs.
-            let Some(reserved) = self.reserve() else { return code };
+            let reserved = {
+                let s = self.lock();
+                let (mut s, code) = self.wait_locked(s);
+                if code != Some(RESTART_CODE) {
+                    return code;
+                }
+                // Reserve the restart atomically before releasing the lock so nothing slips between.
+                s.starting = true;
+                Starting { game: self, active: true }
+            };
             match spawn() {
                 Ok(child) => self.started(reserved, child),
                 Err(e) => {
-                    eprintln!("[game] restart failed: {e}");
-                    return code;
+                    drop(reserved);
+                    eprintln!("[game] restart launch could not start: {e}");
+                    return Some(RESTART_CODE);
                 }
             }
         }
@@ -94,24 +179,8 @@ impl Game {
 
     /// Waits until the game ends; its exit code (none if it was killed or already forgotten).
     pub fn wait(&self) -> Option<i32> {
-        loop {
-            {
-                let mut slot = self.slot();
-                match slot.as_mut().map(|c| c.try_wait()) {
-                    None => return None,
-                    Some(Ok(Some(status))) => {
-                        *slot = None;
-                        return status.code();
-                    }
-                    Some(Err(_)) => {
-                        *slot = None;
-                        return None;
-                    }
-                    Some(Ok(None)) => {}
-                }
-            }
-            std::thread::sleep(Duration::from_millis(200));
-        }
+        let s = self.lock();
+        self.wait_locked(s).1
     }
 }
 
@@ -121,7 +190,7 @@ impl Default for Game {
     }
 }
 
-/// A long job that runs once at a time (the preparation), and the request to stop it.
+/// A long job that runs once at a time (preparation, Android export, update), and the request to stop it.
 pub struct Job {
     busy: AtomicBool,
     pub cancel: AtomicBool,
@@ -175,9 +244,122 @@ impl Default for Job {
     }
 }
 
+/// Mutual exclusion across the launcher's exclusive operations: playing a game, preparing a game,
+/// building an Android module, and updating. Every operation holds an RAII guard until it ends
+/// (even on panic), and checks + acquisition happen atomically under a short-lived gate lock.
+pub struct Ops {
+    pub game: Game,
+    pub prepare: Job,
+    pub android: Job,
+    pub update: Job,
+    gate: Mutex<()>,
+}
+
+impl Ops {
+    pub const fn new() -> Ops {
+        Ops {
+            game: Game::new(),
+            prepare: Job::new(),
+            android: Job::new(),
+            update: Job::new(),
+            gate: Mutex::new(()),
+        }
+    }
+
+    fn gate(&self) -> MutexGuard<'_, ()> {
+        self.gate.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Reserves starting the game if no preparation, Android build, or update is active.
+    pub fn reserve_game(&self) -> Result<Starting<'_>, &'static str> {
+        let _g = self.gate();
+        if self.prepare.busy() {
+            return Err("prepare.wait");
+        }
+        if self.android.busy() {
+            return Err("android.wait");
+        }
+        if self.update.busy() {
+            return Err("updates.alreadyRunning");
+        }
+        self.game.reserve().ok_or("game.alreadyRunning")
+    }
+
+    /// Starts game preparation if no game, Android build, or update is active.
+    pub fn start_prepare(&self) -> Result<Running<'_>, &'static str> {
+        let _g = self.gate();
+        if self.game.running() {
+            return Err("prepare.closeGame");
+        }
+        if self.android.busy() {
+            return Err("android.wait");
+        }
+        if self.update.busy() {
+            return Err("updates.alreadyRunning");
+        }
+        self.prepare.start().ok_or("prepare.alreadyRunning")
+    }
+
+    /// Starts an Android module build if no game, preparation, or update is active.
+    pub fn start_android(&self) -> Result<Running<'_>, &'static str> {
+        let _g = self.gate();
+        if self.game.running() {
+            return Err("prepare.closeGame");
+        }
+        if self.prepare.busy() {
+            return Err("prepare.wait");
+        }
+        if self.update.busy() {
+            return Err("updates.alreadyRunning");
+        }
+        self.android.start().ok_or("android.alreadyRunning")
+    }
+
+    /// Starts a kit or launcher update if no game, preparation, or Android build is active.
+    pub fn start_update(&self) -> Result<Running<'_>, &'static str> {
+        let _g = self.gate();
+        if self.game.running() {
+            return Err("updates.closeGame");
+        }
+        if self.prepare.busy() {
+            return Err("updates.preparing");
+        }
+        if self.android.busy() {
+            return Err("android.wait");
+        }
+        self.update.start().ok_or("updates.alreadyRunning")
+    }
+
+    /// Ensures no exclusive activity is running before switching version (`game_code` error code)
+    /// or scheduling a rebuild.
+    pub fn check_idle(&self, game_err: &'static str, prepare_err: &'static str) -> Result<(), &'static str> {
+        let _g = self.gate();
+        if self.game.running() {
+            return Err(game_err);
+        }
+        if self.prepare.busy() {
+            return Err(prepare_err);
+        }
+        if self.android.busy() {
+            return Err("android.wait");
+        }
+        if self.update.busy() {
+            return Err("updates.alreadyRunning");
+        }
+        Ok(())
+    }
+}
+
+impl Default for Ops {
+    fn default() -> Self {
+        Ops::new()
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use std::sync::Arc;
 
     fn sleeper(seconds: &str) -> Child {
         std::process::Command::new("sleep").arg(seconds).spawn().unwrap()
@@ -207,6 +389,59 @@ mod tests {
         game.started(r, std::process::Command::new("sh").args(["-c", "exit 3"]).spawn().unwrap());
         assert_eq!(game.wait(), Some(3));
         assert!(!game.running());
+    }
+
+    #[test]
+    fn running_preserves_exit_status_for_wait_and_restart() {
+        // Calling `running()` after exit must preserve the exit code for `wait()`.
+        let game = Game::new();
+        let r = game.reserve().unwrap();
+        game.started(r, std::process::Command::new("sh").args(["-c", "exit 9"]).spawn().unwrap());
+        while game.running() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(game.wait(), Some(9));
+        assert_eq!(game.wait(), None);
+
+        // Calling `running()` after RESTART_CODE exit must still let `follow()` restart the game.
+        let r = game.reserve().unwrap();
+        let restart = format!("exit {RESTART_CODE}");
+        game.started(r, std::process::Command::new("sh").args(["-c", &restart]).spawn().unwrap());
+        while game.running() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut starts = 0;
+        let code = game.follow(|| {
+            starts += 1;
+            std::process::Command::new("sh").args(["-c", "exit 6"]).spawn()
+        });
+        assert_eq!(starts, 1, "restart must not be lost when running() reaped the process first");
+        assert_eq!(code, Some(6));
+
+        // Concurrent `running()` polling while `follow()` is restarting must never lose RESTART_CODE.
+        let shared = Arc::new(Game::new());
+        let r = shared.reserve().unwrap();
+        shared.started(r, std::process::Command::new("sh").args(["-c", &format!("sleep 0.05; exit {RESTART_CODE}")]).spawn().unwrap());
+        let stop = Arc::new(AtomicBool::new(false));
+        let poller_game = Arc::clone(&shared);
+        let poller_stop = Arc::clone(&stop);
+        let poller = std::thread::spawn(move || {
+            while !poller_stop.load(Ordering::SeqCst) {
+                let _ = poller_game.running();
+                std::thread::yield_now();
+            }
+        });
+        let mut restarts = 0;
+        let final_code = shared.follow(|| {
+            restarts += 1;
+            let script = if restarts < 3 { format!("sleep 0.05; exit {RESTART_CODE}") } else { "exit 11".into() };
+            std::process::Command::new("sh").args(["-c", &script]).spawn()
+        });
+        stop.store(true, Ordering::SeqCst);
+        poller.join().unwrap();
+        assert_eq!(restarts, 3);
+        assert_eq!(final_code, Some(11));
+        assert!(!shared.running());
     }
 
     #[test]
@@ -263,5 +498,52 @@ mod tests {
         // A new job does not inherit the old cancel request.
         let _again = job.start().unwrap();
         assert!(!job.cancel.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn ops_mutual_exclusion_and_raii_recovery() {
+        let ops = Ops::new();
+        // Update blocks game, prepare, android, and a second update.
+        let upd = ops.start_update().unwrap();
+        assert_eq!(ops.reserve_game().err(), Some("updates.alreadyRunning"));
+        assert_eq!(ops.start_prepare().err(), Some("updates.alreadyRunning"));
+        assert_eq!(ops.start_android().err(), Some("updates.alreadyRunning"));
+        assert_eq!(ops.start_update().err(), Some("updates.alreadyRunning"));
+        assert_eq!(ops.check_idle("game.alreadyRunning", "prepare.wait"), Err("updates.alreadyRunning"));
+        drop(upd);
+
+        // Prepare blocks game, android, update, and a second prepare.
+        let prep = ops.start_prepare().unwrap();
+        assert_eq!(ops.reserve_game().err(), Some("prepare.wait"));
+        assert_eq!(ops.start_android().err(), Some("prepare.wait"));
+        assert_eq!(ops.start_update().err(), Some("updates.preparing"));
+        assert_eq!(ops.start_prepare().err(), Some("prepare.alreadyRunning"));
+        drop(prep);
+
+        // Android blocks game, prepare, update, and a second android build.
+        let andr = ops.start_android().unwrap();
+        assert_eq!(ops.reserve_game().err(), Some("android.wait"));
+        assert_eq!(ops.start_prepare().err(), Some("android.wait"));
+        assert_eq!(ops.start_update().err(), Some("android.wait"));
+        assert_eq!(ops.start_android().err(), Some("android.alreadyRunning"));
+        drop(andr);
+
+        // Game blocks prepare, android, update, and a second game.
+        let game = ops.reserve_game().unwrap();
+        assert_eq!(ops.start_prepare().err(), Some("prepare.closeGame"));
+        assert_eq!(ops.start_android().err(), Some("prepare.closeGame"));
+        assert_eq!(ops.start_update().err(), Some("updates.closeGame"));
+        assert_eq!(ops.reserve_game().err(), Some("game.alreadyRunning"));
+        drop(game);
+
+        // A panic inside an update releases the RAII guard so subsequent operations succeed.
+        let pan = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = ops.start_update().unwrap();
+            panic!("simulated update crash");
+        }));
+        assert!(pan.is_err());
+        assert!(!ops.update.busy());
+        assert!(ops.start_update().is_ok());
+        assert!(ops.check_idle("game.alreadyRunning", "prepare.wait").is_ok());
     }
 }

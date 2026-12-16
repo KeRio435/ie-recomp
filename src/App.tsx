@@ -275,13 +275,13 @@ export default function App() {
   };
   // Updates: the downloaded kit rebuilds the game (the home page shows the preparation).
   const upd = useUpdates();
-  const updateAll = () => upd.runAll(() => { onRefresh(); upd.refresh(); });
+  const updateAll = () => upd.runAll(() => { onRefresh(); void upd.refresh(true); });
   // What's new opened before any check (the automatic check may be off): it checks now.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (news && !upd.status && !upd.checking) upd.refresh().catch(() => {}); }, [news]);
+  useEffect(() => { if (news && !upd.status && !upd.checking) upd.refresh(false).catch(() => {}); }, [news]);
   const kitSetup = {
     running: upd.running, error: upd.error,
-    onDownload: () => { upd.run("kit").then((ok) => { if (ok) { onRefresh(); upd.refresh(); } }); },
+    onDownload: () => { upd.run("kit").then((ok) => { if (ok) { onRefresh(); void upd.refresh(true); } }); },
   };
   const onImportInstall = () => importInstall().then((r) => {
     if (!r) return;
@@ -308,41 +308,51 @@ export default function App() {
   // Game closed: the button comes back, and the saves are read again (the game just wrote).
   useEffect(() => {
     if (!inTauri) return;
+    let alive = true;
+    let off: (() => void) | undefined;
     // After a new game, the save it created is chosen.
-    const off = listen("game-exited", () => {
+    void listen("game-exited", () => {
+      if (!alive) return;
       setRunning(false);
       Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
+        if (!alive) return;
         setSaves(list);
         const fresh = newGameFile.current;
         newGameFile.current = null;
         setSaveId((id) => (fresh && list.some((s) => s.id === fresh) ? fresh : list.some((s) => s.id === id) ? id : list.some((s) => s.id === cur) ? cur! : list[0]?.id ?? ""));
       });
-    });
-    return () => { off.then((f) => f()); };
+    }).then((f) => { if (alive) off = f; else f(); }).catch(() => {});
+    return () => { alive = false; off?.(); };
   }, []);
 
   // The button icons are also the game's setting: its pause menu may have changed them. Read at
   // startup and when the game closes.
   useEffect(() => {
-    const read = () => { gameSettings().then((g) => takeGameChoice(g["ui.button_icons"])).catch(() => {}); };
+    let alive = true;
+    let off: (() => void) | undefined;
+    const read = () => { gameSettings().then((g) => { if (alive) takeGameChoice(g["ui.button_icons"]); }).catch(() => {}); };
     read();
-    if (!inTauri) return;
-    const off = listen("game-exited", read);
-    return () => { off.then((f) => f()); };
+    if (!inTauri) return () => { alive = false; };
+    void listen("game-exited", () => { if (alive) read(); }).then((f) => { if (alive) off = f; else f(); }).catch(() => {});
+    return () => { alive = false; off?.(); };
   }, []);
 
   // The cartridges' icons read in the background at startup (art.rs): the game menu shows them.
   useEffect(() => {
     if (!inTauri) return;
-    const off = listen("art-ready", () => { void reloadGames(); });
-    return () => { off.then((f) => f()); };
+    let alive = true;
+    let off: (() => void) | undefined;
+    void listen("art-ready", () => { if (alive) void reloadGames(); }).then((f) => { if (alive) off = f; else f(); }).catch(() => {});
+    return () => { alive = false; off?.(); };
   }, [reloadGames]);
 
   // A friend clicked "Join" on this player's Discord presence: no multiplayer yet (discord.rs).
   useEffect(() => {
     if (!inTauri) return;
-    const off = listen("discord-join", () => setNote({ text: t("discord.join") }));
-    return () => { off.then((f) => f()); };
+    let alive = true;
+    let off: (() => void) | undefined;
+    void listen("discord-join", () => { if (alive) setNote({ text: t("discord.join") }); }).then((f) => { if (alive) off = f; else f(); }).catch(() => {});
+    return () => { alive = false; off?.(); };
   }, [t]);
 
   // Esc (B) closes what is open (Logs before Report so the draft stays), Q / E (LB / RB)
@@ -507,7 +517,7 @@ export default function App() {
       </>}
       {note && <Toast note={note} onDone={() => setNote(null)} />}
       {news && <News status={upd.status} checking={upd.checking} running={upd.running} error={upd.error}
-        onUpdate={updateAll} onCheck={() => upd.refresh()} onClose={() => { setNews(false); upd.setError(null); }} />}
+        onUpdate={updateAll} onCheck={() => upd.refresh(true)} onClose={() => { setNews(false); upd.setError(null); }} />}
     </div>
   );
 }

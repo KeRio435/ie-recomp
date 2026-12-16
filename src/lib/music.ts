@@ -100,64 +100,101 @@ function watch(on: boolean) {
 }
 
 let waitingClick = false;
-const onFirstClick = () => { waitingClick = false; void sync(); };
+let syncGen = 0;
+
+function clearWaitingClick() {
+  if (waitingClick) {
+    waitingClick = false;
+    window.removeEventListener("pointerdown", onFirstClick);
+  }
+}
+
+const onFirstClick = () => {
+  clearWaitingClick();
+  void sync();
+};
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", clearWaitingClick);
+}
 
 /** Linux: `sync` with the launcher's player. */
-async function syncNative() {
+async function syncNative(gen: number) {
   const want = state.playing && !suspended && state.current;
   if (!want) { watch(false); await invoke("player_set", { playing: false, volume: state.volume }).catch(() => {}); return; }
   if (loaded !== state.current) {
     if (loading) return;
     loading = true;
     const id = state.current!;
+    let ok = false;
     try {
-      if (!await invoke<boolean>("player_load", { id, volume: state.volume })) return;
-      loaded = id;
-      set({ time: 0 });
+      ok = await invoke<boolean>("player_load", { id, volume: state.volume });
     } catch {
       return; // no audio output or unreadable cartridge: silent (said in the startup log)
     } finally {
       loading = false;
+      if (gen !== syncGen && state.playing && !suspended && state.current) {
+        void sync();
+      }
     }
-    if (state.current !== id) { void sync(); return; }
+    if (gen !== syncGen || state.current !== id || !ok) return;
+    loaded = id;
+    set({ time: 0 });
   }
-  if (!state.playing || suspended) { watch(false); await invoke("player_set", { playing: false, volume: state.volume }).catch(() => {}); return; }
+  if (gen !== syncGen || !state.playing || suspended) { watch(false); await invoke("player_set", { playing: false, volume: state.volume }).catch(() => {}); return; }
   await invoke("player_set", { playing: true, volume: state.volume }).catch(() => {});
-  if (!state.playing || suspended) { watch(false); await invoke("player_set", { playing: false, volume: state.volume }).catch(() => {}); return; }
+  if (gen !== syncGen || !state.playing || suspended) { watch(false); await invoke("player_set", { playing: false, volume: state.volume }).catch(() => {}); return; }
   watch(true);
 }
 
 /** Plays (or keeps paused) according to the state; loads `state.current` if needed. */
 async function sync() {
-  if (await isNative()) return syncNative();
+  const gen = ++syncGen;
+  if (await isNative()) {
+    if (gen !== syncGen) return;
+    return syncNative(gen);
+  }
+  if (gen !== syncGen) return;
   const a = element();
   a.volume = state.volume;
   const want = state.playing && !suspended && state.current;
-  if (!want) { a.pause(); return; }
+  if (!want) {
+    clearWaitingClick();
+    a.pause();
+    return;
+  }
   if (loaded !== state.current) {
     if (loading || !inTauri) return;
     loading = true;
     const id = state.current!;
+    let path: string | null = null;
     try {
-      const path = await invoke<string | null>("music_track", { id });
-      if (!path) return;
-      loaded = id;
-      a.src = convertFileSrc(path);
-      set({ time: 0 });
+      path = await invoke<string | null>("music_track", { id });
     } catch {
       return; // unreadable cartridge: silent
     } finally {
       loading = false;
+      if (gen !== syncGen && state.playing && !suspended && state.current) {
+        void sync();
+      }
     }
-    if (state.current !== id) { void sync(); return; }
+    if (gen !== syncGen || state.current !== id || !path) return;
+    loaded = id;
+    a.src = convertFileSrc(path);
+    set({ time: 0 });
   }
-  if (!state.playing || suspended) { a.pause(); return; }
+  if (gen !== syncGen || !state.playing || suspended) {
+    clearWaitingClick();
+    a.pause();
+    return;
+  }
   try {
     await a.play();
-    if (!state.playing || suspended) a.pause();
+    clearWaitingClick();
+    if (gen !== syncGen || !state.playing || suspended) a.pause();
   } catch {
     // The web view may want a click first: play on the first one.
-    if (!waitingClick) {
+    if (gen === syncGen && state.playing && !suspended && !waitingClick) {
       waitingClick = true;
       window.addEventListener("pointerdown", onFirstClick, { once: true });
     }

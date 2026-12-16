@@ -364,9 +364,16 @@ const mockPortable = typeof location !== "undefined" && new URLSearchParams(loca
 const mockUpdate = typeof location !== "undefined" ? new URLSearchParams(location.search).get("update") : null;
 const mockNotes = "## Added\n- First launch screen: drop your cartridge, the game prepares itself.\n- New game when there is no save yet.\n## Fixed\n- Screenshots stay in your Pictures folder.";
 
-export async function updateStatus(): Promise<UpdateStatus> {
-  if (inTauri) return invoke<UpdateStatus>("update_status");
+export async function updateStatus(opts?: { localOnly?: boolean }): Promise<UpdateStatus> {
+  const localOnly = opts?.localOnly ?? false;
+  if (inTauri) return invoke<UpdateStatus>("update_status", { localOnly });
   const history = (vs: string[]): PastVersion[] => vs.map((version, i) => ({ version, notes: i ? `## Fixed\n- Changes of ${version}.` : mockNotes, date: `2026-12-0${7 - i}T10:00:00Z` }));
+  if (localOnly) {
+    if (mockManaged) return { launcher: { current: "0.1.31" }, kit: { current: "0.1.60" }, managed: "RecompLauncher" };
+    if (mockPortable) return { launcher: { current: "0.1.31" }, kit: { current: "0.1.60", dev: mockDevKit }, portable: true };
+    if (mockDevKit) return { launcher: { current: "0.1.0" }, kit: { current: "0.1.43", dev: true } };
+    return { launcher: { current: "0.1.0" }, kit: { current: "0.1.41" } };
+  }
   if (mockUpdate) return { launcher: { current: "0.1.0", latest: "0.1.1", notes: mockNotes, history: history(["0.1.1", "0.1.0"]) }, kit: { current: "0.1.41", latest: "0.1.42", notes: mockNotes, history: history(["0.1.42", "0.1.41", "0.1.40"]) } };
   if (mockManaged) return { launcher: { current: "0.1.31" }, kit: { current: "0.1.60" }, managed: "RecompLauncher" };
   if (mockPortable) return { launcher: { current: "0.1.31" }, kit: { current: "0.1.60", dev: mockDevKit }, portable: true };
@@ -659,10 +666,12 @@ export function onAndroidEvents(onStep: (s: AndroidStep) => void, onDone: (d: An
   const stops: (() => void)[] = [];
   let stopped = false;
   void import("@tauri-apps/api/event").then(async ({ listen }) => {
-    const a = await listen<AndroidStep>("android-step", (e) => onStep(e.payload));
-    const b = await listen<AndroidDone>("android-done", (e) => onDone(e.payload));
+    if (stopped) return;
+    const a = await listen<AndroidStep>("android-step", (e) => { if (!stopped) onStep(e.payload); });
+    if (stopped) { a(); return; }
+    const b = await listen<AndroidDone>("android-done", (e) => { if (!stopped) onDone(e.payload); });
     if (stopped) { a(); b(); } else stops.push(a, b);
-  });
+  }).catch(() => {});
   return () => { stopped = true; stops.forEach((f) => f()); };
 }
 

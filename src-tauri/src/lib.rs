@@ -39,7 +39,6 @@ mod webview_guard;
 pub mod window;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use error::fail;
 use tauri::{Emitter, Manager};
 
@@ -58,12 +57,12 @@ fn root() -> PathBuf {
     dirs().data
 }
 
-/// The game started by this launcher: running as long as its process lives (process.rs).
-static GAME: process::Game = process::Game::new();
+/// Exclusive launcher operations: running game, preparation, Android export, and updates (process.rs).
+static OPS: process::Ops = process::Ops::new();
 
 /// The game is running (started by this launcher).
 fn game_running() -> bool {
-    GAME.running()
+    OPS.game.running()
 }
 
 /// The game's settings kept by the launcher (`ie2firestorm.ini`: language, controls, display), `"section.key" → value`.
@@ -158,12 +157,7 @@ fn versions() -> Vec<VersionInfo> {
 /// Plays another version (one whose cartridge was given): its saves, settings and mods list.
 #[tauri::command]
 fn set_version(code: String) -> Result<(), String> {
-    if game_running() {
-        return Err(fail("game.alreadyRunning").into());
-    }
-    if PREPARATION.busy() {
-        return Err(fail("prepare.wait").into());
-    }
+    OPS.check_idle("game.alreadyRunning", "prepare.wait").map_err(fail)?;
     let v = cartridge::version_of(&code).ok_or_else(|| fail("cartridge.wrongGame").with("name", "").with("code", &code))?;
     prepare::choose_version(&dirs(), v)
 }
@@ -195,6 +189,16 @@ fn current_save() -> Option<String> {
     game::current_save(&root())
 }
 
+/// Only pass `NTR_RESTART_EXIT_CODE` when the launcher stays alive (`OnPlay::Stay` or
+/// `OnPlay::Minimize`) so it can restart the game; never when `OnPlay::Close`.
+fn configure_restart_env(cmd: &mut std::process::Command, on_play: settings::OnPlay) {
+    if on_play == settings::OnPlay::Close {
+        cmd.env_remove(process::RESTART_ENV);
+    } else {
+        cmd.env(process::RESTART_ENV, process::RESTART_CODE.to_string());
+    }
+}
+
 /// Starts the game with the chosen save; none: a new game in a new save file (`game::new_save`,
 /// a free name: the existing saves are never touched). Returns the save used. Sends
 /// `game-exited` to the interface when it closes.
@@ -216,13 +220,8 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     if !exe.is_file() {
         return Err(fail("game.notFound").with("path", exe.display()).into());
     }
-    if PREPARATION.busy() {
-        return Err(fail("prepare.wait").into());
-    }
-    // Reserved until the game starts (or fails to): a second start is refused meanwhile.
-    let Some(reserved) = GAME.reserve() else {
-        return Err(fail("game.alreadyRunning").into());
-    };
+    // Reserved atomically against preparation, Android export, updates, and another game start.
+    let reserved = OPS.reserve_game().map_err(fail)?;
     sync_builtin_mods(&d); // a kit update may bring new ones
     let app_settings = settings::load(&d.data);
     // A safety copy before playing (decision 0005); a failure does not prevent playing.
@@ -249,6 +248,7 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     // The game's output goes to a log for the bug reports (report.rs); with the diagnostic mode
     // (Settings › Advanced), the game writes its detailed logs too.
     let diagnostic = app_settings.launcher.diagnostic;
+    let on_play = app_settings.launcher.on_play;
     let header = report::header(env!("CARGO_PKG_VERSION"), sdk.as_ref().map(|s| s.version.as_str()), v, diagnostic);
     let exe_shown = exe.clone();
     let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
@@ -261,7 +261,7 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
         // The player's environment, not the AppImage's (host_env.rs).
         host_env::apply(&mut cmd);
         cmd.arg(&pak).current_dir(&game_dir).env("NTR_DATA_DIR", &data_dir).env("NTR_SHOTS_DIR", &shots_dir);
-        cmd.env(process::RESTART_ENV, process::RESTART_CODE.to_string());
+        configure_restart_env(&mut cmd, on_play);
         if old_kit {
             cmd.env("NTR_CONFIG", game::ini(&data_dir));
         }
@@ -277,7 +277,7 @@ fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
     };
     let started = chosen.and_then(|name| spawn().map(|c| (c, name)).map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e).into()));
     let (child, name) = started?;
-    finish_play(app, app_settings.launcher.on_play, reserved, child, spawn);
+    finish_play(app, on_play, reserved, child, spawn);
     Ok(name)
 }
 
@@ -293,12 +293,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
         return Err(fail("game.notFound").with("path", module.display()).into());
     }
     let dump = cartridge_3ds::resolve_dump(&d, v).ok_or_else(|| fail("prepare.cartridgeMissing"))?;
-    if PREPARATION.busy() {
-        return Err(fail("prepare.wait").into());
-    }
-    let Some(reserved) = GAME.reserve() else {
-        return Err(fail("game.alreadyRunning").into());
-    };
+    let reserved = OPS.reserve_game().map_err(fail)?;
     let app_settings = settings::load(&d.data);
     let conf = app_settings.backups;
     if conf.enabled {
@@ -310,6 +305,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     }
     let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
     let diagnostic = app_settings.launcher.diagnostic;
+    let on_play = app_settings.launcher.on_play;
     let header = report::header(env!("CARGO_PKG_VERSION"), sdk3.as_ref().map(|s| s.version.as_str()), v, diagnostic);
     let exe_shown = exe.clone();
     let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
@@ -318,6 +314,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     let config_path = game::ini_of(&data_dir, v);
     let spawn = move || {
         let mut cmd = prepare_3ds::launch_command(&exe, &dump, &data_dir, &shots_dir, &config_path, &game_dir, &game_dir, diagnostic);
+        configure_restart_env(&mut cmd, on_play);
         if let Some((file, _)) = &log {
             if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
                 cmd.stdout(out).stderr(err);
@@ -326,7 +323,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
         cmd.spawn()
     };
     let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
-    finish_play(app, app_settings.launcher.on_play, reserved, child, spawn);
+    finish_play(app, on_play, reserved, child, spawn);
     Ok(v.stem.to_string())
 }
 
@@ -337,7 +334,7 @@ fn finish_play(
     child: std::process::Child,
     spawn: impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static,
 ) {
-    GAME.started(reserved, child);
+    OPS.game.started(reserved, child);
     discord::set_game_running(true); // the game shows its own presence
     let window = app.get_webview_window("main");
     match (on_play, &window) {
@@ -355,7 +352,7 @@ fn finish_play(
         _ => {}
     }
     std::thread::spawn(move || {
-        let code = GAME.follow(spawn);
+        let code = OPS.game.follow(spawn);
         discord::set_game_running(false);
         if let (settings::OnPlay::Minimize, Some(w)) = (on_play, &window) {
             let _ = w.unminimize();
@@ -549,12 +546,7 @@ fn set_launcher_settings(conf: settings::Launcher) -> Result<(), String> {
 /// preparation, which starts on its own (`readiness` answers `needsBuild`).
 #[tauri::command]
 fn rebuild_game() -> Result<(), String> {
-    if game_running() {
-        return Err(fail("prepare.closeGame").into());
-    }
-    if PREPARATION.busy() {
-        return Err(fail("prepare.alreadyRunning").into());
-    }
+    OPS.check_idle("prepare.closeGame", "prepare.alreadyRunning").map_err(fail)?;
     let d = dirs();
     let v = game::version();
     if v.is_3ds() {
@@ -791,9 +783,6 @@ fn import_install(path: String) -> Result<migrate::Report, String> {
 
 // ---------- preparing the game (prepare.rs) ----------
 
-/// The preparation (once at a time) and the request to stop it (process.rs).
-static PREPARATION: process::Job = process::Job::new();
-
 /// Where the preparation stands: the interface reads it when it opens or comes back, so it
 /// shows the work in progress whatever started it (no step is lost, no second start).
 #[derive(serde::Serialize, Clone)]
@@ -824,8 +813,8 @@ fn readiness() -> prepare::Readiness {
 #[tauri::command]
 fn prepare_status() -> PrepStatus {
     let (step, detected) = prep_seen().clone();
-    let running = PREPARATION.busy();
-    PrepStatus { running, cancelling: PREPARATION.cancelling(), step: step.filter(|_| running), detected: detected.filter(|_| running) }
+    let running = OPS.prepare.busy();
+    PrepStatus { running, cancelling: OPS.prepare.cancelling(), step: step.filter(|_| running), detected: detected.filter(|_| running) }
 }
 
 /// The result of a preparation, sent with `prepare-done`. `cancelled`: the player stopped it;
@@ -843,12 +832,7 @@ struct Done {
 /// version is installed, a cartridge of the wrong version is refused.
 #[tauri::command]
 fn prepare_game(app: tauri::AppHandle, cartridge: Option<String>, any: Option<bool>) -> Result<(), String> {
-    if game_running() {
-        return Err(fail("prepare.closeGame").into());
-    }
-    if ANDROID.busy() {
-        return Err(fail("android.wait").into());
-    }
+    OPS.check_idle("prepare.closeGame", "prepare.alreadyRunning").map_err(fail)?;
     let d = dirs();
     let from = cartridge.map(PathBuf::from);
     let expected = if any.unwrap_or(false) { None } else { prepare::expected_version(&d) };
@@ -866,9 +850,7 @@ fn prepare_game(app: tauri::AppHandle, cartridge: Option<String>, any: Option<bo
     } else {
         None
     };
-    let Some(job) = PREPARATION.start() else {
-        return Err(fail("prepare.alreadyRunning").into());
-    };
+    let job = OPS.start_prepare().map_err(fail)?;
     *prep_seen() = (None, None);
     std::thread::spawn(move || {
         // Held to the end of the thread, even if the preparation panics: it is then over.
@@ -887,9 +869,9 @@ fn prepare_game(app: tauri::AppHandle, cartridge: Option<String>, any: Option<bo
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if is_3ds {
-                prepare_3ds::prepare(&d, sdk_3ds.as_ref(), from.as_deref(), expected, &report, &PREPARATION.cancel)
+                prepare_3ds::prepare(&d, sdk_3ds.as_ref(), from.as_deref(), expected, &report, &OPS.prepare.cancel)
             } else {
-                prepare::prepare(&d, sdk_ds.as_ref().unwrap(), from.as_deref(), expected, &report, &PREPARATION.cancel)
+                prepare::prepare(&d, sdk_ds.as_ref().unwrap(), from.as_deref(), expected, &report, &OPS.prepare.cancel)
             }
         }))
         .unwrap_or_else(|_| Err(fail("prepare.crashed").into()));
@@ -904,18 +886,15 @@ fn prepare_game(app: tauri::AppHandle, cartridge: Option<String>, any: Option<bo
 /// added is taken away again (prepare.rs `undo`); `prepare-done` then says `cancelled`.
 #[tauri::command]
 fn cancel_prepare() -> bool {
-    PREPARATION.request_cancel()
+    OPS.prepare.request_cancel()
 }
 
 // ---------- the Android app (android.rs, preview) ----------
 
-/// Making the Android app (once at a time; not during a preparation).
-static ANDROID: process::Job = process::Job::new();
-
 #[tauri::command]
 fn android_status() -> android::Status {
     let d = dirs();
-    android::status(&d, prepare::Sdk::open(prepare::sdk_dir(&d)).as_ref(), ANDROID.busy())
+    android::status(&d, prepare::Sdk::open(prepare::sdk_dir(&d)).as_ref(), OPS.android.busy())
 }
 
 /// The NDK's licence, to show to the player before anything of the NDK is downloaded (the kit's
@@ -949,13 +928,9 @@ struct AndroidDone {
 /// Builds the `.iemod` game module of the version played. Sends `android-step` at each step, then `android-done`.
 #[tauri::command]
 fn android_build(app: tauri::AppHandle) -> Result<(), String> {
-    if PREPARATION.busy() {
-        return Err(fail("prepare.wait").into());
-    }
+    OPS.check_idle("prepare.closeGame", "prepare.wait").map_err(fail)?;
     let sdk = prepare::Sdk::open(prepare::sdk_dir(&dirs())).ok_or(fail("prepare.noKit"))?;
-    let Some(job) = ANDROID.start() else {
-        return Err(fail("android.alreadyRunning").into());
-    };
+    let job = OPS.start_android().map_err(fail)?;
     std::thread::spawn(move || {
         let _job = job;
         let emitter = app.clone();
@@ -963,7 +938,7 @@ fn android_build(app: tauri::AppHandle) -> Result<(), String> {
             let _ = emitter.emit("android-step", s);
         };
         let d = dirs();
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| android::build(&d, &sdk, &report, &ANDROID.cancel)))
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| android::build(&d, &sdk, &report, &OPS.android.cancel)))
             .unwrap_or_else(|_| Err(fail("prepare.crashed").into()));
         let cancelled = result.as_ref().err().is_some_and(|e| prepare::is_cancelled(e));
         drop(_job);
@@ -978,7 +953,7 @@ fn android_build(app: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn android_cancel() -> bool {
-    ANDROID.request_cancel()
+    OPS.android.request_cancel()
 }
 
 // ---------- updates (updates.rs) ----------
@@ -1019,12 +994,15 @@ struct UpdateStatus {
 }
 
 /// The installed versions and the latest published ones (a single request to GitHub, no account).
+/// When `local_only` is true, returns only the locally installed versions and managed/portable
+/// flags without contacting GitHub (respecting `checkUpdates === false`).
 #[tauri::command]
-async fn update_status() -> UpdateStatus {
-    tauri::async_runtime::spawn_blocking(|| {
+async fn update_status(local_only: Option<bool>) -> UpdateStatus {
+    let local = local_only.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || {
         let kit = prepare::Sdk::open(prepare::sdk_dir(&dirs())).map(|s| s.version);
         let dev_error = DEV_KIT_ERROR.lock().ok().and_then(|e| e.clone());
-        status_of(kit, catalog::managed_by(), updates::portable(), updates::dev_kit_source().is_some(), dev_error, updates::releases)
+        status_of_mode(kit, catalog::managed_by(), updates::portable(), updates::dev_kit_source().is_some(), dev_error, local, updates::releases)
     })
     .await
     .unwrap_or_default()
@@ -1032,12 +1010,25 @@ async fn update_status() -> UpdateStatus {
 
 /// `update_status` without the system: the installed kit, who installed the launcher, a portable
 /// copy, a development kit (`IE_RECOMP_DEV_KIT`) and why it failed, and the published versions.
+#[cfg_attr(not(test), allow(dead_code))]
 fn status_of(
     kit: Option<String>,
     managed: Option<&str>,
     portable: bool,
     dev: bool,
     dev_error: Option<String>,
+    releases: impl FnOnce() -> Result<Vec<updates::Release>, String>,
+) -> UpdateStatus {
+    status_of_mode(kit, managed, portable, dev, dev_error, false, releases)
+}
+
+fn status_of_mode(
+    kit: Option<String>,
+    managed: Option<&str>,
+    portable: bool,
+    dev: bool,
+    dev_error: Option<String>,
+    local_only: bool,
     releases: impl FnOnce() -> Result<Vec<updates::Release>, String>,
 ) -> UpdateStatus {
     let mut st = UpdateStatus::default();
@@ -1056,6 +1047,9 @@ fn status_of(
     // A portable copy: no request at all, the player downloads new versions by hand.
     if portable {
         st.portable = true;
+        return st;
+    }
+    if local_only {
         return st;
     }
     match releases() {
@@ -1162,10 +1156,32 @@ mod status_tests {
             }
         }
     }
-}
 
-/// An update is running.
-static UPDATING: AtomicBool = AtomicBool::new(false);
+    #[test]
+    fn restart_env_only_passed_when_launcher_stays_open() {
+        for mode in [settings::OnPlay::Stay, settings::OnPlay::Minimize] {
+            let mut cmd = std::process::Command::new("true");
+            configure_restart_env(&mut cmd, mode);
+            let env = cmd.get_envs().find(|(k, _)| *k == process::RESTART_ENV);
+            assert_eq!(env.and_then(|(_, v)| v.and_then(|s| s.to_str())), Some("75"), "{mode:?}");
+        }
+        let mut cmd = std::process::Command::new("true");
+        cmd.env(process::RESTART_ENV, "75");
+        configure_restart_env(&mut cmd, settings::OnPlay::Close);
+        let env = cmd.get_envs().find(|(k, _)| *k == process::RESTART_ENV);
+        assert_eq!(env, Some((std::ffi::OsStr::new(process::RESTART_ENV), None)), "OnPlay::Close must remove RESTART_ENV");
+    }
+
+    #[test]
+    fn local_only_update_status_skips_github() {
+        let st = status_of_mode(Some("0.1.63".into()), None, false, false, None, true, || {
+            panic!("local_only must never contact GitHub")
+        });
+        assert_eq!(st.launcher.current.as_deref(), Some(env!("CARGO_PKG_VERSION")));
+        assert_eq!(st.kit.current.as_deref(), Some("0.1.63"));
+        assert!(st.launcher.latest.is_none() && st.kit.latest.is_none());
+    }
+}
 
 /// Why the development kit could not be installed at startup (shown in Settings › Updates).
 static DEV_KIT_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
@@ -1203,31 +1219,28 @@ fn update(app: tauri::AppHandle, target: String) -> Result<(), String> {
         "launcher" => "launcher",
         _ => return Err(fail("updates.unknownTarget").with("target", target).into()),
     };
-    if game_running() {
-        return Err(fail("updates.closeGame").into());
-    }
-    if PREPARATION.busy() {
-        return Err(fail("updates.preparing").into());
-    }
-    if UPDATING.swap(true, Ordering::SeqCst) {
-        return Err(fail("updates.alreadyRunning").into());
-    }
+    let job = OPS.start_update().map_err(fail)?;
     std::thread::spawn(move || {
+        // RAII guard ensures `OPS.update` is always cleared when the thread exits, even on panic.
+        let _job = job;
         let emitter = app.clone();
         let report = move |s: updates::Step| {
             let _ = emitter.emit("update-step", s);
         };
         let d = dirs();
         let mut placed = None;
-        let result = if target == "kit" {
-            updates::update_kit(&d, &report)
-        } else {
-            updates::update_launcher(&d, &report).map(|(v, p)| {
-                placed = Some(p);
-                v
-            })
-        };
-        UPDATING.store(false, Ordering::SeqCst);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if target == "kit" {
+                updates::update_kit(&d, &report)
+            } else {
+                updates::update_launcher(&d, &report).map(|(v, p)| {
+                    placed = Some(p);
+                    v
+                })
+            }
+        }))
+        .unwrap_or_else(|_| Err(fail("updates.network").detail("update interrupted unexpectedly").into()));
+        drop(_job);
         let ok = result.is_ok();
         let (version, error) = match result {
             Ok(v) => (Some(v), None),
@@ -1642,15 +1655,19 @@ pub fn run() {
             // Linux: a web process that ends on its own reloads the page (webview_guard.rs).
             #[cfg(target_os = "linux")]
             let _ = _window.with_webview(|w| webview_guard::watch(&w.inner()));
-            updates::cleanup_old_exe(&dirs());
+            let d = dirs();
+            updates::cleanup_old_exe(&d);
             // A portable copy says so in the log at startup (it never updates itself).
             let _ = updates::portable();
+            // Sync any dev kit and load kit version metadata before renaming old files or picking
+            // the active version, so stems renamed by the kit are recognised at startup.
+            sync_dev_kit();
+            let _ = prepare::Sdk::open(prepare::sdk_dir(&d));
             // The files of older versions get their version's name (rename.rs), before anything
             // reads them.
-            rename::at_startup(&dirs());
+            rename::at_startup(&d);
             // The version shown: the one played last (before anything reads the player's files).
-            game::set_version(prepare::pick_version(&dirs()));
-            sync_dev_kit();
+            game::set_version(prepare::pick_version(&d));
             let join = app.handle().clone();
             discord::start(move || {
                 let _ = join.emit("discord-join", ());
