@@ -1083,7 +1083,8 @@
     "tabs": {
       "money": "Points",
       "items": "Items",
-      "team": "Team"
+      "team": "Team",
+      "system": "System"
     },
     "money": "Prestige points",
     "moneyHint": "The money of the shops, shown as “Motivation” in the menu of the French version.",
@@ -1117,7 +1118,6 @@
     "ie1BButtonRun": "Run",
     "ie1BButtonWalk": "Walk",
     "ie1SettingsUnavailable": "The system settings could not be verified in this save, so they are shown read only.",
-    "ie1Partial": "For Inazuma Eleven 1, only verified fields (summary read only, in-game system settings) are shown so far. Points, items and player levels will follow once their save offsets are verified.",
     "markedModified": "This save is permanently marked as Modified.",
     "apply": "Save the changes",
     "saved": "Changes saved. A copy of the previous version was made first.",

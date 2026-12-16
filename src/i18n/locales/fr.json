@@ -1083,7 +1083,8 @@
     "tabs": {
       "money": "Points",
       "items": "Objets",
-      "team": "Équipe"
+      "team": "Équipe",
+      "system": "Système"
     },
     "money": "Points de motivation",
     "moneyHint": "L'argent des boutiques, affiché « Motivation » dans le menu.",
@@ -1117,7 +1118,6 @@
     "ie1BButtonRun": "Courir",
     "ie1BButtonWalk": "Marcher",
     "ie1SettingsUnavailable": "Les réglages Système n’ont pas pu être vérifiés dans cette sauvegarde : ils restent en lecture seule.",
-    "ie1Partial": "Pour Inazuma Eleven 1, seuls les champs vérifiés (résumé en lecture seule et réglages Système du jeu) sont affichés pour l’instant. Les points, objets et niveaux des joueurs suivront une fois leurs emplacements vérifiés.",
     "markedModified": "Cette sauvegarde est marquée pour toujours comme « Modifiée ».",
     "apply": "Enregistrer",
     "saved": "Modifications enregistrées. Une copie de la version précédente a été faite avant.",

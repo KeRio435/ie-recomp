@@ -1,7 +1,7 @@
-// The save editor (roadmap 2.3.d, 3.1): confirmed fields of an IE2 save (docs/modding/IE2-SAVE.md)
-// and verified fields of an IE1 save (read-only summary + verified in-game system settings). Opened
-// from the Saves page; a safety copy is made before each change, the save is permanently marked as
-// modified (decision 0011), and the previous copy can be restored from here.
+// The save editor (roadmap 2.3.d, 3.1, 4.1): confirmed fields of IE2 (`docs/modding/IE2-SAVE.md`)
+// and European IE1 (`docs/modding/IE1-SAVE.md`: points, items, player levels, plus IE1 in-game
+// system settings). Opened from the Saves page; a safety copy is made before each change, the save
+// is permanently marked as modified (decision 0011), and the previous copy can be restored from here.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,7 @@ import "../styles/save-edit.css";
 /** Tells App.tsx to read the saves again (the summary or marks may have changed). */
 export const SAVES_CHANGED = "ie-saves-changed";
 
-type Tab = "money" | "items" | "team";
+type Tab = "money" | "items" | "team" | "system";
 
 /** The button of the Saves page and its window. */
 export function SaveEditButton({ save, running, unchecked }: { save: Save; running: boolean; unchecked?: boolean }) {
@@ -42,7 +42,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const [view, setView] = useState<SaveView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("money");
-  // IE2 fields, as text (checked before saving).
+  // Shared confirmed fields (IE1 and IE2), as text (checked before saving).
   const [money, setMoney] = useState(""), [friendship, setFriendship] = useState("");
   const [items, setItems] = useState<Record<number, string>>({});
   const [levels, setLevels] = useState<Record<number, string>>({});
@@ -70,26 +70,33 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const names = useMemo(() => new Map((view?.catalog ?? []).map(([id, name]) => [id, name])), [view]);
   const itemName = (id: number) => view?.items.find((i) => i.id === id)?.name || names.get(id) || t("saveEdit.itemN", { id });
 
-  // The changes, and whether every field is valid.
+  // The changes, and whether every editable field is valid.
   const edit: SaveEdit = { items: [], levels: [] };
   let valid = true;
-  if (view?.editable && view.game === "ie2") {
+  if (view?.editable) {
     if (!inRange(money, MONEY_MAX) || !inRange(friendship, MONEY_MAX)) valid = false;
     else {
       if (+money !== view.money) edit.money = +money;
       if (+friendship !== view.friendship) edit.friendship = +friendship;
     }
-    for (const [id, v] of Object.entries(items)) {
-      if (!inRange(v, ITEM_MAX)) { valid = false; continue; }
-      if (+v !== (view.items.find((i) => i.id === +id)?.count ?? 0)) edit.items.push([+id, +v]);
+    if (view.named) {
+      for (const [id, v] of Object.entries(items)) {
+        const existing = view.items.find((i) => i.id === +id);
+        if (existing?.locked) continue;
+        if (!inRange(v, ITEM_MAX)) { valid = false; continue; }
+        if (+v !== (existing?.count ?? 0)) edit.items.push([+id, +v]);
+      }
+      for (const [uid, v] of Object.entries(levels)) {
+        const existing = view.players.find((p) => p.uid === +uid);
+        if (!existing?.editable) continue;
+        if (!inRange(v, LEVEL_MAX, 1)) { valid = false; continue; }
+        if (+v !== existing.level) edit.levels.push([+uid, +v]);
+      }
     }
-    for (const [uid, v] of Object.entries(levels)) {
-      if (!inRange(v, LEVEL_MAX, 1)) { valid = false; continue; }
-      if (+v !== view.players.find((p) => p.uid === +uid)?.level) edit.levels.push([+uid, +v]);
+    if (view.game === "ie1" && view.ie1Settings) {
+      if (sound !== null && sound !== view.ie1Settings.sound) edit.sound = sound;
+      if (bButton !== null && bButton !== view.ie1Settings.bButton) edit.bButton = bButton;
     }
-  } else if (view?.editable && view.game === "ie1" && view.ie1Settings) {
-    if (sound !== null && sound !== view.ie1Settings.sound) edit.sound = sound;
-    if (bButton !== null && bButton !== view.ie1Settings.bButton) edit.bButton = bButton;
   }
   const changed = edit.money !== undefined || edit.friendship !== undefined || edit.items.length > 0 || edit.levels.length > 0
     || edit.sound !== undefined || edit.bButton !== undefined;
@@ -121,7 +128,19 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     <input className={`field num${inRange(v, max, min) ? "" : " bad"}`} inputMode="numeric" value={v} disabled={locked} aria-label={label}
       onChange={(e) => { setDone(null); set(e.target.value.trim()); }} />
   );
-  const canApply = view != null && view.checked !== false && (view.game === "ie2" || view.ie1Settings != null);
+  const tabs: Tab[] = view?.game === "ie1" ? ["money", "items", "team", "system"] : ["money", "items", "team"];
+  const activeTab: Tab = tabs.includes(tab) ? tab : "money";
+  const canApply = view != null && view.checked !== false && view.editable;
+  const summaryCard = view?.summary && (
+    <div className="se-summary">
+      <div><small>{t("saveEdit.ie1Summary.player")}</small><b>{view.summary.player || "—"}</b></div>
+      <div><small>{t("saveEdit.ie1Summary.team")}</small><b>{view.summary.team || "—"}</b></div>
+      <div><small>{t("saveEdit.ie1Summary.chapter")}</small><b>{t("saves.chapterOf", { chapter: view.summary.chapter })}{view.summary.finished ? ` · ${t("saveEdit.ie1Summary.finished")}` : ""}</b></div>
+      <div><small>{t("saves.level")}</small><b>{view.teamLevel}</b></div>
+      <div><small>{t("saves.members")}</small><b>{view.summary.members}</b></div>
+      <div><small>{t("saves.time")}</small><b>{playTime(t, Math.round(view.summary.playFrames / 3600))}</b></div>
+    </div>
+  );
 
   return (
     <div ref={box} tabIndex={-1} className="vp modal confirm save-edit" role="dialog" aria-modal="true"
@@ -131,45 +150,19 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
         {running && <p className="se-note warn"><Icon name="info" /> {t("saveEdit.closeGame")}</p>}
         {view?.checked === false && <p className="se-note"><Icon name="lock" /> {t("saveEdit.region")}</p>}
         {view?.marks?.modified && <p className="se-note"><Icon name="info" /> {t("saveEdit.markedModified")}</p>}
-        {view && view.game === "ie2" && !view.named && <p className="se-note"><Icon name="info" /> {t("saveEdit.noCartridge")}</p>}
+        {view && view.checked !== false && !view.named && <p className="se-note"><Icon name="info" /> {t("saveEdit.noCartridge")}</p>}
         {error && <p className="se-note warn"><Icon name="info" /> {error}</p>}
-        {view?.game === "ie1" && <>
-          {view.summary && <div className="se-summary">
-            <div><small>{t("saveEdit.ie1Summary.player")}</small><b>{view.summary.player || "—"}</b></div>
-            <div><small>{t("saveEdit.ie1Summary.team")}</small><b>{view.summary.team || "—"}</b></div>
-            <div><small>{t("saveEdit.ie1Summary.chapter")}</small><b>{t("saves.chapterOf", { chapter: view.summary.chapter })}{view.summary.finished ? ` · ${t("saveEdit.ie1Summary.finished")}` : ""}</b></div>
-            <div><small>{t("saves.level")}</small><b>{view.teamLevel}</b></div>
-            <div><small>{t("saves.members")}</small><b>{view.summary.members}</b></div>
-            <div><small>{t("saves.time")}</small><b>{playTime(t, Math.round(view.summary.playFrames / 3600))}</b></div>
-          </div>}
-          {view.ie1Settings ? <div className="se-ie1">
-            <div className="se-choice">
-              <div className="tx"><b>{t("saveEdit.ie1Sound")}</b><small>{t("saveEdit.ie1SoundHint")}</small></div>
-              <div className="se-btns">
-                <Sk size="sm" on={sound === 0} disabled={locked} onClick={() => { setDone(null); setSound(0); }}>{t("saveEdit.ie1SoundSpeakers")}</Sk>
-                <Sk size="sm" on={sound === 1} disabled={locked} onClick={() => { setDone(null); setSound(1); }}>{t("saveEdit.ie1SoundHeadphones")}</Sk>
-              </div>
-            </div>
-            <div className="se-choice">
-              <div className="tx"><b>{t("saveEdit.ie1BButton")}</b><small>{t("saveEdit.ie1BButtonHint")}</small></div>
-              <div className="se-btns">
-                <Sk size="sm" on={bButton === 0} disabled={locked} onClick={() => { setDone(null); setBButton(0); }}>{t("saveEdit.ie1BButtonRun")}</Sk>
-                <Sk size="sm" on={bButton === 1} disabled={locked} onClick={() => { setDone(null); setBButton(1); }}>{t("saveEdit.ie1BButtonWalk")}</Sk>
-              </div>
-            </div>
-          </div> : view.checked !== false && <p className="se-note"><Icon name="lock" /> {t("saveEdit.ie1SettingsUnavailable")}</p>}
-          <p className="se-note"><Icon name="info" /> {t("saveEdit.ie1Partial")}</p>
-        </>}
-        {view?.game === "ie2" && <>
+        {view?.game === "ie1" && view.checked === false && summaryCard}
+        {view && (view.game === "ie2" || view.checked !== false) && <>
           <div className="se-tabs">
-            {(["money", "items", "team"] as Tab[]).map((k) => <Sk key={k} size="sm" on={tab === k} onClick={() => setTab(k)}>{t(`saveEdit.tabs.${k}`)}</Sk>)}
+            {tabs.map((k) => <Sk key={k} size="sm" on={activeTab === k} onClick={() => setTab(k)}>{t(`saveEdit.tabs.${k}`)}</Sk>)}
           </div>
-          {tab === "money" && <div className="se-money">
+          {activeTab === "money" && <div className="se-money">
             <label><b>{t("saveEdit.money")}</b><small>{t("saveEdit.moneyHint")}</small>{field(money, setMoney, MONEY_MAX, 0, t("saveEdit.money"))}</label>
             <label><b>{t("saveEdit.friendship")}</b><small>{t("saveEdit.friendshipHint")}</small>{field(friendship, setFriendship, MONEY_MAX, 0, t("saveEdit.friendship"))}</label>
             <p className="hint">{t("saveEdit.moneyMax", { max: MONEY_MAX.toLocaleString(i18n.language) })}</p>
           </div>}
-          {tab === "items" && <div className="se-items">
+          {activeTab === "items" && <div className="se-items">
             <div className="se-list">
               {Object.keys(items).map(Number).sort((a, b) => a - b).map((id) => {
                 const it = view.items.find((i) => i.id === id);
@@ -177,7 +170,8 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
                   <div key={id} className="brow">
                     <div className="tx"><b>{itemName(id)}</b><small>{it?.kind ? t(`editor.itemKinds.${it.kind}`, { defaultValue: it.kind }) : ""}{it?.locked ? ` · ${t("saveEdit.lockedItem")}` : ""}</small></div>
                     {it?.locked ? <span className="se-count"><Icon name="lock" /> {it.count}</span>
-                      : field(items[id], (v) => setItems({ ...items, [id]: v }), ITEM_MAX, 0, itemName(id))}
+                      : view.named ? field(items[id], (v) => setItems({ ...items, [id]: v }), ITEM_MAX, 0, itemName(id))
+                        : <span className="se-count">{it?.count ?? items[id]}</span>}
                   </div>
                 );
               })}
@@ -191,9 +185,9 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
             </div>}
             <p className="hint">{t("saveEdit.itemsHint", { max: ITEM_MAX })}</p>
           </div>}
-          {tab === "team" && <div className="se-team">
+          {activeTab === "team" && <div className="se-team">
             <div className="se-list">
-              {[...view.players].sort((a, b) => (a.place || 99) - (b.place || 99)).map((p) => (
+              {[...view.players].sort((a, b) => (a.place || 999) - (b.place || 999)).map((p) => (
                 <div key={p.uid} className={`brow${p.place ? "" : " off"}`}>
                   <span className="se-place">{p.place || "–"}</span>
                   <div className="tx"><b>{p.name || t("saveEdit.playerN", { uid: p.uid })}</b><small>{t("saveEdit.xp", { xp: p.xp.toLocaleString(i18n.language) })}{p.place ? "" : ` · ${t("saveEdit.notInTeam")}`}</small></div>
@@ -205,6 +199,25 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
             </div>
             <p className="hint">{t("saveEdit.levelsHint", { level: view.teamLevel })}</p>
           </div>}
+          {activeTab === "system" && view.game === "ie1" && <>
+            {view.ie1Settings ? <div className="se-ie1">
+              <div className="se-choice">
+                <div className="tx"><b>{t("saveEdit.ie1Sound")}</b><small>{t("saveEdit.ie1SoundHint")}</small></div>
+                <div className="se-btns">
+                  <Sk size="sm" on={sound === 0} disabled={locked} onClick={() => { setDone(null); setSound(0); }}>{t("saveEdit.ie1SoundSpeakers")}</Sk>
+                  <Sk size="sm" on={sound === 1} disabled={locked} onClick={() => { setDone(null); setSound(1); }}>{t("saveEdit.ie1SoundHeadphones")}</Sk>
+                </div>
+              </div>
+              <div className="se-choice">
+                <div className="tx"><b>{t("saveEdit.ie1BButton")}</b><small>{t("saveEdit.ie1BButtonHint")}</small></div>
+                <div className="se-btns">
+                  <Sk size="sm" on={bButton === 0} disabled={locked} onClick={() => { setDone(null); setBButton(0); }}>{t("saveEdit.ie1BButtonRun")}</Sk>
+                  <Sk size="sm" on={bButton === 1} disabled={locked} onClick={() => { setDone(null); setBButton(1); }}>{t("saveEdit.ie1BButtonWalk")}</Sk>
+                </div>
+              </div>
+            </div> : <p className="se-note"><Icon name="lock" /> {t("saveEdit.ie1SettingsUnavailable")}</p>}
+            {summaryCard}
+          </>}
         </>}
         {done && <p className="se-note ok"><Icon name="check" /> {done}</p>}
         <p className="hint">{t("saveEdit.safety")}</p>
