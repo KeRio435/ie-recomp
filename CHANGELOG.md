@@ -5,7 +5,12 @@ All notable changes to the launcher. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **Public SignPath Foundation code signing policy** (`CODE_SIGNING.md`, roadmap 2.6, decision 0008): dedicated code signing policy document at the repository root with the required SignPath Foundation attribution, committers/reviewers/approvers roles, build provenance scope, privacy policy, and release verification details, cross-linked from `README.md`, `SECURITY.md`, and `docs/signing.md`.
+- **Python VirusTotal CI scanner and release summary file** (`scripts/virustotal_scan.py`, `scripts/tests/test_virustotal_scan.py`, roadmap 2.6, decision 0008): stdlib-only Python helper replacing `.github/scripts/virustotal.sh` with unit tests covering direct (`<= 32 MiB`) and large-file (`upload_url`, up to 650 MiB) streaming uploads, free-tier rate limiting (4 req/min + `429 Retry-After` backoff), auth/server error resilience, dry-run mode, and outputs for both the release notes Markdown table and an attached `IE-Recomp-Launcher-<version>-VIRUSTOTAL.txt` SHA-256 + permalink summary file.
 - **macOS in the game catalogs** (RecompLauncher, Quiver): a new archive, `IE-Recomp-X.Y.Z-macOS-universal.zip` (the app, the macOS game kit beside it and `recomplauncher.json`), built by the macOS job; `recomplauncher.json` names `IE-Recomp.app` and macOS 11; the launcher finds the kit beside its app. The catalogs skip a disk image.
+
+### Changed
+- **Hardened SignPath signing in `.github/workflows/version.yml`** (roadmap 2.6, decision 0008): added `actions: read` permission required by SignPath's GitHub Actions connector, guarded signing safely against unset or incomplete `SIGNPATH_API_TOKEN`, `SIGNPATH_ORG_ID`, `SIGNPATH_PROJECT_SLUG`, and `SIGNPATH_SIGNING_POLICY_SLUG` (accepting both variables and secrets plus legacy `SIGNPATH_ORGANIZATION_ID` / `SIGNPATH_POLICY_SLUG` fallbacks), extended artifact collection to Windows `.exe` and `.msi` files, added post-signing Authenticode verification (`Get-AuthenticodeSignature`), and wired the Python script unit tests into CI.
 
 ## [0.1.32] - 2026-12-12
 
