@@ -39,7 +39,7 @@ Le **clic gauche** de la souris touche l'écran du bas (le stylet).
 
 ### Manette
 
-Les boutons suivent leur **position**, comme sur une manette Nintendo : A de la DS = bouton de droite, B = bas, X = haut, Y = gauche. L et R sont les gâchettes hautes, Start et Select les boutons Start et Back, la croix et le stick gauche déplacent. La **gâchette droite** fait l'avance rapide, la **gâchette gauche** le A automatique, le bouton Guide (Home) ouvre le menu pause.
+Les boutons suivent leur **position**, comme sur une manette Nintendo : A de la DS = bouton de droite, B = bas, X = haut, Y = gauche. L et R sont les gâchettes hautes, Start et Select les boutons Start et Back, la croix et le stick gauche déplacent. Le **stick droit** déplace un curseur de stylet sur l'écran du bas (clique sur le stick gauche pour maintenir et glisser, sur le stick droit pour une touche brève ; le stick, la vitesse et l'accélération se règlent dans Paramètres › Commandes). La **gâchette droite** fait l'avance rapide (maintenue), la **gâchette gauche** le retour en arrière (maintenue), le bouton Guide (Home) ouvre le menu pause.
 
 ## Les régions
 
@@ -54,7 +54,7 @@ Chaque région d'un jeu est une version à part : la *Tempête de Feu* français
 - **Les sauvegardes rapides** (F5 / F9, ou le menu pause) figent le jeu à n'importe quel moment. Elles ne marchent qu'avec la version du jeu qui les a faites : après une mise à jour, le jeu dit qu'un emplacement vient « d'une autre version » et tu repars de ta sauvegarde du jeu. C'est un confort, pas ta seule sauvegarde.
 - **Dans l'onglet Sauvegardes** : « Dossier des sauvegardes » ouvre le dossier ; « Sauvegardes supprimées » liste les sauvegardes que tu as supprimées (elles sont gardées dans `saves/deleted/`) et en remet une avec son nom et ses succès, jamais à la place d'une autre ; « Sauvegardes rapides » liste les sauvegardes rapides de la version, regroupées par ensemble de mods (chaque ensemble de mods qui change les fichiers du jeu a ses propres emplacements), avec leur image, leur date et leur lieu, et les supprime (pour de bon, après confirmation).
 - **Modifier une sauvegarde** (Inazuma Eleven 2) : le bouton à curseurs d'une sauvegarde, dans l'onglet Sauvegardes, change ses points de motivation (« Motivation » dans le menu du jeu), ses points d'amitié (« Amitié »), le nombre de chaque objet (0 à 99 ; les objets d'histoire et les clés sont montrés mais gardés) et le niveau de chaque joueur (1 à 99, l'expérience mise au début de ce niveau). Ferme d'abord le jeu. Une copie de la sauvegarde va dans `backups/` avant chaque modification, et « Restaurer la version précédente » la remet. Les noms et les niveaux demandent le jeu préparé (la cartouche copiée). Les sauvegardes d'Inazuma Eleven 1 ne se modifient pas encore, ni celles d'une région dont le format n'est pas encore vérifié (les cartouches européennes et italienne) : l'éditeur les montre en lecture seule, avec une note.
-- **Le retour en arrière** (R maintenu) remonte jusqu'à 30 secondes (menu pause : Général).
+- **Le retour en arrière** (R maintenu, ou la gâchette gauche à la manette) remonte jusqu'à 30 secondes (menu pause : Général).
 
 ## La galerie
 
@@ -64,7 +64,7 @@ L'onglet Galerie montre tes captures (F12 dans le jeu). Avec plusieurs versions,
 
 Dans le launcher (Réglages › Affichage, pris en compte au prochain lancement) ou dans le menu pause (Échap pendant la partie, page Affichage, appliqué tout de suite) : les deux montrent les mêmes réglages, chacun avec une phrase qui dit ce qu'il fait.
 
-- **Résolution 3D** : nommée par la taille de chaque écran : DS d'origine (256 × 192, ×1), puis 512 × 384 (×2, par défaut), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) et 2560 × 1920 (×10). Plus c'est haut, plus c'est net ; au-delà de 1024 × 768, il faut un processeur à plusieurs cœurs. **Si le jeu ralentit, baisse-la d'abord.**
+- **Résolution 3D** : nommée par la taille de chaque écran : DS d'origine (256 × 192, ×1), puis 512 × 384 (×2, par défaut), 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8) et 2560 × 1920 (×10), plus un choix **Auto** facultatif qui choisit pendant la partie la plus haute résolution que ton processeur tient à pleine vitesse (jusqu'à ×8). Plus c'est haut, plus c'est net ; au-delà de 1024 × 768, il faut un processeur à plusieurs cœurs. **Si le jeu ralentit, baisse-la d'abord.**
 - **3D à 60 i/s** (images intermédiaires, prototype) : la 3D bouge à 60 images par seconde au lieu de 30, avec une image de retard. Seulement au-dessus de DS d'origine.
 - **Lissage des textures** : adoucit les pixels des images posées sur la 3D, ce que la DS ne faisait pas. Seulement au-dessus de DS d'origine.
 - **Écran large** : Auto (par défaut), 16:9, 21:9 ou Désactivé. Auto choisit d'après la forme de ton écran : 21:9 sur un écran ultra-large, 16:9 sur un écran 16:9 ou 16:10, Désactivé sur un écran 4:3. Activé, la fenêtre est large : un écran en grand, l'autre en petit par-dessus, et la 3D élargie pour la remplir (expérimental, voir les limites plus bas). Déplace le petit écran avec le bouton droit de la souris, change sa taille avec la molette, et double-clique dessus avec le bouton droit pour le remettre à sa place et à sa taille de base. La souris touche tout l'écran du bas élargi.
@@ -91,7 +91,7 @@ Avec l'application Discord ouverte sur le même PC, ton profil peut montrer que 
 
 ## Les mods
 
-L'onglet Mods installe des mods (« Installer un mod », ou glisse un dossier ou un `.zip` sur la fenêtre), les active, les coupe et les range ; un mod installé commence désactivé. Les options d'un mod, quand il en a, sont dans le menu pause du jeu (Réglages › Mods). Les mods fournis avec le jeu (comme le texte HD) sont marqués « Fourni avec le jeu » : on peut les couper, pas les désinstaller, et le launcher remet leur dossier s'il est supprimé. Pour en faire un, [ton premier mod en 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/dev/docs/modding/MODS.md#your-first-mod-in-5-minutes) (en anglais) va d'un dossier vide à un mod installé et vérifié.
+L'onglet Mods installe des mods (« Installer un mod », ou glisse un dossier ou un `.zip` sur la fenêtre), les active, les coupe et les range ; un mod installé commence désactivé. Les options d'un mod, quand il en a, sont dans le menu pause du jeu (Réglages › Mods). Les mods fournis avec le jeu (comme le texte HD) sont marqués « Fourni avec le jeu » : on peut les couper, pas les désinstaller, et le launcher remet leur dossier s'il est supprimé. Pour en faire un, [ton premier mod en 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes) (en anglais) va d'un dossier vide à un mod installé et vérifié.
 
 Les mods activés sont numérotés dans leur ordre de chargement : quand deux mods remplacent le même fichier, le jeu prend le dernier. Les deux affichent alors « Conflit », et la page du mod liste les fichiers et dit de quel mod la version est utilisée ; « Avant » et « Après » changent l'ordre. « Désinstallés » remet un mod que tu as désinstallé (ou l'ancienne version remplacée par une mise à jour), désactivé.
 

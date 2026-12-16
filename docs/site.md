@@ -32,7 +32,7 @@ It is then rebuilt by itself when `site/` or `docs/media/` changes on `main`, af
   run the workflow, then press Verify. Then Sitemaps › `sitemap.xml`.
 - **Bing Webmaster Tools** (bing.com/webmasters): « Import from Google Search Console » once Google is
   verified, or the `msvalidate.01` tag in `BING_SITE_VERIFICATION`. Bing also feeds DuckDuckGo, Yahoo,
-  Ecosia and ChatGPT search.
+  Ecosia and AI search engines.
 - **IndexNow**: any 32 letters and digits in `INDEXNOW_KEY` (the workflow publishes `<key>.txt` and pings
   after each build).
 

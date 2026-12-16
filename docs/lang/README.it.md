@@ -165,9 +165,9 @@ Le cartucce francesi, europee e italiana sono giocabili; quella giapponese è ri
 | ✏️ **Editor dei salvataggi** | Cambia i punti prestigio e amicizia, il numero di oggetti e i livelli dei giocatori di un salvataggio di IE2, solo con i campi noti come sicuri. Ogni valore è controllato, i checksum del salvataggio sono ricalcolati e viene tenuta una copia di sicurezza («Ripristina la versione precedente»). |
 | 🏆 **Obiettivi** | Per salvataggio: sbloccati, in corso e bloccati, con i progressi. |
 | 🖼️ **Galleria** | I tuoi screenshot in gioco (F12): vista grande, precedente e successivo, filtro per versione, copia negli appunti, eliminazione e ripristino. |
-| 🧩 **Mod** | Installa da una cartella o da un `.zip`, attiva e disattiva, scegli l’ordine di caricamento (i conflitti sono indicati); le opzioni di una mod sono nel menu di pausa del gioco. Il testo HD è incluso con *Inazuma Eleven 2* (senza effetto finché non scegli un carattere); anche i pacchetti di texture HD e le traduzioni del testo del gioco sono mod. [La tua prima mod in 5 minuti](https://github.com/NassCT/ie-recomp-engine/blob/dev/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in inglese). |
+| 🧩 **Mod** | Installa da una cartella o da un `.zip`, attiva e disattiva, scegli l’ordine di caricamento (i conflitti sono indicati); le opzioni di una mod sono nel menu di pausa del gioco. Il testo HD è incluso con *Inazuma Eleven 2* (senza effetto finché non scegli un carattere); anche i pacchetti di texture HD e le traduzioni del testo del gioco sono mod. [La tua prima mod in 5 minuti](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in inglese). |
 | 🛠️ **Editor** | Giocatori, tecniche speciali, squadre, divise, partite della storia, oggetti e negozi, letti dalla tua cartuccia e salvati come una mod da condividere. |
-| ⚙️ **Impostazioni** | Icone dei pulsanti (Xbox, PlayStation, Nintendo, tastiera), copie di sicurezza, lingua del launcher e del testo del gioco, cosa fa il launcher mentre giochi, aggiornamenti, cartelle, Discord, riconoscimenti. |
+| ⚙️ **Impostazioni** | Icone dei pulsanti (Auto, Xbox, PlayStation, Nintendo, tastiera), copie di sicurezza, lingua del launcher e del testo del gioco, cosa fa il launcher mentre giochi, aggiornamenti, cartelle, riconoscimenti. |
 | 🎮 **Comandi** | Impostazioni › Comandi disegna un DS aperto con accanto a ogni pulsante il suo tasto o pulsante del controller: fai clic su uno e premi il nuovo tasto. Anche le scorciatoie (avanti veloce, riavvolgimento, salvataggio e caricamento rapidi, screenshot, schermo intero…), per tastiera e controller. Il menu di pausa del gioco legge le stesse impostazioni. |
 | 🎵 **Musica** | Il tema principale, la sigla iniziale e i titoli di coda di ogni gioco di cui hai dato la cartuccia, decodificati dalla tua cartuccia: coda, casuale, ripetizione e volume. Silenzioso mentre il gioco è in esecuzione. |
 | 💬 **Discord** | Il tuo profilo mostra che stai giocando, poi il capitolo, il luogo e il punteggio della partita. |
@@ -191,7 +191,8 @@ Ogni versione nella [pagina delle versioni](https://github.com/NassCT/ie-recomp/
 | `IE-Recomp-<versione>-Windows-x64.zip` | Archivio portatile: `IE-Recomp.exe`, il kit di gioco (`sdk/`) e `recomplauncher.json`; da estrarre dove vuoi | Nessun aggiornamento automatico (aggiornato dai cataloghi di giochi) |
 | `IE-Recomp-<versione>-Linux-x64.AppImage` | Linux, portatile, con il kit di gioco dentro | Nessun aggiornamento automatico (aggiornato dai cataloghi di giochi) |
 | `IE-Recomp-<versione>-Linux-x64.tar.xz` | Lo stesso, come cartella: avvia `AppRun` | Nessun aggiornamento automatico |
-| `IE-Recomp-Launcher-<versione>-macOS-universal.dmg` | macOS (Apple silicon e Intel, macOS 11 o successivo): trascina l’app in Applicazioni | Nessun aggiornamento automatico: scarica la nuova versione dalla pagina delle versioni |
+| `IE-Recomp-Launcher-<versione>-macOS-universal.dmg` | macOS (Apple silicon e Intel, macOS 11 o successivo): trascina l’app in Applicazioni | **Aggiorna** scarica e apre il nuovo `.dmg` (trascina l’app per sostituire quella vecchia) |
+| `IE-Recomp-<versione>-macOS-universal.zip` | Archivio portatile macOS: `IE-Recomp.app`, il kit di gioco (`sdk/`) e `recomplauncher.json` | Nessun aggiornamento automatico (aggiornato dai cataloghi di giochi) |
 | `IE-Recomp-Launcher-<versione>-SHA256.txt` | I checksum dei file qui sopra | |
 
 **Le copie portatili non si aggiornano mai da sole** e non cercano nemmeno nuove versioni (Impostazioni › Aggiornamenti lo indica, con un pulsante verso la pagina delle versioni). Una copia è portatile quando il suo nome contiene `-Portable`, quando accanto c’è un file chiamato `portable` (o `portable.txt`), quando è uno degli archivi qui sopra (`recomplauncher.json` o `sdk/` accanto), oppure, su Windows, quando non è stata installata dal programma di installazione (nessun `uninstall.exe` accanto). La verifica automatica del programma di installazione si disattiva in Impostazioni › Launcher.
@@ -202,7 +203,7 @@ Senza un kit di gioco, il launcher lo scarica prima (qualche MB); gli archivi lo
 
 ### Cataloghi di giochi
 
-**[Quiver Launcher](https://quiverlauncher.com)** e **[RecompLauncher](https://recomplauncher.com)** installano ricompilazioni e le tengono aggiornate (IE Recomp è [su RecompLauncher](https://recomplauncher.com/game/ie-recomp); Quiver Launcher lo sta esaminando). Installano l’archivio portatile, leggono `recomplauncher.json`, chiedono la tua cartuccia, costruiscono il gioco una volta e lo avviano. Installato così, IE Recomp non si aggiorna mai da solo e tiene tutto nella cartella dei dati del catalogo; Impostazioni › Aggiornamenti indica quale catalogo lo gestisce.
+**[Quiver Launcher](https://quiverlauncher.com)** e **[RecompLauncher](https://recomplauncher.com)** installano ricompilazioni e le tengono aggiornate (IE Recomp è [su RecompLauncher](https://recomplauncher.com/game/ie-recomp) e su Quiver Launcher). Installano l’archivio portatile, leggono `recomplauncher.json`, chiedono la tua cartuccia, costruiscono il gioco una volta e lo avviano. Installato così, IE Recomp non si aggiorna mai da solo e tiene tutto nella cartella dei dati del catalogo; Impostazioni › Aggiornamenti indica quale catalogo lo gestisce.
 
 <details>
 <summary><b>La riga di comando dei cataloghi</b></summary>
@@ -287,18 +288,18 @@ npm run tauri build                # the full application (and its installer on 
 
 ## Aiuto
 
-[Guida del giocatore](../player-guide.it.md) ([English](../player-guide.md), [français](../player-guide.fr.md), [日本語](../player-guide.ja.md)) · [FAQ](../faq.it.md) ([English](../faq.md), [français](../faq.fr.md), [日本語](../faq.ja.md)) · [Comandi](../player-guide.it.md#i-comandi) · [Su Linux](../player-guide.it.md#su-linux) · [In caso di problemi](../player-guide.it.md#in-caso-di-problemi) · [Sviluppo](../development.md) · [Segnala un bug](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
+[Guida del giocatore](../player-guide.it.md) ([English](../player-guide.md), [français](../player-guide.fr.md), [日本語](../player-guide.ja.md)) · [FAQ](../faq.it.md) ([English](../faq.md), [français](../faq.fr.md), [日本語](../faq.ja.md)) · [Comandi](../player-guide.it.md#i-comandi) · [Su Linux](../player-guide.it.md#su-linux) · [Su Mac](../player-guide.it.md#su-mac) · [In caso di problemi](../player-guide.it.md#in-caso-di-problemi) · [Sviluppo](../development.md) · [Segnala un bug](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
 
 <details>
 <summary><b>Dove sono i tuoi file</b></summary>
 
 I tuoi dati sono tenuti separati dal launcher, quindi una reinstallazione non ne perde nessuno.
 
-| Cosa | Windows | Linux |
-|---|---|---|
-| impostazioni, `saves/`, `mods/`, `backups/`, `logs/` | `%APPDATA%\IE Recomp` | `~/.local/share/ie-recomp` |
-| screenshot | `Immagini\IE Recomp` | `~/Pictures/IE Recomp` |
-| la cartuccia copiata, il kit, il gioco preparato | `%LOCALAPPDATA%\IE Recomp` | `~/.local/share/ie-recomp` |
+| Cosa | Windows | Linux | macOS |
+|---|---|---|---|
+| impostazioni, `saves/`, `mods/`, `backups/`, `logs/` | `%APPDATA%\IE Recomp` | `~/.local/share/ie-recomp` | `~/Library/Application Support/IE Recomp` |
+| screenshot | `Immagini\IE Recomp` | `~/Pictures/IE Recomp` | `~/Pictures/IE Recomp` |
+| la cartuccia copiata, il kit, il gioco preparato | `%LOCALAPPDATA%\IE Recomp` | `~/.local/share/ie-recomp` | `~/Library/Application Support/IE Recomp` |
 
 Impostazioni › Cartelle apre ciascuna di esse. Se installato da Quiver Launcher o RecompLauncher, tutto è nella cartella dei dati di quel catalogo per il gioco (`recompdata`), e il kit è quello dell’archivio.
 
