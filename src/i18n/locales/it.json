@@ -230,11 +230,11 @@
     "compatible": "Compatibile",
     "enabled": "Attivata",
     "disabled": "Disattivata",
-    "optionsInGame": "Le opzioni di una mod, se ne ha, si trovano nel menu di pausa del gioco: Impostazioni, Mod.",
+    "optionsInGame": "Le opzioni di una mod, se ne ha, si trovano nel menu di pausa del gioco: Impostazioni › Mod.",
     "uninstall": "Disinstalla",
     "examples": {
       "wide": {
-        "name": "Widescreen",
+        "name": "Schermo panoramico",
         "desc": "Mostra una parte più ampia del campo durante le partite",
         "long": "Allarga la visuale su entrambi gli schermi durante le partite e l’esplorazione, senza deformare l’immagine.",
         "warning": "Alcune schermate di menu mantengono la dimensione originale."
@@ -575,12 +575,12 @@
     },
     "layout": {
       "name": "Disposizione degli schermi",
-      "desc": "Come i due schermi del DS si dividono la finestra quando lo schermo panoramico è disattivato: Sovrapposti come sul DS, Ibrida con lo schermo inferiore grande accanto ai due piccoli.",
+      "desc": "Come i due schermi del DS si dividono la finestra quando lo schermo panoramico è disattivato: Sovrapposti come sul DS, Ibrido con lo schermo inferiore grande accanto ai due piccoli.",
       "choices": {
         "stacked": "Sovrapposti (DS)",
         "side-by-side": "Affiancati",
         "single": "Schermo singolo",
-        "hybrid": "Ibrida"
+        "hybrid": "Ibrido"
       }
     },
     "swap": {
@@ -598,7 +598,7 @@
     },
     "wideSide": {
       "name": "Lato degli schermi piccoli",
-      "desc": "In Ibrida, il lato della finestra dove vanno i due schermi piccoli.",
+      "desc": "In Ibrido, il lato della finestra dove vanno i due schermi piccoli.",
       "left": "Sinistra",
       "right": "Destra"
     },

@@ -43,22 +43,22 @@ The buttons follow their **position**, as on a Nintendo controller: DS A = right
 
 ## Regions
 
-The game menu at the top shows one entry per game: *Inazuma Eleven*, and *Inazuma Eleven 2* with Fire Storm and Blizzard side by side. Each entry shows the region and language of the cartridge you gave (FR, EU · English, IT...), recognised from the file itself. « Add a cartridge », at the bottom of the menu (choosing a version that has no cartridge yet does the same), lists the cartridges each game takes, then recognises the file you choose and files it under the right version: a European Firestorm chosen from Blizzard's half is added as Firestorm, and the launcher says so. If you gave a game in two regions, small badges (FR, EU·EN) next to its name switch between them, in the menu and on the home page. The game is then prepared on the home page, with its progress and a Cancel button, exactly as for your first cartridge; Cancel stops at once and adds nothing. Settings › Display and Controls always change the version you play.
+The game menu at the top shows one entry per game: *Inazuma Eleven*, and *Inazuma Eleven 2* with Fire Storm and Blizzard side by side. Each entry shows the region and language of the cartridge you gave (FR, EU · English, IT...), recognised from the file itself. "Add a cartridge", at the bottom of the menu (choosing a version that has no cartridge yet does the same), lists the cartridges each game takes, then recognises the file you choose and files it under the right version: a European Firestorm chosen from Blizzard's half is added as Firestorm, and the launcher says so. If you gave a game in two regions, small badges (FR, EU·EN) next to its name switch between them, in the menu and on the home page. The game is then prepared on the home page, with its progress and a Cancel button, exactly as for your first cartridge; Cancel stops at once and adds nothing. Settings › Display and Controls always change the version you play.
 
 Each region of a game is its own version: the French *Tempête de Feu* (`BEEF`) and the European *Firestorm* (`BEEP`) can sit side by side, each with its own settings, saves, mods and pictures. A small badge (FR, EU, IT, JP) next to the game's name says which one you are on, in the title bar, on the home page and in the Saves, Gallery, Mods and Music tabs. The European cartridges of a game read one another's saves (the Saves tab lists them with their region). The Japanese *Inazuma Eleven* (`YEEJ`) is recognised but not supported yet: the launcher says so and does not keep it. The save editor and the editor only change the regions whose layout is checked (the French cartridges today); the others are shown read only.
 
 ## Saves and savestates
 
 - **The game's save** is the one you make in the game, as on a DS. It is kept in your data folder (`saves/`) and survives updates. The launcher copies your saves to `backups/` before each game.
-- **A new game** without losing your saves: « New game » on the home page or in the Saves tab starts the game from the beginning in a new save file; your other saves stay as they are.
+- **A new game** without losing your saves: "New game" on the home page or in the Saves tab starts the game from the beginning in a new save file; your other saves stay as they are.
 - **Savestates** (F5 / F9, or the pause menu) freeze the game at any moment. They only work with the version of the game that made them: after an update, the game says a slot comes "from another build" and you start again from your in-game save. Use them as a convenience, not as your only save.
-- **In the Saves tab**: « Saves folder » opens the folder; « Deleted saves » lists the saves you deleted (they are kept in `saves/deleted/`) and puts one back with its name and achievements, never over another save; « Quick saves » lists the version's quick saves, grouped by set of mods (each set of mods that changes the game's files has its own slots), with their picture, date and place, and deletes them (for good, after a confirmation).
-- **Editing a save** (Inazuma Eleven 2): the sliders button of a save in the Saves tab changes its prestige points (« Motivation » in the game's menu), friendship points (« Amitié »), item counts (0 to 99; story items and keys are shown but kept) and the level of each player (1 to 99, the experience set to the start of that level). Close the game first. A copy of the save goes to `backups/` before each change, and « Restore previous version » puts it back. Names and levels need the prepared game (the copied cartridge). Inazuma Eleven 1 saves cannot be edited yet, nor the saves of a region whose layout is not checked yet (the European and Italian cartridges): the editor shows them read only, with a note.
+- **In the Saves tab**: "Saves folder" opens the folder; "Deleted saves" lists the saves you deleted (they are kept in `saves/deleted/`) and puts one back with its name and achievements, never over another save; "Quick saves" lists the version's quick saves, grouped by set of mods (each set of mods that changes the game's files has its own slots), with their picture, date and place, and deletes them (for good, after a confirmation).
+- **Editing a save** (Inazuma Eleven 2): the sliders button of a save in the Saves tab changes its prestige points ("Motivation" in the game's menu), friendship points ("Amitié"), item counts (0 to 99; story items and keys are shown but kept) and the level of each player (1 to 99, the experience set to the start of that level). Close the game first. A copy of the save goes to `backups/` before each change, and "Restore previous version" puts it back. Names and levels need the prepared game (the copied cartridge). Inazuma Eleven 1 saves cannot be edited yet, nor the saves of a region whose layout is not checked yet (the European and Italian cartridges): the editor shows them read only, with a note.
 - **Rewind** (R held, or the left trigger on a controller) goes back up to 30 seconds (pause menu: General).
 
 ## Gallery
 
-The Gallery tab shows your screenshots (F12 in the game). With several versions, filter them by version. A double click (or Enter, A) shows one large: the arrows, ← → or LB / RB go to the previous and next. « Copy » (Space, X) puts the picture on the clipboard, to paste it in a message; « Delete » sets it aside, and « Deleted » puts it back.
+The Gallery tab shows your screenshots (F12 in the game). With several versions, filter them by version. A double click (or Enter, A) shows one large: the arrows, ← → or LB / RB go to the previous and next. "Copy" (Space, X) puts the picture on the clipboard, to paste it in a message; "Delete" sets it aside, and "Deleted" puts it back.
 
 ## Picture
 
@@ -72,7 +72,7 @@ In the launcher (Settings › Display, used at the next start) or in the pause m
 - **Screen filter**: Pixels (hard square pixels), Soft, Sharp (crisp and even at any size) or LCD (the DS screen's grid).
 - **Renderer**: Auto is the right choice. Direct3D 12 and Vulkan add **Edge smoothing (anti-aliasing)**: SMAA is sharper, FXAA lighter on the GPU; and **Upscaling (FSR 1)**: upscales a lower resolution to your window, faster and slightly softer.
 
-**HD text** (« HD text (choose a font) » in the Mods tab) is a mod that comes with *Inazuma Eleven 2*. By default it replaces nothing: its option stays on « The game's letters (unchanged) », the DS's text as it is. To have sharp text, pick a font in its options (the pause menu, Settings › Mods), Atkinson Hyperlegible or Rubik: the game's text is then drawn again with that font at the window's resolution, in the same place, with a 3D resolution above 1. Letters the font does not have (kana, kanji) stay as the game draws them.
+**HD text** ("HD text (choose a font)" in the Mods tab) is a mod that comes with *Inazuma Eleven 2*. By default it replaces nothing: its option stays on "The game's letters (unchanged)", the DS's text as it is. To have sharp text, pick a font in its options (the pause menu, Settings › Mods), Atkinson Hyperlegible or Rubik: the game's text is then drawn again with that font at the window's resolution, in the same place, with a 3D resolution above 1. Letters the font does not have (kana, kanji) stay as the game draws them.
 
 ### Limits
 
@@ -91,9 +91,9 @@ With the Discord app open on the same PC, your profile can show that you are pla
 
 ## Mods
 
-The Mods tab installs mods (« Install a mod », or drag a folder or a `.zip` onto the window), turns them on and off and orders them; a mod you install starts turned off. A mod's options, when it has some, are in the game's pause menu (Settings › Mods). Mods that come with the game (such as HD text) are marked "Comes with the game": they can be turned off, not uninstalled, and the launcher puts their folder back if it is deleted. To make one, [your first mod in 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in English) goes from an empty folder to a mod installed and checked.
+The Mods tab installs mods ("Install a mod", or drag a folder or a `.zip` onto the window), turns them on and off and orders them; a mod you install starts turned off. A mod's options, when it has some, are in the game's pause menu (Settings › Mods). Mods that come with the game (such as HD text) are marked "Comes with the game": they can be turned off, not uninstalled, and the launcher puts their folder back if it is deleted. To make one, [your first mod in 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes) (in English) goes from an empty folder to a mod installed and checked.
 
-The enabled mods are numbered in their load order: when two mods replace the same file, the game takes the later one. Both then show « Conflict », and the mod's page lists the files and says which mod's version is used; « Earlier » and « Later » change the order. « Uninstalled » puts back a mod you uninstalled (or the older version an update replaced), turned off.
+The enabled mods are numbered in their load order: when two mods replace the same file, the game takes the later one. Both then show "Conflict", and the mod's page lists the files and says which mod's version is used; "Earlier" and "Later" change the order. "Uninstalled" puts back a mod you uninstalled (or the older version an update replaced), turned off.
 
 A translation of the game's text is a mod too: once installed, pick it in Settings, Language, "Game text" (one translation at a time).
 
@@ -112,11 +112,11 @@ Settings › Launcher chooses what the launcher does when the game starts: stay 
 The launcher runs on 64-bit PCs (x86-64). It is built on Ubuntu 22.04, so it also runs on older systems and on the Steam Deck (SteamOS).
 
 1. **Download**: on the [releases page](https://github.com/NassCT/ie-recomp/releases/latest), take `IE-Recomp-X.Y.Z-Linux-x64.AppImage` (one file) or `IE-Recomp-X.Y.Z-Linux-x64.tar.xz` (the same as a folder). Both have the game kit inside.
-2. **Start**: make the AppImage executable (file manager: Properties › Permissions › « Allow executing file as program », or `chmod +x IE-Recomp-*.AppImage` in a terminal), then open it. The tar.xz: unpack it anywhere and start `AppRun`.
-3. **The C++ compiler**: the game is prepared on your computer with the system's C++ compiler (`c++`, which comes with g++); SDL3 comes with the game kit, nothing else is needed. If it is missing, the launcher says so: install it, then « Try again ». Fedora: `sudo dnf install gcc-c++`; Debian, Ubuntu, Mint: `sudo apt install g++`; Arch: `sudo pacman -S gcc`.
+2. **Start**: make the AppImage executable (file manager: Properties › Permissions › "Allow executing file as program", or `chmod +x IE-Recomp-*.AppImage` in a terminal), then open it. The tar.xz: unpack it anywhere and start `AppRun`.
+3. **The C++ compiler**: the game is prepared on your computer with the system's C++ compiler (`c++`, which comes with g++); SDL3 comes with the game kit, nothing else is needed. If it is missing, the launcher says so: install it, then "Try again". Fedora: `sudo dnf install gcc-c++`; Debian, Ubuntu, Mint: `sudo apt install g++`; Arch: `sudo pacman -S gcc`.
 4. **Updates**: the Linux files are portable, so they never update themselves (Settings › Updates has a button to the releases page). Download the new version and start it instead of the old one: your saves and settings stay.
 
-If the AppImage does not open and says « No suitable fusermount binary found », install FUSE 3 (the `fuse3` package of your distribution), or take the tar.xz, which needs no FUSE.
+If the AppImage does not open and says "No suitable fusermount binary found", install FUSE 3 (the `fuse3` package of your distribution), or take the tar.xz, which needs no FUSE.
 
 Your saves, settings, mods and logs, the cartridge copy and the prepared game are in `~/.local/share/ie-recomp`, the screenshots in the `IE Recomp` folder of your pictures folder (`~/Pictures/IE Recomp`). The Discord presence works with the Discord app, also in its Flatpak and Snap versions.
 
@@ -127,11 +127,11 @@ Your saves, settings, mods and logs, the cartridge copy and the prepared game ar
 The launcher runs on Apple silicon (M1 and later) and Intel Macs, with macOS 11 (Big Sur) or later.
 
 1. **Install**: open `IE-Recomp-Launcher-X.Y.Z-macOS-universal.dmg` (releases page), then drag **Inazuma Eleven Recomp** onto the **Applications** folder.
-2. **First launch**: the app is not signed by Apple, so macOS blocks it the first time (« Apple could not verify… »). Click **Done**, open **System Settings › Privacy & Security**, scroll to the message about Inazuma Eleven Recomp and click **Open Anyway**, then confirm with your password. On macOS 14 and earlier, right-clicking the app, then **Open**, also works. After that it opens normally.
-3. **Apple's compiler**: the game is prepared on your Mac with Apple's « Command Line Tools » (free, about 1 GB). If they are missing, macOS opens a window to install them: click **Install**, wait until it ends, then « Try again » in the launcher. You can also install them beforehand: in Terminal, type `xcode-select --install`.
-4. **Updates**: the game updates as everywhere else. For the launcher, « Update » downloads the new disk image and opens it: drag the app onto Applications and replace the old one.
+2. **First launch**: the app is not signed by Apple, so macOS blocks it the first time ("Apple could not verify…"). Click **Done**, open **System Settings › Privacy & Security**, scroll to the message about Inazuma Eleven Recomp and click **Open Anyway**, then confirm with your password. On macOS 14 and earlier, right-clicking the app, then **Open**, also works. After that it opens normally.
+3. **Apple's compiler**: the game is prepared on your Mac with Apple's "Command Line Tools" (free, about 1 GB). If they are missing, macOS opens a window to install them: click **Install**, wait until it ends, then "Try again" in the launcher. You can also install them beforehand: in Terminal, type `xcode-select --install`.
+4. **Updates**: the game updates as everywhere else. For the launcher, "Update" downloads the new disk image and opens it: drag the app onto Applications and replace the old one.
 
-If macOS says the app « is damaged », it is the same block: in Terminal, `xattr -dr com.apple.quarantine "/Applications/Inazuma Eleven Recomp.app"`, then open it again.
+If macOS says the app "is damaged", it is the same block: in Terminal, `xattr -dr com.apple.quarantine "/Applications/Inazuma Eleven Recomp.app"`, then open it again.
 
 Your saves and settings are in `~/Library/Application Support/IE Recomp`, the screenshots in `Pictures/IE Recomp`. On a Mac, a savestate only lasts while the game runs: save in the game before quitting.
 
@@ -146,11 +146,11 @@ Your saves and settings are in `~/Library/Application Support/IE Recomp`, the sc
 | The game is slow | Lower the 3D resolution (pause menu, Display), turn off 3D at 60 fps, close other programs. |
 | No sound | Check the volume (pause menu: Sound) and the Windows sound output. |
 | A savestate does not load after an update | Normal: savestates belong to one version. Load your in-game save. |
-| Linux: the AppImage does not open | Make it executable (« Allow executing file as program », or `chmod +x`). If it says « No suitable fusermount binary found », install the `fuse3` package or take the tar.xz. |
-| Linux: « No C++ compiler on this computer » | Install g++ ([On Linux](#on-linux), step 3), then « Try again ». |
+| Linux: the AppImage does not open | Make it executable ("Allow executing file as program", or `chmod +x`). If it says "No suitable fusermount binary found", install the `fuse3` package or take the tar.xz. |
+| Linux: "No C++ compiler on this computer" | Install g++ ([On Linux](#on-linux), step 3), then "Try again". |
 | The game does not start at all | In the launcher, Settings, Folders, Logs opens the logs folder: it has a file per session. Send the latest one with your report. If it keeps failing, try Settings, Launcher, "Prepare the game again". |
 
-**Report a bug**: « Report a bug » at the bottom right of the launcher (or Settings › Advanced) sends a title, what happened, up to 3 screenshots (drop, paste or browse) and the latest log of the game to the bug forum of the Discord server; the game, versions and system are filled in for you. If it cannot be sent, « Save the report » makes a .zip to post on Discord yourself. If someone asks you on Discord, turn on **Diagnostic mode** (Settings › Advanced) and play until the bug comes back: the game then writes detailed logs. Settings › Advanced › Game logs shows the logs (the last 10 per game) to copy, save or attach to a report. **Never send your cartridge or a copy of the game.**
+**Report a bug**: "Report a bug" at the bottom right of the launcher (or Settings › Advanced) sends a title, what happened, up to 3 screenshots (drop, paste or browse) and the latest log of the game to the bug forum of the Discord server; the game, versions and system are filled in for you. If it cannot be sent, "Save the report" makes a .zip to post on Discord yourself. If someone asks you on Discord, turn on **Diagnostic mode** (Settings › Advanced) and play until the bug comes back: the game then writes detailed logs. Settings › Advanced › Game logs shows the logs (the last 10 per game) to copy, save or attach to a report. **Never send your cartridge or a copy of the game.**
 
 ## Credits
 

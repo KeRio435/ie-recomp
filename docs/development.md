@@ -55,13 +55,13 @@ In the browser, the address picks the screen: `#saves`, `#achievements`, `#home/
 
 ### Bug reports: `IE_REPORT_URL`
 
-The « Report a bug » form sends to the project's Discord bot (`NassCT/ie-recomp-bot`), and only to it: `POST {IE_REPORT_URL}/report`, multipart, with an `X-Install-Id` header (a random id kept in `launcher.json`) and these fields:
+The "Report a bug" form sends to the project's Discord bot (`NassCT/ie-recomp-bot`), and only to it: `POST {IE_REPORT_URL}/report`, multipart, with an `X-Install-Id` header (a random id kept in `launcher.json`) and these fields:
 
-- the texts the player can change: `title`, `description`, `game` (its name, « Tempête de Feu · FR »), `game_version`, `launcher_version`, `platform`, `discord_user` (optional);
+- the texts the player can change: `title`, `description`, `game` (its name, "Tempête de Feu · FR"), `game_version`, `launcher_version`, `platform`, `discord_user` (optional);
 - what the bot reads to pick the forum tags: `game_id` (`ie1`, `ie2-firestorm`, `ie2-blizzard`), `region` (the cartridge's game code: `BEEF`, `BEBP`, `YEEI`…), `language` (the cartridge's text: `fr`, `en`, `it`, `ja`), `os` (`windows`, `linux`, `macos`) and `diagnostic` (`1` when the diagnostic mode is on, absent otherwise);
 - `files[]`: the screenshots, then the log (its last 4 MB).
 
-The bot limits the reports and picks the tags; the launcher also allows only 3 reports in 10 minutes and 10 a day per install (`reportsSent` in `launcher.json`). A 429 answer shows « too many reports ».
+The bot limits the reports and picks the tags; the launcher also allows only 3 reports in 10 minutes and 10 a day per install (`reportsSent` in `launcher.json`). A 429 answer shows "too many reports".
 
 `IE_REPORT_URL` is the bot's public base address, read at build time (`option_env!` in `src-tauri/src/report.rs`): `IE_REPORT_URL=https://bot.example.org npm run tauri build`. It is not a secret; the release workflow takes the repository variable `IE_REPORT_URL`. A Discord webhook address is refused: the build stops (a `const` assertion), since anyone could read it in the launcher and post through it. Without the address the form only saves the report as a .zip (`report.json`, with the same fields, and the files).
 
@@ -100,7 +100,7 @@ python3 -c "import json, jsonschema, urllib.request; s = json.load(urllib.reques
 
 | Group | Setting | Key | Choices (default first in bold) |
 |---|---|---|---|
-| Screens | Display mode | `video/fullscreen` | **Full screen**, Window |
+| Screens | Display mode | `video/fullscreen` | **Fullscreen**, Window |
 | Screens | Widescreen | `video/widescreen` | **Auto**, 16:9, 21:9, Off |
 | Picture | 3D resolution | `video/resolution_3d` | DS original, **512 × 384 (×2)**, 768 × 576 (×3), 1024 × 768 (×4), 1536 × 1152 (×6), 2048 × 1536 (×8), 2560 × 1920 (×10) |
 | Picture | Screen filter | `video/filter` | **Pixels**, Soft, Sharp, LCD |
@@ -188,7 +188,7 @@ Then try the release in the catalogs themselves before submitting: RecompLaunche
 
 The macOS launcher is built at each push by the `macos` job of `.github/workflows/version.yml` (free: this repository is public) as both the disk image `IE-Recomp-Launcher-X.Y.Z-macOS-universal.dmg` and the catalog archive `IE-Recomp-X.Y.Z-macOS-universal.zip` (`IE-Recomp.app`, `sdk/` beside it and `recomplauncher.json`). Tested on a MacBook Air M1 (Apple silicon); Intel Macs should work too. Both join a release when the repository variable `MACOS_RELEASE` is `true` (with the published macOS game kit, `IE-Recomp-Game-Kit-X.Y.Z-macOS-universal.zip` / `ie-recomp-kit-X.Y.Z-macos.zip`, gated by `MACOS_KIT` in the engine repository).
 
-- **One universal app** (Apple silicon and Intel, macOS 11 or later): `npx tauri build --target universal-apple-darwin --bundles app,dmg`, with both Rust targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`). `src-tauri/tauri.macos.conf.json` adds the macOS settings to `tauri.conf.json` (Tauri merges it on macOS only): the `app` and `dmg` bundles, `minimumSystemVersion` 11.0 and an **ad hoc** signature (`signingIdentity: "-"`). Without an Apple Developer ID (99 $ a year) the app is not notarized: Gatekeeper asks once, at the first launch (player guide, « On a Mac »). Without any signature, Apple silicon would call the app « damaged ».
+- **One universal app** (Apple silicon and Intel, macOS 11 or later): `npx tauri build --target universal-apple-darwin --bundles app,dmg`, with both Rust targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`). `src-tauri/tauri.macos.conf.json` adds the macOS settings to `tauri.conf.json` (Tauri merges it on macOS only): the `app` and `dmg` bundles, `minimumSystemVersion` 11.0 and an **ad hoc** signature (`signingIdentity: "-"`). Without an Apple Developer ID (99 $ a year) the app is not notarized: Gatekeeper asks once, at the first launch (player guide, "On a Mac"). Without any signature, Apple silicon would call the app "damaged".
 - **The game is compiled on the player's Mac** with Apple's `c++` from the Command Line Tools (prepare.rs: `c++ --version` first; without the tools, macOS opens its install window by itself and the launcher shows `prepare.compilerMissing`, which names `xcode-select --install`). The kit's SDL3 (`libSDL3.0.dylib`) is copied next to the game, found through `-rpath @executable_path`; no `-no-pie` (Apple silicon only runs position-independent programs, so a savestate lasts as long as the game runs).
 - **Updates**: the kit updates as elsewhere. The launcher cannot replace a running app: the update downloads the new `.dmg` (checked against the release's SHA-256), opens it in the Finder (`open`), and closes; the player drags the app onto Applications (updates.rs, `Placed::DiskImage`).
 - **Folders**: `~/Library/Application Support/IE Recomp` (data and local folder), `~/Pictures/IE Recomp` (screenshots). WKWebView has no per-window data folder: the development launcher shares the web view's local storage (language, music, gamepad) with an installed one on the same Mac.
@@ -202,7 +202,7 @@ To check the macOS code from Linux without a Mac: `rustup target add aarch64-app
 The Android app is private for now (the owner's choice, 2026-12-11): the page is hidden (`ANDROID_PAGE = false` in `src/pages/Settings.tsx`), and the player docs and release notes do not offer it. The code stays and is tested. When shown, Settings › Android makes the Android app of the version played, on the player's PC, from the game they prepared (`src-tauri/src/android.rs`, `apk.rs`; the engine's `docs/development/ANDROID.md`). Nothing of the game is downloaded:
 
 1. **The kit's Android add-on**, `ie-recomp-kit-X.Y.Z-android.zip` of the same `game-vX.Y.Z` release (`Release::android_asset`, checked against `sha256sums.txt`), unpacked into `<local>/android/kit/`: `android/runtime.apk` (the app without the game), `android/sdl3/` (headers, `libSDL3.so`), `android/ndk.txt` (the pinned NDK: revision, folder, API level, then `<host>=<url> <size> <sha1>`), `android/ndk-license.txt`. `IE_RECOMP_ANDROID_KIT` names an unpacked add-on to use in place (development).
-2. **The NDK's licence**: the page shows its whole text; only the player's « I accept » writes `<local>/android/accepted` (the NDK revision and the SHA-256 of the text). Nothing of the NDK is downloaded before; a new text asks again.
+2. **The NDK's licence**: the page shows its whole text; only the player's "I accept" writes `<local>/android/accepted` (the NDK revision and the SHA-256 of the text). Nothing of the NDK is downloaded before; a new text asks again.
 3. **The NDK** (r29, about 830 MB) is downloaded from Google, checked by size and SHA-1, and only the compiler of this PC and the ARM64 sysroot are unpacked into `<local>/android/ndk/` (`keep_ndk_entry`; links made again on Linux and macOS).
 4. **The game**: `ntr-recomp` again from the code modules, then every source compiled by the NDK's `clang++ --target=aarch64-linux-android24 -fPIC` (same flags as the PC build otherwise, `prepare::compile_jobs`), linked into `libmain.so` (`-shared -lSDL3 -landroid -llog -static-libstdc++ -Wl,-z,max-page-size=16384`).
 5. **The APK**: `runtime.apk`'s entries, then `lib/arm64-v8a/libmain.so`, `assets/game/<stem>.pak` and `assets/game/achievements/`, written by `apk::ApkWriter` (stored entries aligned: libraries on 16 KiB, the rest on 4 bytes; compressed entries copied as they are), then signed with APK Signature Scheme v2 (`apk::sign`, ECDSA P-256, a self-signed certificate written by `apk::certificate`). The key is made the first time and kept in `<data>/android/signing-key.txt` with `signing.crt`: later APKs must be signed by the same key to install over the app. The APK is `<data>/android/<stem>.apk`.

@@ -5,18 +5,18 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 ## 0.1.32
 
 ### Aggiunte
-- **Nomi delle tecniche in HD**: con un font HD scelto nella mod del testo HD, il nome mostrato sopra l'animazione 3D di una tecnica in partita è disegnato nitido alla risoluzione della 3D, come il resto del testo.
+- **Nomi delle tecniche in HD**: con un font HD scelto nella mod del testo HD, il nome mostrato sopra l'animazione 3D di una tecnica in partita è disegnato nitido alla risoluzione del 3D, come il resto del testo.
 - **Impostazioni del gioco su RecompLauncher e Quiver**: la pagina del gioco in questi cataloghi mostra ora le sue impostazioni più utili.
 - **macOS**: un launcher per Mac (macOS 11 o successivo), testato su Apple silicon; anche i Mac Intel dovrebbero funzionare. La guida del giocatore spiega il primo avvio.
 - **Linux testato**: i file Linux non sono più in beta: testati su Fedora.
 - **Guida Linux**: la guida del giocatore ha una parte Linux: quale file scaricare, come avviarlo e il compilatore da installare.
-- **Risoluzione 3D automatica**: una nuova scelta « Auto » alza o abbassa la risoluzione della 3D in base a quello che il tuo PC regge senza rallentare. ×2 resta l'impostazione predefinita.
+- **Risoluzione 3D automatica**: una nuova scelta «Auto» alza o abbassa la risoluzione del 3D in base a quello che il tuo PC regge senza rallentare. ×2 resta l'impostazione predefinita.
 
 ### Modifiche
 - **Inazuma Eleven non è più un'anteprima**: tutta la sua storia è stata giocata fino ai titoli di coda.
 - **Versioni europee e italiana testate**: Inazuma Eleven 2 Firestorm e Blizzard (Europa) e Inazuma Eleven (Europa, Italia) sono stati verificati: caricamento di un salvataggio, passeggiata, menu, salvataggio.
 - **Un gioco più leggero**: con le lettere del gioco (l'impostazione di base), il gioco chiede un po' meno al processore.
-- **Un nome più chiaro per la mod del testo HD**: « HD text (choose a font) » (« Texte HD (police au choix) » sulle cartucce francesi). Di base non cambia nulla; scegli un font nelle sue opzioni per ridisegnare il testo.
+- **Un nome più chiaro per la mod del testo HD**: «HD text (choose a font)» («Texte HD (police au choix)» sulle cartucce francesi). Di base non cambia nulla; scegli un font nelle sue opzioni per ridisegnare il testo.
 - **Ogni versione ha le sue mod integrate**: anche Inazuma Eleven 2 europeo riceve la sua mod del testo HD.
 - **Schede dei salvataggi rapidi** del menu di pausa con gli angoli leggermente arrotondati.
 
@@ -24,23 +24,23 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 - **Rallentamenti ad alta risoluzione 3D**: quando il PC non riesce a stare al passo (3D ×4 e oltre), alcuni fotogrammi non vengono mostrati perché il gioco e il suono mantengano la loro velocità.
 - **Piccoli salti nel suono**: dopo una minima mancanza venivano aggiunti fino a 55 ms di silenzio; ora si riempie solo la mancanza reale.
 - **Schermo panoramico**: lo stilo funziona nelle bande laterali (cartucce francesi ed europee); la borsa posata a destra torna visibile quando lo schermo panoramico è disattivato; un tocco fuori dall'immagine non tocca più nulla.
-- **Arresto anomalo caricando un salvataggio rapido con la 3D ×2 o più**.
+- **Arresto anomalo caricando un salvataggio rapido con il 3D ×2 o più**.
 - **Il gioco poteva bloccarsi dopo un arresto anomalo** invece di chiudersi con il suo rapporto.
 - **Dati del gioco illeggibili**: ora il gioco lo dice invece di chiudersi in silenzio.
 - **File delle impostazioni salvato con il Blocco note**: un segno invisibile all'inizio del file faceva saltare la sua prima riga.
 - **Linux: finestra grigia** pochi secondi dopo l'avvio del launcher (Fedora, Arch, SteamOS).
 - **La tua scelta del font HD è conservata** nonostante il nuovo nome della mod.
 - **Menu di pausa con il controller**: la croce ora scorre le impostazioni, sinistra e destra le cambiano, e i tasti di conferma e indietro funzionano.
-- **3D che passava da nitida a sgranata** a 3D ×2 e oltre quando il PC era carico.
-- **Fotogrammi intermedi** (3D più fluida): si mettono in pausa da soli quando il PC non regge, invece di rallentare il gioco.
+- **3D che passava da nitido a sgranato** a 3D ×2 e oltre quando il PC era carico.
+- **Fotogrammi intermedi** (3D più fluido): si mettono in pausa da soli quando il PC non regge, invece di rallentare il gioco.
 - **Sottili linee scure sul terreno** lungo i bordi del suolo 3D ad alta risoluzione (campo del fiume e altrove).
-- **Schermo largo: camminare con il pennino** non fa più tornare indietro quando il pennino esce dall'immagine 4:3.
+- **Schermo panoramico: camminare con lo stilo** non fa più tornare indietro quando lo stilo esce dall'immagine 4:3.
 - **Contorni sottili inclinati** tratteggiati nel menu di pausa e nel launcher su alcuni schermi (soprattutto su Linux).
 - **Linux: errori della tastiera nel log del gioco**: il gioco ora parte con le librerie del tuo sistema, non quelle del launcher.
 - **Riavviare dal menu di pausa**: la musica del launcher non riparte più mentre giochi, e il log del gioco continua dopo il riavvio.
 - **Menu di pausa con il controller**: destra dall'elenco delle pagine torna sempre nella pagina, e l'evidenziazione gialla è disegnata senza interruzioni.
 - **Linux: la scheda selezionata** ha di nuovo il suo contorno chiaro tutto intorno.
-- **I messaggi in basso nel launcher** (« … è pronto ») scompaiono di nuovo dopo qualche secondo invece di restare sopra la barra delle scorciatoie.
+- **I messaggi in basso nel launcher** («… è pronto») scompaiono di nuovo dopo qualche secondo invece di restare sopra la barra delle scorciatoie.
 
 ## 0.1.31
 
@@ -51,7 +51,7 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 - **Tutte le regioni della tua cartuccia**: Inazuma Eleven 2 Firestorm e Blizzard europei, e Inazuma Eleven europeo e italiano sono ora riconosciuti e conservati, ciascuno come una versione a sé accanto a quelle francesi. Diventano giocabili appena il kit di gioco costruisce la loro regione; il menu dei giochi indica quando uno è in attesa. Inazuma Eleven giapponese è riconosciuto, ma non ancora supportato.
 - **Badge della regione**: un piccolo badge FR, EU, IT o JP accanto al nome del gioco indica la cartuccia con cui giochi, nella home, nei salvataggi, nella galleria, nelle mod, nella musica e nella ricerca.
 - **Italiano e giapponese**: il launcher parla ora anche italiano e giapponese, e si avvia nella lingua del tuo sistema quando è inglese, francese, italiano o giapponese.
-- **Cosa cambia tra Fire Storm e Blizzard**: la (i) accanto al nome del gioco ora elenca i giocatori, le tecniche speciali, gli avversari e le divise di ogni versione, e tiene le differenze della storia dietro un pulsante « Mostra gli spoiler ».
+- **Cosa cambia tra Fire Storm e Blizzard**: la (i) accanto al nome del gioco ora elenca i giocatori, le tecniche speciali, gli avversari e le divise di ogni versione, e tiene le differenze della storia dietro un pulsante «Mostra gli spoiler».
 - **Segnala un bug dal launcher**: «Segnala un bug» (in basso a destra, o Impostazioni › Avanzate) invia un titolo, una descrizione, fino a 3 screenshot e l'ultimo registro del gioco al forum dei bug del server Discord, con gioco, versioni e sistema già compilati. Se non si può inviare, salvala in .zip per pubblicarla tu.
 - **Modalità diagnostica e registri del gioco** (Impostazioni › Avanzate): ogni partita tiene il suo registro (gli ultimi 10 per gioco), da leggere, copiare, salvare o allegare a una segnalazione; con la modalità diagnostica il gioco scrive registri dettagliati che aiutano a trovare un bug.
 
@@ -65,7 +65,7 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 
 ### Correzioni
 - **Aggiungere una cartuccia dal menu dei giochi**: scelto il file, la preparazione del gioco ora appare nella home con il suo avanzamento, come per la tua prima cartuccia, invece di procedere senza mostrare nulla dietro un errore; Annulla funziona in ogni fase e non lascia copie a metà; il launcher non chiede più di chiudere un gioco già chiuso; e il menu dei giochi ha un solo «Aggiungi una cartuccia».
-- **Una finestra più grande e un benvenuto più chiaro**: il launcher si apre più grande (circa tre quarti dello schermo), la barra delle scorciatoie in basso non lascia più trasparire il testo, la pagina di benvenuto sta tutta senza scorrere (l’elenco delle cartucce accettate si apre su richiesta) e, prima della tua prima cartuccia, il menu dei giochi mostra « Nessun gioco » invece di nominare un gioco.
+- **Una finestra più grande e un benvenuto più chiaro**: il launcher si apre più grande (circa tre quarti dello schermo), la barra delle scorciatoie in basso non lascia più trasparire il testo, la pagina di benvenuto sta tutta senza scorrere (l’elenco delle cartucce accettate si apre su richiesta) e, prima della tua prima cartuccia, il menu dei giochi mostra «Nessun gioco» invece di nominare un gioco.
 - **Salvataggi rapidi con mod**: l'elenco dei salvataggi rapidi ora indica le mod di ogni gruppo di slot, e le stesse mod ritrovano i loro salvataggi rapidi dopo un nuovo salvataggio nell'editor o una mod rimessa con un altro nome.
 
 ## 0.1.30

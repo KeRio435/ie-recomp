@@ -230,7 +230,7 @@
     "compatible": "Compatible",
     "enabled": "Enabled",
     "disabled": "Disabled",
-    "optionsInGame": "A mod's options, when it has some, are in the game's pause menu: Settings, Mods.",
+    "optionsInGame": "A mod's options, when it has some, are in the game's pause menu: Settings › Mods.",
     "uninstall": "Uninstall",
     "examples": {
       "wide": {
@@ -571,7 +571,7 @@
       "name": "Display mode",
       "desc": "Play in a window or on the whole screen (F11 switches during the game).",
       "window": "Window",
-      "fullscreen": "Full screen"
+      "fullscreen": "Fullscreen"
     },
     "layout": {
       "name": "Screen layout",

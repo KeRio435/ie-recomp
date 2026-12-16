@@ -16,7 +16,40 @@ export function section(text, version) {
     out.push(line);
   }
   const body = out.join("\n").trim();
-  return /^- /m.test(body) ? body : "";
+  return /^[-*]\s+/m.test(body) ? body : "";
+}
+
+/** Parses every "## <version>" section of a notes file, tracking total bullet count (`- ` / `* `),
+ *  per-subsection (`### `) bullet counts, and duplicate version headings. */
+export function parseNoteSections(text) {
+  const sections = new Map();
+  const duplicates = [];
+  let current = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    if (line.startsWith("## ")) {
+      const ver = line.slice(3).trim();
+      if (sections.has(ver)) {
+        duplicates.push(ver);
+        current = null;
+      } else {
+        const entry = { bullets: 0, subCounts: [] };
+        sections.set(ver, entry);
+        current = entry;
+      }
+      continue;
+    }
+    if (!current) continue;
+    if (line.startsWith("### ")) {
+      current.subCounts.push(0);
+    } else if (/^[-*]\s+/.test(line.trim())) {
+      current.bullets++;
+      if (current.subCounts.length > 0) {
+        current.subCounts[current.subCounts.length - 1]++;
+      }
+    }
+  }
+  return { sections, duplicates };
 }
 
 /** One block per language, English first, each after a line `<!-- lang:xx -->`; the launcher
