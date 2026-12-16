@@ -15,8 +15,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+use crate::error::{fail, message_of};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
 use serde::Serialize;
+
+fn recv_output<T>(rx: &mpsc::Receiver<Result<T, String>>, timeout: Duration) -> Result<T, String> {
+    rx.recv_timeout(timeout).unwrap_or_else(|_| Err(fail("player.audioTimeout").into()))
+}
 
 /// The audio output: its handle, kept by a thread that owns the stream for the launcher's
 /// lifetime (rodio's stream cannot move between threads). `Err`: no output (said once).
@@ -34,15 +39,16 @@ fn output() -> &'static Result<OutputStreamHandle, String> {
                 }
             }
             Err(e) => {
-                let _ = tx.send(Err(e.to_string()));
+                let _ = tx.send(Err(fail("player.audioOpenFailed").detail(e).into()));
             }
         });
         let got = match spawned {
-            Ok(_) => rx.recv_timeout(Duration::from_secs(10)).unwrap_or_else(|_| Err("the audio output did not answer".into())),
-            Err(e) => Err(e.to_string()),
+            Ok(_) => recv_output(&rx, Duration::from_secs(10)),
+            Err(e) => Err(fail("player.audioOpenFailed").detail(e).into()),
         };
         if let Err(e) = &got {
-            crate::paths::startup_log(&crate::dirs(), &format!("music: no audio output, the launcher's music is silent ({e})"));
+            let plain = message_of(e).unwrap_or_else(|| e.clone());
+            crate::paths::startup_log(&crate::dirs(), &format!("music: no audio output, the launcher's music is silent ({plain})"));
         }
         got
     })
@@ -90,8 +96,8 @@ impl Core {
         let gen = self.load_gen.fetch_add(1, Ordering::SeqCst) + 1;
 
         // Perform all potentially blocking ALSA / disk / decoder work without holding `self.state`.
-        let file = std::fs::File::open(wav).map_err(|e| e.to_string())?;
-        let source = Decoder::new_wav(BufReader::new(file)).map_err(|e| e.to_string())?;
+        let file = std::fs::File::open(wav).map_err(|e| String::from(fail("fs.readFailed").with("path", wav.display()).detail(e)))?;
+        let source = Decoder::new_wav(BufReader::new(file)).map_err(|e| String::from(fail("player.decodeFailed").detail(e)))?;
         let sink = make_sink()?;
         sink.pause();
         sink.set_volume(volume.clamp(0.0, 1.0));
@@ -192,7 +198,7 @@ pub struct Status {
 pub fn load(id: &str, wav: &Path, volume: f32) -> Result<(), String> {
     core().load_with(id, wav, volume, || {
         let handle = output().as_ref().map_err(|e| e.clone())?;
-        Sink::try_new(handle).map_err(|e| e.to_string())
+        Sink::try_new(handle).map_err(|e| fail("player.audioOpenFailed").detail(e).into())
     })
 }
 
@@ -332,5 +338,31 @@ mod tests {
         drop(player);
         mixer.join().unwrap();
         let _ = std::fs::remove_file(&wav);
+    }
+
+    #[test]
+    fn structured_error_codes_for_timeout_and_bad_tracks() {
+        use crate::error::code_of;
+
+        let (_tx, rx) = mpsc::channel::<Result<(), String>>();
+        let timeout_err = recv_output(&rx, Duration::from_millis(5)).unwrap_err();
+        assert_eq!(code_of(&timeout_err).as_deref(), Some("player.audioTimeout"));
+
+        let (tx, rx) = mpsc::channel::<Result<(), String>>();
+        tx.send(Err(fail("player.audioOpenFailed").detail("no device").into())).unwrap();
+        let open_err = recv_output(&rx, Duration::from_millis(50)).unwrap_err();
+        assert_eq!(code_of(&open_err).as_deref(), Some("player.audioOpenFailed"));
+
+        let player = Core::new();
+        let nonexistent = std::env::temp_dir().join(format!("ie-player-absent-{}.wav", std::process::id()));
+        let _ = std::fs::remove_file(&nonexistent);
+        let read_err = player.load_with("TITLE", &nonexistent, 0.5, || Ok(Sink::new_idle().0)).unwrap_err();
+        assert_eq!(code_of(&read_err).as_deref(), Some("fs.readFailed"));
+
+        let bad_wav = std::env::temp_dir().join(format!("ie-player-bad-{}.wav", std::process::id()));
+        std::fs::write(&bad_wav, b"not a wav file").unwrap();
+        let decode_err = player.load_with("TITLE", &bad_wav, 0.5, || Ok(Sink::new_idle().0)).unwrap_err();
+        assert_eq!(code_of(&decode_err).as_deref(), Some("player.decodeFailed"));
+        let _ = std::fs::remove_file(&bad_wav);
     }
 }

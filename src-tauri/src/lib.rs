@@ -810,7 +810,7 @@ async fn player_status() -> player::Status {
 #[cfg(not(target_os = "linux"))]
 #[tauri::command]
 fn player_load() -> Result<bool, String> {
-    Err("not on this system".into())
+    Err(fail("player.audioOpenFailed").detail("not available on this system").into())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -919,7 +919,12 @@ fn prepare_game(app: tauri::AppHandle, cartridge: Option<String>, any: Option<bo
     let from = cartridge.map(PathBuf::from);
     let expected = if any.unwrap_or(false) { None } else { prepare::expected_version(&d) };
     let is_3ds = match &from {
-        Some(p) => cartridge::is_3ds_file(p) || expected.is_some_and(|v| v.is_3ds()),
+        Some(p) => {
+            cartridge::identify_cached(&d.cartridge_meta(), p)
+                .map(|m| m.format == "3ds")
+                .unwrap_or_else(|_| cartridge::is_3ds_file(p))
+                || expected.is_some_and(|v| v.is_3ds())
+        }
         None => game::version().is_3ds(),
     };
     let sdk_ds = if is_3ds { None } else { Some(prepare::Sdk::open(prepare::sdk_dir(&d)).ok_or(fail("prepare.noKit"))?) };
@@ -1104,7 +1109,7 @@ async fn update_status(local_only: Option<bool>) -> UpdateStatus {
 
 /// `update_status` without the system: the installed kit, who installed the launcher, a portable
 /// copy, a development kit (`IE_RECOMP_DEV_KIT`) and why it failed, and the published versions.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 fn status_of(
     kit: Option<String>,
     managed: Option<&str>,
@@ -1801,11 +1806,22 @@ pub fn run() {
                 let current = game::version();
                 // The stills of the version shown, and the icon of every version whose
                 // cartridge was given (the game menu shows them all).
+                let meta_cache = d.cartridge_meta();
                 let mut written = false;
-                for v in cartridge::versions().iter().filter(|v| !v.is_3ds()) {
+                for v in cartridge::versions() {
+                    if v.is_3ds() {
+                        if let Some(dump) = cartridge_3ds::resolve_dump(&d, v) {
+                            let _ = cartridge::identify_cached(&meta_cache, &dump);
+                        }
+                        continue;
+                    }
                     let (rom, art_dir) = (prepare::cartridge_copy(&d, v), d.art_of(v));
+                    if !rom.is_file() {
+                        continue;
+                    }
+                    let _ = cartridge::identify_cached(&meta_cache, &rom);
                     let stills = v.code == current.code && art::ready(&art_dir).is_none();
-                    if !rom.is_file() || !(stills || art::icon(&art_dir).is_none()) {
+                    if !(stills || art::icon(&art_dir).is_none()) {
                         continue;
                     }
                     written |= if stills { art::extract_from_path(&rom, &art_dir).is_ok() } else { art::extract_icon_from_path(&rom, &art_dir).unwrap_or(false) };

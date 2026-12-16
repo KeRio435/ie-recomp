@@ -1317,6 +1317,15 @@
       "packageFailed": "Could not write the Android module: {{detail}}",
       "alreadyRunning": "The Android module is already being built",
       "wait": "The Android module is being built: wait for the end, or cancel it"
+    },
+    "player": {
+      "audioTimeout": "The audio output did not answer",
+      "audioOpenFailed": "Could not open the audio output: {{detail}}",
+      "decodeFailed": "Could not read the music track: {{detail}}"
+    },
+    "apk": {
+      "invalidArchive": "Invalid APK/ZIP archive",
+      "tooLarge": "The APK exceeds the 4 GiB limit"
     }
   },
   "search": {

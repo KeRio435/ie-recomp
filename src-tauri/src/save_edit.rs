@@ -125,17 +125,6 @@ impl GameKind {
     }
 }
 
-fn crc32(data: &[u8]) -> u32 {
-    let mut c = 0xFFFF_FFFFu32;
-    for &b in data {
-        c ^= b as u32;
-        for _ in 0..8 {
-            c = (c >> 1) ^ (0xEDB8_8320 & 0u32.wrapping_sub(c & 1));
-        }
-    }
-    !c
-}
-
 fn u16_at(d: &[u8], at: usize) -> u16 {
     u16::from_le_bytes([d[at], d[at + 1]])
 }
@@ -197,9 +186,9 @@ fn kind(d: &[u8]) -> Result<GameKind, String> {
         }
     }
     let ok = (0xC1..=SIZE).contains(&end)
-        && u32_at(d, 0) == crc32(&d[4..0x40])
-        && u32_at(d, 0x40) == crc32(&d[0x44..0xC0])
-        && u32_at(d, 0x44) == crc32(&d[0xC0..end]);
+        && u32_at(d, 0) == crc32fast::hash(&d[4..0x40])
+        && u32_at(d, 0x40) == crc32fast::hash(&d[0x44..0xC0])
+        && u32_at(d, 0x44) == crc32fast::hash(&d[0xC0..end]);
     if !ok {
         return Err(fail("saveEdit.badChecksum").into());
     }
@@ -213,7 +202,7 @@ fn kind(d: &[u8]) -> Result<GameKind, String> {
             } else {
                 extra_size > 0
             };
-            if !size_ok || end.saturating_add(extra_size) > SIZE || extra_crc != crc32(&d[end..end + extra_size]) {
+            if !size_ok || end.saturating_add(extra_size) > SIZE || extra_crc != crc32fast::hash(&d[end..end + extra_size]) {
                 return Err(fail("saveEdit.badChecksum").into());
             }
         }
@@ -225,11 +214,11 @@ fn kind(d: &[u8]) -> Result<GameKind, String> {
 /// Leaves any optional extra block (0x7E04..0xD014) and its CRC at 0x8C untouched.
 pub fn fix_crcs(d: &mut [u8]) {
     let end = data_end(d);
-    let c = crc32(&d[0xC0..end]);
+    let c = crc32fast::hash(&d[0xC0..end]);
     put32(d, 0x44, c);
-    let c = crc32(&d[0x44..0xC0]);
+    let c = crc32fast::hash(&d[0x44..0xC0]);
     put32(d, 0x40, c);
-    let c = crc32(&d[4..0x40]);
+    let c = crc32fast::hash(&d[4..0x40]);
     put32(d, 0, c);
 }
 
@@ -786,7 +775,7 @@ mod tests {
             for (i, b) in d.iter_mut().enumerate().take(extra_end).skip(end) {
                 *b = ((i * 11) & 0xFF) as u8;
             }
-            let extra_crc = crc32(&d[end..extra_end]);
+            let extra_crc = crc32fast::hash(&d[end..extra_end]);
             put32(&mut d, S_EXTRA_CRC, extra_crc);
         }
 
@@ -924,9 +913,9 @@ mod tests {
             };
             apply(&mut edited, &e, Some(&g)).unwrap();
             assert_eq!(kind(&edited), Ok(GameKind::Ie1));
-            assert_eq!(u32_at(&edited, 0), crc32(&edited[4..0x40]));
-            assert_eq!(u32_at(&edited, 0x40), crc32(&edited[0x44..0xC0]));
-            assert_eq!(u32_at(&edited, 0x44), crc32(&edited[0xC0..0x7E04]));
+            assert_eq!(u32_at(&edited, 0), crc32fast::hash(&edited[4..0x40]));
+            assert_eq!(u32_at(&edited, 0x40), crc32fast::hash(&edited[0x44..0xC0]));
+            assert_eq!(u32_at(&edited, 0x44), crc32fast::hash(&edited[0xC0..0x7E04]));
             assert_eq!((u32_at(&edited, MONEY), u32_at(&edited, S_MONEY), u32_at(&edited, FRIENDSHIP)), (5000, 5000, 777));
             assert_eq!(edited[ITEMS + 5], 99);
             assert_eq!((edited[IE1_SOUND], edited[IE1_B_BUTTON]), (1, 1));

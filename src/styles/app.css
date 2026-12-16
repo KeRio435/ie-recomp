@@ -20,7 +20,6 @@
   --orange2: #ffae2e;
   --yellow: #ffd34d;
   --red: #a01e28;
-  --line: rgba(120, 190, 255, 0.18);
   --glass: rgba(6, 16, 44, 0.72);
   --skew: -18deg;
   --skew-row: -12deg;
@@ -41,7 +40,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* ---------- background ---------- */
 .art { background-size: cover; background-position: center; }
-.art-fallback { background-image: linear-gradient(135deg, #14306e, #2a7bd5); }
 /* The home page before any cartridge is given: no game's picture. */
 .art-neutral { background-image: radial-gradient(ellipse at 78% 18%, rgba(42, 107, 255, .32), transparent 55%),
   radial-gradient(ellipse at 20% 100%, rgba(58, 208, 255, .14), transparent 50%), linear-gradient(160deg, #0b1838, #050b1e 70%); }
@@ -227,7 +225,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .menu::before { content: ""; position: absolute; left: 0; top: 0; width: 55%; height: 3px; border-top-left-radius: 4px;
   background: linear-gradient(90deg, var(--cyan), var(--blue)); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 .menu .vt { margin: 2px 4px 10px; }
-.menu .mgame { font-size: 11px; color: #9fb3d9; text-transform: uppercase; letter-spacing: .4px; margin: 8px 6px 4px; }
 .mi { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px 6px 18px; margin-bottom: 5px;
   isolation: isolate; color: #cfe0ff; text-align: left; }
 .mi::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); background: rgba(255, 255, 255, .04);
@@ -282,7 +279,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .save-row .nm2 em { flex: none; font-style: inherit; color: var(--yellow); }
 .save-row.picked .nm2 em { color: #fff3c4; }
 .save-row .n { font-family: KT; text-align: right; } .save-row .n small { font-family: KS; font-size: 10px; opacity: .8; margin-right: 2px; }
-.save-row .d2 { text-align: right; font-size: 12px; opacity: .85; }
 .save-row .chapters i { height: 6px; }
 .detail { display: flex; flex-direction: column; padding: 0; }
 .detail::before { display: none; }
@@ -743,9 +739,6 @@ i.art { display: block; font-style: normal; }
 .mi.on .rg { color: #fff; border-color: rgba(255, 255, 255, .8); background: rgba(255, 255, 255, .12); }
 .gmenu { max-height: calc(100% - 70px); overflow-y: auto; }
 .hero .gname { font-family: KS; font-size: 14px; color: #cfe0ff; margin-bottom: 2px; }
-.region-note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin: 0 0 12px; border: 1px solid rgba(255, 174, 46, .45);
-  background: rgba(255, 122, 20, .08); border-radius: 3px; color: #ffe2b8; }
-.region-note .ic { --i2: var(--bg); color: var(--orange2); margin-top: 2px; }
 .prep-for { margin: -6px 0 14px; font-family: KS; font-size: 14px; color: #cfe0ff; }
 /* The language of a version's cartridge, after its region badge, in that language. */
 .rgl { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
@@ -755,8 +748,6 @@ i.art { display: block; font-style: normal; }
 
 /* ---------- game menu: Fire Storm | Blizzard (FireIce.tsx) ---------- */
 .fi-card { margin: 2px 0 8px; }
-.fi-head { margin: 0 8px 4px; font-size: 12px; color: #9fb3d9; }
-.fi-head .rg { margin-left: 0; }
 .fi-row { position: relative; display: flex; align-items: stretch; isolation: isolate; }
 .fi-row::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); background: rgba(255, 255, 255, .04);
   border: 1px solid rgba(120, 190, 255, .14); border-radius: 3px; z-index: -2; }

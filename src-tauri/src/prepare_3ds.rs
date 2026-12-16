@@ -380,13 +380,14 @@ fn prepare_steps(
             prepare::log(paths, &format!("[version] {e}"));
         }
         let resolved = cartridge_3ds::resolve_dump(paths, version).unwrap_or_else(|| from.to_path_buf());
+        cartridge::record_cached_meta(&paths.cartridge_meta(), &resolved, cartridge::CartridgeMeta::from_version(version));
         prepare::log(paths, &format!("[cartridge-3ds] {} ({}, {:016X})", version.code, checked.product_code, checked.program_id));
         (version, resolved)
     } else {
         let version = game::version();
         let dump = cartridge_3ds::resolve_dump(paths, version).ok_or_else(|| String::from(fail("prepare.cartridgeMissing")))?;
         prepare::step(report, "verify", 0.0);
-        cartridge_3ds::check_file(&dump)?;
+        cartridge_3ds::check_file_cached(&paths.cartridge_meta(), &dump)?;
         prepare::step(report, "verify", 1.0);
         prepare::go_on(cancel)?;
         (version, dump)

@@ -186,6 +186,13 @@ pub const MESSAGES: &[(&str, &str)] = &[
     // Links
     ("links.unknown", "Unknown link: {name}"),
     ("links.openFailed", "Could not open the link: {detail}"),
+    // Launcher music player (player.rs)
+    ("player.audioTimeout", "The audio output did not answer"),
+    ("player.audioOpenFailed", "Could not open the audio output: {detail}"),
+    ("player.decodeFailed", "Could not read the music track: {detail}"),
+    // Android APK archive and signing (apk.rs)
+    ("apk.invalidArchive", "Invalid APK/ZIP archive"),
+    ("apk.tooLarge", "The APK exceeds the 4 GiB limit"),
 ];
 
 /// An error for the player: a code from [`MESSAGES`] and its parameters.

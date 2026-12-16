@@ -139,6 +139,26 @@ pub fn check_file(path: &Path) -> Result<Checked3ds, String> {
     Ok(Checked3ds { code: code.into(), product_code, program_id, region: region.into() })
 }
 
+/// Streaming 3DS identification metadata (reads headers only, never loads 1.6 GiB dumps).
+pub fn inspect_meta(path: &Path) -> Result<crate::cartridge::CartridgeMeta, String> {
+    let checked = check_file(path)?;
+    if let Some(v) = crate::cartridge::version_of(&checked.code) {
+        return Ok(crate::cartridge::CartridgeMeta::from_version(v));
+    }
+    Ok(crate::cartridge::CartridgeMeta {
+        code: checked.code,
+        title: checked.product_code,
+        region: checked.region,
+        languages: Vec::new(),
+        format: "3ds".into(),
+    })
+}
+
+/// Identifies a 3DS dump using the lightweight `meta.json` disk cache when unchanged.
+pub fn check_file_cached(cache_path: &Path, path: &Path) -> Result<crate::cartridge::CartridgeMeta, String> {
+    crate::cartridge::identify_cached_with(cache_path, path, inspect_meta)
+}
+
 /// Path pointer file stored in `<data>/cartridge/<stem>.3ds.path`.
 pub fn dump_path_file(data: &Path, v: &Version) -> PathBuf {
     data.join("cartridge").join(format!("{}.3ds.path", v.stem))
@@ -353,6 +373,29 @@ mod tests {
         std::fs::copy(&external, &copied).unwrap();
         assert!(has_dump(&paths, ogre));
         assert_eq!(resolve_dump(&paths, ogre).unwrap(), copied);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn check_file_cached_populates_and_reuses_meta_json() {
+        let root = std::env::temp_dir().join(format!("ie-3ds-meta-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let cache = root.join("meta.json");
+        let dump = root.join("ogre.3ds");
+        std::fs::write(&dump, synthetic_3ds(0x0004_0000_000F_7F00, "CTR-P-AXGP", true, true)).unwrap();
+
+        let first = check_file_cached(&cache, &dump).unwrap();
+        assert_eq!(first.code, "AXGP");
+        assert_eq!(first.region, "EU");
+        assert_eq!(first.format, "3ds");
+        assert_eq!(first.languages, vec!["en", "fr", "de"]);
+        assert!(cache.is_file());
+
+        // Second lookup hits meta.json cleanly with identical metadata.
+        let second = check_file_cached(&cache, &dump).unwrap();
+        assert_eq!(second, first);
 
         let _ = std::fs::remove_dir_all(&root);
     }

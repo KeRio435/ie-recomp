@@ -106,6 +106,11 @@ impl Paths {
         self.local.join("cartridge")
     }
 
+    /// Lightweight disk cache of identified cartridge metadata (`meta.json`, cartridge.rs).
+    pub fn cartridge_meta(&self) -> PathBuf {
+        self.local.join("meta.json")
+    }
+
     /// The safety copies (backups.rs).
     pub fn backups(&self) -> PathBuf {
         self.data.join("backups")
@@ -189,6 +194,7 @@ mod tests {
         assert_eq!(p.shots, PathBuf::from("/tmp/x/screenshots"));
         assert_eq!(p.game(), PathBuf::from("/tmp/x"));
         assert_eq!(p.cartridge(), PathBuf::from("/tmp/x/cartridge"));
+        assert_eq!(p.cartridge_meta(), PathBuf::from("/tmp/x/meta.json"));
     }
 
     /// The development launcher: the same layout, its own folders, nothing shared.

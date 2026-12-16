@@ -14,7 +14,7 @@ use crate::account::{
     api_err, api_err_with, authed_send, map_http_error, now_ms, parse_server_error, sha256_hex, valid_path_id,
 };
 use crate::{backups, cartridge, saves};
-use reqwest::header::{CONTENT_TYPE, ETAG, IF_NONE_MATCH, RETRY_AFTER};
+use reqwest::header::{CONTENT_TYPE, ETAG, RETRY_AFTER};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -666,53 +666,6 @@ pub fn fetch_manifest(data_dir: &Path, base_url: &str, group: &str) -> Result<Cl
         },
         etag,
     })
-}
-
-/// Checks whether the manifest changed since `etag` (`304 Not Modified` returns `Ok(None)`).
-pub fn check_manifest_if_changed(
-    data_dir: &Path,
-    base_url: &str,
-    group: &str,
-    etag: Option<&str>,
-) -> Result<Option<CloudManifest>, String> {
-    if !valid_group(group) {
-        return Err(api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"));
-    }
-    let url = format!("{}/v1/cloud/manifest?group={group}", base_url.trim_end_matches('/'));
-    let etag_owned = etag.map(String::from);
-    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| {
-        let req = c.get(&url);
-        if let Some(tag) = &etag_owned {
-            req.header(IF_NONE_MATCH, tag.as_str())
-        } else {
-            req
-        }
-    })?;
-    if status == StatusCode::NOT_MODIFIED {
-        return Ok(None);
-    }
-    let body = String::from_utf8_lossy(&bytes);
-    if !status.is_success() {
-        let retry = headers.get(RETRY_AFTER).and_then(|v| v.to_str().ok());
-        return Err(map_http_error(status, retry, &body));
-    }
-    let new_etag = headers.get(ETAG).and_then(|v| v.to_str().ok()).map(String::from);
-    let wire: WireManifest = serde_json::from_str(&body)
-        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable manifest"))?;
-    Ok(Some(CloudManifest {
-        group: wire.group,
-        saves: wire.saves.into_iter().map(Into::into).collect(),
-        usage: CloudUsage { bytes: wire.usage.bytes, quota_bytes: wire.usage.quota_bytes },
-        policy: CloudPolicy {
-            paused: wire.policy.paused,
-            min_launcher_version: wire.policy.min_launcher_version,
-            min_upload_interval_secs: wire.policy.min_upload_interval_secs,
-            max_upload_bytes: wire.policy.max_upload_bytes,
-            max_saves_per_group: wire.policy.max_saves_per_group,
-            quota_bytes: wire.policy.quota_bytes,
-        },
-        etag: new_etag,
-    }))
 }
 
 fn create_remote_save(data_dir: &Path, base_url: &str, group: &str, label: Option<&str>) -> Result<String, String> {

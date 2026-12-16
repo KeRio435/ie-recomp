@@ -486,9 +486,6 @@ export function regionOfCode(code: string): string {
 /** The version of a game code, when the launcher knows it. */
 export const gameOfCode = (code: string): Game | undefined => knownGames.find((g) => g.id === code);
 
-/** The interface name of a game code (mod.ini `game`), without its region. */
-export const gameKey = (code: string) => gameOfCode(code)?.nameKey;
-
 /** A version's name in the interface ("Firestorm", "Tempête de Feu"): its translation, else its
  *  title from the cartridge (a version added by the kit). */
 export function gameName(t: (key: string, o?: Record<string, unknown>) => string, g: Pick<Game, "nameKey" | "title" | "id">): string {
