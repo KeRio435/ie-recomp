@@ -983,6 +983,32 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     }
   });
 
+  test("autoWide uses 1.68 threshold and Settings.tsx exposes 16:10 widescreen and fpsCap for 3DS", () => {
+    // Matches DS widescreen.h (1.68 / 1.50 / 2.05) and 3DS ie_config.cpp.
+    assert.equal(scale.autoWide(2560, 1080), "21:9");
+    assert.equal(scale.autoWide(2050, 1000), "21:9");
+    assert.equal(scale.autoWide(1920, 1080), "16:9");
+    assert.equal(scale.autoWide(1680, 1000), "16:9");
+    assert.equal(scale.autoWide(1679, 1000), "16:10");
+    assert.equal(scale.autoWide(1920, 1200), "16:10");
+    assert.equal(scale.autoWide(1280, 800), "16:10");
+    assert.equal(scale.autoWide(1500, 1000), "16:10");
+    assert.equal(scale.autoWide(1499, 1000), "off");
+    assert.equal(scale.autoWide(1024, 768), "off");
+    assert.equal(scale.autoWide(0, 1080), "off");
+    assert.equal(scale.autoWide(1920, 0), "off");
+
+    assert.deepEqual(scale.wides3ds, ["auto", "16:9", "16:10", "21:9", "off"]);
+    assert.deepEqual(scale.wides, scale.wides3ds);
+
+    const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    assert.ok(!settingsSrc.includes('rawPicked === "16:10"'), "Settings.tsx must not remap 3DS auto 16:10 to 16:9");
+    assert.ok(!settingsSrc.includes('widescreen === "16:10"'), "Settings.tsx must not remap 3DS 16:10 to 16:9");
+    assert.ok(settingsSrc.includes('<Opt k="fpsCap">'), "Settings.tsx must render fpsCap");
+    assert.ok(!settingsSrc.includes('{!ctr && <Opt k="fpsCap">'), "Settings.tsx must expose fpsCap for 3DS");
+    assert.ok(settingsSrc.includes('const cap30 = g["video.fps_cap"] === "30";'), "30 fps cap must also dim 3D interpolation on 3DS");
+  });
+
   test("Esc and Ctrl K shortcuts are localized in all 4 locales with no hardcoded keycaps (I18N-18)", () => {
     for (const loc of ["en", "fr", "it", "ja"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));

@@ -22,3 +22,14 @@ export const scales3ds: { value: string; n?: number; name: string; key?: boolean
   ...[1, 2, 3, 4].map((n) =>
     n === 1 ? { value: "1", n, name: "settings.resolution3d.ctr", key: true } : { value: String(n), n, name: `${400 * n} × ${240 * n}` }),
 ];
+
+/** Widescreen choices supported by the DS and 3DS engines (`[video] widescreen`). */
+export const wides = ["auto", "16:9", "16:10", "21:9", "off"];
+export const wides3ds = ["auto", "16:9", "16:10", "21:9", "off"];
+
+/** What widescreen Auto picks, matching the DS (`widescreen.h`) and 3DS (`ie_config.cpp`) rules:
+ *  width over height >= 2.05 gives 21:9, >= 1.68 gives 16:9, >= 1.50 gives 16:10, narrower off. */
+export function autoWide(width: number, height: number): string {
+  const r = width > 0 && height > 0 ? width / height : 0;
+  return r >= 2.05 ? "21:9" : r >= 1.68 ? "16:9" : r >= 1.5 ? "16:10" : "off";
+}
