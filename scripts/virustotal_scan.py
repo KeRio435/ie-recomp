@@ -2,10 +2,15 @@
 """Submit release artifacts to VirusTotal (API v3) and generate verification reports.
 
 Respects VirusTotal's free API tier limits (4 requests/minute, 500/day):
+- Queries GET /api/v3/files/{sha256} first and reuses existing ``last_analysis_stats``
+  without re-uploading already-analyzed files.
 - Files <= 32 MiB are uploaded directly to POST /api/v3/files.
 - Files > 32 MiB and <= 650 MiB use a one-time URL from GET /api/v3/files/upload_url.
+- HTTP 409 Conflict ("already being submitted") queues the file for SHA-256 report
+  polling via GET /api/v3/files/{sha256} instead of failing the file.
 - Consecutive API requests are spaced by at least ``--interval`` seconds (default 16 s),
   and HTTP 429 responses back off automatically before retrying.
+- Permanent 4xx errors during polling stop polling immediately instead of burning quota.
 - Never fails a release workflow when ``VIRUSTOTAL_API_KEY`` is unset or when
   VirusTotal returns an API/network error (exits 0 with a GitHub Actions notice/warning).
 
@@ -77,6 +82,7 @@ class ScanResult:
     summary: str
     analysis_id: str | None = None
     stats: dict[str, int] | None = None
+    poll_mode: str | None = None  # "analysis" | "file"
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -108,16 +114,28 @@ def file_permalink(sha256: str) -> str:
     return f"{GUI_FILE_URL}/{sha256}"
 
 
+def _extract_int_stats(raw_stats: object) -> dict[str, int] | None:
+    if not isinstance(raw_stats, dict):
+        return None
+    parsed = {
+        str(k): v
+        for k, v in raw_stats.items()
+        if isinstance(v, int) and not isinstance(v, bool)
+    }
+    return parsed or None
+
+
+def _has_engine_results(stats: dict[str, int] | None) -> bool:
+    if not stats:
+        return False
+    return sum(v for v in stats.values() if v >= 0) > 0
+
+
 def format_stats(stats: dict[str, object] | None) -> str:
     """Format a VirusTotal analysis stats object into a concise summary line."""
-    if not isinstance(stats, dict) or not stats:
+    int_stats = _extract_int_stats(stats)
+    if not int_stats:
         return "analysis completed"
-    int_stats: dict[str, int] = {}
-    for key, value in stats.items():
-        if isinstance(value, bool):
-            continue
-        if isinstance(value, int):
-            int_stats[str(key)] = value
     malicious = int_stats.get("malicious", 0)
     suspicious = int_stats.get("suspicious", 0)
     undetected = int_stats.get("undetected", 0)
@@ -346,6 +364,25 @@ class VirusTotalClient:
                 raise VirusTotalError("Unexpected JSON payload (expected object)")
             return parsed
 
+    def get_file_report(self, sha256: str) -> tuple[bool, dict[str, int] | None]:
+        """Look up an existing file report by SHA-256.
+
+        Returns ``(True, last_analysis_stats)`` when VirusTotal knows the hash, or
+        ``(False, None)`` when VirusTotal returns HTTP 404.
+        """
+        encoded = urllib.parse.quote(sha256, safe="")
+        try:
+            payload = self._request_json("GET", f"{self.api_base}/files/{encoded}")
+        except VirusTotalHttpError as exc:
+            if exc.status == 404:
+                return False, None
+            raise
+        data = payload.get("data")
+        attrs = data.get("attributes") if isinstance(data, dict) else None
+        if not isinstance(attrs, dict):
+            return True, None
+        return True, _extract_int_stats(attrs.get("last_analysis_stats"))
+
     def get_upload_url(self) -> str:
         """Request a one-time upload URL for files larger than 32 MiB."""
         payload = self._request_json("GET", f"{self.api_base}/files/upload_url")
@@ -377,14 +414,7 @@ class VirusTotalClient:
         if not isinstance(attrs, dict):
             raise VirusTotalError("Missing attributes in VirusTotal analysis response")
         status = str(attrs.get("status") or "")
-        raw_stats = attrs.get("stats")
-        stats: dict[str, int] | None = None
-        if isinstance(raw_stats, dict):
-            stats = {
-                str(k): v
-                for k, v in raw_stats.items()
-                if isinstance(v, int) and not isinstance(v, bool)
-            }
+        stats = _extract_int_stats(attrs.get("stats"))
         return status, stats
 
 
@@ -484,6 +514,61 @@ def scan_files(
             )
             continue
 
+        # 1. Check whether VirusTotal already has a report for this SHA-256.
+        try:
+            known, existing_stats = client.get_file_report(sha256)
+        except VirusTotalAuthError as exc:
+            _warn(f"authentication rejected by VirusTotal ({exc}); stopping lookups")
+            auth_aborted = True
+            results.append(
+                ScanResult(
+                    path=path,
+                    filename=path.name,
+                    size=size,
+                    sha256=sha256,
+                    permalink=link,
+                    status="error",
+                    summary="not checked",
+                )
+            )
+            continue
+        except VirusTotalError as exc:
+            _warn(f"{path.name}: existing report lookup failed ({exc}); attempting upload")
+            known, existing_stats = False, None
+
+        if known:
+            if _has_engine_results(existing_stats):
+                summary = format_stats(existing_stats)
+                print(f"{path.name}: reused existing report ({summary})")
+                results.append(
+                    ScanResult(
+                        path=path,
+                        filename=path.name,
+                        size=size,
+                        sha256=sha256,
+                        permalink=link,
+                        status="completed",
+                        summary=summary,
+                        stats=existing_stats,
+                    )
+                )
+            else:
+                print(f"{path.name}: already known to VirusTotal; polling report by SHA-256")
+                results.append(
+                    ScanResult(
+                        path=path,
+                        filename=path.name,
+                        size=size,
+                        sha256=sha256,
+                        permalink=link,
+                        status="pending",
+                        summary="analysis pending",
+                        poll_mode="file",
+                    )
+                )
+            continue
+
+        # 2. Not yet known (404): submit the file.
         print(f"Uploading {path.name} ({size} bytes, sha256 {sha256})")
         try:
             analysis_id = client.upload_file(path, direct_upload_limit=direct_upload_limit)
@@ -501,6 +586,35 @@ def scan_files(
                     summary="not checked",
                 )
             )
+        except VirusTotalHttpError as exc:
+            if exc.status == 409:
+                # Concurrent submission: VirusTotal is already scanning this exact hash.
+                print(f"{path.name}: already submitted (HTTP 409); polling report by SHA-256")
+                results.append(
+                    ScanResult(
+                        path=path,
+                        filename=path.name,
+                        size=size,
+                        sha256=sha256,
+                        permalink=link,
+                        status="pending",
+                        summary="analysis pending",
+                        poll_mode="file",
+                    )
+                )
+            else:
+                _warn(f"{path.name}: upload failed ({exc})")
+                results.append(
+                    ScanResult(
+                        path=path,
+                        filename=path.name,
+                        size=size,
+                        sha256=sha256,
+                        permalink=link,
+                        status="error",
+                        summary="not checked",
+                    )
+                )
         except VirusTotalError as exc:
             _warn(f"{path.name}: upload failed ({exc})")
             results.append(
@@ -525,6 +639,7 @@ def scan_files(
                     status="pending",
                     summary="analysis pending",
                     analysis_id=analysis_id,
+                    poll_mode="analysis",
                 )
             )
 
@@ -532,30 +647,57 @@ def scan_files(
         return results
 
     deadline = clock() + max(0.0, float(poll_timeout))
-    pending = [r for r in results if r.status == "pending" and r.analysis_id]
+    pending = [r for r in results if r.status == "pending"]
+    hash_not_found_counts: dict[str, int] = {}
     while pending and clock() < deadline:
         next_pending: list[ScanResult] = []
         for item in pending:
             if clock() >= deadline:
                 next_pending.append(item)
                 continue
-            assert item.analysis_id is not None
             try:
-                status, stats = client.get_analysis(item.analysis_id)
+                if item.poll_mode == "file":
+                    known, stats = client.get_file_report(item.sha256)
+                    if known and _has_engine_results(stats):
+                        item.status = "completed"
+                        item.stats = stats
+                        item.summary = format_stats(stats)
+                        print(f"{item.filename}: {item.summary}")
+                    elif not known:
+                        # After a 409, allow one indexing retry before stopping on 404.
+                        count = hash_not_found_counts.get(item.sha256, 0) + 1
+                        hash_not_found_counts[item.sha256] = count
+                        if count >= 2:
+                            _warn(f"{item.filename}: report not available (HTTP 404); stopping poll")
+                            item.status = "error"
+                            item.summary = "not checked"
+                        else:
+                            next_pending.append(item)
+                    else:
+                        next_pending.append(item)
+                else:
+                    assert item.analysis_id is not None
+                    status, stats = client.get_analysis(item.analysis_id)
+                    if status == "completed":
+                        item.status = "completed"
+                        item.stats = stats
+                        item.summary = format_stats(stats)
+                        print(f"{item.filename}: {item.summary}")
+                    else:
+                        next_pending.append(item)
             except VirusTotalAuthError as exc:
                 _warn(f"authentication rejected during polling ({exc}); stopping")
                 return results
+            except VirusTotalHttpError as exc:
+                if 400 <= exc.status < 500:
+                    _warn(f"{item.filename}: permanent polling error ({exc}); stopping poll")
+                    item.status = "error"
+                    item.summary = "not checked"
+                else:
+                    _warn(f"{item.filename}: analysis poll failed ({exc})")
+                    next_pending.append(item)
             except VirusTotalError as exc:
                 _warn(f"{item.filename}: analysis poll failed ({exc})")
-                next_pending.append(item)
-                continue
-
-            if status == "completed":
-                item.status = "completed"
-                item.stats = stats
-                item.summary = format_stats(stats)
-                print(f"{item.filename}: {item.summary}")
-            else:
                 next_pending.append(item)
         pending = next_pending
 

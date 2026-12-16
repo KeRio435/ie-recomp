@@ -31,9 +31,7 @@ if (-not $Kit) {
 if (-not (Test-Path -LiteralPath $Kit)) { throw "Kit not found: $Kit" }
 $env:IE_RECOMP_DEV_KIT = (Resolve-Path -LiteralPath $Kit).ProviderPath
 $env:IE_RECOMP_DEV = "1"
-# The bot's report address, as in the published builds (the repository variable IE_REPORT_URL),
-# so « Report a bug » sends directly here too; an address set before running the script wins.
-if (-not $env:IE_REPORT_URL) { $env:IE_REPORT_URL = "https://ie.137-74-169-10.sslip.io" }
+# To test « Report a bug » against your bot locally, set $env:IE_REPORT_URL before running this script.
 Write-Host "Kit:     $env:IE_RECOMP_DEV_KIT"
 if ($Dir) {
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null

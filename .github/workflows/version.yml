@@ -21,8 +21,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  actions: read  # required by SignPath's GitHub Actions connector to fetch the unsigned artifact
+  contents: read
+
+concurrency:
+  group: version-${{ github.ref }}
+  cancel-in-progress: false
 
 # The project's bot for the « Report a bug » form (src-tauri/src/report.rs, read at build time):
 # its public base address, the repository variable IE_REPORT_URL (not a secret; a Discord
@@ -33,6 +36,10 @@ env:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 150  # covers build, tests, and up to two manual SignPath approvals
+    permissions:
+      contents: write
+      actions: read  # required by SignPath's GitHub Actions connector to fetch unsigned artifacts
     outputs:
       version: ${{ steps.v.outputs.version }}
       publish: ${{ steps.v.outputs.publish }}
@@ -40,6 +47,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Is this version already published?
         id: v
@@ -74,18 +82,16 @@ jobs:
           python -m unittest discover -s scripts/tests -p 'test_*.py'
           cd src-tauri && cargo test --lib
 
-      - name: Build the launcher and its installer
-        run: npx tauri build --bundles nsis
-
       # Code signing by SignPath Foundation (decision 0008, CODE_SIGNING.md, docs/signing.md).
       # Safely guarded by SIGNPATH_API_TOKEN (secret) and SIGNPATH_ORG_ID, SIGNPATH_PROJECT_SLUG,
       # SIGNPATH_SIGNING_POLICY_SLUG (repository variables or secrets; legacy aliases
       # SIGNPATH_ORGANIZATION_ID and SIGNPATH_POLICY_SLUG are also accepted).
       # Builds never fail while credentials are unset or incomplete. Once configured, release
-      # builds submit Windows .exe/.msi files to SignPath, wait for manual approval, verify the
-      # Authenticode signatures, and replace the built files before packaging and checksumming.
-      - name: Prepare Windows files for SignPath signing
-        id: tosign
+      # builds use two-step signing so BOTH the executable packed inside the NSIS installer
+      # (bundled with --no-binary-patching to preserve its signature) AND the installer itself
+      # are Authenticode-signed by SignPath Foundation.
+      - name: Check SignPath signing configuration
+        id: signpath
         if: steps.v.outputs.publish == 'true'
         shell: bash
         env:
@@ -107,35 +113,35 @@ jobs:
             echo "::warning title=SignPath::Incomplete SignPath configuration ($missing unset): skipping Windows code signing (docs/signing.md)"
             exit 0
           fi
-          shopt -s nullglob
-          mkdir -p unsigned
-          files=()
-          if [ -f src-tauri/target/release/ie2-launcher.exe ]; then
-            files+=(src-tauri/target/release/ie2-launcher.exe)
-          fi
-          files+=(
-            src-tauri/target/release/bundle/nsis/*-setup.exe
-            src-tauri/target/release/bundle/msi/*.msi
-          )
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::warning title=SignPath::No Windows .exe/.msi artifacts found to sign"
-            exit 0
-          fi
-          cp "${files[@]}" unsigned/
-          ls -l unsigned
           echo "sign=true" >> "$GITHUB_OUTPUT"
 
-      - name: Upload the files to sign
-        id: unsigned
-        if: steps.tosign.outputs.sign == 'true'
+      - name: Build the launcher and its installer (unsigned)
+        if: steps.signpath.outputs.sign != 'true'
+        run: npx tauri build --bundles nsis
+
+      - name: Build the launcher binary (step 1 of SignPath two-step signing)
+        if: steps.signpath.outputs.sign == 'true'
+        run: npx tauri build --no-bundle
+
+      - name: Prepare launcher binary for SignPath signing
+        if: steps.signpath.outputs.sign == 'true'
+        shell: bash
+        run: |
+          mkdir -p unsigned-exe
+          cp src-tauri/target/release/ie2-launcher.exe unsigned-exe/
+          ls -l unsigned-exe
+
+      - name: Upload unsigned launcher binary
+        id: unsigned_exe
+        if: steps.signpath.outputs.sign == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: IE-Recomp-Launcher-Windows-unsigned
-          path: unsigned/
+          name: IE-Recomp-Launcher-Windows-unsigned-exe
+          path: unsigned-exe/
           if-no-files-found: error
 
-      - name: Sign them with SignPath
-        if: steps.tosign.outputs.sign == 'true'
+      - name: Sign launcher binary with SignPath
+        if: steps.signpath.outputs.sign == 'true'
         # signpath/github-action-submit-signing-request v3.2, pinned by commit SHA
         uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b
         with:
@@ -143,31 +149,101 @@ jobs:
           organization-id: ${{ vars.SIGNPATH_ORG_ID || vars.SIGNPATH_ORGANIZATION_ID || secrets.SIGNPATH_ORG_ID || secrets.SIGNPATH_ORGANIZATION_ID }}
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || secrets.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_POLICY_SLUG || secrets.SIGNPATH_SIGNING_POLICY_SLUG || secrets.SIGNPATH_POLICY_SLUG }}
-          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          github-artifact-id: ${{ steps.unsigned_exe.outputs.artifact-id }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 3600  # time for the approver to accept
-          output-artifact-directory: signed
+          output-artifact-directory: signed-exe
 
-      - name: Put the signed files in place and verify signatures
-        if: steps.tosign.outputs.sign == 'true'
+      - name: Place and verify signed launcher binary
+        if: steps.signpath.outputs.sign == 'true'
+        shell: bash
+        run: |
+          ls -l signed-exe
+          cp signed-exe/ie2-launcher.exe src-tauri/target/release/ie2-launcher.exe
+          powershell -NoProfile -Command '
+            $sig = Get-AuthenticodeSignature "src-tauri/target/release/ie2-launcher.exe"
+            Write-Output "ie2-launcher.exe: $($sig.Status) ($($sig.SignerCertificate.Subject))"
+            if ($sig.Status -ne "Valid") {
+              Write-Error "Invalid Authenticode signature on ie2-launcher.exe: $($sig.Status)"
+              exit 1
+            }
+          '
+
+      - name: Bundle NSIS installer with signed launcher binary
+        if: steps.signpath.outputs.sign == 'true'
+        shell: bash
+        run: |
+          # --no-binary-patching preserves the Authenticode signature on ie2-launcher.exe.
+          npx tauri bundle --bundles nsis --no-binary-patching
+          powershell -NoProfile -Command '
+            $sig = Get-AuthenticodeSignature "src-tauri/target/release/ie2-launcher.exe"
+            if ($sig.Status -ne "Valid") {
+              Write-Error "Signature on ie2-launcher.exe was invalidated during bundling: $($sig.Status)"
+              exit 1
+            }
+          '
+
+      - name: Prepare installer artifacts for SignPath signing
+        if: steps.signpath.outputs.sign == 'true'
         shell: bash
         run: |
           shopt -s nullglob
-          ls -l signed
-          if [ -f signed/ie2-launcher.exe ]; then
-            cp signed/ie2-launcher.exe src-tauri/target/release/ie2-launcher.exe
+          mkdir -p unsigned-installer
+          files=(
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          )
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error title=SignPath::No Windows installer (.exe/.msi) artifacts found to sign"
+            exit 1
           fi
-          for f in signed/*-setup.exe; do
-            cp "$f" src-tauri/target/release/bundle/nsis/
-          done
-          for f in signed/*.msi; do
+          cp "${files[@]}" unsigned-installer/
+          ls -l unsigned-installer
+
+      - name: Upload unsigned installer artifacts
+        id: unsigned_installer
+        if: steps.signpath.outputs.sign == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: IE-Recomp-Launcher-Windows-unsigned-installer
+          path: unsigned-installer/
+          if-no-files-found: error
+
+      - name: Sign installer artifacts with SignPath
+        if: steps.signpath.outputs.sign == 'true'
+        # signpath/github-action-submit-signing-request v3.2, pinned by commit SHA
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID || vars.SIGNPATH_ORGANIZATION_ID || secrets.SIGNPATH_ORG_ID || secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || vars.SIGNPATH_POLICY_SLUG || secrets.SIGNPATH_SIGNING_POLICY_SLUG || secrets.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned_installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600  # time for the approver to accept
+          output-artifact-directory: signed-installer
+
+      - name: Place and verify signed installer artifacts
+        if: steps.signpath.outputs.sign == 'true'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          ls -l signed-installer
+          signed_setups=( signed-installer/*-setup.exe )
+          if [ "${#signed_setups[@]}" -gt 0 ]; then
+            rm -f src-tauri/target/release/bundle/nsis/*-setup.exe
+            cp "${signed_setups[@]}" src-tauri/target/release/bundle/nsis/
+          fi
+          signed_msis=( signed-installer/*.msi )
+          if [ "${#signed_msis[@]}" -gt 0 ]; then
             mkdir -p src-tauri/target/release/bundle/msi
-            cp "$f" src-tauri/target/release/bundle/msi/
-          done
+            rm -f src-tauri/target/release/bundle/msi/*.msi
+            cp "${signed_msis[@]}" src-tauri/target/release/bundle/msi/
+          fi
           powershell -NoProfile -Command '
-            $signedFiles = Get-ChildItem -Path signed -File | Where-Object { $_.Extension -in ".exe", ".msi" }
+            $signedFiles = Get-ChildItem -Path signed-installer -File | Where-Object { $_.Extension -in ".exe", ".msi" }
             if (-not $signedFiles) {
-              Write-Error "SignPath returned no .exe/.msi files in signed/"
+              Write-Error "SignPath returned no .exe/.msi installer files in signed-installer/"
               exit 1
             }
             foreach ($file in $signedFiles) {
@@ -179,7 +255,7 @@ jobs:
               }
             }
           '
-          echo "Signed by SignPath: $(cd signed && echo *)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Signed by SignPath: $(cd signed-exe && echo *) $(cd signed-installer && echo *)" >> "$GITHUB_STEP_SUMMARY"
 
       # The catalogs install a portable archive with the kit inside: the latest published one,
       # checked against its release's checksums.
@@ -201,9 +277,12 @@ jobs:
           V=$(grep -m1 '^version' src-tauri/Cargo.toml | cut -d'"' -f2)
           N="IE-Recomp-Launcher-$V"
           mkdir -p version
-          for setup in src-tauri/target/release/bundle/nsis/*-setup.exe; do
-            cp "$setup" "version/$N-Windows-x64-Setup.exe"
-          done
+          setups=( src-tauri/target/release/bundle/nsis/*-setup.exe )
+          if [ "${#setups[@]}" -ne 1 ]; then
+            echo "::error::Expected 1 NSIS setup binary, found ${#setups[@]}"
+            exit 1
+          fi
+          cp "${setups[0]}" "version/$N-Windows-x64-Setup.exe"
           for msi in src-tauri/target/release/bundle/msi/*.msi; do
             cp "$msi" "version/$N-Windows-x64.msi"
           done
@@ -246,13 +325,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for v in $(tr -d '\r' < src/i18n/notes/en.md | sed -n 's/^## \([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p'); do
-            body=$(gh release view "launcher-v$v" --repo NassCT/ie-recomp --json body -q .body 2>/dev/null) || continue
+            body=$(gh release view "launcher-v$v" --repo NassCT/ie-recomp --json body -q .body 2>/dev/null | tr -d '\r') || continue
             vt=""
-            case $body in *'<!-- virustotal -->'*) vt="<!-- virustotal -->${body#*<!-- virustotal -->}" ;; esac
+            case $body in *'<!-- virustotal -->'*) vt=$(printf '%s' "<!-- virustotal -->${body#*<!-- virustotal -->}") ;; esac
             body=$(printf '%s' "${body%%<!-- virustotal -->*}")  # without the trailing blank lines
-            node scripts/release-notes.mjs "$v" > "notes-$v.md" && test -s "notes-$v.md"
-            if [ "$body" = "$(cat "notes-$v.md")" ]; then continue; fi
-            if [ -n "$vt" ]; then printf '\n\n%s\n' "$vt" >> "notes-$v.md"; fi
+            node scripts/release-notes.mjs "$v" | tr -d '\r' > "notes-$v.md" && test -s "notes-$v.md"
+            want=$(cat "notes-$v.md")
+            if [ "$body" = "$want" ]; then continue; fi
+            if [ -n "$vt" ]; then
+              printf '%s\n\n%s\n' "$want" "$vt" > "notes-$v.md"
+            fi
             gh release edit "launcher-v$v" --repo NassCT/ie-recomp --notes-file "notes-$v.md"
             echo "launcher-v$v: text updated" >> "$GITHUB_STEP_SUMMARY"
           done
@@ -264,10 +346,14 @@ jobs:
     # tarball. Built and tested at each push; added to the release with the Windows files.
     needs: windows
     runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Tauri's system packages
         run: |
@@ -325,7 +411,7 @@ jobs:
           curl -fsSL --retry 3 -o appimage-plugin.AppImage \
             https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
           chmod +x appimage-plugin.AppImage
-          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 OUTPUT="$PWD/ie-recomp.AppImage" ./appimage-plugin.AppImage --appdir "$appdir"
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 LDAI_OUTPUT="$PWD/ie-recomp.AppImage" ./appimage-plugin.AppImage --appdir "$appdir"
 
       - name: The media framework in the AppImage built by Tauri
         run: scripts/check-media-framework.sh dir "$(ls -d src-tauri/target/release/bundle/appimage/*.AppDir | head -1)"
@@ -363,10 +449,14 @@ jobs:
     # After the Linux job: both add their lines to the same checksums file.
     needs: [windows, linux]
     runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -440,9 +530,13 @@ jobs:
     if: ${{ !cancelled() && needs.windows.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Send the release's files to VirusTotal
         env:
@@ -474,7 +568,7 @@ jobs:
           fi
           test -s vt.md || exit 0
           # The section replaces the one a run before may have added (from <!-- virustotal -->).
-          body=$(gh release view "launcher-v$V" --repo NassCT/ie-recomp --json body -q .body)
+          body=$(gh release view "launcher-v$V" --repo NassCT/ie-recomp --json body -q .body | tr -d '\r')
           main=$(printf '%s' "${body%%<!-- virustotal -->*}")  # without the trailing blank lines
           { printf '%s\n\n' "$main"; cat vt.md; } > notes.md
           gh release edit "launcher-v$V" --repo NassCT/ie-recomp --notes-file notes.md

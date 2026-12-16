@@ -28,12 +28,15 @@ secret / variable**.
    secret**, name `VIRUSTOTAL_API_KEY`, value: the key.
 
 That is all: the next release runs the `virustotal` job after the Windows, Linux and macOS jobs.
-It downloads the release's files (excluding `*.txt` checksums/summaries), sends each one (up to
-32 MiB directly to `/api/v3/files`, larger ones up to 650 MiB through a one-time `/api/v3/files/upload_url`),
-waits up to 20 minutes for the analyses, uploads `IE-Recomp-Launcher-<version>-VIRUSTOTAL.txt`
-(containing `<sha256>  <filename>  <permalink>  (<result>)`), and appends or replaces the section
-starting with `<!-- virustotal -->` in the release notes (and job summary). The step that rewrites
-release notes from `src/i18n/notes/` keeps that section intact.
+It downloads the release's files (excluding `*.txt` checksums/summaries), checks `GET /api/v3/files/{sha256}`
+first to reuse existing reports when available, submits unseen files (up to 32 MiB directly to
+`/api/v3/files`, larger ones up to 650 MiB through a one-time `/api/v3/files/upload_url`), handles
+HTTP 409 concurrent submissions by polling `GET /api/v3/files/{sha256}`, stops polling immediately
+on permanent 4xx errors, waits up to 20 minutes for pending analyses, uploads
+`IE-Recomp-Launcher-<version>-VIRUSTOTAL.txt` (containing `<sha256>  <filename>  <permalink>  (<result>)`),
+and appends or replaces the section starting with `<!-- virustotal -->` in the release notes (and
+job summary). The step that rewrites release notes from `src/i18n/notes/` normalizes line endings
+and keeps that section intact.
 
 - **Free key limits:** 4 requests a minute, 500 a day (and a monthly quota). `scripts/virustotal_scan.py`
   enforces a minimum 16-second interval between API requests (`--interval` / `VT_INTERVAL`) and
@@ -117,24 +120,24 @@ service for free. Their conditions (<https://signpath.org/terms>, read in Decemb
      the project;
    - in the signing policy (e.g. `release-signing`): add yourself as **approver** (manual
      approval);
-   - configure the project's default **artifact configuration**: the signing request receives a
-     zip containing `ie2-launcher.exe` and `Inazuma Eleven Recomp_<version>_x64-setup.exe`:
+   - configure the project's default **artifact configuration**: because the workflow uses two-step
+     signing (first signing `ie2-launcher.exe`, then bundling the signed binary into the NSIS
+     installer with `--no-binary-patching`, then signing `*-setup.exe`), each signing request
+     receives a zip containing one `.exe` file. A single `*.exe` wildcard rule covers both requests:
 
      ```xml
      <?xml version="1.0" encoding="utf-8"?>
      <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
        <zip-file>
-         <pe-file path="ie2-launcher.exe">
-           <authenticode-sign/>
-         </pe-file>
-         <pe-file path="*-setup.exe">
+         <pe-file path="*.exe">
            <authenticode-sign/>
          </pe-file>
        </zip-file>
      </artifact-configuration>
      ```
 
-     *(If `.msi` bundling is enabled later in `tauri.conf.json`, add `<msi-file path="*.msi"><authenticode-sign/></msi-file>` inside `<zip-file>`.)*
+     *(If `.msi` bundling is enabled later in `tauri.conf.json`, add a separate MSI artifact
+     configuration or matching `<msi-file>` rule.)*
    - create an **API token** for a CI user (submitter role on the project).
 3. **In the GitHub repository** (`NassCT/ie-recomp` › **Settings › Secrets and variables › Actions**):
    - **Secret** `SIGNPATH_API_TOKEN`: the SignPath CI submitter API token;
@@ -142,19 +145,25 @@ service for free. Their conditions (<https://signpath.org/terms>, read in Decemb
    - **Variable** `SIGNPATH_PROJECT_SLUG`: the SignPath project slug (e.g. `ie-recomp`);
    - **Variable** `SIGNPATH_SIGNING_POLICY_SLUG`: the SignPath signing policy slug (e.g. `release-signing`).
    - Verify multi-factor authentication (2FA) is enabled on both GitHub and SignPath.
-4. **Next release:** the Windows job pauses at « Sign them with SignPath » and waits (up to 1 hour)
-   until you approve the request in SignPath (you receive an e-mail notification). Once approved,
-   CI verifies the Authenticode signatures with `Get-AuthenticodeSignature`, places the signed files
-   into the release artifacts and portable zip, computes SHA-256 checksums, and publishes the
-   release. Signing runs only on release pushes (`publish == 'true'`), never on non-release pushes;
+4. **Next release:** the Windows job performs **two-step signing** so both the installed
+   `ie2-launcher.exe` (packed inside the NSIS installer) and the NSIS installer itself are signed:
+   1. Builds `ie2-launcher.exe` (`tauri build --no-bundle`) and submits Signing Request #1 to
+      SignPath (waits up to 1 hour for your manual approval, then verifies its Authenticode
+      signature).
+   2. Bundles the already-signed `ie2-launcher.exe` into the NSIS installer
+      (`tauri bundle --bundles nsis --no-binary-patching`, preserving the inner signature) and
+      submits Signing Request #2 for `*-setup.exe` (waits up to 1 hour for your manual approval,
+      removes the unsigned setup binary, verifies the signed installer's Authenticode signature,
+      and publishes the release).
+   Signing runs only on release pushes (`publish == 'true'`), never on non-release pushes;
    removing `SIGNPATH_ORG_ID` (or `SIGNPATH_API_TOKEN`) cleanly disables signing again.
 
-### Limits of this first version
+### Notes and limits
 
-- The NSIS installer is signed, and the program it installs is the same `ie2-launcher.exe` as the
-  portable file, but the copy **inside** the installer is the one built before signing (Tauri packs
-  it before the signing step). Signing it too needs Tauri's `bundle.windows.signCommand` or a
-  second signing round before the installer is built; to do once SignPath is active.
+- Two-step signing ensures the installed `ie2-launcher.exe` inside the NSIS installer has a valid
+  Authenticode signature (avoiding SmartScreen prompts when launching the installed app), at the
+  cost of approving two SignPath signing requests per release (one for `ie2-launcher.exe`, one for
+  `*-setup.exe`). The `windows` job timeout is set to 150 minutes to accommodate both approvals.
 - The SignPath action is pinned to the commit SHA of its release v3.2
   (`a2c5b60d9c75f073142b653c354b632eedce097b`); update the SHA when upgrading to a newer release.
 - Untested end-to-end against SignPath.io until the SignPath Foundation application is approved

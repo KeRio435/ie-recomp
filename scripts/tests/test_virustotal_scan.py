@@ -69,12 +69,20 @@ class MockVirusTotalServer:
         self.requests: list[dict[str, object]] = []
         self.uploads: list[tuple[str, str | None, bytes]] = []
         self.poll_counts: dict[str, int] = {}
+        self.file_lookup_counts: dict[str, int] = {}
         self.polls_before_complete: int = 1
         self.fail_429_times: int = 0
         self.retry_after_header: str | None = None
         self.force_auth_error: bool = False
         self.fail_500_filenames: set[str] = set()
+        self.conflict_409_filenames: set[str] = set()
+        self.analysis_404_ids: set[str] = set()
+        self.force_analysis_404: bool = False
         self.stats_by_filename: dict[str, dict[str, int]] = {}
+        # Map sha256 -> list of responses to pop in sequence:
+        #   None -> 404 Not Found
+        #   dict -> 200 with attributes.last_analysis_stats = dict
+        self.file_reports: dict[str, list[dict[str, int] | None]] = {}
         self._lock = threading.Lock()
         self._id_counter = 0
         self._analysis_to_filename: dict[str, str] = {}
@@ -139,11 +147,45 @@ class MockVirusTotalServer:
                     )
                     return
 
+                if self.path.startswith("/api/v3/files/"):
+                    sha256 = self.path.split("/api/v3/files/", 1)[1]
+                    with outer._lock:
+                        outer.file_lookup_counts[sha256] = outer.file_lookup_counts.get(sha256, 0) + 1
+                        queue = outer.file_reports.get(sha256)
+                        if not queue:
+                            entry: dict[str, int] | None = None
+                        elif len(queue) > 1:
+                            entry = queue.pop(0)
+                        else:
+                            entry = queue[0]
+                    if entry is None:
+                        self._send_json(
+                            404,
+                            {"error": {"code": "NotFoundError", "message": f"File {sha256} not found"}},
+                        )
+                    else:
+                        self._send_json(
+                            200,
+                            {
+                                "data": {
+                                    "id": sha256,
+                                    "attributes": {"last_analysis_stats": entry},
+                                }
+                            },
+                        )
+                    return
+
                 if self.path.startswith("/api/v3/analyses/"):
                     analysis_id = self.path.split("/api/v3/analyses/", 1)[1]
                     with outer._lock:
                         count = outer.poll_counts.get(analysis_id, 0) + 1
                         outer.poll_counts[analysis_id] = count
+                        if outer.force_analysis_404 or analysis_id in outer.analysis_404_ids:
+                            self._send_json(
+                                404,
+                                {"error": {"code": "NotFoundError", "message": "Analysis not found"}},
+                            )
+                            return
                         filename = outer._analysis_to_filename.get(analysis_id, "")
                         complete = count >= outer.polls_before_complete
                         stats = outer.stats_by_filename.get(
@@ -184,6 +226,17 @@ class MockVirusTotalServer:
                         self.headers.get("Content-Type", ""), body
                     )
                     with outer._lock:
+                        if filename in outer.conflict_409_filenames:
+                            self._send_json(
+                                409,
+                                {
+                                    "error": {
+                                        "code": "AlreadyExistsError",
+                                        "message": "Already being submitted for scanning",
+                                    }
+                                },
+                            )
+                            return
                         if filename in outer.fail_500_filenames:
                             self._send_json(500, {"error": {"message": "Transient backend issue"}})
                             return
@@ -300,6 +353,36 @@ class TestVirusTotalScan(unittest.TestCase):
             self.assertFalse(md_path.exists())
             self.assertFalse(txt_path.exists())
 
+    def test_existing_file_report_is_reused_without_uploading(self) -> None:
+        with MockVirusTotalServer() as server, tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "IE-Recomp-Launcher-0.1.32-Windows-x64-Setup.exe"
+            content = b"already-analyzed-binary"
+            artifact.write_bytes(content)
+            digest = hashlib.sha256(content).hexdigest()
+            server.file_reports[digest] = [
+                {"malicious": 0, "suspicious": 1, "undetected": 70, "harmless": 1}
+            ]
+            fake = FakeClock()
+
+            results = vt.scan_files(
+                [artifact],
+                api_key="test-key",
+                api_base=server.api_base,
+                min_interval=16.0,
+                clock=fake.clock,
+                sleep=fake.sleep,
+            )
+
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].status, "completed")
+            self.assertEqual(
+                results[0].summary,
+                "0 malicious, 1 suspicious, 70 undetected (of 72 engines)",
+            )
+            self.assertEqual(server.uploads, [])
+            self.assertEqual([(r["method"], r["path"]) for r in server.requests], [("GET", f"/api/v3/files/{digest}")])
+            self.assertEqual(fake.sleeps, [])
+
     def test_direct_upload_and_polling_transition(self) -> None:
         with MockVirusTotalServer() as server, tempfile.TemporaryDirectory() as tmp:
             server.polls_before_complete = 2
@@ -333,15 +416,84 @@ class TestVirusTotalScan(unittest.TestCase):
             self.assertEqual(endpoint, "/api/v3/files")
             self.assertEqual(fname, artifact.name)
             self.assertEqual(uploaded_bytes, content)
-            # 1 upload + 2 analysis polls = 3 requests -> 2 rate-limit sleeps of 16s
-            self.assertEqual(fake.sleeps, [16.0, 16.0])
+            # 1 GET /files/{sha256} (404) + 1 POST /files + 2 GET /analyses/{id} = 4 requests -> 3 sleeps of 16s
+            self.assertEqual(fake.sleeps, [16.0, 16.0, 16.0])
             self.assertTrue(all(r["apikey"] == "test-secret-key" for r in server.requests))
+
+    def test_http_409_conflict_queues_sha256_hash_polling(self) -> None:
+        with MockVirusTotalServer() as server, tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "IE-Recomp-0.1.32-Linux-x64.AppImage"
+            content = b"concurrent-upload-payload"
+            artifact.write_bytes(content)
+            digest = hashlib.sha256(content).hexdigest()
+            server.conflict_409_filenames.add(artifact.name)
+            # 1st GET /files/{sha256}: 404 (not known yet -> triggers upload -> 409)
+            # 2nd GET /files/{sha256}: 200 with empty stats (still scanning)
+            # 3rd GET /files/{sha256}: 200 with completed stats
+            server.file_reports[digest] = [
+                None,
+                {"malicious": 0, "suspicious": 0, "undetected": 0},
+                {"malicious": 0, "suspicious": 0, "undetected": 64, "harmless": 2},
+            ]
+            fake = FakeClock()
+
+            results = vt.scan_files(
+                [artifact],
+                api_key="test-key",
+                api_base=server.api_base,
+                min_interval=0.0,
+                poll_timeout=600.0,
+                clock=fake.clock,
+                sleep=fake.sleep,
+            )
+
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].status, "completed")
+            self.assertEqual(
+                results[0].summary,
+                "0 malicious, 0 suspicious, 64 undetected (of 66 engines)",
+            )
+            self.assertEqual(
+                [(r["method"], r["path"]) for r in server.requests],
+                [
+                    ("GET", f"/api/v3/files/{digest}"),
+                    ("POST", "/api/v3/files"),
+                    ("GET", f"/api/v3/files/{digest}"),
+                    ("GET", f"/api/v3/files/{digest}"),
+                ],
+            )
+
+    def test_permanent_404_during_analysis_polling_stops_immediately(self) -> None:
+        with MockVirusTotalServer() as server, tempfile.TemporaryDirectory() as tmp:
+            server.force_analysis_404 = True
+            artifact = Path(tmp) / "vanished-analysis.exe"
+            artifact.write_bytes(b"some-binary")
+            fake = FakeClock()
+
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                results = vt.scan_files(
+                    [artifact],
+                    api_key="test-key",
+                    api_base=server.api_base,
+                    min_interval=10.0,
+                    poll_timeout=600.0,
+                    clock=fake.clock,
+                    sleep=fake.sleep,
+                )
+
+            self.assertEqual(results[0].status, "error")
+            self.assertEqual(results[0].summary, "not checked")
+            # Polled exactly ONCE and stopped immediately (did not loop until 600s deadline!)
+            self.assertEqual(server.poll_counts, {"analysis-1": 1})
+            self.assertIn("permanent polling error", stderr.getvalue())
 
     def test_large_file_uses_upload_url(self) -> None:
         with MockVirusTotalServer() as server, tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "IE-Recomp-0.1.32-Windows-x64.zip"
             content = b"X" * 2048
             artifact.write_bytes(content)
+            digest = hashlib.sha256(content).hexdigest()
             fake = FakeClock()
 
             results = vt.scan_files(
@@ -358,8 +510,9 @@ class TestVirusTotalScan(unittest.TestCase):
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].status, "completed")
             paths = [(r["method"], r["path"]) for r in server.requests]
-            self.assertEqual(paths[0], ("GET", "/api/v3/files/upload_url"))
-            self.assertEqual(paths[1], ("POST", "/large-upload/token-123"))
+            self.assertEqual(paths[0], ("GET", f"/api/v3/files/{digest}"))
+            self.assertEqual(paths[1], ("GET", "/api/v3/files/upload_url"))
+            self.assertEqual(paths[2], ("POST", "/large-upload/token-123"))
             self.assertEqual(server.uploads[0][2], content)
 
     def test_oversized_and_empty_files_handled_gracefully(self) -> None:
@@ -405,8 +558,8 @@ class TestVirusTotalScan(unittest.TestCase):
             )
 
             self.assertEqual(results[0].status, "completed")
-            # 45s from Retry-After (satisfies 16s interval too), then 16s before poll
-            self.assertEqual(fake.sleeps, [45.0, 16.0])
+            # 1st req (GET /files/...) -> 429 -> 45s sleep, retry GET -> 404, 16s -> POST, 16s -> poll
+            self.assertEqual(fake.sleeps, [45.0, 16.0, 16.0])
 
     def test_http_429_without_retry_after_uses_default_wait(self) -> None:
         with MockVirusTotalServer() as server, tempfile.TemporaryDirectory() as tmp:
@@ -427,7 +580,7 @@ class TestVirusTotalScan(unittest.TestCase):
             )
 
             self.assertEqual(results[0].status, "completed")
-            self.assertEqual(fake.sleeps, [60.0, 16.0])
+            self.assertEqual(fake.sleeps, [60.0, 16.0, 16.0])
 
     def test_markdown_escapes_pipe_in_filename(self) -> None:
         sample = vt.ScanResult(
@@ -461,7 +614,7 @@ class TestVirusTotalScan(unittest.TestCase):
 
             self.assertEqual(len(results), 2)
             self.assertTrue(all(r.status == "error" and r.summary == "not checked" for r in results))
-            # Only the first file hit the server; the second was skipped after 401
+            # Only the first lookup hit the server; the second file was skipped after 401
             self.assertEqual(len(server.requests), 1)
             self.assertIn("::warning title=VirusTotal::", stderr.getvalue())
 
