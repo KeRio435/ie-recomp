@@ -78,3 +78,24 @@
 .online-stat { padding: 8px 10px; border-radius: 3px; background: rgba(10, 24, 62, .7); border: 1px solid rgba(120, 190, 255, .18); }
 .online-stat small { display: block; font-size: 11px; color: #8fa3cb; }
 .online-stat b { font-family: KS; font-weight: 400; font-size: 16px; color: #eaf1ff; }
+
+@media (max-width: 1080px) {
+  .tbar-account { padding: 0 8px; gap: 5px; }
+  .cloud-bar { gap: 8px; padding: 6px 10px; }
+  .cloud-bar-meta { font-size: 12px; gap: 6px; }
+  .cloud-slot { flex-wrap: wrap; gap: 8px; padding: 6px 8px; }
+  .cloud-slot-btns { flex-wrap: wrap; }
+  .modal.confirm.cloud-modal { width: min(620px, calc(100vw - 32px)); }
+  .cloud-kv { grid-template-columns: 112px minmax(0, 1fr); gap: 4px 8px; }
+  .cloud-device { flex-wrap: wrap; gap: 8px; }
+  .cloud-form-row { grid-template-columns: 1fr; }
+  .conflict-grid { grid-template-columns: 1fr; gap: 8px; }
+  .online-stats { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+}
+
+@media (max-height: 660px) {
+  .modal.confirm.cloud-modal { top: 46px; }
+  .modal.confirm.cloud-modal .bd { max-height: calc(100vh - 170px); gap: 8px; }
+  .cloud-section { padding: 8px 10px; }
+  .conflict-card { padding: 8px 10px; }
+}
