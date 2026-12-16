@@ -215,28 +215,32 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
     if (old.length + ok.length > maxShots) onNote({ text: t("errors.report.tooManyShots", { max: maxShots }), error: true });
     return [...old, ...ok].slice(0, maxShots);
   }), [onNote, t]);
-  const addFiles = (files: FileList | File[] | null | undefined) => {
+  const addFiles = useCallback((files: FileList | File[] | null | undefined) => {
     const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
     if (list.length) Promise.all(list.map(readPicture)).then(add).catch(fail);
-  };
+  }, [add, fail]);
   // A picture pasted anywhere in the form (Ctrl+V after a screenshot).
   useEffect(() => {
     if (hidden) return;
     const paste = (e: ClipboardEvent) => { const files = e.clipboardData?.files; if (files?.length) { e.preventDefault(); addFiles(files); } };
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
-  });
+  }, [hidden, addFiles]);
   // In the window, a dropped file arrives as a path (Tauri); in the browser, as a file.
   useEffect(() => {
     if (!inTauri || hidden) return;
+    let alive = true;
     let off: (() => void) | undefined;
-    import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
+    void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
       const p = e.payload;
       if (p.type === "over" || p.type === "enter") setOver(true);
       else if (p.type === "leave") setOver(false);
       else if (p.type === "drop") { setOver(false); Promise.all(p.paths.map(loadPicture)).then(add).catch(fail); }
-    })).then((f) => { off = f; });
-    return () => off?.();
+    })).then((f) => {
+      if (alive) off = f;
+      else f();
+    });
+    return () => { alive = false; off?.(); };
   }, [add, fail, hidden]);
   const browse = () => pickPictures().then((l) => { if (l === null) input.current?.click(); else add(l); }).catch(fail);
 

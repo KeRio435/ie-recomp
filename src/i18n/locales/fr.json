@@ -643,7 +643,8 @@
       "name": "Synchro verticale",
       "desc": "Chaque image s'affiche en rythme avec l'écran : l'image ne saccade plus et ne se déchire plus en défilant. Auto : sur les écrans à environ 60 Hz ; Activée : sur tous les écrans ; Désactivée : le rythme propre de la DS.",
       "auto": "Auto",
-      "on": "Activée"
+      "on": "Activée",
+      "off": "Désactivée"
     },
     "forVersion": "Réglages du jeu de {{game}}",
     "diagnostic": {
@@ -749,7 +750,7 @@
   },
   "empty": {
     "savesTitle": "Aucune sauvegarde",
-    "saves": "Aucune sauvegarde pour l’instant. Commence une nouvelle partie, importe une sauvegarde .sav, ou reprends une ancienne installation (Paramètres > Dossiers).",
+    "saves": "Aucune sauvegarde pour l’instant. Commence une nouvelle partie, importe une sauvegarde .sav, ou reprends une ancienne installation (Paramètres › Dossiers).",
     "shotsTitle": "Aucune capture",
     "shots": "Appuie sur F12 en jeu pour faire une capture : elle arrive ici, et dans le dossier « screenshots » du jeu.",
     "modsTitle": "Aucun mod",
@@ -769,7 +770,7 @@
     "restoreTitle": "Remettre cette copie ?",
     "restoreText": "« {{name}} » reviendra à cette copie. La sauvegarde actuelle est d’abord copiée : tu pourras y revenir.",
     "restored": "Copie remise",
-    "explanation": "Une copie est faite avant chaque partie (réglages dans Paramètres > Sauvegardes)."
+    "explanation": "Une copie est faite avant chaque partie (réglages dans Paramètres › Sauvegardes)."
   },
   "prep": {
     "welcome": "Bienvenue dans IE Recomp",

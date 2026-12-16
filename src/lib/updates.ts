@@ -53,12 +53,16 @@ export function useUpdates() {
 
   useEffect(() => {
     if (!inTauri) return;
+    let alive = true;
     let offs: (() => void)[] = [];
-    import("@tauri-apps/api/event").then(({ listen }) => Promise.all([
+    void import("@tauri-apps/api/event").then(({ listen }) => Promise.all([
       listen<UpdateStep>("update-step", (e) => setRunning((r) => (r ? { ...r, step: e.payload } : r))),
       listen<UpdateDone>("update-done", (e) => { waiting.current?.(e.payload); waiting.current = null; }),
-    ])).then((fs) => { offs = fs; });
-    return () => offs.forEach((f) => f());
+    ])).then((fs) => {
+      if (alive) offs = fs;
+      else fs.forEach((f) => f());
+    });
+    return () => { alive = false; offs.forEach((f) => f()); };
   }, []);
 
   /** One update, to the end; returns false on failure (the message is in `error`). */

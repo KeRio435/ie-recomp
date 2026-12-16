@@ -18,7 +18,7 @@ const stats = ["kick", "body", "control", "guard", "speed", "stamina", "guts"] a
 const LIMIT = 300; // rows shown at once (the game has over a thousand players): the search narrows them
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 function Num({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
   return <input className="ed-num" type="number" min={0} max={max} value={value}
@@ -332,7 +332,7 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
               <Pitch spots={data.formation_spots[v.formation - 1]} title={t("editor.formationName", { name: data.formations[v.formation - 1], id: v.formation })} />) : null}
             <div className="ed-sub">{t("editor.places")}</div>
             <div className="ed-place ed-place-head"><span>{t("editor.player")}</span><span>{t("editor.shirt")}</span></div>
-            <datalist id="ed-people">{data.players.map((p) => <option key={p.uid} value={`${p.name} · #${p.uid}`} />)}</datalist>
+            <datalist id="ed-people">{data.players.map((p, i) => <option key={i} value={`${p.name} · #${p.uid}`} />)}</datalist>
             {v.places.slice(0, shown).map(([u, n], i) => (
               <Place key={i} uid={u} number={n} names={byUid} onChange={(uid, number) => editTm((m) => { m.places[i] = [uid, number]; })} />
             ))}
