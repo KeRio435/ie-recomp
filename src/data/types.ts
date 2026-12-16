@@ -4,6 +4,12 @@
 /** An illustration: the identifier of an image extracted from the player's cartridge. */
 export type ArtId = string;
 
+/** Permanent origin marks of a save (decision 0011): once set, a mark never goes away. */
+export interface SaveMarks {
+  modified: boolean;
+  imported: boolean;
+}
+
 export interface Save {
   id: string;
   player: string;
@@ -24,6 +30,8 @@ export interface Save {
   /** The game code of the cartridge that made it: BEEF (Fire Storm, French), BEBS (Blizzard,
    *  Spanish)… Every version plays every save; the list tags those of another cartridge. */
   code?: string;
+  /** Permanent origin marks (decision 0011: modified / imported). */
+  marks?: SaveMarks;
 }
 
 export interface Mod {
@@ -93,7 +101,7 @@ export interface Game {
   title?: string;
   /** The stem of its files (ie2firestorm, ie2firestorm-en): its screenshots' names start with it. */
   stem?: string;
-  /** Its save and tables are known to the editors (only the French cartridges for now). */
+  /** Its save and tables are known to the editors (French IE2 and European IE1 cartridges). */
   editor?: boolean;
   /** The kit builds it (otherwise its cartridge is kept and waits). */
   playable?: boolean;

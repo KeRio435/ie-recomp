@@ -1,30 +1,31 @@
-// The save editor (roadmap 2.3.d): money, inventory and players' levels of an IE2 save, the
-// confirmed fields of the engine's docs/modding/IE2-SAVE.md only. Opened from the Saves page; a
-// safety copy is made before each change, and the last one can be put back from here.
+// The save editor (roadmap 2.3.d, 3.1): confirmed fields of an IE2 save (docs/modding/IE2-SAVE.md)
+// and verified fields of an IE1 save (read-only summary + verified in-game system settings). Opened
+// from the Saves page; a safety copy is made before each change, the save is permanently marked as
+// modified (decision 0011), and the previous copy can be restored from here.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
 import { Icon } from "../icons/Icon";
 import { errorText } from "../lib/errors";
+import { playTime } from "../lib/format";
 import { restoreBackup } from "../data/source";
 import { ITEM_MAX, LEVEL_MAX, MONEY_MAX, readSave, writeSave, type SaveEdit, type SaveView } from "../data/saveEdit";
 import type { Save } from "../data/types";
 import "../styles/save-edit.css";
 
-/** Tells App.tsx to read the saves again (the summary changes with the levels). */
+/** Tells App.tsx to read the saves again (the summary or marks may have changed). */
 export const SAVES_CHANGED = "ie-saves-changed";
 
 type Tab = "money" | "items" | "team";
 
 /** The button of the Saves page and its window. */
-export function SaveEditButton({ save, running, ie1, unchecked }: { save: Save; running: boolean; ie1?: boolean; unchecked?: boolean }) {
+export function SaveEditButton({ save, running, unchecked }: { save: Save; running: boolean; unchecked?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  // Greyed for Inazuma Eleven 1 (its format is not known yet): the window says why.
   return (
     <>
-      <Sk size="lg" icon="sliders" className={`icon-only${ie1 || unchecked ? " se-off" : ""}`} title={t(ie1 ? "saveEdit.ie1" : unchecked ? "saveEdit.region" : "saveEdit.button")} onClick={() => setOpen(true)} />
+      <Sk size="lg" icon="sliders" className={`icon-only${unchecked ? " se-off" : ""}`} title={t(unchecked ? "saveEdit.region" : "saveEdit.button")} onClick={() => setOpen(true)} />
       {/* Over the whole window, as the other dialogs of App.tsx (the page's panels are positioned). */}
       {open && createPortal(<>
         <div className="veil" onClick={() => setOpen(false)} />
@@ -41,11 +42,14 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const [view, setView] = useState<SaveView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("money");
-  // What is typed, as text (checked before saving).
+  // IE2 fields, as text (checked before saving).
   const [money, setMoney] = useState(""), [friendship, setFriendship] = useState("");
   const [items, setItems] = useState<Record<number, string>>({});
   const [levels, setLevels] = useState<Record<number, string>>({});
   const [adding, setAdding] = useState("");
+  // IE1 verified system settings (0x9CA sound output, 0x9CB B button; 0 or 1).
+  const [sound, setSound] = useState<number | null>(null);
+  const [bButton, setBButton] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [copy, setCopy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -58,6 +62,8 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     setMoney(String(v.money)); setFriendship(String(v.friendship));
     setItems(Object.fromEntries(v.items.map((i) => [i.id, String(i.count)])));
     setLevels(Object.fromEntries(v.players.map((p) => [p.uid, String(p.level)])));
+    setSound(v.ie1Settings ? v.ie1Settings.sound : null);
+    setBButton(v.ie1Settings ? v.ie1Settings.bButton : null);
   }).catch((e) => setError(errorText(e, t)));
   useEffect(() => { void load(); }, [save.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -67,7 +73,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   // The changes, and whether every field is valid.
   const edit: SaveEdit = { items: [], levels: [] };
   let valid = true;
-  if (view?.editable) {
+  if (view?.editable && view.game === "ie2") {
     if (!inRange(money, MONEY_MAX) || !inRange(friendship, MONEY_MAX)) valid = false;
     else {
       if (+money !== view.money) edit.money = +money;
@@ -81,8 +87,12 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
       if (!inRange(v, LEVEL_MAX, 1)) { valid = false; continue; }
       if (+v !== view.players.find((p) => p.uid === +uid)?.level) edit.levels.push([+uid, +v]);
     }
+  } else if (view?.editable && view.game === "ie1" && view.ie1Settings) {
+    if (sound !== null && sound !== view.ie1Settings.sound) edit.sound = sound;
+    if (bButton !== null && bButton !== view.ie1Settings.bButton) edit.bButton = bButton;
   }
-  const changed = edit.money !== undefined || edit.friendship !== undefined || edit.items.length > 0 || edit.levels.length > 0;
+  const changed = edit.money !== undefined || edit.friendship !== undefined || edit.items.length > 0 || edit.levels.length > 0
+    || edit.sound !== undefined || edit.bButton !== undefined;
 
   const apply = () => {
     setBusy(true);
@@ -111,6 +121,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     <input className={`field num${inRange(v, max, min) ? "" : " bad"}`} inputMode="numeric" value={v} disabled={locked} aria-label={label}
       onChange={(e) => { setDone(null); set(e.target.value.trim()); }} />
   );
+  const canApply = view != null && view.checked !== false && (view.game === "ie2" || view.ie1Settings != null);
 
   return (
     <div ref={box} tabIndex={-1} className="vp modal confirm save-edit" role="dialog" aria-modal="true"
@@ -118,10 +129,37 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
       <div className="hd"><h2>{t("saveEdit.title")}</h2><span>{save.name || save.player} · {t("saves.chapterOf", { chapter: save.chapter })}</span></div>
       <div className="bd">
         {running && <p className="se-note warn"><Icon name="info" /> {t("saveEdit.closeGame")}</p>}
-        {view?.game === "ie1" && <p className="se-note"><Icon name="lock" /> {t("saveEdit.ie1")}</p>}
-        {view?.game !== "ie1" && view?.checked === false && <p className="se-note"><Icon name="lock" /> {t("saveEdit.region")}</p>}
+        {view?.checked === false && <p className="se-note"><Icon name="lock" /> {t("saveEdit.region")}</p>}
+        {view?.marks?.modified && <p className="se-note"><Icon name="info" /> {t("saveEdit.markedModified")}</p>}
         {view && view.game === "ie2" && !view.named && <p className="se-note"><Icon name="info" /> {t("saveEdit.noCartridge")}</p>}
         {error && <p className="se-note warn"><Icon name="info" /> {error}</p>}
+        {view?.game === "ie1" && <>
+          {view.summary && <div className="se-summary">
+            <div><small>{t("saveEdit.ie1Summary.player")}</small><b>{view.summary.player || "—"}</b></div>
+            <div><small>{t("saveEdit.ie1Summary.team")}</small><b>{view.summary.team || "—"}</b></div>
+            <div><small>{t("saveEdit.ie1Summary.chapter")}</small><b>{t("saves.chapterOf", { chapter: view.summary.chapter })}{view.summary.finished ? ` · ${t("saveEdit.ie1Summary.finished")}` : ""}</b></div>
+            <div><small>{t("saves.level")}</small><b>{view.teamLevel}</b></div>
+            <div><small>{t("saves.members")}</small><b>{view.summary.members}</b></div>
+            <div><small>{t("saves.time")}</small><b>{playTime(t, Math.round(view.summary.playFrames / 3600))}</b></div>
+          </div>}
+          {view.ie1Settings ? <div className="se-ie1">
+            <div className="se-choice">
+              <div className="tx"><b>{t("saveEdit.ie1Sound")}</b><small>{t("saveEdit.ie1SoundHint")}</small></div>
+              <div className="se-btns">
+                <Sk size="sm" on={sound === 0} disabled={locked} onClick={() => { setDone(null); setSound(0); }}>{t("saveEdit.ie1SoundSpeakers")}</Sk>
+                <Sk size="sm" on={sound === 1} disabled={locked} onClick={() => { setDone(null); setSound(1); }}>{t("saveEdit.ie1SoundHeadphones")}</Sk>
+              </div>
+            </div>
+            <div className="se-choice">
+              <div className="tx"><b>{t("saveEdit.ie1BButton")}</b><small>{t("saveEdit.ie1BButtonHint")}</small></div>
+              <div className="se-btns">
+                <Sk size="sm" on={bButton === 0} disabled={locked} onClick={() => { setDone(null); setBButton(0); }}>{t("saveEdit.ie1BButtonRun")}</Sk>
+                <Sk size="sm" on={bButton === 1} disabled={locked} onClick={() => { setDone(null); setBButton(1); }}>{t("saveEdit.ie1BButtonWalk")}</Sk>
+              </div>
+            </div>
+          </div> : view.checked !== false && <p className="se-note"><Icon name="lock" /> {t("saveEdit.ie1SettingsUnavailable")}</p>}
+          <p className="se-note"><Icon name="info" /> {t("saveEdit.ie1Partial")}</p>
+        </>}
         {view?.game === "ie2" && <>
           <div className="se-tabs">
             {(["money", "items", "team"] as Tab[]).map((k) => <Sk key={k} size="sm" on={tab === k} onClick={() => setTab(k)}>{t(`saveEdit.tabs.${k}`)}</Sk>)}
@@ -172,7 +210,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
         <p className="hint">{t("saveEdit.safety")}</p>
       </div>
       <div className="ft">
-        {view?.game !== "ie1" && view?.checked !== false && <Sk size="lg" on icon="save" disabled={locked || busy || !valid || !changed} onClick={apply}>{t("saveEdit.apply")}</Sk>}
+        {canApply && <Sk size="lg" on icon="save" disabled={locked || busy || !valid || !changed} onClick={apply}>{t("saveEdit.apply")}</Sk>}
         {copy && <Sk size="lg" icon="refresh" disabled={running || busy} onClick={restore}>{t("saveEdit.restore")}</Sk>}
         <Sk size="lg" onClick={onClose}>{t("app.close")}</Sk>
       </div>

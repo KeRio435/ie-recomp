@@ -7,7 +7,7 @@ import { defaults as keyDefaults } from "../lib/keys";
 
 // In the browser, "?empty" in the address shows the screens without data (for screenshots).
 const none = typeof location !== "undefined" && new URLSearchParams(location.search).has("empty");
-import type { Item, Match, Shop, EditorData, Game, Mod, Player, Save, Shot, Team, Technique } from "./types";
+import type { Item, Match, Shop, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
 
 /** What the Rust command `list_saves` returns (src-tauri/src/saves.rs). */
 interface SaveFile {
@@ -15,6 +15,8 @@ interface SaveFile {
   level: number; members: number; player: string; team: string; name?: string; copy?: number;
   /** The game code of the cartridge that made it (BEEF, BEBS…). */
   code: string;
+  /** Permanent origin marks (decision 0011: modified / imported). */
+  marks?: SaveMarks;
 }
 
 // One illustration per chapter, until those from the cartridge (2.3.e-4, continued).
@@ -24,7 +26,7 @@ export function toSave(f: SaveFile): Save {
   return {
     id: f.id, player: f.player, name: f.name, copy: f.copy, team: f.team, chapter: f.chapter, finished: f.finished, level: f.level,
     members: f.members, playMinutes: Math.round(f.playFrames / 3600), lastPlayed: new Date(f.modified).toISOString(),
-    art: chapterArt[f.chapter] ?? "a18", code: f.code,
+    art: chapterArt[f.chapter] ?? "a18", code: f.code, marks: f.marks,
   };
 }
 

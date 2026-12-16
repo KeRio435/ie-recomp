@@ -77,8 +77,8 @@ pub const BUILTIN: &[Version] = &[
     version("BEEP", "ie2firestorm-en", "ie2firestorm-en", "fireEu", "ie2", "ie2en", "EU", "Inazuma Eleven 2: Firestorm", "ie2", false, true, &["en"]),
     version("BEBP", "ie2blizzard-en", "ie2blizzard-en", "iceEu", "ie2", "ie2en", "EU", "Inazuma Eleven 2: Blizzard", "ie2", false, false, &["en"]),
     version("YEEF", "ie1", "ie1", "ie1", "ie1", "ie1", "FR", "Inazuma Eleven", "ie1", true, true, &["fr"]),
-    version("YEEP", "ie1en", "ie1en", "ie1Eu", "ie1", "ie1en", "EU", "Inazuma Eleven", "ie1", false, true, &["en"]),
-    version("YEEI", "ie1it", "ie1it", "ie1It", "ie1", "ie1it", "IT", "Inazuma Eleven", "ie1", false, true, &["it"]),
+    version("YEEP", "ie1en", "ie1en", "ie1Eu", "ie1", "ie1en", "EU", "Inazuma Eleven", "ie1", true, true, &["en"]),
+    version("YEEI", "ie1it", "ie1it", "ie1It", "ie1", "ie1it", "IT", "Inazuma Eleven", "ie1", true, true, &["it"]),
     version("YEEJ", "ie1jp", "ie1jp", "ie1Jp", "ie1", "ie1jp", "JP", "イナズマイレブン", "ie1jp", false, true, &["ja"]),
 ];
 
@@ -551,9 +551,9 @@ mod tests {
         );
         for v in BUILTIN {
             assert_eq!(region_of_code(v.code), v.region, "{}", v.code);
-            // Each code has exactly one recognised dump, and the editors only know the French ones.
+            // Each code has exactly one recognised dump; editors cover French IE2 and European IE1.
             assert_eq!(KNOWN.iter().filter(|k| k.code == v.code).count(), 1, "{}", v.code);
-            assert_eq!(v.editor, v.region == "FR", "{}", v.code);
+            assert_eq!(v.editor, matches!(v.code, "BEEF" | "BEBF" | "YEEF" | "YEEP" | "YEEI"), "{}", v.code);
         }
         // One canonical dump per engine game (the others need code_variants.tsv).
         for c in ["ie2fr", "ie2en", "ie1", "ie1en", "ie1it", "ie1jp"] {

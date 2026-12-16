@@ -90,6 +90,10 @@ pub fn backup_save(root: &Path, saves: &Path, save: &str) -> Result<Option<Strin
     if ach.is_file() {
         let _ = std::fs::copy(&ach, dir.join(&name).with_extension("achievements.json"));
     }
+    let marks = from.with_extension("marks.json");
+    if marks.is_file() {
+        let _ = std::fs::copy(&marks, dir.join(&name).with_extension("marks.json"));
+    }
     Ok(Some(format!("{stem}/{name}")))
 }
 
@@ -151,7 +155,9 @@ fn list_of(dir: &Path, save: &str) -> Vec<Copy> {
                 .filter_map(|e| {
                     let name = e.file_name().to_string_lossy().into_owned();
                     let taken = name.strip_suffix(".sav")?.parse().ok()?;
-                    let size = size_of(&e.path()) + size_of(&e.path().with_extension("achievements.json"));
+                    let size = size_of(&e.path())
+                        + size_of(&e.path().with_extension("achievements.json"))
+                        + size_of(&e.path().with_extension("marks.json"));
                     Some(Copy { id: format!("{stem}/{name}"), save: save.to_string(), taken, size })
                 })
                 .collect()
@@ -213,6 +219,7 @@ pub fn recycle(root: &Path, settings: &Settings) -> usize {
         } else {
             let _ = std::fs::remove_file(&path);
             let _ = std::fs::remove_file(path.with_extension("achievements.json"));
+            let _ = std::fs::remove_file(path.with_extension("marks.json"));
         }
         total = total.saturating_sub(size);
         removed += 1;
@@ -238,6 +245,11 @@ pub fn restore(root: &Path, saves: &Path, id: &str) -> Result<String, String> {
     let ach = from.with_extension("achievements.json");
     if ach.is_file() {
         let _ = std::fs::copy(&ach, saves.join(&save).with_extension("achievements.json"));
+    }
+    // Permanent marks never clear on restore: merge monotonically with any backed-up marks (decision 0011).
+    let backed_marks = crate::saves::read_marks(&from);
+    if !backed_marks.is_empty() {
+        let _ = crate::saves::write_marks(&saves.join(&save), backed_marks);
     }
     Ok(save)
 }

@@ -34,7 +34,13 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   const sorted = [...saves].sort(sorters[sort]);
   const step = (d: number) => { const i = sorted.findIndex((x) => x.id === s.id); onPick(sorted[Math.min(sorted.length - 1, Math.max(0, i + d))].id); };
   usePageKeys({ a: onPlay, x: () => actions.onDuplicate(s.id), up: () => step(-1), down: () => step(1) });
-  const tag = (x: Save) => origin(x) && <span className="origin" title={t("saves.originTitle", { code: x.code })}>{origin(x)}</span>;
+  const tag = (x: Save) => (
+    <>
+      {origin(x) && <span className="origin" title={t("saves.originTitle", { code: x.code })}>{origin(x)}</span>}
+      {x.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
+      {x.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
+    </>
+  );
   return (
     <>
       <div className="ttl"><h1>{t("saves.title")}</h1><span>{t("saves.count", { count: saves.length, game: gameName(t, game) })} <Region code={game.region} /></span></div>
@@ -78,7 +84,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             <Act compact label={t(running ? "home.playing" : "saves.play")} busy={running} onClick={onPlay} />
             <Sk size="lg" icon="copy" onClick={() => actions.onDuplicate(s.id)}>{t("saves.duplicate")}</Sk>
             <Sk size="lg" icon="pen" className="icon-only" title={t("saves.rename")} onClick={() => actions.onRename(s.id)} />
-            <SaveEditButton save={s} running={running} ie1={game.game === "ie1"} unchecked={game.editor === false} />
+            <SaveEditButton save={s} running={running} unchecked={game.editor === false} />
             <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => actions.onBackups(s.id)} />
             <Sk size="lg" icon="folder" className="icon-only" title={t("saves.export")} onClick={() => actions.onExport(s.id)} />
             <Sk size="lg" red icon="trash" className="icon-only" title={t("saves.delete")} onClick={() => actions.onDelete(s.id)} />

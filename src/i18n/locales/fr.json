@@ -151,6 +151,10 @@
       "ice": "Glace",
       "ie1": "Inazuma Eleven"
     },
+    "markModified": "Modifiée",
+    "markModifiedTitle": "Cette sauvegarde a été modifiée avec l’éditeur de sauvegarde. Cette marque reste pour toujours et suit les copies.",
+    "markImported": "Importée",
+    "markImportedTitle": "Cette sauvegarde a été importée depuis un fichier externe. Cette marque reste pour toujours et suit les copies.",
     "imported": "Sauvegarde importée",
     "duplicated": "Sauvegarde dupliquée",
     "exported": "Sauvegarde exportée",
@@ -1019,7 +1023,7 @@
     "partnerTechnique": "connaît {{name}}",
     "partnerElement": "de l'élément {{element}}",
     "regionTitle": "Pas encore disponible pour cette cartouche ({{region}})",
-    "regionText": "L’éditeur lit et modifie les tables des cartouches françaises, les seules vérifiées pour l’instant. {{game}} ({{region}}) se joue normalement ; son éditeur viendra une fois ses tables vérifiées."
+    "regionText": "L’éditeur n’ouvre que les cartouches dont le format des tables a été vérifié. {{game}} ({{region}}) se joue normalement ; son éditeur viendra une fois ses tables vérifiées."
   },
   "saveEdit": {
     "button": "Modifier cette sauvegarde",
@@ -1046,13 +1050,29 @@
     "levelsHint": "De 1 à 99. L'expérience est mise au début du niveau, sur la courbe propre au joueur. Niveau d'équipe affiché dans la liste : {{level}}.",
     "noCartridge": "Préparez d'abord le jeu : noms et niveaux sont lus dans la cartouche copiée. D'ici là, seul l'argent est modifiable.",
     "closeGame": "Fermez le jeu avant de modifier une sauvegarde : il écrirait par-dessus.",
-    "ie1": "Les sauvegardes d'Inazuma Eleven 1 ne se modifient pas encore : seul le format d'IE2 est connu.",
+    "ie1Summary": {
+      "player": "Joueur",
+      "team": "Équipe",
+      "chapter": "Chapitre",
+      "finished": "Histoire terminée"
+    },
+    "ie1Sound": "Sortie son du jeu",
+    "ie1SoundHint": "Réglage du menu Système enregistré dans la sauvegarde : haut-parleurs ou écouteurs.",
+    "ie1SoundSpeakers": "Haut-parleurs",
+    "ie1SoundHeadphones": "Écouteurs",
+    "ie1BButton": "Bouton B en jeu",
+    "ie1BButtonHint": "Réglage du menu Système enregistré dans la sauvegarde : maintenir B pour courir, ou maintenir B pour marcher.",
+    "ie1BButtonRun": "Courir",
+    "ie1BButtonWalk": "Marcher",
+    "ie1SettingsUnavailable": "Les réglages Système n’ont pas pu être vérifiés dans cette sauvegarde : ils restent en lecture seule.",
+    "ie1Partial": "Pour Inazuma Eleven 1, seuls les champs vérifiés (résumé en lecture seule et réglages Système du jeu) sont affichés pour l’instant. Les points, objets et niveaux des joueurs suivront une fois leurs emplacements vérifiés.",
+    "markedModified": "Cette sauvegarde est marquée pour toujours comme « Modifiée ».",
     "apply": "Enregistrer",
     "saved": "Modifications enregistrées. Une copie de la version précédente a été faite avant.",
     "restore": "Restaurer la version précédente",
     "restored": "Version précédente restaurée",
-    "safety": "Avant chaque modification, le lanceur copie la sauvegarde dans le dossier backups. Seuls les champs connus avec certitude sont proposés.",
-    "region": "Les sauvegardes de cette cartouche ne se modifient pas encore : leur format n’est vérifié que sur les cartouches françaises. Elles se jouent normalement."
+    "safety": "Avant chaque modification, le lanceur copie la sauvegarde dans le dossier backups et la marque pour toujours comme « Modifiée ». Seuls les champs connus avec certitude sont proposés.",
+    "region": "Les sauvegardes de cette cartouche ne se modifient pas encore : leur format n’a pas encore été vérifié pour cette région. Elles se jouent normalement."
   },
   "errors": {
     "fs": {
@@ -1082,6 +1102,7 @@
       "exportFailed": "Copie vers {{path}} impossible : {{detail}}",
       "deleteFailed": "Impossible de supprimer {{id}} : {{detail}}",
       "labelFailed": "Écriture du nom impossible : {{detail}}",
+      "marksFailed": "Écriture des marques de la sauvegarde impossible : {{detail}}",
       "closeGameToDelete": "Ferme le jeu avant de supprimer une sauvegarde",
       "notDeleted": "« {{id}} » n’est pas une sauvegarde du dossier saves/deleted",
       "restoreFailed": "Impossible de remettre {{id}} : {{detail}}"
@@ -1135,7 +1156,7 @@
       "notIe2": "La cartouche copiée n'a pas les tables d'Inazuma Eleven 2",
       "badName": "« {{name}} » est trop long : 31 lettres au plus, dans la police du jeu",
       "badValue": "{{what}} invalide : {{value}}",
-      "regionNotChecked": "L’éditeur ne connaît pas encore les tables de cette cartouche ({{region}}) : il modifie les cartouches françaises pour l’instant"
+      "regionNotChecked": "L’éditeur ne connaît pas encore les tables de cette cartouche ({{region}})"
     },
     "prepare": {
       "closeGame": "Le jeu tourne encore : ferme-le avant de le préparer",
@@ -1205,9 +1226,9 @@
     "saveEdit": {
       "badChecksum": "Les sommes de contrôle de cette sauvegarde sont fausses : elle n'est pas modifiée",
       "badValue": "{{what}} invalide : {{value}}",
-      "ie1": "Les sauvegardes d'Inazuma Eleven 1 ne se modifient pas encore",
+      "ie1": "Ce champ n’est pas vérifié pour les sauvegardes d’Inazuma Eleven 1",
       "closeGame": "Fermez le jeu avant de modifier une sauvegarde",
-      "regionNotChecked": "Les sauvegardes de cette cartouche ne se modifient pas encore : leur format n’est vérifié que sur les cartouches françaises"
+      "regionNotChecked": "Les sauvegardes de cette cartouche ne se modifient pas encore : leur format n’a pas encore été vérifié pour cette région"
     },
     "logs": {
       "notALog": "« {{name}} » n’est pas un journal du jeu",
