@@ -1063,4 +1063,20 @@ mod tests {
         }
         assert_eq!(keys, crate::catalog::SETTINGS_KEYS.iter().map(|k| k.to_string()).collect());
     }
+
+    #[test]
+    fn sync_builtin_mods_uses_effective_data_dir() {
+        let d = std::env::temp_dir().join(format!("ie-cli-mods-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let paths = Paths::catalog(d.join("recompdata"));
+        let kit_mod = paths.local.join("kit/mods/cli-test-mod");
+        std::fs::create_dir_all(&kit_mod).unwrap();
+        std::fs::write(kit_mod.join("mod.ini"), "name=CLI Test Mod\nversion=1.0\ngame=BEEF\n").unwrap();
+        let prev = game::version();
+        game::set_version(cartridge::version_of("BEEF").unwrap());
+        crate::sync_builtin_mods(&paths);
+        game::set_version(prev);
+        assert!(paths.data.join("mods/cli-test-mod/mod.ini").is_file(), "builtin mod must be synced into --data");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

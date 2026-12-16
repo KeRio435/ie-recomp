@@ -18,9 +18,10 @@
 
 use crate::error::fail;
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
+use std::sync::{Mutex, RwLock};
 
 /// A version of a game: one cartridge (game code) of one region. The launcher knows the
 /// cartridges listed in the engine's `config/<game>/dumps.json` files (`BUILTIN`, keep in step);
@@ -128,16 +129,16 @@ pub const KNOWN: &[Known] = &[
 ];
 
 /// The versions and dumps in use: `BUILTIN` and `KNOWN`, with what the kit adds (`load_kit`).
-static REGISTRY: RwLock<Option<(&'static [Version], &'static [Known])>> = RwLock::new(None);
+static REGISTRY: KitRegistry = KitRegistry::new();
 
 /// Every version the launcher knows, the built-in ones first, in their order.
 pub fn versions() -> &'static [Version] {
-    REGISTRY.read().ok().and_then(|r| r.map(|r| r.0)).unwrap_or(BUILTIN)
+    REGISTRY.versions()
 }
 
 /// Every dump the launcher recognises.
 pub fn known_dumps() -> &'static [Known] {
-    REGISTRY.read().ok().and_then(|r| r.map(|r| r.1)).unwrap_or(KNOWN)
+    REGISTRY.known_dumps()
 }
 
 /// The launcher takes this version's cartridge: one of its dumps is supported (a version the kit
@@ -202,8 +203,271 @@ fn kit_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     text.lines().find_map(|l| l.trim().strip_prefix(key)?.strip_prefix('=')).map(str::trim)
 }
 
-fn leak(s: &str) -> &'static str {
-    Box::leak(s.to_string().into_boxed_str())
+/// Owned mirror of [`Version`] used during kit merging so reading a kit never leaks memory.
+#[derive(Debug, PartialEq, Eq, Clone)]
+struct OwnedVersion {
+    code: String,
+    stem: String,
+    old_stem: String,
+    id: String,
+    game: String,
+    config: String,
+    region: String,
+    title: String,
+    saves: String,
+    editor: bool,
+    canonical: bool,
+    languages: Vec<String>,
+    platform: String,
+}
+
+impl OwnedVersion {
+    fn from_static(v: &Version) -> Self {
+        OwnedVersion {
+            code: v.code.to_string(),
+            stem: v.stem.to_string(),
+            old_stem: v.old_stem.to_string(),
+            id: v.id.to_string(),
+            game: v.game.to_string(),
+            config: v.config.to_string(),
+            region: v.region.to_string(),
+            title: v.title.to_string(),
+            saves: v.saves.to_string(),
+            editor: v.editor,
+            canonical: v.canonical,
+            languages: v.languages.iter().map(|s| (*s).to_string()).collect(),
+            platform: v.platform.to_string(),
+        }
+    }
+
+    fn matches(&self, v: &Version) -> bool {
+        self.code == v.code
+            && self.stem == v.stem
+            && self.old_stem == v.old_stem
+            && self.id == v.id
+            && self.game == v.game
+            && self.config == v.config
+            && self.region == v.region
+            && self.title == v.title
+            && self.saves == v.saves
+            && self.editor == v.editor
+            && self.canonical == v.canonical
+            && self.platform == v.platform
+            && self.languages.len() == v.languages.len()
+            && self.languages.iter().zip(v.languages.iter()).all(|(a, b)| a == b)
+    }
+}
+
+/// Owned mirror of [`Known`] used during kit merging so reading a kit never leaks memory.
+#[derive(Debug, PartialEq, Eq, Clone)]
+struct OwnedKnown {
+    sha1: String,
+    size: u64,
+    variant: String,
+    region: String,
+    supported: bool,
+    code: String,
+}
+
+impl OwnedKnown {
+    fn from_static(k: &Known) -> Self {
+        OwnedKnown {
+            sha1: k.sha1.to_string(),
+            size: k.size,
+            variant: k.variant.to_string(),
+            region: k.region.to_string(),
+            supported: k.supported,
+            code: k.code.to_string(),
+        }
+    }
+
+    fn matches(&self, k: &Known) -> bool {
+        self.sha1 == k.sha1
+            && self.size == k.size
+            && self.variant == k.variant
+            && self.region == k.region
+            && self.supported == k.supported
+            && self.code == k.code
+    }
+}
+
+fn matches_versions(slice: &[Version], owned: &[OwnedVersion]) -> bool {
+    slice.len() == owned.len() && owned.iter().zip(slice.iter()).all(|(o, s)| o.matches(s))
+}
+
+fn matches_known(slice: &[Known], owned: &[OwnedKnown]) -> bool {
+    slice.len() == owned.len() && owned.iter().zip(slice.iter()).all(|(o, s)| o.matches(s))
+}
+
+/// Bounded deduplicating cache backing [`KitRegistry`] so repeated [`load_kit`] / `Sdk::open`
+/// calls never leak memory, even when a kit adds new versions or alternates between kits.
+const MAX_SNAPSHOTS: usize = 16;
+const MAX_INTERNED_STRINGS: usize = 512;
+
+#[derive(Default)]
+struct Interner {
+    strings: HashSet<&'static str>,
+    langs: HashMap<Vec<&'static str>, &'static [&'static str]>,
+    snapshots: Vec<(&'static [Version], &'static [Known])>,
+}
+
+impl Interner {
+    fn builtin_str(s: &str) -> Option<&'static str> {
+        if s.is_empty() {
+            return Some("");
+        }
+        for v in BUILTIN {
+            for candidate in [v.code, v.stem, v.old_stem, v.id, v.game, v.config, v.region, v.title, v.saves, v.platform] {
+                if candidate == s {
+                    return Some(candidate);
+                }
+            }
+            for &lang in v.languages {
+                if lang == s {
+                    return Some(lang);
+                }
+            }
+        }
+        for k in KNOWN {
+            for candidate in [k.sha1, k.variant, k.region, k.code] {
+                if candidate == s {
+                    return Some(candidate);
+                }
+            }
+        }
+        None
+    }
+
+    fn intern_str(&mut self, s: &str) -> Option<&'static str> {
+        if let Some(existing) = Self::builtin_str(s) {
+            return Some(existing);
+        }
+        if let Some(&existing) = self.strings.get(s) {
+            return Some(existing);
+        }
+        if self.strings.len() >= MAX_INTERNED_STRINGS {
+            return None;
+        }
+        let leaked: &'static str = Box::leak(s.to_string().into_boxed_str());
+        self.strings.insert(leaked);
+        Some(leaked)
+    }
+
+    fn intern_langs(&mut self, list: &[String]) -> Option<&'static [&'static str]> {
+        if list.is_empty() {
+            return Some(&[]);
+        }
+        for v in BUILTIN {
+            if v.languages.len() == list.len() && v.languages.iter().zip(list.iter()).all(|(a, b)| a == b) {
+                return Some(v.languages);
+            }
+        }
+        let mut key = Vec::with_capacity(list.len());
+        for lang in list {
+            key.push(self.intern_str(lang)?);
+        }
+        if let Some(&existing) = self.langs.get(&key) {
+            return Some(existing);
+        }
+        let leaked: &'static [&'static str] = Box::leak(key.clone().into_boxed_slice());
+        self.langs.insert(key, leaked);
+        Some(leaked)
+    }
+
+    fn materialize(&mut self, owned_v: &[OwnedVersion], owned_k: &[OwnedKnown]) -> Option<(&'static [Version], &'static [Known])> {
+        if let Some(&existing) = self.snapshots.iter().find(|(v, k)| matches_versions(v, owned_v) && matches_known(k, owned_k)) {
+            return Some(existing);
+        }
+        if self.snapshots.len() >= MAX_SNAPSHOTS {
+            return None;
+        }
+        let mut versions = Vec::with_capacity(owned_v.len());
+        for o in owned_v {
+            versions.push(Version {
+                code: self.intern_str(&o.code)?,
+                stem: self.intern_str(&o.stem)?,
+                old_stem: self.intern_str(&o.old_stem)?,
+                id: self.intern_str(&o.id)?,
+                game: self.intern_str(&o.game)?,
+                config: self.intern_str(&o.config)?,
+                region: self.intern_str(&o.region)?,
+                title: self.intern_str(&o.title)?,
+                saves: self.intern_str(&o.saves)?,
+                editor: o.editor,
+                canonical: o.canonical,
+                languages: self.intern_langs(&o.languages)?,
+                platform: self.intern_str(&o.platform)?,
+            });
+        }
+        let mut dumps = Vec::with_capacity(owned_k.len());
+        for o in owned_k {
+            dumps.push(Known {
+                sha1: self.intern_str(&o.sha1)?,
+                size: o.size,
+                variant: self.intern_str(&o.variant)?,
+                region: self.intern_str(&o.region)?,
+                supported: o.supported,
+                code: self.intern_str(&o.code)?,
+            });
+        }
+        let snap: (&'static [Version], &'static [Known]) = (Box::leak(versions.into_boxed_slice()), Box::leak(dumps.into_boxed_slice()));
+        self.snapshots.push(snap);
+        Some(snap)
+    }
+}
+
+struct KitRegistry {
+    active: RwLock<Option<(&'static [Version], &'static [Known])>>,
+    interner: Mutex<Option<Interner>>,
+}
+
+impl KitRegistry {
+    const fn new() -> Self {
+        KitRegistry {
+            active: RwLock::new(None),
+            interner: Mutex::new(None),
+        }
+    }
+
+    fn versions(&self) -> &'static [Version] {
+        self.active.read().ok().and_then(|r| r.map(|r| r.0)).unwrap_or(BUILTIN)
+    }
+
+    fn known_dumps(&self) -> &'static [Known] {
+        self.active.read().ok().and_then(|r| r.map(|r| r.1)).unwrap_or(KNOWN)
+    }
+
+    fn load_kit(&self, dir: &Path) {
+        let (owned_v, owned_k) = merge_kit(dir);
+        // Fast path: unchanged metadata needs neither a write lock nor any interning.
+        if let Ok(r) = self.active.read() {
+            let (v, k) = r.unwrap_or((BUILTIN, KNOWN));
+            if matches_versions(v, &owned_v) && matches_known(k, &owned_k) {
+                return;
+            }
+        }
+        if let Ok(mut r) = self.active.write() {
+            let (v, k) = r.unwrap_or((BUILTIN, KNOWN));
+            if matches_versions(v, &owned_v) && matches_known(k, &owned_k) {
+                return;
+            }
+            if matches_versions(BUILTIN, &owned_v) && matches_known(KNOWN, &owned_k) {
+                *r = None;
+                return;
+            }
+            let mut guard = self.interner.lock().unwrap_or_else(|e| e.into_inner());
+            let interner = guard.get_or_insert_with(Interner::default);
+            if let Some(snap) = interner.materialize(&owned_v, &owned_k) {
+                *r = Some(snap);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    fn stats(&self) -> (usize, usize, usize) {
+        let guard = self.interner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.as_ref().map_or((0, 0, 0), |i| (i.strings.len(), i.langs.len(), i.snapshots.len()))
+    }
 }
 
 /// A language's name in that language (the launcher's own table: src/lib/format.ts, languageName).
@@ -226,10 +490,10 @@ pub fn languages_text(v: &Version) -> String {
     v.languages.iter().map(|l| language_name(l)).collect::<Vec<_>>().join(", ")
 }
 
-/// The `languages` of a dumps.json entry (["en"]), if it has some.
-fn languages_of(entry: &serde_json::Value) -> Option<&'static [&'static str]> {
-    let list: Vec<&'static str> = entry["languages"].as_array()?.iter().filter_map(|l| l.as_str()).filter(|l| !l.is_empty()).map(leak).collect();
-    (!list.is_empty()).then(|| &*Box::leak(list.into_boxed_slice()))
+/// The `languages` of a dumps.json entry (["en"]), if it has some (owned, zero leaks).
+fn languages_of(entry: &serde_json::Value) -> Option<Vec<String>> {
+    let list: Vec<String> = entry["languages"].as_array()?.iter().filter_map(|l| l.as_str()).filter(|l| !l.is_empty()).map(str::to_string).collect();
+    (!list.is_empty()).then_some(list)
 }
 
 /// What a kit says of the versions: its games' `game.txt` (`versions=BEEP:<stem>,...`) and, when
@@ -238,21 +502,13 @@ fn languages_of(entry: &serde_json::Value) -> Option<&'static [&'static str]> {
 /// A version the launcher knows takes the kit's file name (its old name is renamed at startup,
 /// rename.rs) and engine game; a version it does not know is added, with its dumps.
 pub fn load_kit(dir: &Path) {
-    let merged = merge_kit(dir);
-    if let Ok(mut r) = REGISTRY.write() {
-        let (v, k) = r.unwrap_or((BUILTIN, KNOWN));
-        // The same as before: nothing is leaked again.
-        if v == merged.0.as_slice() && k == merged.1.as_slice() {
-            return;
-        }
-        *r = Some((Box::leak(merged.0.into_boxed_slice()), Box::leak(merged.1.into_boxed_slice())));
-    }
+    REGISTRY.load_kit(dir);
 }
 
-/// `load_kit` without touching the registry.
-fn merge_kit(dir: &Path) -> (Vec<Version>, Vec<Known>) {
-    let mut out: Vec<Version> = BUILTIN.to_vec();
-    let mut dumps: Vec<Known> = KNOWN.to_vec();
+/// `load_kit` without touching the registry (pure owned data, zero `Box::leak`).
+fn merge_kit(dir: &Path) -> (Vec<OwnedVersion>, Vec<OwnedKnown>) {
+    let mut out: Vec<OwnedVersion> = BUILTIN.iter().map(OwnedVersion::from_static).collect();
+    let mut dumps: Vec<OwnedKnown> = KNOWN.iter().map(OwnedKnown::from_static).collect();
     let read = |p: &Path| std::fs::read_to_string(p).unwrap_or_default();
     let top = read(&dir.join("game.txt"));
     let mut games: Vec<(String, std::path::PathBuf)> = kit_value(&top, "games")
@@ -287,12 +543,19 @@ fn merge_kit(dir: &Path) -> (Vec<Version>, Vec<Known>) {
             }
             // A dump the launcher knows takes the kit's word on its support (the kit that plays
             // the Japanese cartridge lists it as supported).
-            if let Some(k) = dumps.iter_mut().find(|k| d["sha1"].as_str() == Some(k.sha1)) {
+            if let Some(k) = dumps.iter_mut().find(|k| d["sha1"].as_str() == Some(k.sha1.as_str())) {
                 k.supported = d["supported"].as_bool().unwrap_or(true);
             } else if let Some(sha1) = d["sha1"].as_str() {
-                let variant = leak(d["variant"].as_str().unwrap_or("retail"));
-                let region = leak(d["region"].as_str().unwrap_or_default());
-                dumps.push(Known { sha1: leak(sha1), size: d["size"].as_u64().unwrap_or(0), variant, region, supported: d["supported"].as_bool().unwrap_or(true), code: leak(code) });
+                let variant = d["variant"].as_str().unwrap_or("retail").to_string();
+                let region = d["region"].as_str().unwrap_or_default().to_string();
+                dumps.push(OwnedKnown {
+                    sha1: sha1.to_string(),
+                    size: d["size"].as_u64().unwrap_or(0),
+                    variant,
+                    region,
+                    supported: d["supported"].as_bool().unwrap_or(true),
+                    code: code.to_string(),
+                });
             }
         }
         for (code, stem, entry) in found {
@@ -301,11 +564,11 @@ fn merge_kit(dir: &Path) -> (Vec<Version>, Vec<Known>) {
                 Some(v) => {
                     if v.stem != stem {
                         // The kit names it otherwise: the launcher's name becomes the old one.
-                        v.old_stem = v.stem;
-                        v.stem = leak(&stem);
+                        v.old_stem = v.stem.clone();
+                        v.stem = stem;
                     }
                     if v.config != config {
-                        v.config = leak(&config);
+                        v.config = config.clone();
                     }
                     if let Some(variant) = entry.and_then(|e| e["variant"].as_str()) {
                         v.canonical = variant == canonical;
@@ -316,33 +579,32 @@ fn merge_kit(dir: &Path) -> (Vec<Version>, Vec<Known>) {
                 }
                 None => {
                     let e = entry.cloned().unwrap_or_default();
-                    let region = region_name(e["region"].as_str().unwrap_or_default()).unwrap_or_else(|| region_of_code(&code));
+                    let region = region_name(e["region"].as_str().unwrap_or_default()).unwrap_or_else(|| region_of_code(&code)).to_string();
                     // The series of the versions with the same first three letters (BEE, YEE),
                     // not the engine game's name (ie2en is IE2).
                     let game = out
                         .iter()
                         .find(|v| v.code.get(..3) == code.get(..3))
-                        .map(|v| v.game.to_string())
+                        .map(|v| v.game.clone())
                         .unwrap_or_else(|| if code.starts_with('Y') { "ie1".into() } else { "ie2".into() });
-                    let title = [e["title"].as_str(), catalog["title"].as_str()].into_iter().flatten().find(|t| !t.is_empty()).unwrap_or("Inazuma Eleven");
+                    let title = [e["title"].as_str(), catalog["title"].as_str()].into_iter().flatten().find(|t| !t.is_empty()).unwrap_or("Inazuma Eleven").to_string();
                     let saves = if region == "JP" { format!("{game}jp") } else { game.clone() };
-                    let id = leak(&code.to_ascii_lowercase());
-                    let stem = leak(&stem);
-                    let old = e["old_stem"].as_str().map(leak).unwrap_or(stem);
-                    out.push(Version {
-                        code: leak(&code),
+                    let id = code.to_ascii_lowercase();
+                    let old = e["old_stem"].as_str().map(str::to_string).unwrap_or_else(|| stem.clone());
+                    out.push(OwnedVersion {
+                        code,
                         stem,
                         old_stem: old,
                         id,
-                        game: leak(&game),
-                        config: leak(&config),
+                        game,
+                        config: config.clone(),
                         region,
-                        title: leak(title),
-                        saves: leak(&saves),
+                        title,
+                        saves,
                         editor: false,
                         canonical: e["variant"].as_str().is_none_or(|v| v == canonical),
-                        languages: languages_of(&e).unwrap_or(&[]),
-                        platform: "nds",
+                        languages: languages_of(&e).unwrap_or_default(),
+                        platform: "nds".into(),
                     });
                 }
             }
@@ -628,7 +890,7 @@ mod tests {
         std::fs::write(d.join("games/ie1jp/game.txt"), "game=ie1jp\nstem=ie1jp\nversions=YEEJ:ie1jp\n").unwrap();
         std::fs::write(d.join("games/ie1jp/dumps.json"), r#"{"short_name": "ie1jp", "dumps": [{"variant": "retail", "region": "JPN", "game_code": "YEEJ", "stem": "ie1jp", "sha1": "e74f1ccb2e948dea1f094a89df6247ce4fd631da", "size": 134217728}]}"#).unwrap();
         let (v, k) = merge_kit(&d);
-        assert_eq!(v, BUILTIN.to_vec());
+        assert!(matches_versions(BUILTIN, &v));
         assert!(k.iter().find(|x| x.code == "YEEJ").unwrap().supported);
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -654,12 +916,15 @@ mod tests {
         let get = |c: &str| v.iter().find(|x| x.code == c).unwrap();
         // The French ones as they were; the European ones under the kit's names (the launcher's
         // become the old names, renamed at startup).
-        assert_eq!(get("BEEF"), &BUILTIN[0]);
-        assert_eq!((get("BEEP").stem, get("BEEP").old_stem, get("BEEP").config), ("ie2fs_en", "ie2firestorm-en", "ie2en"));
-        assert_eq!((get("BEBP").stem, get("BEBP").canonical), ("ie2bz_en", false));
+        assert!(get("BEEF").matches(&BUILTIN[0]));
+        assert_eq!((get("BEEP").stem.as_str(), get("BEEP").old_stem.as_str(), get("BEEP").config.as_str()), ("ie2fs_en", "ie2firestorm-en", "ie2en"));
+        assert_eq!((get("BEBP").stem.as_str(), get("BEBP").canonical), ("ie2bz_en", false));
         // A region the launcher does not know: added, with its title and dump.
         let es = get("BEES");
-        assert_eq!((es.stem, es.region, es.game, es.config, es.title, es.saves, es.editor), ("ie2fs_es", "ES", "ie2", "ie2en", "Inazuma Eleven 2: Tormenta de Fuego", "ie2", false));
+        assert_eq!(
+            (es.stem.as_str(), es.region.as_str(), es.game.as_str(), es.config.as_str(), es.title.as_str(), es.saves.as_str(), es.editor),
+            ("ie2fs_es", "ES", "ie2", "ie2en", "Inazuma Eleven 2: Tormenta de Fuego", "ie2", false)
+        );
         assert!(k.iter().any(|x| x.code == "BEES" && x.supported));
         assert_eq!(k.len(), KNOWN.len() + 1);
         assert_eq!((region_name("EUR-FR"), region_name("JPN"), region_name("XYZ")), (Some("FR"), Some("JP"), None));
@@ -668,11 +933,51 @@ mod tests {
         std::fs::write(d.join("game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard,BEEP:ie2firestorm-en,BEBP:ie2blizzard-en\ngames=ie2fr,ie2en\n").unwrap();
         std::fs::write(d.join("games/ie2en/dumps.json"), dumps.replace("ie2fs_en", "ie2firestorm-en").replace("ie2bz_en", "ie2blizzard-en")).unwrap();
         let (v, _) = merge_kit(&d);
-        assert_eq!(v[..BUILTIN.len()], BUILTIN[..]);
+        assert!(matches_versions(BUILTIN, &v[..BUILTIN.len()]));
         // A kit that says nothing new changes nothing.
         std::fs::remove_dir_all(d.join("games")).unwrap();
         std::fs::write(d.join("game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard\n").unwrap();
-        assert_eq!(merge_kit(&d), (BUILTIN.to_vec(), KNOWN.to_vec()));
+        let (v, k) = merge_kit(&d);
+        assert!(matches_versions(BUILTIN, &v) && matches_known(KNOWN, &k));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn load_kit_bounded_cache_avoids_repeated_leaks() {
+        let d = std::env::temp_dir().join(format!("ie-kit-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let kit_std = d.join("std");
+        let kit_es = d.join("es");
+        std::fs::create_dir_all(kit_std.join("games/ie2fr")).unwrap();
+        std::fs::write(kit_std.join("game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard\ngames=ie2fr\n").unwrap();
+        std::fs::write(kit_std.join("games/ie2fr/game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard\n").unwrap();
+        std::fs::write(kit_std.join("games/ie2fr/dumps.json"), r#"{"short_name":"ie2fr","dumps":[{"variant":"retail","region":"FRA","languages":["fr"],"game_code":"BEEF","stem":"ie2firestorm","sha1":"233487cc3526194a40cc0f83e6b69b771c48eb31","size":268435456}]}"#).unwrap();
+
+        std::fs::create_dir_all(kit_es.join("games/ie2es")).unwrap();
+        std::fs::write(kit_es.join("game.txt"), "game=ie2fr\nstem=ie2\ngames=ie2es\n").unwrap();
+        std::fs::write(kit_es.join("games/ie2es/game.txt"), "game=ie2es\nstem=ie2es\nversions=BEES:ie2fs_es\n").unwrap();
+        std::fs::write(kit_es.join("games/ie2es/dumps.json"), r#"{"short_name":"ie2es","dumps":[{"variant":"retail","region":"ESP","languages":["es"],"game_code":"BEES","stem":"ie2fs_es","title":"IE2 ES","sha1":"1111222233334444555566667777888899990000","size":268435456}]}"#).unwrap();
+
+        let reg = KitRegistry::new();
+        // Repeated opens of a built-in kit never intern a single string or snapshot.
+        for _ in 0..20 {
+            reg.load_kit(&kit_std);
+        }
+        assert_eq!(reg.stats(), (0, 0, 0));
+        assert_eq!(reg.versions(), BUILTIN);
+
+        // Loading a custom kit interns once; repeating or alternating between kits does not grow.
+        reg.load_kit(&kit_es);
+        let after_first = reg.stats();
+        assert_eq!(after_first.2, 1);
+        assert!(reg.versions().iter().any(|v| v.code == "BEES"));
+        for _ in 0..20 {
+            reg.load_kit(&kit_es);
+            reg.load_kit(&kit_std);
+            assert_eq!(reg.versions(), BUILTIN);
+            reg.load_kit(&kit_es);
+        }
+        assert_eq!(reg.stats(), after_first, "repeated kit loads must not allocate additional static entries");
         std::fs::remove_dir_all(&d).unwrap();
     }
 

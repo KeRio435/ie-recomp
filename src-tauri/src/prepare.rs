@@ -513,6 +513,36 @@ fn import_cartridge(paths: &Paths, sdk: &Sdk, from: &Path, expected: Option<&Ver
     Ok(version)
 }
 
+/// Validated fields of `toolchain.txt` (Windows compiler download).
+#[cfg(any(windows, test))]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct ToolchainSpec {
+    pub dir: String,
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// Parses and validates `toolchain.txt`: refuses an empty or malformed expected SHA-256 (or an
+/// unsafe directory / non-HTTPS URL) before any download or extraction starts.
+#[cfg(any(windows, test))]
+pub(crate) fn parse_toolchain_spec(spec: &str) -> Result<ToolchainSpec, String> {
+    let dir = value(spec, "dir");
+    let url = value(spec, "url");
+    let sha256 = value(spec, "sha256").to_ascii_lowercase();
+    let size: u64 = value(spec, "size").parse().unwrap_or(0);
+    if dir.is_empty() || dir.contains(['/', '\\']) || dir == "." || dir == ".." {
+        return Err(fail("prepare.compilerDownloadFailed").detail("invalid toolchain directory").into());
+    }
+    if !url.starts_with("https://") {
+        return Err(fail("prepare.compilerDownloadFailed").detail("invalid toolchain URL").into());
+    }
+    if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(fail("prepare.compilerDownloadFailed").detail("empty or invalid toolchain SHA-256").into());
+    }
+    Ok(ToolchainSpec { dir, url, sha256, size })
+}
+
 /// Windows: downloads once the compiler pinned in `toolchain.txt` and checks its SHA-256.
 #[cfg(windows)]
 fn ensure_toolchain(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBool) -> Result<(), String> {
@@ -522,12 +552,11 @@ fn ensure_toolchain(paths: &Paths, sdk: &Sdk, report: Report, cancel: &AtomicBoo
 #[cfg(windows)]
 pub(crate) fn ensure_toolchain_from(paths: &Paths, spec_path: &Path, report: Report, cancel: &AtomicBool) -> Result<(), String> {
     let spec = read(spec_path);
-    let (dir, url, sha256) = (value(&spec, "dir"), value(&spec, "url"), value(&spec, "sha256"));
-    let cxx = paths.local.join("tools").join(&dir).join("bin").join("x86_64-w64-mingw32-clang++.exe");
+    let parsed = parse_toolchain_spec(&spec)?;
+    let cxx = paths.local.join("tools").join(&parsed.dir).join("bin").join("x86_64-w64-mingw32-clang++.exe");
     if cxx.is_file() {
         return Ok(());
     }
-    let size: u64 = value(&spec, "size").parse().unwrap_or(0);
     let tools = paths.local.join("tools");
     std::fs::create_dir_all(&tools).map_err(|e| e.to_string())?;
     let zip = tools.join("download.zip");
@@ -542,19 +571,22 @@ pub(crate) fn ensure_toolchain_from(paths: &Paths, spec_path: &Path, report: Rep
             })
             .unwrap_or_default()
     };
-    if sum(&zip) != sha256 {
+    if sum(&zip) != parsed.sha256 {
         step(report, "download", 0.0);
         let done = AtomicBool::new(false);
         let result = std::thread::scope(|scope| {
             scope.spawn(|| {
                 while !done.load(Ordering::SeqCst) {
                     std::thread::sleep(std::time::Duration::from_millis(250));
-                    if let (Ok(m), true) = (zip.metadata(), size > 0) {
-                        step(report, "download", m.len() as f64 / size as f64);
+                    if let (Ok(m), true) = (zip.metadata(), parsed.size > 0) {
+                        step(report, "download", m.len() as f64 / parsed.size as f64);
                     }
                 }
             });
-            let r = run_or_cancel(&["curl.exe".into(), "-L".into(), "--fail".into(), "--silent".into(), "--show-error".into(), "--retry".into(), "3".into(), "-o".into(), s(&zip), url.clone()], cancel);
+            let r = run_or_cancel(
+                &["curl.exe".into(), "-L".into(), "--fail".into(), "--silent".into(), "--show-error".into(), "--retry".into(), "3".into(), "-o".into(), s(&zip), parsed.url.clone()],
+                cancel,
+            );
             done.store(true, Ordering::SeqCst);
             r
         });
@@ -566,7 +598,7 @@ pub(crate) fn ensure_toolchain_from(paths: &Paths, spec_path: &Path, report: Rep
             Stop::Failed(out) => fail("prepare.compilerDownloadFailed").detail(out.trim()).into(),
         })?;
         step(report, "verifyDownload", -1.0);
-        if sum(&zip) != sha256 {
+        if sum(&zip) != parsed.sha256 {
             let _ = std::fs::remove_file(&zip);
             return Err(fail("prepare.compilerDamaged").into());
         }
@@ -1163,5 +1195,23 @@ mod tests {
         assert!(!pak(&paths, kept).with_extension("pak.tmp").exists());
         assert_eq!(game::version().code, current.code);
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn toolchain_spec_refuses_empty_or_invalid_sha256() {
+        let valid_sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        // Missing or empty sha256 is refused.
+        assert!(parse_toolchain_spec("dir=llvm-mingw\nurl=https://example.invalid/tc.zip\n").is_err());
+        assert!(parse_toolchain_spec("dir=llvm-mingw\nurl=https://example.invalid/tc.zip\nsha256=\n").is_err());
+        assert!(parse_toolchain_spec("dir=llvm-mingw\nurl=https://example.invalid/tc.zip\nsha256=   \n").is_err());
+        // Short or non-hex sha256 is refused.
+        assert!(parse_toolchain_spec("dir=llvm-mingw\nurl=https://example.invalid/tc.zip\nsha256=deadbeef\n").is_err());
+        assert!(parse_toolchain_spec(&format!("dir=llvm-mingw\nurl=https://example.invalid/tc.zip\nsha256={}z\n", &valid_sha[..63])).is_err());
+        // Unsafe dir or non-HTTPS url is refused.
+        assert!(parse_toolchain_spec(&format!("dir=../escape\nurl=https://example.invalid/tc.zip\nsha256={valid_sha}\n")).is_err());
+        assert!(parse_toolchain_spec(&format!("dir=llvm-mingw\nurl=http://example.invalid/tc.zip\nsha256={valid_sha}\n")).is_err());
+        // Valid spec normalises uppercase SHA-256 to lowercase.
+        let ok = parse_toolchain_spec(&format!("dir=llvm-mingw\nurl=https://example.invalid/tc.zip\nsha256={}\nsize=42\n", valid_sha.to_ascii_uppercase())).unwrap();
+        assert_eq!(ok, ToolchainSpec { dir: "llvm-mingw".into(), url: "https://example.invalid/tc.zip".into(), sha256: valid_sha.into(), size: 42 });
     }
 }

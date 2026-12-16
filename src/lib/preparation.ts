@@ -74,18 +74,21 @@ export function usePreparation(events: PrepEvents): Prep & PrepActions {
     const offs: (() => void)[] = [];
     const keep = (off: () => void) => { if (live) offs.push(off); else off(); };
     void import("@tauri-apps/api/event").then(({ listen }) => {
+      if (!live) return;
       void listen<PrepStep>("prepare-step", (e) => {
+        if (!live) return;
         if (e.payload.step === "detected") patch({ busy: true, detected: e.payload.detail });
         else patch({ busy: true, step: e.payload });
-      }).then(keep);
+      }).then(keep).catch(() => {});
       void listen<PrepDone>("prepare-done", (e) => {
+        if (!live) return;
         const ended = now.current;
         patch({ busy: false, cancelling: false });
         if (e.payload.ok) { patch({ ...idle }); on.current.ready(ended); }
         else if (e.payload.cancelled) { patch({ ...idle }); on.current.cancelled(ended); }
         else { const error = e.payload.error ?? "?"; patch({ error }); on.current.failed(error, ended); }
-      }).then(keep);
-    });
+      }).then(keep).catch(() => {});
+    }).catch(() => {});
     void sync();
     return () => { live = false; offs.forEach((f) => f()); };
   }, [patch, sync]);

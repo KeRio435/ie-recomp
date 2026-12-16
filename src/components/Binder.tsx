@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
 import { DpadGlyph, Face, ShoulderGlyph, StickGlyph, SystemGlyph } from "../icons/Glyph";
 import dsArt from "../assets/console/ds.svg";
-import { usePadStyle, type PadStyle } from "../lib/pad";
+import { noteInputDevice, usePadStyle, type PadStyle } from "../lib/pad";
 import { pauseNavigation } from "../lib/nav";
 import {
   actions3ds, buttons3ds, defaults, defaults3ds, dsActions, dsButtons, fromPrintedName, items, join, padInputs, same,
@@ -169,8 +169,10 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
   // While waiting, every key or button is for the binder: nothing else in the window acts.
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     if (!pending) return;
+    clearTimeout(resumeTimer.current);
     pauseNavigation(true);
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -185,29 +187,57 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", swallow, true);
     // A controller: the first input pressed after those already held when the wait started
-    // (the button that chose the action).
+    // (the button that chose the action). Polled only while a gamepad is connected and visible.
     let frame = 0;
     let held: Set<string> | null = null;
+    const activePad = () => {
+      const pads = navigator.getGamepads?.() ?? [];
+      return pads.find((p) => p?.mapping === "standard") ?? pads.find(Boolean) ?? null;
+    };
+    const stopLoop = () => {
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      held = null;
+    };
     const poll = () => {
+      frame = 0;
+      if (document.hidden) { held = null; return; }
+      const pad = activePad();
+      if (!pad) { held = null; return; }
       frame = requestAnimationFrame(poll);
-      const pad = (navigator.getGamepads?.() ?? []).find((p) => p?.mapping === "standard") ?? (navigator.getGamepads?.() ?? []).find(Boolean);
-      if (!pad) return;
       const now = padInputs(pad);
       if (!held) { held = now; return; }
       for (const h of [...held]) if (!now.has(h)) held.delete(h);
       const fresh = [...now].find((i) => !held!.has(i));
-      if (fresh) bind(fresh.endsWith("trigger+") ? fresh.slice(0, -1) : fresh);
+      if (fresh) {
+        noteInputDevice("gamepad", pad.id);
+        bind(fresh.endsWith("trigger+") ? fresh.slice(0, -1) : fresh);
+      }
     };
-    if (device === "gamepad") frame = requestAnimationFrame(poll);
+    const syncLoop = () => {
+      if (device !== "gamepad" || document.hidden || !activePad()) stopLoop();
+      else if (!frame) frame = requestAnimationFrame(poll);
+    };
+    if (device === "gamepad") {
+      window.addEventListener("gamepadconnected", syncLoop);
+      window.addEventListener("gamepaddisconnected", syncLoop);
+      document.addEventListener("visibilitychange", syncLoop);
+      syncLoop();
+    }
     return () => {
-      if (frame) cancelAnimationFrame(frame);
+      stopLoop();
+      if (device === "gamepad") {
+        window.removeEventListener("gamepadconnected", syncLoop);
+        window.removeEventListener("gamepaddisconnected", syncLoop);
+        document.removeEventListener("visibilitychange", syncLoop);
+      }
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("keyup", swallow, true);
       // The navigation comes back once the input that was bound is released.
-      setTimeout(() => { if (!pendingRef.current) pauseNavigation(false); }, 250);
+      clearTimeout(resumeTimer.current);
+      resumeTimer.current = setTimeout(() => { if (!pendingRef.current) pauseNavigation(false); }, 250);
     };
   }, [pending, device, bind]);
-  useEffect(() => () => pauseNavigation(false), []);
+  useEffect(() => () => { clearTimeout(resumeTimer.current); pauseNavigation(false); }, []);
 
   const waitText = device === "keyboard" ? t("settings.binder.pressKey") : t("settings.binder.pressButton");
   const first = (a: Action) => items(bindings[a])[0];

@@ -98,7 +98,7 @@ static CLIPBOARD: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mute
 
 /// Runs `f` with the shared system clipboard (kept open so Linux X11 keeps what was copied).
 pub(crate) fn with_clipboard<T>(err_code: &'static str, f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>) -> Result<T, String> {
-    let mut slot = CLIPBOARD.lock().map_err(|e| fail(err_code).detail(e))?;
+    let mut slot = CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner());
     if slot.is_none() {
         *slot = Some(arboard::Clipboard::new().map_err(|e| fail(err_code).detail(e))?);
     }

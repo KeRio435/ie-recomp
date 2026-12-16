@@ -171,6 +171,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* ---------- slanted switch ---------- */
 .toggle { display: inline-block; flex: none; width: 48px; height: 24px; position: relative; transform: skewX(var(--skew));
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(120, 190, 255, .3); border-radius: 3px; }
+.toggle:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.toggle:disabled { cursor: default; }
 .toggle i { position: absolute; left: 3px; top: 3px; width: 18px; height: 16px; background: #7f93bb; border-radius: 2px; transition: left .15s; }
 .toggle.on { background: linear-gradient(90deg, #1f5fe8, #2a8bff); border-color: #9fd3ff; }
 .toggle.on i { left: 25px; background: #fff; }
@@ -296,7 +298,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* ---------- mods ---------- */
 /* Grows with its description (a long one in fr/it would spill below the card). */
-.mod-row { grid-template-columns: 40px 1fr auto auto; min-height: 62px; padding-top: 8px; padding-bottom: 8px; flex-shrink: 0; }
+.mod-row { grid-template-columns: 40px 1fr auto auto; min-height: 62px; padding-top: 8px; padding-bottom: 8px; flex-shrink: 0; cursor: pointer; }
 .mod-ic { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: #7fb7ff; position: relative; isolation: isolate; --i2: #0b1c46; }
 .mod-ic::before { content: ""; position: absolute; inset: 0; background: rgba(58, 208, 255, .1); transform: skewX(var(--skew-row)); border-radius: 3px; z-index: -1; }
 .mod-ic .ic { width: 20px; height: 20px; }

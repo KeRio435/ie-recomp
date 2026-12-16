@@ -136,9 +136,14 @@ fn follow_save(paths: &Paths, v: &Version, r: &mut Report) {
 
 /// Renames the files of every version found under their old names (see the module's comment).
 pub fn rename_old_files(paths: &Paths) -> Report {
+    rename_old_files_for(paths, versions())
+}
+
+/// [`rename_old_files`] over an explicit version table (including kit-renamed stems).
+pub(crate) fn rename_old_files_for(paths: &Paths, list: &[Version]) -> Report {
     let mut r = Report::default();
     // A version that never had another name (IE1) has nothing to rename.
-    for v in versions().iter().filter(|v| v.old_stem != v.stem) {
+    for v in list.iter().filter(|v| v.old_stem != v.stem) {
         r.rename(&paths.data.join(format!("{}.ini", v.old_stem)), &game::ini_of(&paths.data, v));
         rename_in(&paths.saves(), v, false, &mut r);
         rename_in(&paths.backups(), v, true, &mut r);
@@ -321,6 +326,34 @@ mod tests {
         rename_old_files(&p);
         assert_eq!(game::current_save_of(&p.data, &versions()[0]).as_deref(), Some("mark-1.sav"));
         assert!(p.saves().join("ie2firestorm.sav").is_file());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Savestate companions (.state.png / .state.txt) and stems renamed by a kit are renamed together.
+    #[test]
+    fn kit_renamed_stem_and_state_companions() {
+        let d = fresh("kit-stem");
+        let p = Paths::single(d.clone());
+        let mut kit_ver = versions()[2].clone(); // BEEP
+        kit_ver.old_stem = "ie2firestorm-en";
+        kit_ver.stem = "ie2fs-en";
+        let states = p.data.join("savestates");
+        write(&states.join("ie2firestorm-en-slot4.state"), b"st");
+        write(&states.join("ie2firestorm-en-slot4.state.png"), b"png");
+        write(&states.join("ie2firestorm-en-slot4.state.txt"), b"txt");
+        write(&states.join("mods-abcdef0123456789/ie2firestorm-en-slot5.state.txt"), b"mtxt");
+        write(&p.data.join("ie2firestorm-en.ini"), b"[game]\nsave = ie2firestorm-en.sav\n");
+        write(&p.saves().join("ie2firestorm-en.sav"), b"sav");
+
+        let r = rename_old_files_for(&p, &[kit_ver]);
+        assert!(r.kept.is_empty(), "{:?}", r.kept);
+        assert!(states.join("ie2fs-en-slot4.state").is_file());
+        assert!(states.join("ie2fs-en-slot4.state.png").is_file());
+        assert!(states.join("ie2fs-en-slot4.state.txt").is_file());
+        assert!(states.join("mods-abcdef0123456789/ie2fs-en-slot5.state.txt").is_file());
+        assert!(!states.join("ie2firestorm-en-slot4.state.png").exists());
+        assert!(!states.join("ie2firestorm-en-slot4.state.txt").exists());
+        assert!(p.data.join("ie2fs-en.ini").is_file() && p.saves().join("ie2fs-en.sav").is_file());
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

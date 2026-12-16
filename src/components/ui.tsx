@@ -39,10 +39,21 @@ export function Bar({ value }: { value: number }) {
 }
 
 export function Toggle({ on, mini, onChange }: { on: boolean; mini?: boolean; onChange?: (v: boolean) => void }) {
+  const cls = `toggle${on ? " on" : ""}${mini ? " mini" : ""}`;
+  if (mini && !onChange) {
+    return <span aria-hidden="true" className={cls}><i /></span>;
+  }
   return (
-    <span role="switch" aria-checked={on} tabIndex={onChange ? 0 : -1} className={`toggle${on ? " on" : ""}${mini ? " mini" : ""}`}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={!onChange}
+      className={cls}
       onClick={(e) => { e.stopPropagation(); onChange?.(!on); }}
-      onKeyDown={(e) => { if (onChange && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); onChange(!on); } }}><i /></span>
+    >
+      <i />
+    </button>
   );
 }
 

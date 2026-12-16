@@ -263,21 +263,112 @@ pub(crate) fn net_error(e: reqwest::Error) -> String {
     }
 }
 
+/// Maximum number of GitHub release pages followed (`per_page=100`, so up to 1000 releases).
+pub const MAX_RELEASE_PAGES: usize = 10;
+
+#[derive(Clone, Debug)]
+struct ReleasesCache {
+    etag: String,
+    releases: Vec<Release>,
+}
+
+static RELEASES_CACHE: std::sync::Mutex<Option<ReleasesCache>> = std::sync::Mutex::new(None);
+
+/// Extracts the `rel="next"` URL from an RFC 8288 HTTP `Link` header, if present.
+pub(crate) fn next_link(header: &str) -> Option<String> {
+    for part in header.split(',') {
+        let mut segments = part.split(';');
+        let raw_url = segments.next()?.trim();
+        let url = raw_url.strip_prefix('<')?.strip_suffix('>')?.trim();
+        if url.is_empty() {
+            continue;
+        }
+        let is_next = segments.any(|param| {
+            let Some((k, v)) = param.split_once('=') else { return false };
+            if !k.trim().eq_ignore_ascii_case("rel") {
+                return false;
+            }
+            let v = v.trim().trim_matches('"');
+            v.split_ascii_whitespace().any(|tok| tok.eq_ignore_ascii_case("next"))
+        });
+        if is_next {
+            return Some(url.to_string());
+        }
+    }
+    None
+}
+
+/// Fetches published releases from `first_url`, following `Link: rel="next"` up to
+/// [`MAX_RELEASE_PAGES`] (restricted to `allowed_prefix`) and sending `If-None-Match` on page 1
+/// when `cache` holds an ETag so `304 Not Modified` reuses the cached list without using quota.
+fn fetch_releases_from(
+    http: &reqwest::blocking::Client,
+    first_url: &str,
+    allowed_prefix: &str,
+    cache: &mut Option<ReleasesCache>,
+) -> Result<Vec<Release>, String> {
+    let mut all = Vec::new();
+    let mut url = first_url.to_string();
+    let mut first_etag: Option<String> = None;
+
+    for page in 0..MAX_RELEASE_PAGES {
+        let mut req = http
+            .get(&url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28");
+        if page == 0 {
+            if let Some(cached) = cache.as_ref().filter(|c| !c.etag.is_empty()) {
+                req = req.header(reqwest::header::IF_NONE_MATCH, &cached.etag);
+            }
+        }
+        let r = req.send().map_err(net_error)?;
+        if page == 0 && r.status() == reqwest::StatusCode::NOT_MODIFIED {
+            if let Some(cached) = cache.as_ref() {
+                return Ok(cached.releases.clone());
+            }
+        }
+        if !r.status().is_success() {
+            return Err(http_error(r.status()));
+        }
+        if page == 0 {
+            first_etag = r
+                .headers()
+                .get(reqwest::header::ETAG)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+        }
+        let next = r
+            .headers()
+            .get(reqwest::header::LINK)
+            .and_then(|v| v.to_str().ok())
+            .and_then(next_link);
+        let list: Vec<Release> = r.json().map_err(|e| fail("updates.badResponse").detail(e))?;
+        all.extend(list.into_iter().filter(|rel| !rel.draft && !rel.prerelease));
+        match next {
+            Some(next_url) if next_url.starts_with(allowed_prefix) => url = next_url,
+            _ => break,
+        }
+    }
+
+    *cache = first_etag.map(|etag| ReleasesCache { etag, releases: all.clone() });
+    Ok(all)
+}
+
 /// The published releases (no drafts or pre-releases), most recent first.
 pub fn releases() -> Result<Vec<Release>, String> {
     managed()?;
     eprintln!("[updates] asking GitHub for the releases of {RELEASES}");
-    let r = client()?
-        .get(format!("{API}/repos/{RELEASES}/releases?per_page=100"))
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .send()
-        .map_err(net_error)?;
-    if !r.status().is_success() {
-        return Err(http_error(r.status()));
-    }
-    let list: Vec<Release> = r.json().map_err(|e| fail("updates.badResponse").detail(e))?;
-    Ok(list.into_iter().filter(|r| !r.draft && !r.prerelease).collect())
+    let http = client()?;
+    let mut cached = RELEASES_CACHE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let list = fetch_releases_from(
+        &http,
+        &format!("{API}/repos/{RELEASES}/releases?per_page=100"),
+        &format!("{API}/"),
+        &mut cached,
+    )?;
+    *RELEASES_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = cached;
+    Ok(list)
 }
 
 /// The most recent of a series (`None`: none yet), among `list`.
@@ -897,5 +988,149 @@ mod tests {
         assert!(!new.exists());
         assert_eq!(sha256_file(&exe).unwrap(), "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn link_header_next_parsing() {
+        assert_eq!(
+            next_link(r#"<https://api.github.com/repos/a/b/releases?page=2>; rel="next", <https://api.github.com/repos/a/b/releases?page=5>; rel="last""#).as_deref(),
+            Some("https://api.github.com/repos/a/b/releases?page=2")
+        );
+        assert_eq!(
+            next_link(r#"<https://api.github.com/repos/a/b/releases?page=1>; rel="prev", <https://api.github.com/repos/a/b/releases?page=3>; rel=next"#).as_deref(),
+            Some("https://api.github.com/repos/a/b/releases?page=3")
+        );
+        assert_eq!(next_link(r#"<https://api.github.com/repos/a/b/releases?page=1>; rel="prev""#), None);
+        assert_eq!(next_link(""), None);
+    }
+
+    #[test]
+    fn releases_pagination_etag_and_page_cap() {
+        use std::io::{BufRead, BufReader};
+        use std::net::TcpListener;
+        use std::sync::{Arc, Mutex};
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let base = format!("http://{addr}");
+
+        let mode = Arc::new(Mutex::new("v1"));
+        let hits = Arc::new(Mutex::new(Vec::<(String, Option<String>)>::new()));
+        let mode_srv = Arc::clone(&mode);
+        let hits_srv = Arc::clone(&hits);
+        let base_srv = base.clone();
+
+        let server = std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream);
+                let mut req_line = String::new();
+                if reader.read_line(&mut req_line).unwrap_or(0) == 0 {
+                    continue;
+                }
+                let path = req_line.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let mut inm = None;
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" || line == "\n" {
+                        break;
+                    }
+                    if let Some((k, v)) = line.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("if-none-match") {
+                            inm = Some(v.trim().to_string());
+                        }
+                    }
+                }
+                if path == "/shutdown" {
+                    let mut s = reader.into_inner();
+                    let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    break;
+                }
+                hits_srv.lock().unwrap().push((path.clone(), inm.clone()));
+                let cur = *mode_srv.lock().unwrap();
+                let (status, headers, body) = match cur {
+                    "v1" => match path.as_str() {
+                        "/releases?per_page=100" => {
+                            if inm.as_deref() == Some(r#"W/"etag-v1""#) {
+                                ("304 Not Modified", r#"ETag: W/"etag-v1""#.to_string(), String::new())
+                            } else {
+                                (
+                                    "200 OK",
+                                    format!("ETag: W/\"etag-v1\"\r\nLink: <{base_srv}/releases?page=2>; rel=\"next\""),
+                                    r#"[{"tag_name":"launcher-v0.1.32","assets":[]},{"tag_name":"launcher-v0.1.99","draft":true,"assets":[]}]"#.to_string(),
+                                )
+                            }
+                        }
+                        "/releases?page=2" => (
+                            "200 OK",
+                            format!("Link: <{base_srv}/releases?page=3>; rel=\"next\""),
+                            r#"[{"tag_name":"game-v0.1.63","assets":[]},{"tag_name":"game-v0.1.64","prerelease":true,"assets":[]}]"#.to_string(),
+                        ),
+                        "/releases?page=3" => (
+                            "200 OK",
+                            // Off-origin Link must not be followed.
+                            r#"Link: <https://evil.example/releases?page=4>; rel="next""#.to_string(),
+                            r#"[{"tag_name":"game-v0.1.62","assets":[]}]"#.to_string(),
+                        ),
+                        _ => ("404 Not Found", String::new(), "[]".to_string()),
+                    },
+                    "v2" => (
+                        "200 OK",
+                        r#"ETag: W/"etag-v2""#.to_string(),
+                        r#"[{"tag_name":"launcher-v0.1.33","assets":[]}]"#.to_string(),
+                    ),
+                    "infinite" => {
+                        let page: usize = path.rsplit("page=").next().and_then(|s| s.parse().ok()).unwrap_or(1);
+                        let next = page + 1;
+                        (
+                            "200 OK",
+                            format!("Link: <{base_srv}/loop?page={next}>; rel=\"next\""),
+                            format!(r#"[{{"tag_name":"game-v0.1.{page}","assets":[]}}]"#),
+                        )
+                    }
+                    _ => ("500 Internal Server Error", String::new(), String::new()),
+                };
+                let mut stream = reader.into_inner();
+                let resp = if headers.is_empty() {
+                    format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+                } else {
+                    format!("HTTP/1.1 {status}\r\n{headers}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+                };
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+
+        let http = client().unwrap();
+        let allowed = format!("{base}/");
+        let mut cache = None;
+
+        // 1. Multi-page fetch (3 pages), filtering drafts & prereleases, ignoring off-origin Link.
+        let list = fetch_releases_from(&http, &format!("{base}/releases?per_page=100"), &allowed, &mut cache).unwrap();
+        let tags: Vec<&str> = list.iter().map(|r| r.tag_name.as_str()).collect();
+        assert_eq!(tags, ["launcher-v0.1.32", "game-v0.1.63", "game-v0.1.62"]);
+        assert_eq!(cache.as_ref().map(|c| c.etag.as_str()), Some(r#"W/"etag-v1""#));
+
+        // 2. Conditional request sends If-None-Match and returns cached list on 304 without fetching page 2+.
+        hits.lock().unwrap().clear();
+        let cached_list = fetch_releases_from(&http, &format!("{base}/releases?per_page=100"), &allowed, &mut cache).unwrap();
+        assert_eq!(cached_list.iter().map(|r| r.tag_name.as_str()).collect::<Vec<_>>(), tags);
+        let h = hits.lock().unwrap().clone();
+        assert_eq!(h, vec![("/releases?per_page=100".to_string(), Some(r#"W/"etag-v1""#.to_string()))]);
+
+        // 3. Updated server response (200 OK with new ETag) replaces cache.
+        *mode.lock().unwrap() = "v2";
+        let updated = fetch_releases_from(&http, &format!("{base}/releases?per_page=100"), &allowed, &mut cache).unwrap();
+        assert_eq!(updated.iter().map(|r| r.tag_name.as_str()).collect::<Vec<_>>(), ["launcher-v0.1.33"]);
+        assert_eq!(cache.as_ref().map(|c| c.etag.as_str()), Some(r#"W/"etag-v2""#));
+
+        // 4. Infinite pagination is strictly capped at MAX_RELEASE_PAGES.
+        *mode.lock().unwrap() = "infinite";
+        hits.lock().unwrap().clear();
+        let mut loop_cache = None;
+        let capped = fetch_releases_from(&http, &format!("{base}/loop?page=1"), &allowed, &mut loop_cache).unwrap();
+        assert_eq!(capped.len(), MAX_RELEASE_PAGES);
+        assert_eq!(hits.lock().unwrap().len(), MAX_RELEASE_PAGES);
+
+        let _ = http.get(format!("{base}/shutdown")).send();
+        server.join().unwrap();
     }
 }

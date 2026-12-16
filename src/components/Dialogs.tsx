@@ -4,12 +4,13 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Sk, Toggle } from "./ui";
 import { Icon } from "../icons/Icon";
-import { copyLog, exportLog, gameName, listLogs, loadPicture, maxShotBytes, maxShots, openFolder, openLink, pickPictures, readLog, reportInfo, saveReport, sendReport, shotTypes, updateStatus,
+import { copyLog, exportLog, gameName, listLogs, loadPicture, maxShotBytes, maxShots, openFolder, openLink, pickPictures, readLog, reportInfo, saveReport, sendReport, shotTypes,
   type Backup, type LogFile, type LogText, type Report, type ReportInfo, type ReportShot } from "../data/source";
 import type { Game } from "../data/types";
 import { inTauri } from "../lib/backend";
 import { errorText } from "../lib/errors";
 import { ago, size } from "../lib/format";
+import { getUpdateStatus } from "../lib/updates";
 
 /** Asks for confirmation before an action that cannot be undone in one click (delete…). */
 export function Confirm({ title, text, ok, danger, onOk, onCancel }: {
@@ -199,9 +200,11 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
   const input = useRef<HTMLInputElement>(null);
   const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
   useEffect(() => {
-    reportInfo().then((i) => { setInfo(i); setLauncherVersion(i.launcherVersion); setPlatform(i.platform); }).catch(fail);
-    updateStatus().then((s) => setGameVersion([game.id, s.kit.current && `kit ${s.kit.current}`].filter(Boolean).join(" · "))).catch(() => setGameVersion(game.id));
-    listLogs().then((l) => setLatest(l.find((x) => x.game === game.stem) ?? l[0] ?? null)).catch(() => {});
+    let alive = true;
+    reportInfo().then((i) => { if (!alive) return; setInfo(i); setLauncherVersion(i.launcherVersion); setPlatform(i.platform); }).catch(fail);
+    getUpdateStatus({ localOnly: true }).then((s) => { if (alive) setGameVersion([game.id, s.kit.current && `kit ${s.kit.current}`].filter(Boolean).join(" · ")); }).catch(() => { if (alive) setGameVersion(game.id); });
+    listLogs().then((l) => { if (alive) setLatest(l.find((x) => x.game === game.stem) ?? l[0] ?? null); }).catch(() => {});
+    return () => { alive = false; };
   }, [fail, game]);
   const log = given ?? latest;
 
@@ -231,15 +234,23 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
     if (!inTauri || hidden) return;
     let alive = true;
     let off: (() => void) | undefined;
-    void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent((e) => {
-      const p = e.payload;
-      if (p.type === "over" || p.type === "enter") setOver(true);
-      else if (p.type === "leave") setOver(false);
-      else if (p.type === "drop") { setOver(false); Promise.all(p.paths.map(loadPicture)).then(add).catch(fail); }
-    })).then((f) => {
-      if (alive) off = f;
-      else f();
-    });
+    void import("@tauri-apps/api/webview")
+      .then(({ getCurrentWebview }) => {
+        if (!alive) return undefined;
+        return getCurrentWebview().onDragDropEvent((e) => {
+          if (!alive) return;
+          const p = e.payload;
+          if (p.type === "over" || p.type === "enter") setOver(true);
+          else if (p.type === "leave") setOver(false);
+          else if (p.type === "drop") { setOver(false); Promise.all(p.paths.map(loadPicture)).then(add).catch(fail); }
+        });
+      })
+      .then((f) => {
+        if (!f) return;
+        if (alive) off = f;
+        else f();
+      })
+      .catch(() => {});
     return () => { alive = false; off?.(); };
   }, [add, fail, hidden]);
   const browse = () => pickPictures().then((l) => { if (l === null) input.current?.click(); else add(l); }).catch(fail);

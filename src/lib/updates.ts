@@ -7,8 +7,60 @@ import { launcherSettings, newer, runUpdate, updateStatus, type LauncherSettings
 export type Target = "kit" | "launcher";
 export interface Running { target: Target; step: UpdateStep | null }
 
+const CACHE_TTL_MS = 5 * 60_000;
+let onlineCache: UpdateStatus | null = null;
+let onlineCachedAt = 0;
+let localCache: UpdateStatus | null = null;
+let onlineInflight: Promise<UpdateStatus> | null = null;
+let localInflight: Promise<UpdateStatus> | null = null;
+const statusListeners = new Set<(s: UpdateStatus) => void>();
+
+/** Returns the cached online update status if still fresh in this session. */
+export function peekUpdateStatus(): UpdateStatus | null {
+  return onlineCache && Date.now() - onlineCachedAt < CACHE_TTL_MS ? onlineCache : null;
+}
+
+/** Clears cached update status (called after installing a kit or launcher update). */
+export function clearUpdateStatusCache() {
+  onlineCache = null;
+  onlineCachedAt = 0;
+  localCache = null;
+}
+
+/** Deduplicated, session-cached update status. `localOnly: true` reads installed versions without
+ *  contacting GitHub; `force: true` bypasses the session cache (backend still uses ETag). */
+export function getUpdateStatus(opts?: { force?: boolean; localOnly?: boolean }): Promise<UpdateStatus> {
+  const force = opts?.force ?? false;
+  const localOnly = opts?.localOnly ?? false;
+  if (localOnly) {
+    if (!force && onlineCache) return Promise.resolve(onlineCache);
+    if (!force && localCache) return Promise.resolve(localCache);
+    if (localInflight) return localInflight;
+    const req = updateStatus({ localOnly: true })
+      .then((s) => { localCache = s; return s; })
+      .finally(() => { if (localInflight === req) localInflight = null; });
+    localInflight = req;
+    return req;
+  }
+  if (!force && onlineCache && Date.now() - onlineCachedAt < CACHE_TTL_MS) {
+    return Promise.resolve(onlineCache);
+  }
+  if (onlineInflight) return onlineInflight;
+  const req = updateStatus({ localOnly: false })
+    .then((s) => {
+      onlineCache = s;
+      localCache = s;
+      onlineCachedAt = Date.now();
+      statusListeners.forEach((f) => f(s));
+      return s;
+    })
+    .finally(() => { if (onlineInflight === req) onlineInflight = null; });
+  onlineInflight = req;
+  return req;
+}
+
 export function useUpdates() {
-  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [status, setStatus] = useState<UpdateStatus | null>(() => peekUpdateStatus());
   const [checking, setChecking] = useState(false);
   const [running, setRunning] = useState<Running | null>(null);
   /** The raw error (Rust JSON or text): shown with errorText (lib/errors.ts). */
@@ -16,21 +68,28 @@ export function useUpdates() {
   // The update in progress waits for its end (`update-done`): it is resolved from the listener.
   const waiting = useRef<((d: UpdateDone) => void) | null>(null);
 
-  const refresh = useCallback(() => {
+  useEffect(() => {
+    statusListeners.add(setStatus);
+    return () => { statusListeners.delete(setStatus); };
+  }, []);
+
+  const refresh = useCallback((force = false) => {
     setChecking(true);
-    return updateStatus().then((s) => { setStatus(s); return s; }).finally(() => setChecking(false));
+    return getUpdateStatus({ force }).then((s) => { setStatus(s); return s; }).finally(() => setChecking(false));
   }, []);
   // The player may turn the automatic check off (Settings › Launcher): then it only runs when
   // asked (What's new, Settings › Updates).
   const auto = useRef<boolean | null>(null);
   useEffect(() => {
+    let alive = true;
     launcherSettings().catch(() => null).then((s) => {
+      if (!alive) return;
       auto.current = s?.checkUpdates ?? true;
-      if (auto.current) refresh().catch((e) => console.error("Update check failed", e));
+      if (auto.current) refresh(false).catch((e) => console.error("Update check failed", e));
     });
     const onChange = (e: Event) => { auto.current = (e as CustomEvent<LauncherSettings>).detail.checkUpdates; };
     window.addEventListener("launcher-settings", onChange);
-    return () => window.removeEventListener("launcher-settings", onChange);
+    return () => { alive = false; window.removeEventListener("launcher-settings", onChange); };
   }, [refresh]);
 
   // Checks again on its own: every 30 minutes, and when the window comes back to the front if the
@@ -43,7 +102,7 @@ export function useUpdates() {
     const check = (minAge: number) => {
       if (!auto.current || busy.current || Date.now() - lastCheck.current < minAge) return;
       lastCheck.current = Date.now();
-      refresh().catch((e) => console.error("Update check failed", e));
+      refresh(true).catch((e) => console.error("Update check failed", e));
     };
     const every = window.setInterval(() => check(0), 30 * 60_000);
     const onFocus = () => check(10 * 60_000);
@@ -55,13 +114,19 @@ export function useUpdates() {
     if (!inTauri) return;
     let alive = true;
     let offs: (() => void)[] = [];
-    void import("@tauri-apps/api/event").then(({ listen }) => Promise.all([
-      listen<UpdateStep>("update-step", (e) => setRunning((r) => (r ? { ...r, step: e.payload } : r))),
-      listen<UpdateDone>("update-done", (e) => { waiting.current?.(e.payload); waiting.current = null; }),
-    ])).then((fs) => {
-      if (alive) offs = fs;
-      else fs.forEach((f) => f());
-    });
+    void import("@tauri-apps/api/event")
+      .then(async ({ listen }): Promise<(() => void)[]> => {
+        if (!alive) return [];
+        return Promise.all([
+          listen<UpdateStep>("update-step", (e) => { if (alive) setRunning((r) => (r ? { ...r, step: e.payload } : r)); }),
+          listen<UpdateDone>("update-done", (e) => { if (alive) { waiting.current?.(e.payload); waiting.current = null; } }),
+        ]);
+      })
+      .then((fs) => {
+        if (alive) offs = fs;
+        else fs.forEach((f) => f());
+      })
+      .catch(() => {});
     return () => { alive = false; offs.forEach((f) => f()); };
   }, []);
 
@@ -71,7 +136,8 @@ export function useUpdates() {
     setRunning({ target, step: null });
     waiting.current = (d) => {
       setRunning(null);
-      if (!d.ok) setError(d.error ?? "?");
+      if (d.ok) clearUpdateStatusCache();
+      else setError(d.error ?? "?");
       resolve(d.ok);
     };
     runUpdate(target).catch((e) => { waiting.current = null; setRunning(null); setError(String(e)); resolve(false); });
@@ -86,7 +152,7 @@ export function useUpdates() {
       onKit?.();
     }
     if (newer(s.launcher)) await run("launcher");
-    else await refresh();
+    else await refresh(true);
   }, [status, run, refresh]);
 
   const available = status ? (newer(status.launcher) ? status.launcher.latest : newer(status.kit) ? status.kit.latest : null) : null;

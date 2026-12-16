@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Bar, Region, Sk, Toggle } from "../components/ui";
 import type { FilledName } from "../icons/Icon";
@@ -8,7 +8,7 @@ import { cartridgeLanguages, languageName, size } from "../lib/format";
 import type { Note } from "../components/Dialogs";
 import { errorText } from "../lib/errors";
 import { languages, setLanguage } from "../i18n";
-import { newer, openLink, updateStatus, type UpdateStatus, backupSettings, folders, importInstall, openFolder, setBackupSettings, type BackupSettings, type BackupUsage, type Folders, gameSettings, setGameSettings, type GameSettings, loadMods, setTranslation, currentGame, gameName } from "../data/source";
+import { newer, openLink, type UpdateStatus, backupSettings, folders, importInstall, openFolder, setBackupSettings, type BackupSettings, type BackupUsage, type Folders, gameSettings, setGameSettings, type GameSettings, loadMods, setTranslation, currentGame, gameName } from "../data/source";
 import type { Game, Mod } from "../data/types";
 import { Confirm } from "../components/Dialogs";
 import { Credits } from "../components/Credits";
@@ -16,6 +16,7 @@ import { AndroidSection } from "../components/AndroidExport";
 import { scales, scales3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
+import { getUpdateStatus, peekUpdateStatus } from "../lib/updates";
 import { launcherSettings, setLauncherSettings, type LauncherSettings, type OnPlay } from "../data/source";
 
 // The game's sound, fast-forward, rewind and notifications are set in its pause menu, where they
@@ -219,17 +220,32 @@ function DevKitBadge({ version }: { version?: string | null }) {
 
 function UpdatesSection({ onNews }: { onNews: () => void }) {
   const { t } = useTranslation();
-  const [st, setSt] = useState<UpdateStatus | null>(null);
+  const [st, setSt] = useState<UpdateStatus | null>(() => peekUpdateStatus());
   const [checking, setChecking] = useState(false);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
-  const load = () => updateStatus().then(setSt).catch(() => {});
-  useEffect(() => { load(); }, []);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    let alive = true;
+    const cached = peekUpdateStatus();
+    if (cached) {
+      setSt(cached);
+      return () => { alive = false; };
+    }
+    launcherSettings()
+      .catch(() => null)
+      .then((conf) => getUpdateStatus({ localOnly: conf?.checkUpdates === false }))
+      .then((s) => { if (alive) setSt(s); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
   // The check gives visible feedback: a busy label, then the time of the last check.
   const check = () => {
     setChecking(true);
     const start = Date.now();
-    updateStatus().then(setSt).catch(() => {}).finally(() => {
-      setTimeout(() => {
+    getUpdateStatus({ force: true }).then(setSt).catch(() => {}).finally(() => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
         setChecking(false);
         setCheckedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       }, Math.max(0, 600 - (Date.now() - start)));
@@ -332,7 +348,12 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
   const [g, setG] = useState<GameSettings | null>(null);
   const [ver, setVer] = useState<{ launcher?: string | null; kit?: string | null; dev?: boolean }>({});
   const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
-  useEffect(() => { gameSettings().then((s) => { setG(s); takeGameChoice(s["ui.button_icons"]); setPad(getPadChoice()); }).catch(fail); updateStatus().then((s) => setVer({ launcher: s.launcher.current, kit: s.kit.current, dev: s.kit.dev })).catch(() => {}); }, [fail, game?.id]);
+  useEffect(() => {
+    let alive = true;
+    gameSettings().then((s) => { if (!alive) return; setG(s); takeGameChoice(s["ui.button_icons"]); setPad(getPadChoice()); }).catch(fail);
+    getUpdateStatus({ localOnly: true }).then((s) => { if (alive) setVer({ launcher: s.launcher.current, kit: s.kit.current, dev: s.kit.dev }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [fail, game?.id]);
   const save = (changes: GameSettings) => { setG((old) => old && { ...old, ...changes }); setGameSettings(changes).then(setG).catch(fail); };
   const langs = languages();
   // The translation mods (4.2.b): the game's text in one of them, or the cartridge's.
