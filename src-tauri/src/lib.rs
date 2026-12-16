@@ -66,6 +66,16 @@ fn game_running() -> bool {
     OPS.game.running()
 }
 
+/// Offloads a blocking filesystem, ZIP, or ROM operation onto Tauri's blocking thread pool.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+/// Offloads a blocking query onto Tauri's blocking thread pool, falling back to `T::default()`.
+async fn blocking_or_default<T: Default + Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    tauri::async_runtime::spawn_blocking(f).await.unwrap_or_default()
+}
+
 /// The game's settings kept by the launcher (`ie2firestorm.ini`: language, controls, display), `"section.key" → value`.
 #[tauri::command]
 fn game_settings() -> std::collections::BTreeMap<String, String> {
@@ -92,8 +102,8 @@ fn version() -> &'static str {
 
 /// The saves of the version played in the game's `saves/` folder, most recent first.
 #[tauri::command]
-fn list_saves() -> Vec<saves::SaveFile> {
-    saves::list_for(&root().join("saves"), game::version().code)
+async fn list_saves() -> Vec<saves::SaveFile> {
+    blocking_or_default(|| saves::list_for(&root().join("saves"), game::version().code)).await
 }
 
 // ---------- the games and versions (cartridge.rs: IE2 Tempête de Feu, Tempête de Glace; IE1) ----------
@@ -129,30 +139,33 @@ struct VersionInfo {
 }
 
 #[tauri::command]
-fn versions() -> Vec<VersionInfo> {
-    let d = dirs();
-    let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
-    let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
-    let current = game::version().code;
-    cartridge::versions()
-        .iter()
-        .map(|v| VersionInfo {
-            code: v.code,
-            id: v.id,
-            game: v.game,
-            platform: v.platform,
-            region: v.region,
-            title: v.title,
-            stem: v.stem,
-            editor: v.editor,
-            playable: if v.is_3ds() { sdk3.as_ref().is_some_and(|s| s.supports(v)) } else { sdk.as_ref().is_some_and(|s| s.supports(v)) },
-            ready: prepare::has_cartridge(&d, v),
-            current: v.code == current,
-            icon: if v.is_3ds() { None } else { art::icon(&d.art_of(v)).map(|p| p.display().to_string()) },
-            languages: v.languages,
-            supported: cartridge::supported(v),
-        })
-        .collect()
+async fn versions() -> Vec<VersionInfo> {
+    blocking_or_default(|| {
+        let d = dirs();
+        let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
+        let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
+        let current = game::version().code;
+        cartridge::versions()
+            .iter()
+            .map(|v| VersionInfo {
+                code: v.code,
+                id: v.id,
+                game: v.game,
+                platform: v.platform,
+                region: v.region,
+                title: v.title,
+                stem: v.stem,
+                editor: v.editor,
+                playable: if v.is_3ds() { sdk3.as_ref().is_some_and(|s| s.supports(v)) } else { sdk.as_ref().is_some_and(|s| s.supports(v)) },
+                ready: prepare::has_cartridge(&d, v),
+                current: v.code == current,
+                icon: if v.is_3ds() { None } else { art::icon(&d.art_of(v)).map(|p| p.display().to_string()) },
+                languages: v.languages,
+                supported: cartridge::supported(v),
+            })
+            .collect()
+    })
+    .await
 }
 
 /// Plays another version (one whose cartridge was given): its saves, settings and mods list.
@@ -204,82 +217,85 @@ fn configure_restart_env(cmd: &mut std::process::Command, on_play: settings::OnP
 /// a free name: the existing saves are never touched). Returns the save used. Sends
 /// `game-exited` to the interface when it closes.
 #[tauri::command]
-fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
-    if let Some(s) = &save {
-        if !saves::valid_name(s) {
-            return Err(fail("saves.notASave").with("id", s).into());
-        }
-    }
-    let d = dirs();
-    let root = d.data.clone();
-    let v = game::version();
-    if v.is_3ds() {
-        return play_3ds(app, d, v);
-    }
-    let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
-    let exe = prepare::exe_of(&d, sdk.as_ref(), v);
-    if !exe.is_file() {
-        return Err(fail("game.notFound").with("path", exe.display()).into());
-    }
-    // Reserved atomically against preparation, Android export, updates, and another game start.
-    let reserved = OPS.reserve_game().map_err(fail)?;
-    let mut app_settings = settings::load(&d.data);
-    sync_builtin_mods_with(&d, &mut app_settings); // a kit update may bring new ones
-    // A safety copy before playing (decision 0005); a failure does not prevent playing.
-    let conf = app_settings.backups;
-    if let (true, Some(save)) = (conf.enabled, &save) {
-        let dir = d.backups();
-        if let Err(e) = backups::backup_save(&dir, &d.saves(), save) {
-            eprintln!("[backups] {e}");
-        }
-        if conf.states {
-            let _ = backups::backup_states(&dir, &d.data.join("savestates"));
-        }
-        backups::recycle(&dir, &conf);
-    }
-    let chosen = match &save {
-        Some(s) => game::choose_save(&root, s).map(|()| s.clone()),
-        None => game::new_save(&root),
-    };
-    // The version's data pack says which version the game plays (ie2firestorm.pak, ie2blizzard.pak).
-    let pak = prepare::pak(&d, v);
-    // A game built from a kit older than the version's file names (ie2firestorm.ini) still
-    // reads ie2.ini: it is given the version's settings file instead.
-    let old_kit = sdk.as_ref().is_some_and(|s| !s.version_files);
-    // The game's output goes to a log for the bug reports (report.rs); with the diagnostic mode
-    // (Settings › Advanced), the game writes its detailed logs too.
-    let diagnostic = app_settings.launcher.diagnostic;
-    let on_play = app_settings.launcher.on_play;
-    let header = report::header(env!("CARGO_PKG_VERSION"), sdk.as_ref().map(|s| s.version.as_str()), v, diagnostic);
-    let exe_shown = exe.clone();
-    let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
-    // Builds and starts the game's process; used again when the game asks to be restarted
-    // from its pause menu (process::RESTART_ENV), so the session goes on with the same log.
-    let game_dir = d.game();
-    let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
-    let spawn = move || {
-        let mut cmd = std::process::Command::new(&exe);
-        // The player's environment, not the AppImage's (host_env.rs).
-        host_env::apply(&mut cmd);
-        cmd.arg(&pak).current_dir(&game_dir).env("NTR_DATA_DIR", &data_dir).env("NTR_SHOTS_DIR", &shots_dir);
-        configure_restart_env(&mut cmd, on_play);
-        if old_kit {
-            cmd.env("NTR_CONFIG", game::ini(&data_dir));
-        }
-        if diagnostic {
-            cmd.envs(report::DIAGNOSTIC_ENV.iter().copied());
-        }
-        if let Some((file, _)) = &log {
-            if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
-                cmd.stdout(out).stderr(err);
+async fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
+    blocking(move || {
+        if let Some(s) = &save {
+            if !saves::valid_name(s) {
+                return Err(fail("saves.notASave").with("id", s).into());
             }
         }
-        cmd.spawn()
-    };
-    let started = chosen.and_then(|name| spawn().map(|c| (c, name)).map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e).into()));
-    let (child, name) = started?;
-    finish_play(app, on_play, reserved, child, spawn);
-    Ok(name)
+        let d = dirs();
+        let root = d.data.clone();
+        let v = game::version();
+        if v.is_3ds() {
+            return play_3ds(app, d, v);
+        }
+        let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
+        let exe = prepare::exe_of(&d, sdk.as_ref(), v);
+        if !exe.is_file() {
+            return Err(fail("game.notFound").with("path", exe.display()).into());
+        }
+        // Reserved atomically against preparation, Android export, updates, and another game start.
+        let reserved = OPS.reserve_game().map_err(fail)?;
+        let mut app_settings = settings::load(&d.data);
+        sync_builtin_mods_with(&d, &mut app_settings); // a kit update may bring new ones
+        // A safety copy before playing (decision 0005); a failure does not prevent playing.
+        let conf = app_settings.backups;
+        if let (true, Some(save)) = (conf.enabled, &save) {
+            let dir = d.backups();
+            if let Err(e) = backups::backup_save(&dir, &d.saves(), save) {
+                eprintln!("[backups] {e}");
+            }
+            if conf.states {
+                let _ = backups::backup_states(&dir, &d.data.join("savestates"));
+            }
+            backups::recycle(&dir, &conf);
+        }
+        let chosen = match &save {
+            Some(s) => game::choose_save(&root, s).map(|()| s.clone()),
+            None => game::new_save(&root),
+        };
+        // The version's data pack says which version the game plays (ie2firestorm.pak, ie2blizzard.pak).
+        let pak = prepare::pak(&d, v);
+        // A game built from a kit older than the version's file names (ie2firestorm.ini) still
+        // reads ie2.ini: it is given the version's settings file instead.
+        let old_kit = sdk.as_ref().is_some_and(|s| !s.version_files);
+        // The game's output goes to a log for the bug reports (report.rs); with the diagnostic mode
+        // (Settings › Advanced), the game writes its detailed logs too.
+        let diagnostic = app_settings.launcher.diagnostic;
+        let on_play = app_settings.launcher.on_play;
+        let header = report::header(env!("CARGO_PKG_VERSION"), sdk.as_ref().map(|s| s.version.as_str()), v, diagnostic);
+        let exe_shown = exe.clone();
+        let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
+        // Builds and starts the game's process; used again when the game asks to be restarted
+        // from its pause menu (process::RESTART_ENV), so the session goes on with the same log.
+        let game_dir = d.game();
+        let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
+        let spawn = move || {
+            let mut cmd = std::process::Command::new(&exe);
+            // The player's environment, not the AppImage's (host_env.rs).
+            host_env::apply(&mut cmd);
+            cmd.arg(&pak).current_dir(&game_dir).env("NTR_DATA_DIR", &data_dir).env("NTR_SHOTS_DIR", &shots_dir);
+            configure_restart_env(&mut cmd, on_play);
+            if old_kit {
+                cmd.env("NTR_CONFIG", game::ini(&data_dir));
+            }
+            if diagnostic {
+                cmd.envs(report::DIAGNOSTIC_ENV.iter().copied());
+            }
+            if let Some((file, _)) = &log {
+                if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
+                    cmd.stdout(out).stderr(err);
+                }
+            }
+            cmd.spawn()
+        };
+        let started = chosen.and_then(|name| spawn().map(|c| (c, name)).map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e).into()));
+        let (child, name) = started?;
+        finish_play(app, on_play, reserved, child, spawn);
+        Ok(name)
+    })
+    .await
 }
 
 /// Starts a 3DS game (Inazuma Eleven 3): resolves the dump path, backs up `<data>/saves/<stem>/`,
@@ -365,103 +381,112 @@ fn finish_play(
 
 /// Imports a save chosen by the player; returns its name in saves/.
 #[tauri::command]
-fn import_save(path: String) -> Result<String, String> {
-    saves::import(&root().join("saves"), std::path::Path::new(&path))
+async fn import_save(path: String) -> Result<String, String> {
+    blocking(move || saves::import(&root().join("saves"), std::path::Path::new(&path))).await
 }
 
 /// Copies a save under a new name; returns that name.
 #[tauri::command]
-fn duplicate_save(id: String) -> Result<String, String> {
-    saves::duplicate(&root().join("saves"), &id)
+async fn duplicate_save(id: String) -> Result<String, String> {
+    blocking(move || saves::duplicate(&root().join("saves"), &id)).await
 }
 
 /// Names a save (empty: the original name).
 #[tauri::command]
-fn rename_save(id: String, name: String) -> Result<(), String> {
-    saves::rename(&root().join("saves"), &id, &name)
+async fn rename_save(id: String, name: String) -> Result<(), String> {
+    blocking(move || saves::rename(&root().join("saves"), &id, &name)).await
 }
 
 /// Copies a save where the player chose.
 #[tauri::command]
-fn export_save(id: String, path: String) -> Result<(), String> {
-    saves::export(&root().join("saves"), &id, std::path::Path::new(&path))
+async fn export_save(id: String, path: String) -> Result<(), String> {
+    blocking(move || saves::export(&root().join("saves"), &id, std::path::Path::new(&path))).await
 }
 
 /// Sets a screenshot aside (screenshots/.deleted/).
 #[tauri::command]
-fn delete_shot(id: String) -> Result<(), String> {
-    shots::delete(&dirs().shots, &id)
+async fn delete_shot(id: String) -> Result<(), String> {
+    blocking(move || shots::delete(&dirs().shots, &id)).await
 }
 
 /// Sets a save aside (saves/deleted/). Not while the game runs: it may be using it.
 #[tauri::command]
-fn delete_save(id: String) -> Result<(), String> {
-    if game_running() {
-        return Err(fail("saves.closeGameToDelete").into());
-    }
-    saves::remove(&root().join("saves"), &id)
+async fn delete_save(id: String) -> Result<(), String> {
+    blocking(move || {
+        if game_running() {
+            return Err(fail("saves.closeGameToDelete").into());
+        }
+        saves::remove(&root().join("saves"), &id)
+    })
+    .await
 }
 
 /// The saves set aside in `saves/deleted/` (the version's game), most recent first.
 #[tauri::command]
-fn list_deleted_saves() -> Vec<saves::SaveFile> {
-    saves::list_deleted(&root().join("saves"), game::version().code)
+async fn list_deleted_saves() -> Vec<saves::SaveFile> {
+    blocking_or_default(|| saves::list_deleted(&root().join("saves"), game::version().code)).await
 }
 
 /// Puts a deleted save back in `saves/`; returns its name there.
 #[tauri::command]
-fn restore_save(id: String) -> Result<String, String> {
-    saves::restore(&root().join("saves"), &id)
+async fn restore_save(id: String) -> Result<String, String> {
+    blocking(move || saves::restore(&root().join("saves"), &id)).await
 }
 
 /// The quick saves of the version played (`savestates/`, and per set of mods).
 #[tauri::command]
-fn list_states() -> Vec<states::StateFile> {
-    states::list(&root().join("savestates"), game::version())
+async fn list_states() -> Vec<states::StateFile> {
+    blocking_or_default(|| states::list(&root().join("savestates"), game::version())).await
 }
 
 /// Deletes a quick save for good. Not while the game runs: it may be writing it.
 #[tauri::command]
-fn delete_state(id: String) -> Result<(), String> {
-    if game_running() {
-        return Err(fail("states.closeGame").into());
-    }
-    states::delete(&root().join("savestates"), game::version(), &id)
+async fn delete_state(id: String) -> Result<(), String> {
+    blocking(move || {
+        if game_running() {
+            return Err(fail("states.closeGame").into());
+        }
+        states::delete(&root().join("savestates"), game::version(), &id)
+    })
+    .await
 }
 
 /// The screenshots set aside in `.deleted/`, most recent first.
 #[tauri::command]
-fn list_deleted_shots() -> Vec<shots::ShotFile> {
-    shots::list_deleted(&dirs().shots)
+async fn list_deleted_shots() -> Vec<shots::ShotFile> {
+    blocking_or_default(|| shots::list_deleted(&dirs().shots)).await
 }
 
 /// Puts a set-aside screenshot back; returns its name.
 #[tauri::command]
-fn restore_shot(id: String) -> Result<String, String> {
-    shots::restore(&dirs().shots, &id)
+async fn restore_shot(id: String) -> Result<String, String> {
+    blocking(move || shots::restore(&dirs().shots, &id)).await
 }
 
 /// Copies a screenshot to the clipboard, as a picture.
 #[tauri::command]
 async fn copy_shot(id: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || shots::copy(&dirs().shots, &id)).await.map_err(|e| e.to_string())?
+    blocking(move || shots::copy(&dirs().shots, &id)).await
 }
 
 /// The screenshots in the game's `screenshots/` folder, most recent first.
 #[tauri::command]
-fn list_shots() -> Vec<shots::ShotFile> {
-    shots::list(&dirs().shots)
+async fn list_shots() -> Vec<shots::ShotFile> {
+    blocking_or_default(|| shots::list(&dirs().shots)).await
 }
 
 /// The mods in the game's `mods/` folder, enabled ones first.
 #[tauri::command]
-fn list_mods() -> Vec<mods::ModInfo> {
-    let builtin = mods::builtin_ids(&kit_mods());
-    let mut list = mods::list(&root());
-    for m in &mut list {
-        m.builtin = builtin.contains(&m.id);
-    }
-    list
+async fn list_mods() -> Vec<mods::ModInfo> {
+    blocking_or_default(|| {
+        let builtin = mods::builtin_ids(&kit_mods());
+        let mut list = mods::list(&root());
+        for m in &mut list {
+            m.builtin = builtin.contains(&m.id);
+        }
+        list
+    })
+    .await
 }
 
 /// The folders of the kit holding the mods that come with its games.
@@ -491,47 +516,50 @@ pub(crate) fn sync_builtin_mods(d: &paths::Paths) {
 
 /// Enables or disables a mod (the `[mods] enabled` list in `ie2firestorm.ini`).
 #[tauri::command]
-fn set_mod_enabled(id: String, on: bool) -> Result<(), String> {
-    mods::set_enabled(&root(), &id, on)
+async fn set_mod_enabled(id: String, on: bool) -> Result<(), String> {
+    blocking(move || mods::set_enabled(&root(), &id, on)).await
 }
 
 /// Moves an enabled mod one place earlier (-1) or later (1) in the load order.
 #[tauri::command]
-fn move_mod(id: String, step: i32) -> Result<(), String> {
-    mods::move_enabled(&root(), &id, step)
+async fn move_mod(id: String, step: i32) -> Result<(), String> {
+    blocking(move || mods::move_enabled(&root(), &id, step)).await
 }
 
 /// The uninstalled mods (`mods/.deleted/`) of the game played.
 #[tauri::command]
-fn list_deleted_mods() -> Vec<mods::ModInfo> {
-    mods::list_deleted(&root())
+async fn list_deleted_mods() -> Vec<mods::ModInfo> {
+    blocking_or_default(|| mods::list_deleted(&root())).await
 }
 
 /// Puts an uninstalled mod back (turned off); returns its id.
 #[tauri::command]
-fn restore_mod(id: String) -> Result<String, String> {
-    mods::restore(&root(), &id)
+async fn restore_mod(id: String) -> Result<String, String> {
+    blocking(move || mods::restore(&root(), &id)).await
 }
 
 /// The language of the game's text: enables this translation mod and turns the others off (None: the cartridge's).
 #[tauri::command]
-fn set_translation(id: Option<String>) -> Result<(), String> {
-    mods::set_translation(&root(), id.as_deref())
+async fn set_translation(id: Option<String>) -> Result<(), String> {
+    blocking(move || mods::set_translation(&root(), id.as_deref())).await
 }
 
 /// Installs a mod (folder or .zip) by copying it into `mods/`.
 #[tauri::command]
-fn install_mod(path: String) -> Result<mods::Installed, String> {
-    mods::install(&root(), std::path::Path::new(&path))
+async fn install_mod(path: String) -> Result<mods::Installed, String> {
+    blocking(move || mods::install(&root(), std::path::Path::new(&path))).await
 }
 
 /// Uninstalls a mod (set aside in `mods/.deleted/`).
 #[tauri::command]
-fn uninstall_mod(id: String) -> Result<(), String> {
-    if mods::builtin_ids(&kit_mods()).contains(&id) {
-        return Err(fail("mods.builtin").with("id", &id).into());
-    }
-    mods::uninstall(&root(), &id)
+async fn uninstall_mod(id: String) -> Result<(), String> {
+    blocking(move || {
+        if mods::builtin_ids(&kit_mods()).contains(&id) {
+            return Err(fail("mods.builtin").with("id", &id).into());
+        }
+        mods::uninstall(&root(), &id)
+    })
+    .await
 }
 
 /// How the launcher behaves (Settings › Launcher).
@@ -552,64 +580,80 @@ fn set_launcher_settings(conf: settings::Launcher) -> Result<(), String> {
 /// copy when there is one, and its code rebuilt. Only marks it; the interface then shows the
 /// preparation, which starts on its own (`readiness` answers `needsBuild`).
 #[tauri::command]
-fn rebuild_game() -> Result<(), String> {
-    OPS.check_idle("prepare.closeGame", "prepare.alreadyRunning").map_err(fail)?;
-    let d = dirs();
-    let v = game::version();
-    if v.is_3ds() {
-        prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d)).ok_or(fail("prepare.noGameKit"))?;
-        let _ = std::fs::remove_file(prepare_3ds::stamp_file(&d, v));
-        return Ok(());
-    }
-    prepare::Sdk::open(prepare::sdk_dir(&d)).ok_or(fail("prepare.noKit"))?;
-    // The data pack is made again from the copy; without the copy, it is kept.
-    if prepare::cartridge_copy(&d, v).is_file() {
-        let _ = std::fs::remove_file(prepare::pak(&d, v));
-    }
-    prepare::forget_build(&d);
-    Ok(())
+async fn rebuild_game() -> Result<(), String> {
+    blocking(|| {
+        OPS.check_idle("prepare.closeGame", "prepare.alreadyRunning").map_err(fail)?;
+        let d = dirs();
+        let v = game::version();
+        if v.is_3ds() {
+            prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d)).ok_or(fail("prepare.noGameKit"))?;
+            let _ = std::fs::remove_file(prepare_3ds::stamp_file(&d, v));
+            return Ok(());
+        }
+        prepare::Sdk::open(prepare::sdk_dir(&d)).ok_or(fail("prepare.noKit"))?;
+        // The data pack is made again from the copy; without the copy, it is kept.
+        if prepare::cartridge_copy(&d, v).is_file() {
+            let _ = std::fs::remove_file(prepare::pak(&d, v));
+        }
+        prepare::forget_build(&d);
+        Ok(())
+    })
+    .await
 }
 
 /// The safety copy settings and the space the copies take.
 #[tauri::command]
-fn backup_settings() -> (backups::Settings, backups::Usage) {
-    let d = dirs();
-    let conf = settings::load(&d.data).backups;
-    (conf, backups::usage(&d.backups(), &conf))
+async fn backup_settings() -> (backups::Settings, backups::Usage) {
+    tauri::async_runtime::spawn_blocking(|| {
+        let d = dirs();
+        let conf = settings::load(&d.data).backups;
+        (conf, backups::usage(&d.backups(), &conf))
+    })
+    .await
+    .unwrap_or_else(|_| {
+        let conf = backups::Settings::default();
+        (conf, backups::Usage { bytes: 0, copies: 0, max_mb: conf.max_mb })
+    })
 }
 
 /// Changes the safety copy settings; recycles right away if the space was lowered.
 #[tauri::command]
-fn set_backup_settings(conf: backups::Settings) -> Result<backups::Usage, String> {
-    let d = dirs();
-    if conf.max_mb != 0 && !(50..=1024).contains(&conf.max_mb) {
-        return Err(fail("backups.sizeRange").into());
-    }
-    let mut s = settings::load(&d.data);
-    s.backups = conf;
-    settings::save(&d.data, &s)?;
-    let dir = d.backups();
-    backups::recycle(&dir, &conf);
-    Ok(backups::usage(&dir, &conf))
+async fn set_backup_settings(conf: backups::Settings) -> Result<backups::Usage, String> {
+    blocking(move || {
+        let d = dirs();
+        if conf.max_mb != 0 && !(50..=1024).contains(&conf.max_mb) {
+            return Err(fail("backups.sizeRange").into());
+        }
+        let mut s = settings::load(&d.data);
+        s.backups = conf;
+        settings::save(&d.data, &s)?;
+        let dir = d.backups();
+        backups::recycle(&dir, &conf);
+        Ok(backups::usage(&dir, &conf))
+    })
+    .await
 }
 
 /// The safety copies of a save, most recent first.
 #[tauri::command]
-fn list_backups(save: String) -> Vec<backups::Copy> {
-    backups::list(&dirs().backups(), &save)
+async fn list_backups(save: String) -> Vec<backups::Copy> {
+    blocking_or_default(move || backups::list(&dirs().backups(), &save)).await
 }
 
 /// The save editor's view of a save (save_edit.rs): money, items, players' levels.
 #[tauri::command]
-fn save_edit_read(id: String) -> Result<save_edit::View, String> {
-    let d = dirs();
-    let mut view = save_edit::read(&d.saves(), &id, &cartridge_file(&d))?;
-    // A save of a region whose layout is not checked is shown, never changed.
-    if !save_checked(&d, &id) {
-        view.editable = false;
-        view.checked = false;
-    }
-    Ok(view)
+async fn save_edit_read(id: String) -> Result<save_edit::View, String> {
+    blocking(move || {
+        let d = dirs();
+        let mut view = save_edit::read(&d.saves(), &id, &cartridge_file(&d))?;
+        // A save of a region whose layout is not checked is shown, never changed.
+        if !save_checked(&d, &id) {
+            view.editable = false;
+            view.checked = false;
+        }
+        Ok(view)
+    })
+    .await
 }
 
 /// The save's version (its game code) and the version shown are both checked by the editor.
@@ -624,25 +668,31 @@ fn save_checked(d: &paths::Paths, id: &str) -> bool {
 /// Writes the save editor's changes, after a safety copy; returns the copy's id. Not while the
 /// game runs: it would write the save again.
 #[tauri::command]
-fn save_edit_write(id: String, edit: save_edit::Edit) -> Result<Option<String>, String> {
-    if game_running() {
-        return Err(fail("saveEdit.closeGame").into());
-    }
-    let d = dirs();
-    if !save_checked(&d, &id) {
-        return Err(fail("saveEdit.regionNotChecked").into());
-    }
-    save_edit::write(&d.saves(), &d.backups(), &id, &cartridge_file(&d), &edit)
+async fn save_edit_write(id: String, edit: save_edit::Edit) -> Result<Option<String>, String> {
+    blocking(move || {
+        if game_running() {
+            return Err(fail("saveEdit.closeGame").into());
+        }
+        let d = dirs();
+        if !save_checked(&d, &id) {
+            return Err(fail("saveEdit.regionNotChecked").into());
+        }
+        save_edit::write(&d.saves(), &d.backups(), &id, &cartridge_file(&d), &edit)
+    })
+    .await
 }
 
 /// Restores a safety copy (the current save is copied first).
 #[tauri::command]
-fn restore_backup(id: String) -> Result<String, String> {
-    if game_running() {
-        return Err(fail("backups.closeGameToRestore").into());
-    }
-    let d = dirs();
-    backups::restore(&d.backups(), &d.saves(), &id)
+async fn restore_backup(id: String) -> Result<String, String> {
+    blocking(move || {
+        if game_running() {
+            return Err(fail("backups.closeGameToRestore").into());
+        }
+        let d = dirs();
+        backups::restore(&d.backups(), &d.saves(), &id)
+    })
+    .await
 }
 
 /// The player's folders, for Settings > Folders.
@@ -768,17 +818,23 @@ fn player_status() {}
 
 /// The editor's players and special techniques (editor.rs): the game's, with the editor mod's changes.
 #[tauri::command]
-fn editor_data() -> Result<editor::Data, String> {
-    editor_checked()?;
-    editor::data(&cartridge_file(&dirs()), &root())
+async fn editor_data() -> Result<editor::Data, String> {
+    blocking(|| {
+        editor_checked()?;
+        editor::data(&cartridge_file(&dirs()), &root())
+    })
+    .await
 }
 
 /// Saves the edited players and techniques in the editor mod; returns how many it changes.
 #[tauri::command]
-fn editor_save(players: Vec<editor::Player>, techniques: Vec<editor::Technique>, teams: Vec<editor::Team>, matches: Option<Vec<editor::Match>>, items: Option<Vec<editor::Item>>, shops: Option<Vec<editor::Shop>>) -> Result<usize, String> {
-    editor_checked()?;
-    let (matches, items, shops) = (matches.unwrap_or_default(), items.unwrap_or_default(), shops.unwrap_or_default());
-    editor::save(&cartridge_file(&dirs()), &root(), editor::Edits { players, techniques, teams, matches, items, shops })
+async fn editor_save(players: Vec<editor::Player>, techniques: Vec<editor::Technique>, teams: Vec<editor::Team>, matches: Option<Vec<editor::Match>>, items: Option<Vec<editor::Item>>, shops: Option<Vec<editor::Shop>>) -> Result<usize, String> {
+    blocking(move || {
+        editor_checked()?;
+        let (matches, items, shops) = (matches.unwrap_or_default(), items.unwrap_or_default(), shops.unwrap_or_default());
+        editor::save(&cartridge_file(&dirs()), &root(), editor::Edits { players, techniques, teams, matches, items, shops })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -789,8 +845,8 @@ fn folders() -> Folders {
 
 /// Takes over the saves, mods, screenshots and settings of an old installation.
 #[tauri::command]
-fn import_install(path: String) -> Result<migrate::Report, String> {
-    migrate::import(&dirs(), std::path::Path::new(&path))
+async fn import_install(path: String) -> Result<migrate::Report, String> {
+    blocking(move || migrate::import(&dirs(), std::path::Path::new(&path))).await
 }
 
 // ---------- preparing the game (prepare.rs) ----------
@@ -817,8 +873,13 @@ fn prep_seen() -> std::sync::MutexGuard<'static, (Option<prepare::Step>, Option<
 
 /// Where the game stands: `noSdk`, `needsCartridge`, `needsBuild` or `ready`.
 #[tauri::command]
-fn readiness() -> prepare::Readiness {
-    prepare::readiness(&dirs(), prepare::Sdk::open(prepare::sdk_dir(&dirs())).as_ref())
+async fn readiness() -> prepare::Readiness {
+    tauri::async_runtime::spawn_blocking(|| {
+        let d = dirs();
+        prepare::readiness(&d, prepare::Sdk::open(prepare::sdk_dir(&d)).as_ref())
+    })
+    .await
+    .unwrap_or(prepare::Readiness::NoSdk)
 }
 
 /// The preparation in progress, if any.
@@ -904,9 +965,21 @@ fn cancel_prepare() -> bool {
 // ---------- the Android app (android.rs, preview) ----------
 
 #[tauri::command]
-fn android_status() -> android::Status {
-    let d = dirs();
-    android::status(&d, prepare::Sdk::open(prepare::sdk_dir(&d)).as_ref(), OPS.android.busy())
+async fn android_status() -> android::Status {
+    tauri::async_runtime::spawn_blocking(|| {
+        let d = dirs();
+        android::status(&d, prepare::Sdk::open(prepare::sdk_dir(&d)).as_ref(), OPS.android.busy())
+    })
+    .await
+    .unwrap_or(android::Status {
+        game_ready: false,
+        addon: false,
+        accepted: false,
+        ndk_installed: false,
+        ndk_size: 0,
+        module: None,
+        running: false,
+    })
 }
 
 /// The NDK's licence, to show to the player before anything of the NDK is downloaded (the kit's
@@ -1193,6 +1266,17 @@ mod status_tests {
         assert_eq!(st.kit.current.as_deref(), Some("0.1.63"));
         assert!(st.launcher.latest.is_none() && st.kit.latest.is_none());
     }
+
+    #[test]
+    fn blocking_helpers_offload_and_preserve_errors() {
+        let caller = std::thread::current().id();
+        let worker = tauri::async_runtime::block_on(blocking(|| Ok(std::thread::current().id()))).unwrap();
+        assert_ne!(worker, caller, "blocking() must execute on a background worker thread");
+        let err: Result<(), String> = tauri::async_runtime::block_on(blocking(|| Err(fail("saves.notASave").with("id", "bad").into())));
+        assert_eq!(err.unwrap_err(), String::from(fail("saves.notASave").with("id", "bad")));
+        let items: Vec<u32> = tauri::async_runtime::block_on(blocking_or_default(|| vec![1, 2, 3]));
+        assert_eq!(items, vec![1, 2, 3]);
+    }
 }
 
 /// Why the development kit could not be installed at startup (shown in Settings › Updates).
@@ -1298,26 +1382,26 @@ fn open_folder(name: String) -> Result<(), String> {
 
 /// The game's logs (`logs/game/`), most recent first.
 #[tauri::command]
-fn list_logs() -> Vec<report::LogFile> {
-    report::list(&report::logs_dir(&root()))
+async fn list_logs() -> Vec<report::LogFile> {
+    blocking_or_default(|| report::list(&report::logs_dir(&root()))).await
 }
 
 /// A log's text: its end when it is long.
 #[tauri::command]
-fn read_log(name: String) -> Result<report::LogText, String> {
-    report::read(&report::logs_dir(&root()), &name, report::SHOWN_LOG_BYTES)
+async fn read_log(name: String) -> Result<report::LogText, String> {
+    blocking(move || report::read(&report::logs_dir(&root()), &name, report::SHOWN_LOG_BYTES)).await
 }
 
 /// Copies a log where the player chose.
 #[tauri::command]
-fn export_log(name: String, path: String) -> Result<(), String> {
-    report::export(&report::logs_dir(&root()), &name, std::path::Path::new(&path))
+async fn export_log(name: String, path: String) -> Result<(), String> {
+    blocking(move || report::export(&report::logs_dir(&root()), &name, std::path::Path::new(&path))).await
 }
 
 /// Puts a log's text on the clipboard.
 #[tauri::command]
 async fn copy_log(name: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || report::copy(&report::logs_dir(&root()), &name)).await.map_err(|e| e.to_string())?
+    blocking(move || report::copy(&report::logs_dir(&root()), &name)).await
 }
 
 /// What the bug report form fills in by itself.
@@ -1359,9 +1443,12 @@ fn picture_roots(d: &paths::Paths) -> Vec<PathBuf> {
 /// A picture chosen or dropped on the bug report form, read for it (PNG, JPEG, WebP; 8 MB at most;
 /// canonical path restricted to launcher screenshots/data and standard user picture folders).
 #[tauri::command]
-fn load_picture(path: String) -> Result<report::Shot, String> {
-    let d = dirs();
-    report::load_picture_in(std::path::Path::new(&path), &picture_roots(&d))
+async fn load_picture(path: String) -> Result<report::Shot, String> {
+    blocking(move || {
+        let d = dirs();
+        report::load_picture_in(std::path::Path::new(&path), &picture_roots(&d))
+    })
+    .await
 }
 
 /// Sends a bug report to the project's Discord bot.
