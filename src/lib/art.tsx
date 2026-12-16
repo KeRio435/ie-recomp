@@ -4,8 +4,11 @@ import type { ArtId, Game } from "../data/types";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./backend";
+import { cssUrl } from "./format";
 import fireBackground from "../assets/backgrounds/fire.webp";
 import iceBackground from "../assets/backgrounds/ice.webp";
+
+export { cssUrl };
 
 // The illustrations come from the player's cartridge: the launcher reads them when it prepares
 // the game (src-tauri/src/art.rs), into its local folder, and shows them through the asset
@@ -25,17 +28,27 @@ const mounted = new Set<() => void>();
 // Where the pictures are: the art folder (Tauri), or public/art/ in the browser.
 let base: string | null = inTauri ? null : "/art";
 const url = (id: ArtId) => (base === "/art" ? `/art/${id}.png` : convertFileSrc(`${base}/${id}.png`));
-const cssUrl = (src: string) => `url("${src.replace(/["\\]/g, "\\$&")}")`;
 
 // The home page's picture chosen by the player for the version (Rust `background`:
 // `backgrounds/<stem>.png|.jpg|.webp` in the data folder), if there is one.
 let background: string | null = null;
 let gen = 0;
 
-function locate() {
+function locate(retryMissing = false) {
   invoke<string | null>("art_dir").then((dir) => {
     // Another version: its own pictures (none yet until its cartridge is given).
-    if (dir === base) return;
+    if (dir === base) {
+      if (!retryMissing) return;
+      let cleared = false;
+      for (const [k, v] of status) {
+        if (v === "missing") {
+          status.delete(k);
+          cleared = true;
+        }
+      }
+      if (cleared) mounted.forEach((f) => f());
+      return;
+    }
     base = dir;
     gen++;
     status.clear();
@@ -50,18 +63,18 @@ function locate() {
 }
 /** The version changed (cartridge.rs): its pictures. */
 export function reloadArt() {
-  if (inTauri) locate();
+  if (inTauri) locate(true);
 }
 
 if (inTauri) {
   locate();
   // Read in the background at startup, or when the game is prepared.
-  void listen("art-ready", locate);
-  void listen("prepare-done", locate);
+  void listen("art-ready", () => locate(true));
+  void listen("prepare-done", () => locate(true));
 }
 
 function load(id: ArtId) {
-  if (!base || status.has(id) || waiting.has(id)) return;
+  if (!id || !base || status.has(id) || waiting.has(id)) return;
   const g = gen;
   const callbacks = new Set<() => void>();
   waiting.set(id, callbacks);

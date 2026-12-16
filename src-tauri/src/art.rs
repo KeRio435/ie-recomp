@@ -107,13 +107,19 @@ pub fn rom_file<'a>(rom: &'a [u8], path: &str) -> Option<&'a [u8]> {
     rom.get(start..end)
 }
 
+/// Upper bound for decompressed DS art blobs (256x192 ending stills are well under 1 MiB).
+const MAX_LZ10_OUT: usize = 4 * 1024 * 1024;
+
 /// LZ10 (0x10, u24 size, then flags MSB first: 1 = (length - 3, distance - 1) on 2 bytes).
 pub fn lz10(d: &[u8]) -> Option<Vec<u8>> {
     if d.first() != Some(&0x10) {
         return None;
     }
     let size = u32_at(d, 0)? >> 8;
-    let mut out = Vec::with_capacity(size);
+    if size > MAX_LZ10_OUT {
+        return None;
+    }
+    let mut out = Vec::with_capacity(size.min(64 * 1024));
     let mut at = 4;
     while out.len() < size {
         let flags = *d.get(at)?;
@@ -143,6 +149,9 @@ pub fn lz10(d: &[u8]) -> Option<Vec<u8>> {
 
 /// RGB pixels (width, height, rows of RGB bytes) of a 2D picture `cols` cells wide.
 pub fn picture(pac: &[u8], cols: usize) -> Option<(usize, usize, Vec<u8>)> {
+    if cols == 0 {
+        return None;
+    }
     let n = u32_at(pac, 0)?;
     if !(3..=8).contains(&n) {
         return None;
@@ -158,14 +167,24 @@ pub fn picture(pac: &[u8], cols: usize) -> Option<(usize, usize, Vec<u8>)> {
         .collect();
     let bpp = if pal.len() > 0x100 { 8 } else { 4 };
     let cells = map.len() / 2;
+    if cells == 0 {
+        return None;
+    }
     let rows = cells.div_ceil(cols);
-    let (w, h) = (cols * 8, rows * 8);
-    let mut rgb = vec![0u8; w * h * 3];
+    if rows > 512 {
+        return None;
+    }
+    let w = cols.checked_mul(8)?;
+    let h = rows.checked_mul(8)?;
+    let total = w.checked_mul(h)?.checked_mul(3)?;
+    let mut rgb = vec![0u8; total];
     for i in 0..cells {
         let e = u16_at(map, i * 2)? as usize;
         let (t, hf, vf, bank) = (e & 0x3FF, e >> 10 & 1 == 1, e >> 11 & 1 == 1, e >> 12);
         let size = 8 * bpp;
-        let Some(tb) = tiles.get(t * size..t * size + size) else { continue };
+        let start = t.checked_mul(size)?;
+        let end = start.checked_add(size)?;
+        let Some(tb) = tiles.get(start..end) else { continue };
         for y in 0..8 {
             for x in 0..8 {
                 let (sx, sy) = (if hf { 7 - x } else { x }, if vf { 7 - y } else { y });
@@ -483,5 +502,25 @@ mod tests {
         assert!(rom_file(&rom, "a/b").is_none());
         let mut nds = NdsFile::from_bytes(&rom).unwrap();
         assert!(nds.read_file("a/b").unwrap().is_none());
+    }
+
+    #[test]
+    fn lz10_and_picture_reject_malformed_inputs() {
+        // Claimed output size > MAX_LZ10_OUT is rejected immediately without allocating.
+        let huge_hdr = ((MAX_LZ10_OUT as u32 + 1) << 8 | 0x10).to_le_bytes();
+        assert!(lz10(&huge_hdr).is_none());
+        // Zero cols or empty map in picture() returns None instead of dividing by zero.
+        let mut pac = Vec::new();
+        pac.extend_from_slice(&3u32.to_le_bytes());
+        // pal (offset 28, len 2), map (offset 30, len 0), tiles (offset 30, len 32)
+        pac.extend_from_slice(&28u32.to_le_bytes());
+        pac.extend_from_slice(&2u32.to_le_bytes());
+        pac.extend_from_slice(&30u32.to_le_bytes());
+        pac.extend_from_slice(&0u32.to_le_bytes());
+        pac.extend_from_slice(&30u32.to_le_bytes());
+        pac.extend_from_slice(&32u32.to_le_bytes());
+        pac.extend_from_slice(&[0u8; 34]);
+        assert!(picture(&pac, 0).is_none());
+        assert!(picture(&pac, 32).is_none());
     }
 }

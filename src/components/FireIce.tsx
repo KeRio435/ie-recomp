@@ -96,7 +96,7 @@ export function FireIce({ pair, current, status, onPick }: {
   const stop = useRef<() => void>(() => {});
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => { if (!busy) setShown(side); }, [side, busy]);
-  useEffect(() => () => { stop.current(); clearTimeout(timer.current); }, []);
+  useEffect(() => () => { stop.current(); clearTimeout(timer.current); timer.current = undefined; }, []);
 
   const choose = (to: Side) => {
     if (busy) return;
@@ -106,7 +106,7 @@ export function FireIce({ pair, current, status, onPick }: {
     setShown(to);
     if (canvas.current) stop.current = playParticles(canvas.current, to);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => { setBusy(false); onPick(g.id); }, SWITCH_MS);
+    timer.current = setTimeout(() => { timer.current = undefined; setBusy(false); onPick(g.id); }, SWITCH_MS);
   };
 
   const half = (s: Side) => {

@@ -56,7 +56,7 @@ export function Face({ place, style }: { place: number; style: PadStyle }): Reac
 export function Glyph({ b, style }: { b: Button; style: PadStyle }): ReactNode {
   const { t } = useTranslation();
   const label = useKeyLabel();
-  if (b === "K") return key("Ctrl K");
+  if (b === "K") return key(t("keys.ctrlK"));
   if (style === "keyboard") {
     // Key names are translated (Enter, Esc…); the tab keys are the places of Q and E, named as
     // the layout prints them (A and E on AZERTY).

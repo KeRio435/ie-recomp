@@ -206,9 +206,12 @@ impl Fail {
         self
     }
 
-    /// The low-level cause (an OS or library error), shown as is.
+    /// The low-level cause (an OS or library error), shown as is. If `e` is already a JSON-encoded
+    /// `Fail`, extracts its plain message so nested errors never leak raw JSON into the UI.
     pub fn detail(self, e: impl fmt::Display) -> Fail {
-        self.with("detail", e)
+        let raw = e.to_string();
+        let plain = message_of(&raw).unwrap_or(raw);
+        self.with("detail", plain)
     }
 
     /// The English text, with its parameters.
@@ -236,6 +239,13 @@ pub fn code_of(error: &str) -> Option<String> {
     v.get("code")?.as_str().map(String::from)
 }
 
+/// The plain message of an error string made by [`Fail`] (`None` for any other string).
+pub fn message_of(error: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(error).ok()?;
+    let _ = v.get("code")?.as_str()?;
+    v.get("message")?.as_str().map(String::from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,6 +259,17 @@ mod tests {
         assert_eq!(v["message"], "This mod is for another game (BOEJ)");
         assert_eq!(code_of(&s).as_deref(), Some("mods.otherGame"));
         assert_eq!(code_of("plain text"), None);
+    }
+
+    #[test]
+    fn detail_unwraps_nested_fail_json() {
+        let inner: String = fail("updates.incomplete").with("got", 10).with("size", 20).into();
+        let outer: String = fail("android.ndkDownloadFailed").detail(&inner).into();
+        let v: serde_json::Value = serde_json::from_str(&outer).unwrap();
+        assert_eq!(v["code"], "android.ndkDownloadFailed");
+        let detail = v["params"]["detail"].as_str().unwrap();
+        assert!(!detail.contains("\"code\""), "nested detail must not contain raw JSON: {detail}");
+        assert!(detail.contains("10") && detail.contains("20"));
     }
 
     /// Every code in MESSAGES matches en.json, and every errors.* key in en.json is in MESSAGES.

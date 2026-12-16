@@ -4,16 +4,16 @@ import { Empty, Region, Sk } from "../components/ui";
 import { Confirm, type Note } from "../components/Dialogs";
 import { LineIcon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago, cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
+import { ago, cartridgeLanguages, cartridgeLanguagesCompact, cssUrl } from "../lib/format";
 import { errorText } from "../lib/errors";
-import { usePageKeys } from "../lib/nav";
+import { useModalClose, usePageKeys } from "../lib/nav";
 import { codeLabel, copyShot, deleteShot, gameName, gameOfCode, knownCodes, loadDeletedShots, openFolder, restoreShot, shotVersion } from "../data/source";
 import type { Shot } from "../data/types";
 
 /** A screenshot as a picture: the real file, or an illustration in the browser's examples. */
 function Picture({ shot, className, children, ...rest }: { shot: Shot; className: string; children?: ReactNode } & HTMLAttributes<HTMLElement>) {
   return shot.src
-    ? <i className={`${className} real`} style={{ backgroundImage: `url("${shot.src}")` }} {...rest}>{children}</i>
+    ? <i className={`${className} real`} style={{ backgroundImage: cssUrl(shot.src) }} {...rest}>{children}</i>
     : <Art id={shot.art ?? ""} className={className} {...rest}>{children}</Art>;
 }
 
@@ -53,6 +53,8 @@ export function Gallery({ shots, onChanged, onNote }: { shots: Shot[]; onChanged
   });
   const fail = (e: unknown) => onNote({ text: errorText(e, t), error: true });
   const copy = () => { if (shot) copyShot(shot.id).then(() => onNote({ text: t("gallery.copied") })).catch(fail); };
+  useModalClose(() => setLarge(false), large && !asking);
+  useModalClose(() => setBinOpen(false), binOpen);
   usePageKeys(binOpen ? { back: () => { setBinOpen(false); return true; } } : shot ? {
     a: () => setLarge(true),
     x: copy,

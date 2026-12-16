@@ -240,12 +240,20 @@ pub fn list(dir: &Path) -> Vec<SaveFile> {
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("sav")))
         .filter_map(|e| {
+            let ft = e.file_type().ok()?;
+            if !ft.is_file() {
+                return None;
+            }
+            let meta = e.metadata().ok()?;
+            if meta.len() < SAVE_SIZE as u64 || meta.len() > MAX_IMPORT_BYTES {
+                return None;
+            }
             let data = std::fs::read(e.path()).ok()?;
             let summary = read(&data);
             if !summary.valid || summary.empty {
                 return None;
             }
-            let modified = e.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
+            let modified = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
             Some(SaveFile {
                 id: e.file_name().to_string_lossy().into_owned(),
                 modified,
@@ -303,9 +311,9 @@ fn achievements_of(path: &Path) -> std::path::PathBuf {
     path.with_extension("achievements.json")
 }
 
-/// A plain file name in `saves/` (no empty string, `.`, `..`, path separators, or `..` segments).
+/// A plain file name in `saves/` (no empty string, leading dot, path separators, or `..` segments).
 pub fn valid_name(id: &str) -> bool {
-    !id.is_empty() && id != "." && id != ".." && !id.contains(['/', '\\']) && !id.contains("..")
+    !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\']) && !id.contains("..")
 }
 
 /// A plain non-symlink file canonically located directly inside `dir` (no path, no "..").
@@ -712,7 +720,7 @@ mod tests {
 
     #[test]
     fn valid_names_and_dotted_remove_and_import_cap() {
-        for bad in ["", ".", "..", "../launcher.json", "a/b.sav", "a\\b.sav", "a..b.sav"] {
+        for bad in ["", ".", "..", ".sav", ".hidden.sav", "../launcher.json", "a/b.sav", "a\\b.sav", "a..b.sav"] {
             assert!(!valid_name(bad), "should reject {bad:?}");
         }
         for ok in ["mark-1.sav", "mark.1.sav", "ie2firestorm.sav"] {
@@ -722,22 +730,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let dir = root.join("saves");
         std::fs::create_dir_all(&dir).unwrap();
-        // Dotted save name keeps its achievements and label intact on remove + restore.
+        // Dotted save name keeps its achievements and label intact on remove + restore, even on collision.
         std::fs::write(dir.join("mark.v1.sav"), save(Some(3), true)).unwrap();
         std::fs::write(dir.join("mark.v1.achievements.json"), b"{}").unwrap();
         rename(&dir, "mark.v1.sav", "Dotted").unwrap();
         remove(&dir, "mark.v1.sav").unwrap();
         assert!(dir.join("deleted/mark.v1.achievements.json").is_file());
         assert!(dir.join("deleted/mark.v1.label.json").is_file());
+        std::fs::write(dir.join("mark.v1.sav"), save(Some(4), true)).unwrap();
+        std::fs::write(dir.join("mark.v1.achievements.json"), b"{}").unwrap();
+        remove(&dir, "mark.v1.sav").unwrap();
+        assert!(dir.join("deleted/mark.v1.1.sav").is_file());
+        assert!(dir.join("deleted/mark.v1.1.achievements.json").is_file());
         assert_eq!(restore(&dir, "mark.v1.sav").unwrap(), "mark.v1.sav");
         assert!(dir.join("mark.v1.achievements.json").is_file());
         assert_eq!(read_label(&dir.join("mark.v1.sav")).name.as_deref(), Some("Dotted"));
-        // Oversized file (> 4 MiB) is rejected before reading.
-        let huge = root.join("huge.sav");
+        assert_eq!(restore(&dir, "mark.v1.1.sav").unwrap(), "mark.v1-1.sav");
+        // Oversized file (> 4 MiB) is rejected before reading by both import and list.
+        let huge = dir.join("huge.sav");
         let f = std::fs::File::create(&huge).unwrap();
         f.set_len(MAX_IMPORT_BYTES + 1).unwrap();
         drop(f);
         assert_eq!(code_of(&import(&dir, &huge).unwrap_err()).as_deref(), Some("saves.notIe2"));
+        assert!(!list(&dir).iter().any(|s| s.id == "huge.sav"));
+        let _ = std::fs::remove_file(&huge);
         // Directory import and unsafe export targets (non-.sav, parent traversal, symlink) are rejected.
         assert_eq!(code_of(&import(&dir, &root).unwrap_err()).as_deref(), Some("saves.notIe2"));
         assert!(export(&dir, "mark.v1.sav", &root.join("bad.exe")).is_err());

@@ -38,7 +38,12 @@ pub fn import(to: &Paths, from: &Path) -> Result<Report, String> {
     if !looks_like_install(from) {
         return Err(fail("migrate.notAnInstall").into());
     }
-    if from == to.data {
+    let same_dir = from == to.data
+        || std::fs::canonicalize(from)
+            .ok()
+            .zip(std::fs::canonicalize(&to.data).ok())
+            .is_some_and(|(a, b)| a == b);
+    if same_dir {
         return Err(fail("migrate.sameFolder").into());
     }
     let mut r = Report::default();
@@ -63,10 +68,14 @@ pub fn import(to: &Paths, from: &Path) -> Result<Report, String> {
             continue;
         }
         if let Ok(name) = saves::import(&dest, &path) {
-            // The name given to the save.
+            // The name given to the save and any prior permanent marks.
             let label = Some(path.with_extension("label.json")).filter(|p| p.is_file());
             if let Some(label) = label {
                 let _ = std::fs::copy(&label, dest.join(&name).with_extension("label.json"));
+            }
+            let marks = saves::read_marks(&path);
+            if !marks.is_empty() {
+                let _ = saves::write_marks(&dest.join(&name), marks);
             }
             r.saves += 1;
         }
@@ -83,10 +92,10 @@ pub fn import(to: &Paths, from: &Path) -> Result<Report, String> {
         }
     }
 
-    // Screenshots: those not already there.
+    // Screenshots: regular files only (never symlinks), those not already there.
     for e in std::fs::read_dir(from.join("screenshots")).into_iter().flatten().flatten() {
         let target = to.shots.join(e.file_name());
-        if e.path().is_file() && !target.exists() {
+        if e.file_type().is_ok_and(|ft| ft.is_file()) && !target.exists() {
             std::fs::create_dir_all(&to.shots).map_err(|e| e.to_string())?;
             if std::fs::copy(e.path(), &target).is_ok() {
                 r.shots += 1;
@@ -131,6 +140,8 @@ mod tests {
         // A second time: nothing is copied twice, the settings are not overwritten.
         let r = import(&new, &old).unwrap();
         assert_eq!((r.saves, r.shots, r.settings), (0, 0, false));
+        // Pointing at the destination data folder via a non-normalized path is rejected.
+        assert_eq!(crate::error::code_of(&import(&new, &new.data.join(".")).unwrap_err()).as_deref(), Some("migrate.sameFolder"));
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

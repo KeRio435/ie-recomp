@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
 
 permissions:
@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,11 +37,8 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Frontend checks
-        run: npm test
+      - name: Frontend checks and build
+        run: npm ci && npm test && npm run build
 
       - name: Rust unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib

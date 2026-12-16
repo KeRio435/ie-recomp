@@ -9,6 +9,7 @@ import { Sk } from "./ui";
 import { Icon } from "../icons/Icon";
 import { errorText } from "../lib/errors";
 import { playTime } from "../lib/format";
+import { useModalClose } from "../lib/nav";
 import { restoreBackup } from "../data/source";
 import { ITEM_MAX, LEVEL_MAX, MONEY_MAX, readSave, writeSave, type SaveEdit, type SaveView } from "../data/saveEdit";
 import type { Save } from "../data/types";
@@ -53,9 +54,10 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const [busy, setBusy] = useState(false);
   const [copy, setCopy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  // Focus in the dialog: Esc closes it, Enter does not start the game behind it.
+  // Focus in the dialog: Esc / B closes it, Enter does not start the game behind it.
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.focus(); }, []);
+  useModalClose(onClose);
 
   const load = () => readSave(save.id).then((v) => {
     setView(v); setError(null);
@@ -145,8 +147,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   );
 
   return (
-    <div ref={box} tabIndex={-1} className="vp modal confirm save-edit" role="dialog" aria-modal="true"
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+    <div ref={box} tabIndex={-1} className="vp modal confirm save-edit" role="dialog" aria-modal="true">
       <div className="hd"><h2>{t("saveEdit.title")}</h2><span>{save.name || save.player} · {t("saves.chapterOf", { chapter: save.chapter })}</span></div>
       <div className="bd">
         {running && <p className="se-note warn"><Icon name="info" /> {t("saveEdit.closeGame")}</p>}

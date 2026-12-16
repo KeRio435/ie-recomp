@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
 import { Confirm } from "./Dialogs";
 import { Art } from "../lib/art";
-import { ago, playTime, saveName, size } from "../lib/format";
+import { ago, cssUrl, playTime, saveName, size } from "../lib/format";
+import { useModalClose } from "../lib/nav";
 import type { QuickSave } from "../data/source";
 import type { Mod, Save } from "../data/types";
 import { Icon } from "../icons/Icon";
@@ -14,6 +15,7 @@ import { Icon } from "../icons/Icon";
 /** The deleted saves: each one can be put back in the list. */
 export function DeletedSaves({ list, onRestore, onClose }: { list: Save[] | null; onRestore: (s: Save) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation();
+  useModalClose(onClose);
   return (
     <div className="vp modal confirm backups" role="dialog" aria-modal="true">
       <div className="hd"><h2>{t("saves.deletedTitle")}</h2></div>
@@ -41,6 +43,7 @@ export function DeletedSaves({ list, onRestore, onClose }: { list: Save[] | null
 export function QuickSaves({ list, onDelete, onClose }: { list: QuickSave[] | null; onDelete: (ids: string[]) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const [asking, setAsking] = useState<{ ids: string[]; text: string } | null>(null);
+  useModalClose(onClose, !asking);
   const sets = [...new Set((list ?? []).map((s) => s.mods))];
   const when = (ms: number) => {
     const d = new Date(ms);
@@ -71,7 +74,7 @@ export function QuickSaves({ list, onDelete, onClose }: { list: QuickSave[] | nu
                   </div>
                   {group.map((s) => (
                     <div key={s.id} className="brow">
-                      {s.src ? <i className="bthumb real" style={{ backgroundImage: `url("${s.src}")` }} /> : <Art id={s.art ?? ""} className="bthumb" />}
+                      {s.src ? <i className="bthumb real" style={{ backgroundImage: cssUrl(s.src) }} /> : <Art id={s.art ?? ""} className="bthumb" />}
                       <div className="tx"><b>{t("saves.states.slot", { n: s.slot })}{s.damaged && <i className="badge">{t("saves.states.damaged").toUpperCase()}</i>}</b>
                         <small>{[when(s.saved), s.place, size(t, s.size, i18n.language)].filter(Boolean).join(" · ")}</small></div>
                       <Sk size="sm" red icon="trash" className="icon-only" title={t("saves.delete")}
@@ -93,6 +96,7 @@ export function QuickSaves({ list, onDelete, onClose }: { list: QuickSave[] | nu
 /** The uninstalled mods (mods/.deleted/): each one can be put back, turned off. */
 export function DeletedMods({ list, onRestore, onClose }: { list: Mod[] | null; onRestore: (m: Mod) => void; onClose: () => void }) {
   const { t } = useTranslation();
+  useModalClose(onClose);
   return (
     <div className="vp modal confirm backups" role="dialog" aria-modal="true">
       <div className="hd"><h2>{t("mods.deletedTitle")}</h2></div>

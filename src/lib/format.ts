@@ -66,3 +66,8 @@ export const cartridgeLanguagesCompact = (languages?: string[]) => {
   if (list.length <= 1) return cartridgeLanguages(list);
   return list.map((c) => c.toUpperCase()).join("/");
 };
+
+/** Escapes quotes, backslashes, and line breaks for safe use inside CSS `url("...")`. */
+export const cssUrl = (src: string) =>
+  `url("${src.replace(/[\r\n\0]/g, "").replace(/["\\]/g, "\\$&")}")`;
+

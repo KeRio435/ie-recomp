@@ -228,6 +228,7 @@ const format = await import("../src/lib/format.ts");
 const errors = await import("../src/lib/errors.ts");
 const scale = await import("../src/lib/scale.ts");
 const pad = await import("../src/lib/pad.ts");
+const nav = await import("../src/lib/nav.ts");
 const musicMod = await import("../src/lib/music.ts");
 const updates = await import("../src/lib/updates.ts");
 const source = await import("../src/data/source.ts");
@@ -745,5 +746,118 @@ describe("hygiene scripts", () => {
       i18nCheck.extractRustFailCodes(sampleRs).map((x) => x.code),
       ["fs.readFailed", "settings.badValue"],
     );
+  });
+});
+
+// ---------- 8. Modal isolation, CSS escaping, and i18n regressions (LCH-F-02, LCH-F-06, LCH-F-09..10, I18N-18/25) ----------
+
+describe("modal isolation, CSS escaping, and i18n regressions", () => {
+  test("cssUrl escapes quotes, backslashes, and strips line breaks", () => {
+    assert.equal(format.cssUrl("asset://C:\\Users\\a\"b\\shot.png"), 'url("asset://C:\\\\Users\\\\a\\"b\\\\shot.png")');
+    assert.equal(format.cssUrl("http://x/a\nb\rc.png"), 'url("http://x/abc.png")');
+  });
+
+  test("nav.ts detects role=dialog/alertdialog layers, enforces LIFO Esc/B closing, and blocks background pageSide", () => {
+    const prevDoc = globalThis.document;
+    const makeEl = (...classes) => ({ classList: { contains: (c) => classes.includes(c) } });
+    let activeLayers = [];
+    let activeDialogs = [];
+    globalThis.document = {
+      querySelectorAll(sel) {
+        if (sel.includes(".menu")) return activeLayers;
+        return activeDialogs;
+      },
+    };
+    try {
+      // No modal open: modalOpen/blockingDialogOpen false, pageSide allowed.
+      assert.equal(nav.modalOpen(), false);
+      assert.equal(nav.blockingDialogOpen(), false);
+      assert.equal(nav.canPageSide(), true);
+      let sideCalls = 0;
+      nav.setPageKeys({ side: () => { sideCalls++; return true; } });
+      assert.equal(nav.pageSide(1), true);
+      assert.equal(sideCalls, 1);
+
+      // Search box opens: modalOpen true, blockingDialogOpen false (Ctrl K can still toggle search), pageSide blocked.
+      const searchBox = makeEl("menu", "search-box");
+      activeLayers = [searchBox];
+      activeDialogs = [searchBox];
+      assert.equal(nav.modalOpen(), true);
+      assert.equal(nav.blockingDialogOpen(), false);
+      assert.equal(nav.canPageSide(), false);
+      assert.equal(nav.pageSide(1), false);
+      assert.equal(sideCalls, 1);
+
+      // Gallery lightbox (.shot-view) as topmost layer allows pageSide (previous/next photo).
+      const shotView = makeEl("vp", "modal", "shot-view");
+      activeLayers = [shotView];
+      activeDialogs = [shotView];
+      assert.equal(nav.modalOpen(), true);
+      assert.equal(nav.blockingDialogOpen(), true);
+      assert.equal(nav.canPageSide(), true);
+      assert.equal(nav.pageSide(-1), true);
+      assert.equal(sideCalls, 2);
+
+      // Confirm dialog stacked above .shot-view blocks pageSide again.
+      const confirm = makeEl("vp", "modal", "confirm");
+      activeLayers = [shotView, confirm];
+      activeDialogs = [shotView, confirm];
+      assert.equal(nav.canPageSide(), false);
+      assert.equal(nav.pageSide(1), false);
+      assert.equal(sideCalls, 2);
+
+      // LIFO modal closer stack: topmost closes first, then lower, then page.back(), then fallback.
+      const order = [];
+      nav.setPageKeys({ back: () => { order.push("page"); return true; } });
+      const offA = nav.pushModalClose(() => { order.push("modal-a"); offA(); });
+      const offB = nav.pushModalClose(() => { order.push("modal-b"); offB(); });
+      assert.equal(nav.dispatchBack(() => order.push("fallback")), true);
+      assert.equal(nav.dispatchBack(() => order.push("fallback")), true);
+      assert.equal(nav.dispatchBack(() => order.push("fallback")), true);
+      nav.setPageKeys({});
+      assert.equal(nav.dispatchBack(() => order.push("fallback")), true);
+      assert.deepEqual(order, ["modal-b", "modal-a", "page", "fallback"]);
+    } finally {
+      nav.setPageKeys({});
+      globalThis.document = prevDoc;
+    }
+  });
+
+  test("searchableSettings indexes widescreen, vsync, fpsCap, and secondWindow across all 4 locales (I18N-25)", () => {
+    const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const blockMatch = settingsSrc.match(/export const searchableSettings[\s\S]*?\];/);
+    assert.ok(blockMatch, "searchableSettings declaration must exist in Settings.tsx");
+    const block = blockMatch[0];
+    for (const key of ["widescreen", "vsync", "fpsCap", "secondWindow"]) {
+      assert.ok(block.includes(`"${key}"`), `searchableSettings must index ${key}`);
+    }
+    for (const loc of ["en", "fr", "it", "ja"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      for (const key of ["widescreen", "vsync", "fpsCap", "secondWindow"]) {
+        assert.equal(typeof cat.settings?.[key]?.name, "string", `${loc}.json missing settings.${key}.name`);
+      }
+    }
+  });
+
+  test("Esc and Ctrl K shortcuts are localized in all 4 locales with no hardcoded keycaps (I18N-18)", () => {
+    for (const loc of ["en", "fr", "it", "ja"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      assert.equal(typeof cat.keys?.escape, "string", `${loc}.json missing keys.escape`);
+      assert.equal(typeof cat.keys?.ctrlK, "string", `${loc}.json missing keys.ctrlK`);
+    }
+    const searchSrc = readFileSync(join(srcDir, "components", "Search.tsx"), "utf8");
+    const titleBarSrc = readFileSync(join(srcDir, "components", "TitleBar.tsx"), "utf8");
+    const glyphSrc = readFileSync(join(srcDir, "icons", "Glyph.tsx"), "utf8");
+    assert.ok(searchSrc.includes('t("keys.escape")'));
+    assert.ok(!searchSrc.includes(">Esc<"));
+    assert.ok(titleBarSrc.includes('t("keys.ctrlK")'));
+    assert.ok(!titleBarSrc.includes(">Ctrl K<"));
+    assert.ok(glyphSrc.includes('t("keys.ctrlK")'));
+    assert.ok(!glyphSrc.includes('key("Ctrl K")'));
+  });
+
+  test("FireIce clears its transition timeout on unmount (LCH-F-06)", () => {
+    const src = readFileSync(join(srcDir, "components", "FireIce.tsx"), "utf8");
+    assert.match(src, /useEffect\(\(\)\s*=>\s*\(\)\s*=>\s*\{[^}]*clearTimeout\(timer\.current\)/);
   });
 });

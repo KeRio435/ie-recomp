@@ -16,7 +16,7 @@ import { Gallery } from "./pages/Gallery";
 import { Settings } from "./pages/Settings";
 import { Editor } from "./pages/Editor";
 import { useUpdates } from "./lib/updates";
-import { modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
+import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
 import { gameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
 import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
@@ -125,7 +125,7 @@ export default function App() {
   const toggleMod = (id: string, on: boolean) => {
     setMods((list) => list.map((m) => (m.id === id ? { ...m, enabled: on } : m)));
     // Read again: an enabled mod goes last in the load order, and the conflicts change.
-    setModEnabled(id, on).catch((e) => console.error("Could not change the mod", e)).finally(() => loadMods().then(setMods));
+    setModEnabled(id, on).catch(fail).finally(() => { loadMods().then(setMods).catch(() => {}); });
   };
   // Managing saves: each action reads the list again, picks the new save, and says what happened.
   const [note, setNote] = useState<Note | null>(null);
@@ -165,7 +165,7 @@ export default function App() {
       const save = saves?.find((s) => s.id === id);
       if (!save) return;
       setBackups({ save, list: null });
-      listBackups(id).then((list) => setBackups({ save, list })).catch(fail);
+      listBackups(id).then((list) => setBackups({ save, list })).catch((e) => { setBackups(null); fail(e); });
     },
     onExport: (id: string) => exportSave(id).then((done) => { if (done) setNote({ text: t("saves.exported") }); }).catch(fail),
     onDelete: (id: string) => setConfirmDelete(saves?.find((s) => s.id === id) ?? null),
@@ -320,7 +320,7 @@ export default function App() {
         const fresh = newGameFile.current;
         newGameFile.current = null;
         setSaveId((id) => (fresh && list.some((s) => s.id === fresh) ? fresh : list.some((s) => s.id === id) ? id : list.some((s) => s.id === cur) ? cur! : list[0]?.id ?? ""));
-      });
+      }).catch(() => {});
     }).then((f) => { if (alive) off = f; else f(); }).catch(() => {});
     return () => { alive = false; off?.(); };
   }, []);
@@ -355,13 +355,16 @@ export default function App() {
     return () => { alive = false; off?.(); };
   }, [t]);
 
-  // Esc (B) closes what is open (Logs before Report so the draft stays), Q / E (LB / RB)
-  // change tab when no dialog or menu is open (lib/nav.ts); Ctrl K searches.
+  // Esc (B) closes what is open (Logs before Report, Restore confirm before Backups), Q / E
+  // (LB / RB) change tab when no dialog or menu is open (lib/nav.ts); Ctrl K searches.
   const logsOpen = useRef(false);
   logsOpen.current = !!logs;
+  const restoringOpen = useRef(false);
+  restoringOpen.current = !!restoring;
   const back = useCallback(() => {
     if (logsOpen.current) { setLogs(null); return; }
-    setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setRenaming(null); setRestoring(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
+    if (restoringOpen.current) { setRestoring(null); return; }
+    setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setRenaming(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
   }, []);
   const tab = useCallback((step: 1 | -1) => {
     setMenu(null);
@@ -371,8 +374,14 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (navigationPaused()) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setMenu(null); setSearch((v) => !v); return; }
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        if (blockingDialogOpen()) return;
+        e.preventDefault();
+        setMenu(null);
+        setSearch((v) => !v);
+        return;
+      }
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === "KeyQ" || e.code === "KeyE") { const step = e.code === "KeyE" ? 1 : -1; if (!pageSide(step) && !modalOpen()) tab(step); }
     };

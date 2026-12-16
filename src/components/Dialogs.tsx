@@ -10,6 +10,7 @@ import type { Game } from "../data/types";
 import { inTauri } from "../lib/backend";
 import { errorText } from "../lib/errors";
 import { ago, size } from "../lib/format";
+import { useModalClose } from "../lib/nav";
 import { getUpdateStatus } from "../lib/updates";
 
 /** Asks for confirmation before an action that cannot be undone in one click (delete…). */
@@ -17,6 +18,7 @@ export function Confirm({ title, text, ok, danger, onOk, onCancel }: {
   title: string; text: string; ok: string; danger?: boolean; onOk: () => void; onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  useModalClose(onCancel);
   return (
     <div className="vp modal confirm" role="alertdialog" aria-modal="true">
       <div className="hd"><h2>{title}</h2></div>
@@ -37,6 +39,7 @@ export function Prompt({ title, text, value, placeholder, onOk, onCancel }: {
   const [v, setV] = useState(value);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { input.current?.select(); }, []);
+  useModalClose(onCancel);
   return (
     <form className="vp modal confirm" role="dialog" aria-modal="true" onSubmit={(e) => { e.preventDefault(); onOk(v); }}>
       <div className="hd"><h2>{title}</h2></div>
@@ -55,6 +58,7 @@ export function Prompt({ title, text, value, placeholder, onOk, onCancel }: {
 /** The safety copies of a save: restore one (the current save is copied first). */
 export function Backups({ title, list, onRestore, onClose }: { title: string; list: Backup[] | null; onRestore: (b: Backup) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation();
+  useModalClose(onClose);
   const when = (b: Backup) => {
     const d = new Date(b.taken);
     return `${ago(t, d.toISOString(), i18n.language)} · ${new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }).format(d)}`;
@@ -114,6 +118,7 @@ export function Logs({ games, start, onAttach, onClose, onNote }: {
   games: Game[]; start?: string; onAttach: (l: LogFile) => void; onClose: () => void; onNote: (n: Note) => void;
 }) {
   const { t, i18n } = useTranslation();
+  useModalClose(onClose);
   const [list, setList] = useState<LogFile[] | null>(null);
   const [sel, setSel] = useState<string | undefined>(start);
   const [text, setText] = useState<LogText | null>(null);
@@ -183,6 +188,7 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
   onLogs: (current?: string) => void; onClose: () => void; onNote: (n: Note) => void;
 }) {
   const { t, i18n } = useTranslation();
+  useModalClose(onClose, !hidden);
   const [title, setTitle] = useState(draft?.title ?? "");
   const [description, setDescription] = useState(draft?.description ?? "");
   const [shots, setShots] = useState<ReportShot[]>(draft?.shots ?? []);

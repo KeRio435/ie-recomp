@@ -468,9 +468,87 @@ pub fn builtin_ids(kit_dirs: &[PathBuf]) -> Vec<String> {
     builtin_mods(kit_dirs).into_iter().map(|(id, _)| id).collect()
 }
 
-/// Copies the kit's mods into mods/ and enables, for the version `v`, the ones made for it that
-/// it never had; returns whether `seen` changed.
+/// Serializes built-in mod synchronization so startup and launch calls never race on `.copy-*`.
+static SYNC_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Returns true if two regular files have identical lengths and byte contents.
+fn files_identical(a: &Path, b: &Path) -> bool {
+    let (Ok(ma), Ok(mb)) = (std::fs::symlink_metadata(a), std::fs::symlink_metadata(b)) else {
+        return false;
+    };
+    if !ma.is_file() || !mb.is_file() || ma.len() != mb.len() {
+        return false;
+    }
+    let (Ok(mut fa), Ok(mut fb)) = (std::fs::File::open(a), std::fs::File::open(b)) else {
+        return false;
+    };
+    let mut ba = [0u8; 64 * 1024];
+    let mut bb = [0u8; 64 * 1024];
+    loop {
+        let Ok(na) = fa.read(&mut ba) else { return false };
+        if na == 0 {
+            let Ok(nb) = fb.read(&mut bb[..1]) else { return false };
+            return nb == 0;
+        }
+        if fb.read_exact(&mut bb[..na]).is_err() || ba[..na] != bb[..na] {
+            return false;
+        }
+    }
+}
+
+/// Returns true if `dst` already matches every non-symlink directory and file in `src` (no extra
+/// files, no symlinks in `dst`, identical sizes and contents).
+fn dirs_identical(src: &Path, dst: &Path) -> bool {
+    let (Ok(ms), Ok(md)) = (std::fs::symlink_metadata(src), std::fs::symlink_metadata(dst)) else {
+        return false;
+    };
+    if !ms.is_dir() || !md.is_dir() {
+        return false;
+    }
+    let (Ok(rs), Ok(rd)) = (std::fs::read_dir(src), std::fs::read_dir(dst)) else {
+        return false;
+    };
+    let mut src_entries: std::collections::BTreeMap<std::ffi::OsString, (std::fs::FileType, PathBuf)> = std::collections::BTreeMap::new();
+    for entry in rs {
+        let Ok(entry) = entry else { return false };
+        let Ok(ft) = entry.file_type() else { return false };
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() || ft.is_file() {
+            src_entries.insert(entry.file_name(), (ft, entry.path()));
+        }
+    }
+    let mut dst_count = 0usize;
+    for entry in rd {
+        let Ok(entry) = entry else { return false };
+        let Ok(ft) = entry.file_type() else { return false };
+        if ft.is_symlink() {
+            return false;
+        }
+        let name = entry.file_name();
+        let Some((src_ft, src_path)) = src_entries.get(&name) else {
+            return false;
+        };
+        if src_ft.is_dir() != ft.is_dir() || src_ft.is_file() != ft.is_file() {
+            return false;
+        }
+        if ft.is_dir() {
+            if !dirs_identical(src_path, &entry.path()) {
+                return false;
+            }
+        } else if !files_identical(src_path, &entry.path()) {
+            return false;
+        }
+        dst_count += 1;
+    }
+    dst_count == src_entries.len()
+}
+
+/// Copies the kit's mods into mods/ (only when files differ) and enables, for the version `v`,
+/// the ones made for it that it never had; returns whether `seen` changed.
 pub fn sync_builtin(root: &Path, kit_dirs: &[PathBuf], v: &crate::cartridge::Version, seen: &mut Vec<String>) -> Result<bool, String> {
+    let _guard = SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let builtin = builtin_mods(kit_dirs);
     if builtin.is_empty() {
         return Ok(false);
@@ -479,11 +557,33 @@ pub fn sync_builtin(root: &Path, kit_dirs: &[PathBuf], v: &crate::cartridge::Ver
     std::fs::create_dir_all(&mods).map_err(|e| e.to_string())?;
     for (id, from) in &builtin {
         let target = mods.join(id);
+        if dirs_identical(from, &target) {
+            continue;
+        }
         let tmp = mods.join(format!(".copy-{id}"));
+        let backup = mods.join(format!(".old-{id}"));
         let _ = std::fs::remove_dir_all(&tmp);
-        copy_dir(from, &tmp).map_err(|e| fail("mods.copyFailed").detail(e))?;
-        let _ = std::fs::remove_dir_all(&target);
-        std::fs::rename(&tmp, &target).map_err(|e| fail("mods.copyFailed").detail(e))?;
+        let _ = std::fs::remove_dir_all(&backup);
+        if let Err(e) = copy_dir(from, &tmp) {
+            let _ = std::fs::remove_dir_all(&tmp);
+            return Err(fail("mods.copyFailed").detail(e).into());
+        }
+        let had_target = target.symlink_metadata().is_ok();
+        if had_target {
+            if target.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink() || m.is_file()) {
+                let _ = std::fs::remove_file(&target);
+            } else if std::fs::rename(&target, &backup).is_err() {
+                let _ = std::fs::remove_dir_all(&target);
+            }
+        }
+        if let Err(e) = std::fs::rename(&tmp, &target) {
+            let _ = std::fs::remove_dir_all(&tmp);
+            if backup.exists() {
+                let _ = std::fs::rename(&backup, &target);
+            }
+            return Err(fail("mods.copyFailed").detail(e).into());
+        }
+        let _ = std::fs::remove_dir_all(&backup);
     }
     let ini = game::ini_of(root, v);
     let mut enabled = enabled_in(&ini);
@@ -899,6 +999,83 @@ mod tests {
         let ini = read_mod_ini(&big, true).unwrap();
         assert_eq!(ini.len(), MAX_MOD_INI_BYTES as usize);
         assert_eq!(game::ini_get(&ini, "mod", "name").as_deref(), Some("Big"));
+        std::fs::remove_dir_all(&r).unwrap();
+    }
+
+    #[test]
+    fn sync_builtin_skips_identical_files_and_updates_changed_ones() {
+        let r = root("sync-idempotent");
+        let sdk = r.join("sdk");
+        let src_mod = sdk.join("mods/TexteHD");
+        std::fs::create_dir_all(src_mod.join("sub")).unwrap();
+        std::fs::write(src_mod.join("mod.ini"), "[mod]\nname = HD Text\ngame = BEEF, BEBF\n").unwrap();
+        std::fs::write(src_mod.join("sub/data.bin"), b"abcdef").unwrap();
+
+        let kits = kit_mod_dirs(&sdk);
+        let fr = crate::cartridge::version_of("BEEF").unwrap();
+        let mut seen = Vec::new();
+        assert!(sync_builtin(&r, &kits, fr, &mut seen).unwrap());
+
+        let dst_mod = r.join("mods/TexteHD");
+        assert!(dirs_identical(&src_mod, &dst_mod));
+
+        #[cfg(unix)]
+        let inode_before = {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::metadata(dst_mod.join("sub/data.bin")).unwrap().ino()
+        };
+
+        // Second sync with identical files must skip recopying completely.
+        assert!(!sync_builtin(&r, &kits, fr, &mut seen).unwrap());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_eq!(std::fs::metadata(dst_mod.join("sub/data.bin")).unwrap().ino(), inode_before);
+        }
+
+        // Same size, different content -> detected and recopied.
+        std::fs::write(src_mod.join("sub/data.bin"), b"abcxyz").unwrap();
+        assert!(!dirs_identical(&src_mod, &dst_mod));
+        assert!(!sync_builtin(&r, &kits, fr, &mut seen).unwrap());
+        assert_eq!(std::fs::read(dst_mod.join("sub/data.bin")).unwrap(), b"abcxyz");
+
+        // Extra stale file in target -> detected and cleaned up.
+        std::fs::write(dst_mod.join("stale.tmp"), b"old").unwrap();
+        assert!(!dirs_identical(&src_mod, &dst_mod));
+        assert!(!sync_builtin(&r, &kits, fr, &mut seen).unwrap());
+        assert!(!dst_mod.join("stale.tmp").exists());
+        assert!(dirs_identical(&src_mod, &dst_mod));
+
+        std::fs::remove_dir_all(&r).unwrap();
+    }
+
+    #[test]
+    fn sync_builtin_serializes_concurrent_calls() {
+        let r = root("sync-concurrent");
+        let sdk = r.join("sdk");
+        let src_mod = sdk.join("mods/TexteHD");
+        std::fs::create_dir_all(&src_mod).unwrap();
+        std::fs::write(src_mod.join("mod.ini"), "[mod]\nname = HD Text\ngame = BEEF, BEBF\n").unwrap();
+        std::fs::write(src_mod.join("payload.bin"), vec![42u8; 8192]).unwrap();
+
+        let kits = kit_mod_dirs(&sdk);
+        let fr = crate::cartridge::version_of("BEEF").unwrap();
+        let handles: Vec<_> = (0..6)
+            .map(|_| {
+                let r = r.clone();
+                let kits = kits.clone();
+                std::thread::spawn(move || {
+                    let mut seen = Vec::new();
+                    sync_builtin(&r, &kits, fr, &mut seen).unwrap();
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        assert!(dirs_identical(&src_mod, &r.join("mods/TexteHD")));
+        assert!(!r.join("mods/.copy-TexteHD").exists());
+        assert!(!r.join("mods/.old-TexteHD").exists());
         std::fs::remove_dir_all(&r).unwrap();
     }
 }
