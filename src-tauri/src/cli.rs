@@ -141,6 +141,9 @@ pub fn parse(raw: Vec<OsString>) -> Args {
     let mut a = Args::default();
     let mut it = raw.into_iter().peekable();
     while let Some(arg) = it.next() {
+        if arg.to_string_lossy().starts_with("discord-") {
+            continue;
+        }
         let Some(text) = arg.to_str().map(str::to_string) else {
             a.errors.push(format!("unreadable argument {arg:?}"));
             continue;
@@ -201,10 +204,14 @@ France (BEEF, BEBF) or Europe (BEEP, BEBP); Inazuma Eleven from France, Europe o
 keep several regions side by side, each has its own option and --game name too: --ie2firestorm-en,
 --ie2blizzard-en, --ie1en, --ie1it.";
 
+fn cli_args() -> Vec<OsString> {
+    std::env::args_os().skip(1).filter(|a| !a.to_string_lossy().starts_with("discord-")).collect()
+}
+
 /// From `main`: `Some(exit code)` when the command line asked for `--prepare`, `--play` or
 /// `--help` (done, no window); `None` for the window (with the data folder given, if any).
 pub fn main() -> Option<i32> {
-    let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let raw = cli_args();
     if raw.is_empty() {
         return None;
     }
@@ -224,7 +231,7 @@ pub fn main() -> Option<i32> {
     // The kit may know more versions than the launcher (a region added since): read again with them.
     let paths = Paths::system();
     let sdk = Sdk::open(prepare::sdk_dir(&paths));
-    let args = if sdk.is_some() { parse(std::env::args_os().skip(1).collect()) } else { args };
+    let args = if sdk.is_some() { parse(cli_args()) } else { args };
     if !args.errors.is_empty() || (args.prepare && args.play) {
         for e in &args.errors {
             eprintln!("{e}");
@@ -388,6 +395,9 @@ fn open_input(accepted: &[&'static Version], path: &Path) -> Result<(&'static Ve
     })
 }
 
+/// Maximum size of a DS cartridge unpacked from a .zip (DS cartridges are at most 512 MiB).
+const MAX_NDS_BYTES: u64 = 512 * 1024 * 1024;
+
 /// The .nds a .zip holds, unpacked to the temp folder.
 fn unzip_nds(path: &Path, accepted: &[&'static Version]) -> Result<Cartridge, String> {
     let v = accepted[0];
@@ -395,11 +405,16 @@ fn unzip_nds(path: &Path, accepted: &[&'static Version]) -> Result<Cartridge, St
     let file = std::fs::File::open(path).map_err(|_| bad())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|_| bad())?;
     let index = (0..zip.len()).find(|&i| zip.by_index(i).is_ok_and(|f| f.is_file() && f.name().to_ascii_lowercase().ends_with(".nds"))).ok_or_else(bad)?;
-    let mut entry = zip.by_index(index).map_err(|_| bad())?;
+    let entry = zip.by_index(index).map_err(|_| bad())?;
     let to = std::env::temp_dir().join(format!("ie-recomp-{}-{}.nds", v.stem, std::process::id()));
     let cart = Cartridge { path: to.clone(), temp: true };
-    let mut w = std::fs::File::create(&to).map_err(|e| format!("Could not unpack the zip to {}: {e}", to.display()))?;
-    std::io::copy(&mut entry, &mut w).map_err(|e| format!("Could not unpack the zip: {e}"))?;
+    let copied = {
+        let mut w = std::fs::File::create(&to).map_err(|e| format!("Could not unpack the zip to {}: {e}", to.display()))?;
+        std::io::copy(&mut entry.take(MAX_NDS_BYTES + 1), &mut w).map_err(|e| format!("Could not unpack the zip: {e}"))?
+    };
+    if copied > MAX_NDS_BYTES {
+        return Err(format!("This file is too large to be a DS cartridge (.nds). Choose your {} cartridge ({}).", wanted(accepted), codes_of(accepted)));
+    }
     Ok(cart)
 }
 
@@ -578,7 +593,7 @@ pub fn play(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Vers
     if let Err(e) = prepare::choose_version(paths, v) {
         eprintln!("[version] {e}");
     }
-    crate::sync_builtin_mods();
+    crate::sync_builtin_mods(paths);
     let root = &paths.data;
     // The save played last, else a new one (like the window's Play).
     let save = game::current_save_of(root, v).filter(|s| paths.saves().join(s).is_file());
@@ -695,7 +710,7 @@ mod tests {
         // Mistakes are kept for --prepare and --play to report; the window ignores other words.
         assert_eq!(parse(os(&["--play", "--game=ie3"])).errors.len(), 1);
         assert_eq!(parse(os(&["--data"])).errors.len(), 1);
-        let a = parse(os(&["--no-launcher", "-psn_0_1"]));
+        let a = parse(os(&["--no-launcher", "-psn_0_1", "discord-1579259552942260304://join?--prepare"]));
         assert!(!a.prepare && !a.play && a.errors.is_empty() && a.data.is_none());
         assert_eq!(fmt_fraction(0.0), "0");
         assert_eq!(fmt_fraction(1.0), "1");

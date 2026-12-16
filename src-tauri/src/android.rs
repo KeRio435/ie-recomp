@@ -230,6 +230,31 @@ fn keep_ndk_entry(name: &str, dir: &str) -> bool {
     true
 }
 
+/// `target` of a symlink at `rel` (inside the unpack folder) stays lexically within that folder.
+fn safe_symlink_target(rel: &Path, target: &str) -> bool {
+    if target.is_empty() || target.contains('\0') || target.starts_with('/') || target.starts_with('\\') {
+        return false;
+    }
+    let mut depth: usize = rel
+        .parent()
+        .into_iter()
+        .flat_map(|p| p.components())
+        .filter(|c| matches!(c, std::path::Component::Normal(_)))
+        .count();
+    for c in Path::new(target).components() {
+        match c {
+            std::path::Component::Prefix(_) | std::path::Component::RootDir => return false,
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => match depth.checked_sub(1) {
+                Some(d) => depth = d,
+                None => return false,
+            },
+            std::path::Component::Normal(_) => depth += 1,
+        }
+    }
+    true
+}
+
 /// Unpacks `zip` into `to`, the entries `keep` accepts; symbolic links are made again (the
 /// Linux and macOS NDKs have some). Stops at `cancel`.
 fn unzip(zip: &Path, to: &Path, keep: &dyn Fn(&str) -> bool, cancel: &AtomicBool) -> Result<(), String> {
@@ -244,6 +269,16 @@ fn unzip(zip: &Path, to: &Path, keep: &dyn Fn(&str) -> bool, cancel: &AtomicBool
             continue;
         }
         let out = to.join(&rel);
+        // Never traverse through an existing symlink ancestor inside `to`.
+        let mut cur = to.to_path_buf();
+        if let Some(parent) = rel.parent() {
+            for c in parent.components() {
+                cur.push(c);
+                if cur.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink()) {
+                    return Err(format!("unsafe symlink ancestor in archive: {}", rel.display()));
+                }
+            }
+        }
         if f.is_dir() {
             std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
             continue;
@@ -254,7 +289,10 @@ fn unzip(zip: &Path, to: &Path, keep: &dyn Fn(&str) -> bool, cancel: &AtomicBool
         let mode = f.unix_mode().unwrap_or(0);
         if mode & 0o170000 == 0o120000 {
             let mut target = String::new();
-            f.read_to_string(&mut target).map_err(|e| e.to_string())?;
+            f.take(4096).read_to_string(&mut target).map_err(|e| e.to_string())?;
+            if !safe_symlink_target(&rel, &target) {
+                return Err(format!("unsafe symlink in archive: {} -> {target}", rel.display()));
+            }
             #[cfg(unix)]
             {
                 let _ = std::fs::remove_file(&out);
@@ -263,12 +301,15 @@ fn unzip(zip: &Path, to: &Path, keep: &dyn Fn(&str) -> bool, cancel: &AtomicBool
             // Windows' NDK has no links (and Windows would need rights to make them).
             continue;
         }
+        if out.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink()) {
+            let _ = std::fs::remove_file(&out);
+        }
         let mut w = std::fs::File::create(&out).map_err(|e| e.to_string())?;
         std::io::copy(&mut f, &mut w).map_err(|e| e.to_string())?;
         #[cfg(unix)]
         if mode != 0 {
             use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(mode & 0o7777));
+            let _ = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(mode & 0o0777));
         }
     }
     Ok(())
@@ -357,21 +398,50 @@ fn ensure_ndk(paths: &Paths, ndk: &Ndk, report: Report, cancel: &AtomicBool) -> 
     Ok(())
 }
 
+/// Writes a secret file with owner-only permissions (0600 on Unix), failing if it already exists.
+fn write_private(path: &Path, data: &[u8]) -> Result<(), String> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(path).map_err(|e| e.to_string())?;
+    f.write_all(data).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = f.set_permissions(std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
 /// The signing key and its certificate, made the first time and kept.
 fn signing(paths: &Paths) -> Result<(p256::ecdsa::SigningKey, Vec<u8>), String> {
     let dir = output_dir(paths);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let (key_file, cert_file) = (dir.join("signing-key.txt"), dir.join("signing.crt"));
-    let hex = read(&key_file);
-    let key = if hex.len() == 64 {
-        let bytes: Vec<u8> = (0..32).filter_map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect();
-        p256::ecdsa::SigningKey::from_slice(&bytes).map_err(|e| fail("android.badKey").detail(e))?
-    } else {
-        let key = apk::new_key();
-        let hex: String = key.to_bytes().iter().map(|b| format!("{b:02x}")).collect();
-        std::fs::write(&key_file, format!("{hex}\n")).map_err(|e| e.to_string())?;
-        let _ = std::fs::remove_file(&cert_file);
-        key
+    let key = match std::fs::read_to_string(&key_file) {
+        Ok(raw) => {
+            let hex = raw.trim();
+            if !hex.is_ascii() || hex.len() != 64 {
+                return Err(fail("android.badKey").detail("expected 64 hex characters").into());
+            }
+            let bytes: Vec<u8> = (0..32)
+                .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16))
+                .collect::<Result<_, _>>()
+                .map_err(|e| fail("android.badKey").detail(e))?;
+            p256::ecdsa::SigningKey::from_slice(&bytes).map_err(|e| fail("android.badKey").detail(e))?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let key = apk::new_key();
+            let hex: String = key.to_bytes().iter().map(|b| format!("{b:02x}")).collect();
+            write_private(&key_file, format!("{hex}\n").as_bytes())?;
+            let _ = std::fs::remove_file(&cert_file);
+            key
+        }
+        Err(e) => return Err(fail("android.badKey").detail(e).into()),
     };
     let cert = match std::fs::read(&cert_file) {
         Ok(c) if !c.is_empty() => c,
@@ -619,6 +689,78 @@ mod tests {
         // An external check (apksigner verify), when APKSIG_CHECK names one (docs/development.md).
         if let Ok(check) = std::env::var("APKSIG_CHECK") {
             assert!(std::process::Command::new(check).arg(&out).status().unwrap().success());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn signing_key_permissions_and_bad_key_refused() {
+        let dir = std::env::temp_dir().join(format!("android-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let paths = Paths::single(dir.clone());
+        let (k1, c1) = signing(&paths).unwrap();
+        let key_file = output_dir(&paths).join("signing-key.txt");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&key_file).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+        let (k2, c2) = signing(&paths).unwrap();
+        assert_eq!(k1.to_bytes(), k2.to_bytes());
+        assert_eq!(c1, c2);
+        // Corrupted or non-ASCII signing key is rejected without overwriting it.
+        for bad in ["short\n", &"é".repeat(32), &"zz".repeat(32)] {
+            std::fs::write(&key_file, bad).unwrap();
+            let err = signing(&paths).unwrap_err();
+            assert_eq!(crate::error::code_of(&err).as_deref(), Some("android.badKey"), "{err}");
+            assert_eq!(std::fs::read_to_string(&key_file).unwrap(), bad);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unzip_blocks_symlink_slip_and_masks_special_bits() {
+        let dir = std::env::temp_dir().join(format!("android-unzip-sec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cancel = AtomicBool::new(false);
+
+        // Absolute symlink target is rejected.
+        let abs_zip = dir.join("abs.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&abs_zip).unwrap());
+            z.add_symlink("a/link", "/etc/passwd", zip::write::SimpleFileOptions::default()).unwrap();
+            z.finish().unwrap();
+        }
+        assert!(unzip(&abs_zip, &dir.join("out-abs"), &|_| true, &cancel).is_err());
+
+        // Relative symlink escaping `to` is rejected.
+        let esc_zip = dir.join("esc.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&esc_zip).unwrap());
+            z.add_symlink("a/link", "../../outside", zip::write::SimpleFileOptions::default()).unwrap();
+            z.finish().unwrap();
+        }
+        assert!(unzip(&esc_zip, &dir.join("out-esc"), &|_| true, &cancel).is_err());
+
+        // Safe internal symlink succeeds, and setuid/setgid/sticky bits are stripped.
+        let ok_zip = dir.join("ok.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&ok_zip).unwrap());
+            z.start_file("bin/tool", zip::write::SimpleFileOptions::default().unix_permissions(0o106755)).unwrap();
+            z.write_all(b"elf").unwrap();
+            z.add_symlink("sub/link", "../bin/tool", zip::write::SimpleFileOptions::default()).unwrap();
+            z.finish().unwrap();
+        }
+        let out_ok = dir.join("out-ok");
+        unzip(&ok_zip, &out_ok, &|_| true, &cancel).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(out_ok.join("bin/tool")).unwrap().permissions().mode() & 0o7777;
+            assert_eq!(mode, 0o0755);
+            assert_eq!(std::fs::read_link(out_ok.join("sub/link")).unwrap(), Path::new("../bin/tool"));
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

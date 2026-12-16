@@ -130,6 +130,14 @@ fn is_zip(name: &str) -> bool {
     name.len() > 4 && name[name.len() - 4..].eq_ignore_ascii_case(".zip")
 }
 
+/// Maximum size of a `mod.ini` read from a .zip (guards against zip bombs).
+const MAX_MOD_INI_BYTES: u64 = 64 * 1024;
+
+/// A plain mod entry name inside `mods/` (not empty, not hidden/dot-prefixed, no separators or `..`).
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\']) && !id.contains("..")
+}
+
 /// The text of `mod.ini`: at the root of the folder, or in a .zip (at its root or in its only folder).
 fn read_mod_ini(path: &Path, zip: bool) -> Option<String> {
     if !zip {
@@ -142,7 +150,7 @@ fn read_mod_ini(path: &Path, zip: bool) -> Option<String> {
         .min_by_key(|n| n.len())?
         .to_string();
     let mut text = String::new();
-    archive.by_name(&name).ok()?.read_to_string(&mut text).ok()?;
+    archive.by_name(&name).ok()?.take(MAX_MOD_INI_BYTES).read_to_string(&mut text).ok()?;
     Some(text)
 }
 
@@ -361,8 +369,12 @@ pub fn install(root: &Path, from: &Path) -> Result<Installed, String> {
     let id = if dir {
         folder_name(&file)
     } else {
-        format!("{}.zip", folder_name(from.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default().as_ref()))
+        let stem = folder_name(from.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default().as_ref());
+        if stem.is_empty() { String::new() } else { format!("{stem}.zip") }
     };
+    if !valid_id(&id) {
+        return Err(fail("mods.notAMod").into());
+    }
     let mods = root.join("mods");
     let target = mods.join(&id);
     if target.exists() && std::fs::canonicalize(&target).ok() == std::fs::canonicalize(from).ok() {
@@ -533,7 +545,7 @@ fn first_name(id: &str) -> &str {
 /// ("<name>-2.zip") when it is taken: never over another mod. Returns its id.
 pub fn restore(root: &Path, id: &str) -> Result<String, String> {
     let mods = root.join("mods");
-    if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") || id.starts_with('.') || !list_deleted(root).iter().any(|m| m.id == id) {
+    if !valid_id(id) || !list_deleted(root).iter().any(|m| m.id == id) {
         return Err(fail("mods.notDeleted").with("id", id).into());
     }
     let first = first_name(id);
@@ -544,7 +556,7 @@ pub fn restore(root: &Path, id: &str) -> Result<String, String> {
 }
 
 pub fn uninstall(root: &Path, id: &str) -> Result<(), String> {
-    if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") || id.starts_with('.') || !root.join("mods").join(id).exists() {
+    if !valid_id(id) || !root.join("mods").join(id).exists() {
         return Err(fail("mods.notInFolder").with("id", id).into());
     }
     set_aside(&root.join("mods"), id)?;
@@ -847,5 +859,42 @@ mod tests {
         let kept = std::fs::read_dir(r.join("mods/.deleted")).unwrap().count();
         std::fs::remove_dir_all(&r).unwrap();
         assert_eq!(kept, 2);
+    }
+
+    #[test]
+    fn install_rejects_bad_ids_and_caps_zip_ini() {
+        let r = root("sec");
+        let src = r.join("source");
+        // Dot-prefixed and double-dot folder names are rejected even with a valid mod.ini.
+        for bad_dir in [".hidden", ".deleted", "bad..mod"] {
+            let d = src.join(bad_dir);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("mod.ini"), "[mod]\nname = Bad\n").unwrap();
+            assert_eq!(code_of(&install(&r, &d).unwrap_err()).as_deref(), Some("mods.notAMod"), "{bad_dir}");
+        }
+        // Dot-prefixed, empty-stem, and double-dot zip names are rejected.
+        for bad_zip in [".hidden.zip", "   .zip", "bad..mod.zip"] {
+            let p = src.join(bad_zip);
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+            z.start_file("mod.ini", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"[mod]\nname = Bad\n").unwrap();
+            z.finish().unwrap();
+            assert_eq!(code_of(&install(&r, &p).unwrap_err()).as_deref(), Some("mods.notAMod"), "{bad_zip}");
+        }
+        assert!(list(&r).is_empty());
+        // Oversized mod.ini inside a zip is bounded to 64 KiB.
+        let big = src.join("big-ini.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&big).unwrap());
+            z.start_file("mod.ini", zip::write::SimpleFileOptions::default()).unwrap();
+            let mut payload = String::from("[mod]\nname = Big\n; ");
+            payload.extend(std::iter::repeat('a').take(128 * 1024));
+            z.write_all(payload.as_bytes()).unwrap();
+            z.finish().unwrap();
+        }
+        let ini = read_mod_ini(&big, true).unwrap();
+        assert_eq!(ini.len(), MAX_MOD_INI_BYTES as usize);
+        assert_eq!(game::ini_get(&ini, "mod", "name").as_deref(), Some("Big"));
+        std::fs::remove_dir_all(&r).unwrap();
     }
 }

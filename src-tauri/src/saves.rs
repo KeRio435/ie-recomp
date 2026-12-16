@@ -20,6 +20,7 @@ use serde::Serialize;
 use std::path::Path;
 
 pub const SAVE_SIZE: usize = 0x10000;
+const MAX_IMPORT_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Debug, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -39,17 +40,6 @@ pub struct Summary {
     pub members: u8,
     pub player: String,
     pub team: String,
-}
-
-fn crc32(data: &[u8]) -> u32 {
-    let mut c = 0xFFFF_FFFFu32;
-    for &b in data {
-        c ^= b as u32;
-        for _ in 0..8 {
-            c = (c >> 1) ^ (0xEDB8_8320 & 0u32.wrapping_sub(c & 1));
-        }
-    }
-    !c
 }
 
 fn u32le(d: &[u8], at: usize) -> u32 {
@@ -82,7 +72,7 @@ pub fn read(data: &[u8]) -> Summary {
     if block.iter().all(|&b| b == 0xFF) {
         return s; // never saved
     }
-    if u32le(block, 0) != crc32(&block[4..]) {
+    if u32le(block, 0) != crc32fast::hash(&block[4..]) {
         s.unknown = true;
         return s;
     }
@@ -214,10 +204,18 @@ fn achievements_of(path: &Path) -> std::path::PathBuf {
     path.with_extension("achievements.json")
 }
 
+/// A plain file name in `saves/` (no empty string, `.`, `..`, path separators, or `..` segments).
+pub fn valid_name(id: &str) -> bool {
+    !id.is_empty() && id != "." && id != ".." && !id.contains(['/', '\\']) && !id.contains("..")
+}
+
 /// A file name in saves/ (no path, no "..").
 fn checked(dir: &Path, id: &str) -> Result<std::path::PathBuf, String> {
+    if !valid_name(id) {
+        return Err(fail("saves.notASave").with("id", id).into());
+    }
     let path = dir.join(id);
-    if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") || !path.is_file() {
+    if !path.is_file() {
         return Err(fail("saves.notASave").with("id", id).into());
     }
     Ok(path)
@@ -238,6 +236,10 @@ fn copy_in(dir: &Path, from: &Path, base: &str) -> Result<String, String> {
 
 /// Imports an IE2 save chosen by the player; refuses any other file.
 pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
+    let meta = std::fs::metadata(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
+    if meta.len() > MAX_IMPORT_BYTES {
+        return Err(fail("saves.notIe2").into());
+    }
     let data = std::fs::read(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
     let s = read(&data);
     if !s.valid {
@@ -294,10 +296,9 @@ pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
     let name = (0..).map(|n| if n == 0 { format!("{stem}.sav") } else { format!("{stem}.{n}.sav") }).find(|f| !bin.join(f).exists()).unwrap();
     let to = bin.join(&name);
     std::fs::rename(&from, &to).map_err(|e| fail("saves.deleteFailed").with("id", id).detail(e))?;
-    for side in [achievements_of(&from), label_of(&from)] {
+    for (side, dest) in [(achievements_of(&from), achievements_of(&to)), (label_of(&from), label_of(&to))] {
         if side.is_file() {
-            let ext = side.file_name().unwrap().to_string_lossy().split_once('.').map(|(_, x)| x.to_string()).unwrap();
-            let _ = std::fs::rename(&side, to.with_extension(ext));
+            let _ = std::fs::rename(&side, &dest);
         }
     }
     Ok(())
@@ -351,7 +352,7 @@ mod tests {
         let mut d = vec![0xFFu8; SAVE_SIZE];
         d[4..0x40].fill(0);
         d[4..0x18].copy_from_slice(b"INAZUMA2_12_EU\0\0BEEF");
-        let c = crc32(&d[4..0x40]);
+        let c = crc32fast::hash(&d[4..0x40]);
         d[0..4].copy_from_slice(&c.to_le_bytes());
         let Some(chapter) = chapter else { return d };
         d[0x40..0xC0].fill(0);
@@ -360,7 +361,7 @@ mod tests {
         // "MARK" in full-width letters (Shift-JIS), as the game writes them.
         d[0x5C..0x64].copy_from_slice(&[0x82, 0x6C, 0x82, 0x60, 0x82, 0x71, 0x82, 0x6A]);
         d[0x74..0x7A].copy_from_slice(b"Raimon");
-        let c = crc32(&d[0x44..0xC0]) ^ if good_crc { 0 } else { 1 };
+        let c = crc32fast::hash(&d[0x44..0xC0]) ^ if good_crc { 0 } else { 1 };
         d[0x40..0x44].copy_from_slice(&c.to_le_bytes());
         d
     }
@@ -534,5 +535,36 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
         assert!(ids.is_empty());
         assert_eq!(kept.len(), 10); // mark-1 to mark-4 with their achievements, and the names of mark-2 and mark-3
+    }
+
+    #[test]
+    fn valid_names_and_dotted_remove_and_import_cap() {
+        for bad in ["", ".", "..", "../launcher.json", "a/b.sav", "a\\b.sav", "a..b.sav"] {
+            assert!(!valid_name(bad), "should reject {bad:?}");
+        }
+        for ok in ["mark-1.sav", "mark.1.sav", "ie2firestorm.sav"] {
+            assert!(valid_name(ok), "should accept {ok:?}");
+        }
+        let root = std::env::temp_dir().join(format!("ie2-saves-sec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+        // Dotted save name keeps its achievements and label intact on remove + restore.
+        std::fs::write(dir.join("mark.v1.sav"), save(Some(3), true)).unwrap();
+        std::fs::write(dir.join("mark.v1.achievements.json"), b"{}").unwrap();
+        rename(&dir, "mark.v1.sav", "Dotted").unwrap();
+        remove(&dir, "mark.v1.sav").unwrap();
+        assert!(dir.join("deleted/mark.v1.achievements.json").is_file());
+        assert!(dir.join("deleted/mark.v1.label.json").is_file());
+        assert_eq!(restore(&dir, "mark.v1.sav").unwrap(), "mark.v1.sav");
+        assert!(dir.join("mark.v1.achievements.json").is_file());
+        assert_eq!(read_label(&dir.join("mark.v1.sav")).name.as_deref(), Some("Dotted"));
+        // Oversized file (> 4 MiB) is rejected before reading.
+        let huge = root.join("huge.sav");
+        let f = std::fs::File::create(&huge).unwrap();
+        f.set_len(MAX_IMPORT_BYTES + 1).unwrap();
+        drop(f);
+        assert_eq!(code_of(&import(&dir, &huge).unwrap_err()).as_deref(), Some("saves.notIe2"));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

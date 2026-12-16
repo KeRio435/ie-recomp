@@ -74,6 +74,9 @@ fn size_of(path: &Path) -> u64 {
 /// Copies the save before a game. Nothing if it has not changed since the last copy.
 /// Returns the name of the copy made.
 pub fn backup_save(root: &Path, saves: &Path, save: &str) -> Result<Option<String>, String> {
+    if !crate::saves::valid_name(save) {
+        return Err(fail("saves.notASave").with("id", save).into());
+    }
     let from = saves.join(save);
     let Ok(data) = std::fs::read(&from) else { return Ok(None) }; // new game: nothing to copy
     let stem = Path::new(save).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -163,6 +166,9 @@ fn list_of(dir: &Path, save: &str) -> Vec<Copy> {
 
 /// The copies of a save, most recent first.
 pub fn list(root: &Path, save: &str) -> Vec<Copy> {
+    if !crate::saves::valid_name(save) {
+        return Vec::new();
+    }
     let stem = Path::new(save).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let mut l = list_of(&root.join(stem), save);
     l.reverse();
@@ -224,7 +230,7 @@ pub fn recycle(root: &Path, settings: &Settings) -> usize {
 /// undone.
 pub fn restore(root: &Path, saves: &Path, id: &str) -> Result<String, String> {
     let (stem, name) = id.split_once('/').ok_or_else(|| fail("backups.notACopy").with("id", id))?;
-    if stem.is_empty() || stem.contains(['\\', '.']) || name.contains(['/', '\\']) || name.contains("..") || stem == STATES {
+    if !crate::saves::valid_name(stem) || !crate::saves::valid_name(name) || stem == STATES {
         return Err(fail("backups.notACopy").with("id", id).into());
     }
     let from = root.join(stem).join(name);
@@ -308,6 +314,26 @@ mod tests {
         let newest = std::fs::read_dir(backups.join(STATES)).unwrap().flatten().map(|e| e.path()).max().unwrap();
         assert_eq!(std::fs::read(newest.join("mods-0123456789abcdef/ie2-slot2.state")).unwrap(), b"c");
         assert!(!backup_states(&backups, &states).unwrap());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn rejects_traversal_and_allows_dotted_save() {
+        let d = dir("sec");
+        let (saves, backups) = (d.join("saves"), d.join("backups"));
+        std::fs::write(d.join("launcher.json"), b"{\"secret\":true}").unwrap();
+        assert!(backup_save(&backups, &saves, "../launcher.json").is_err());
+        assert!(backup_save(&backups, &saves, ".").is_err());
+        assert!(backup_save(&backups, &saves, "..").is_err());
+        assert!(backup_save(&backups, &saves, "").is_err());
+        assert!(list(&backups, "../launcher.json").is_empty());
+        // Single dot in save filename is backed up and restored cleanly.
+        std::fs::write(saves.join("mark.1.sav"), b"v1").unwrap();
+        let copy = backup_save(&backups, &saves, "mark.1.sav").unwrap().unwrap();
+        std::fs::write(saves.join("mark.1.sav"), b"v2").unwrap();
+        assert_eq!(restore(&backups, &saves, &copy).unwrap(), "mark.1.sav");
+        assert_eq!(std::fs::read(saves.join("mark.1.sav")).unwrap(), b"v1");
+        assert!(restore(&backups, &saves, "mark..1/1.sav").is_err());
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

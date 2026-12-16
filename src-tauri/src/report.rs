@@ -13,7 +13,7 @@
 
 use crate::error::fail;
 use serde::{Deserialize, Serialize};
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -181,16 +181,132 @@ pub fn header(launcher: &str, kit: Option<&str>, v: &crate::cartridge::Version, 
     )
 }
 
-/// The end of a text file, at most `max` bytes, from the start of a line.
-fn tail(bytes: &[u8], max: usize) -> (&[u8], bool) {
-    if bytes.len() <= max {
-        return (bytes, false);
+fn is_path_boundary(b: u8) -> bool {
+    b == b'/' || b == b'\\' || b.is_ascii_whitespace() || matches!(b, b'"' | b'\'' | b')' | b']' | b'}' | b',' | b';' | b':' | b'>' | b'<')
+}
+
+/// Replaces occurrences of `needle` in `text` (at path boundaries) with `replacement`.
+fn replace_home(text: &str, needle: &str, replacement: &str, case_insensitive: bool) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    let bytes = text.as_bytes();
+    let nlen = needle.len();
+    while i < text.len() {
+        let matched = text.get(i..i + nlen).is_some_and(|slice| {
+            let eq = if case_insensitive { slice.eq_ignore_ascii_case(needle) } else { slice == needle };
+            eq && bytes.get(i + nlen).is_none_or(|&b| is_path_boundary(b))
+        });
+        if matched {
+            out.push_str(replacement);
+            i += nlen;
+        } else {
+            let ch = text[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
     }
-    let mut cut = &bytes[bytes.len() - max..];
-    if let Some(nl) = cut.iter().position(|&b| b == b'\n') {
-        cut = &cut[nl + 1..];
+    out
+}
+
+/// Redacts user home/profile paths (`$HOME`, `%USERPROFILE%`, `/home/<name>`, `/Users/<name>`,
+/// `<Drive>:\Users\<name>`) so personal usernames are not exposed in logs or bug reports.
+fn redact_paths_with(text: &str, env_homes: &[&str]) -> String {
+    let mut homes: Vec<(String, &'static str, bool)> = Vec::new();
+    for raw in env_homes {
+        let trimmed = raw.trim_end_matches(['/', '\\']);
+        if trimmed.len() < 2 {
+            continue;
+        }
+        let is_win = trimmed.as_bytes().len() >= 2 && trimmed.as_bytes()[0].is_ascii_alphabetic() && trimmed.as_bytes()[1] == b':';
+        let repl = if is_win { "%USERPROFILE%" } else { "~" };
+        if !homes.iter().any(|(h, _, _)| h == trimmed) {
+            homes.push((trimmed.to_string(), repl, is_win));
+        }
+        if is_win && trimmed.contains('\\') {
+            let slash = trimmed.replace('\\', "/");
+            if !homes.iter().any(|(h, _, _)| h == &slash) {
+                homes.push((slash, repl, true));
+            }
+        }
     }
-    (cut, true)
+    homes.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    let mut current = text.to_string();
+    for (home, repl, ci) in &homes {
+        current = replace_home(&current, home, repl, *ci);
+    }
+
+    // Generic fallback for paths from any user profile (/home/<name>, /Users/<name>, C:\Users\<name>).
+    let bytes = current.as_bytes();
+    let mut out = String::with_capacity(current.len());
+    let mut i = 0;
+    while i < current.len() {
+        let rest = &current[i..];
+        let unix_prefix = if rest.starts_with("/home/") {
+            Some("/home/")
+        } else if rest.starts_with("/Users/") {
+            Some("/Users/")
+        } else {
+            None
+        };
+        if let Some(prefix) = unix_prefix {
+            let name_start = i + prefix.len();
+            let mut end = name_start;
+            while end < bytes.len() && !is_path_boundary(bytes[end]) {
+                end += 1;
+            }
+            if end > name_start && &current[name_start..end] != "<user>" {
+                out.push_str(prefix);
+                out.push_str("<user>");
+                i = end;
+                continue;
+            }
+        }
+        if bytes[i].is_ascii_alphabetic() && bytes.get(i + 1) == Some(&b':') && (i == 0 || !bytes[i - 1].is_ascii_alphabetic()) {
+            let after_colon = &current[i + 2..];
+            let sep = if after_colon.starts_with("\\\\") {
+                Some("\\\\")
+            } else if after_colon.starts_with('\\') {
+                Some("\\")
+            } else if after_colon.starts_with('/') {
+                Some("/")
+            } else {
+                None
+            };
+            if let Some(sep) = sep {
+                let u = i + 2 + sep.len();
+                if current.get(u..u + 5).is_some_and(|s| s.eq_ignore_ascii_case("users")) && current[u + 5..].starts_with(sep) {
+                    let name_start = u + 5 + sep.len();
+                    let mut end = name_start;
+                    while end < bytes.len() && !is_path_boundary(bytes[end]) {
+                        end += 1;
+                    }
+                    if end > name_start && &current[name_start..end] != "<user>" {
+                        out.push_str(&current[i..name_start]);
+                        out.push_str("<user>");
+                        i = end;
+                        continue;
+                    }
+                }
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+pub fn redact_paths(text: &str) -> String {
+    let mut env_vals = Vec::new();
+    for key in ["HOME", "USERPROFILE"] {
+        if let Ok(v) = std::env::var(key) {
+            if !v.is_empty() {
+                env_vals.push(v);
+            }
+        }
+    }
+    let refs: Vec<&str> = env_vals.iter().map(String::as_str).collect();
+    redact_paths_with(text, &refs)
 }
 
 #[derive(Debug, Serialize)]
@@ -202,12 +318,32 @@ pub struct LogText {
     pub size: u64,
 }
 
-/// A log's text (its end if it is long).
+/// A log's text (its end if it is long), with user home paths redacted.
 pub fn read(dir: &Path, name: &str, max: usize) -> Result<LogText, String> {
     let path = log_path(dir, name)?;
-    let bytes = std::fs::read(&path).map_err(|e| fail("fs.readFailed").with("path", path.display()).detail(e))?;
-    let (end, truncated) = tail(&bytes, max);
-    Ok(LogText { text: String::from_utf8_lossy(end).into_owned(), truncated, size: bytes.len() as u64 })
+    let read_err = |e: std::io::Error| -> String { fail("fs.readFailed").with("path", path.display()).detail(e).into() };
+    let mut file = std::fs::File::open(&path).map_err(read_err)?;
+    let size = file.metadata().map_err(read_err)?.len();
+    let mut buf = Vec::new();
+    let truncated = if size > max as u64 {
+        let offset = i64::try_from(max).unwrap_or(i64::MAX);
+        file.seek(SeekFrom::End(-offset)).map_err(read_err)?;
+        file.take(max as u64).read_to_end(&mut buf).map_err(read_err)?;
+        true
+    } else {
+        file.take(max as u64).read_to_end(&mut buf).map_err(read_err)?;
+        false
+    };
+    let slice = if truncated {
+        match buf.iter().position(|&b| b == b'\n') {
+            Some(nl) => &buf[nl + 1..],
+            None => &buf[..],
+        }
+    } else {
+        &buf[..]
+    };
+    let text = redact_paths(&String::from_utf8_lossy(slice));
+    Ok(LogText { text, truncated, size })
 }
 
 /// Copies a log where the player chose.
@@ -219,7 +355,7 @@ pub fn export(dir: &Path, name: &str, to: &Path) -> Result<(), String> {
 /// Puts a log's text on the clipboard.
 pub fn copy(dir: &Path, name: &str) -> Result<(), String> {
     let text = read(dir, name, MAX_LOG_BYTES)?.text;
-    arboard::Clipboard::new().and_then(|mut c| c.set_text(text)).map_err(|e| fail("logs.copyFailed").detail(e).into())
+    crate::shots::with_clipboard("logs.copyFailed", |c| c.set_text(text))
 }
 
 // ---------- the platform and the install ----------
@@ -402,9 +538,8 @@ pub fn files(r: &Report, logs: &Path) -> Result<Vec<File>, String> {
         out.push(File { name: format!("{}-{}.{ext}", i + 1, safe_name(&s.name)), mime, bytes });
     }
     if let Some(name) = &r.log {
-        let path = log_path(logs, name)?;
-        let bytes = std::fs::read(&path).map_err(|e| fail("fs.readFailed").with("path", path.display()).detail(e))?;
-        out.push(File { name: name.clone(), mime: "text/plain", bytes: tail(&bytes, MAX_LOG_BYTES).0.to_vec() });
+        let log = read(logs, name, MAX_LOG_BYTES)?;
+        out.push(File { name: name.clone(), mime: "text/plain", bytes: log.text.into_bytes() });
     }
     Ok(out)
 }
@@ -735,6 +870,36 @@ mod tests {
         let id = install_id(&d);
         assert_eq!(id.len(), 32);
         assert_eq!(install_id(&d), id);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn redacts_user_home_paths() {
+        let raw = "Opening /home/alice/.local/share/IE Recomp/ie2.pak\n\
+                   macOS /Users/bob/Library/Application Support/IE Recomp\n\
+                   Win C:\\Users\\Charlie\\AppData\\Roaming\\IE Recomp\n\
+                   WinSpace C:\\Users\\Jean Dupont\\AppData\\Roaming\\IE Recomp\n\
+                   Custom /var/home/diana/saves/mark-1.sav\n\
+                   Adjacent /var/home/diana_2/file\n";
+        let got = redact_paths_with(raw, &["/var/home/diana", r"C:\Users\Jean Dupont"]);
+        assert!(got.contains("/home/<user>/.local/share/IE Recomp/ie2.pak"), "{got}");
+        assert!(got.contains("/Users/<user>/Library/Application Support/IE Recomp"), "{got}");
+        assert!(got.contains(r"C:\Users\<user>\AppData\Roaming\IE Recomp"), "{got}");
+        assert!(got.contains(r"%USERPROFILE%\AppData\Roaming\IE Recomp"), "{got}");
+        assert!(got.contains("~/saves/mark-1.sav"), "{got}");
+        assert!(got.contains("/var/home/<user>/file"), "{got}");
+        for secret in ["alice", "bob", "Charlie", "Jean Dupont", "diana"] {
+            assert!(!got.contains(secret), "leaked {secret} in:\n{got}");
+        }
+        // Bug report log attachments are also redacted.
+        let d = temp("redact");
+        let logs = logs_dir(&d);
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("ie2firestorm-2026-12-10_14-03-22.log"), "path=/home/secretuser/ie2.nds\n").unwrap();
+        let mut r = report();
+        r.log = Some("ie2firestorm-2026-12-10_14-03-22.log".into());
+        let attached = files(&r, &logs).unwrap();
+        assert_eq!(String::from_utf8_lossy(&attached[0].bytes), "path=/home/<user>/ie2.nds\n");
         std::fs::remove_dir_all(&d).unwrap();
     }
 }
