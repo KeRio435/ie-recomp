@@ -665,12 +665,17 @@ i.art { display: block; font-style: normal; }
 .ds-label.chosen::before { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(58, 208, 255, .4), 0 0 14px rgba(58, 208, 255, .35); }
 .ds-label.waiting::before { border-color: var(--yellow); background: linear-gradient(180deg, rgba(70, 56, 12, .92), rgba(30, 24, 6, .92));
   box-shadow: 0 0 14px rgba(255, 211, 77, .45); }
-.ds-name { font-family: KT; font-size: 11px; color: var(--yellow); letter-spacing: .5px; text-transform: uppercase; }
+.ds-name { display: inline-flex; align-items: center; gap: 5px; font-family: KT; font-size: 11px; color: var(--yellow); letter-spacing: .5px; text-transform: uppercase; }
+.ds-mark { width: 12px; height: 12px; flex: none; opacity: .88; }
 .ds-input { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; }
 .ds-input .glyph { width: 22px; height: 22px; }
 .ds-input .key { height: 22px; min-width: 26px; font-size: 12.5px; }
 .ds-input em { font-style: normal; font-family: KT; color: var(--yellow); }
 .ds-input .none { font-style: normal; color: var(--mute); }
+.ds-stage.ctr .ds-label { height: 27px; min-width: 118px; padding: 0 12px 0 14px; gap: 10px; }
+.ds-stage.ctr .ds-label.l { padding: 0 14px 0 12px; }
+.ds-stage.ctr .ds-input .glyph { width: 19px; height: 19px; }
+.ds-stage.ctr .ds-input .key { height: 19px; min-width: 22px; font-size: 11.5px; }
 .key-nav .ds-label:focus { outline: 0; }
 .key-nav .ds-label:focus::after { content: ""; position: absolute; inset: -4px; transform: skewX(var(--skew)); border: 2px solid var(--yellow);
   border-radius: 5px; pointer-events: none; }
@@ -1049,6 +1054,12 @@ button.brow { width: 100%; text-align: left; color: inherit; font: inherit; curs
   .usage-bar { width: 200px; }
   .ds-label { min-width: 104px; height: 30px; padding: 0 10px 0 12px; gap: 8px; }
   .ds-label.l { padding: 0 12px 0 10px; }
+  .ds-stage.ctr .ds-label { min-width: 98px; height: 23px; padding: 0 9px 0 10px; gap: 7px; }
+  .ds-stage.ctr .ds-label.l { padding: 0 10px 0 9px; }
+  .ds-stage.ctr .ds-name { font-size: 10px; gap: 4px; }
+  .ds-stage.ctr .ds-mark { width: 10px; height: 10px; }
+  .ds-stage.ctr .ds-input .glyph { width: 17px; height: 17px; }
+  .ds-stage.ctr .ds-input .key { height: 17px; min-width: 20px; font-size: 10.5px; }
   .lic.all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .summary { left: 20px; right: 20px; gap: 16px; padding: 0 16px; }
