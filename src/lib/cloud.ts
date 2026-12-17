@@ -417,6 +417,175 @@ export function matchStatusTone(status: string): "ok" | "warn" | "err" | "" {
   return "";
 }
 
+export interface OnlineFriend {
+  id: string;
+  characterId: string;
+  name: string;
+  cartridge: string;
+  online: boolean;
+  mapId: number | null;
+  channelId: number | null;
+  since: string;
+}
+
+export interface OnlineFriendRequest {
+  id: string;
+  characterId: string;
+  name: string;
+  cartridge: string;
+  createdAt: string;
+}
+
+export interface OnlineFriends {
+  friends: OnlineFriend[];
+  incomingRequests: OnlineFriendRequest[];
+  outgoingRequests: OnlineFriendRequest[];
+}
+
+export interface OnlineFriendRequestReceipt {
+  id: string;
+  status: string;
+  targetCharacterId: string;
+  targetName: string;
+}
+
+export interface OnlineFriendAcceptResult {
+  id: string;
+  status: string;
+  friendCharacterId: string;
+}
+
+export type ClubRole = "leader" | "officer" | "member";
+
+export interface OnlineClubMember {
+  characterId: string;
+  name: string;
+  cartridge: string;
+  role: ClubRole | string;
+  online: boolean;
+  joinedAt: string | null;
+}
+
+export interface OnlineClub {
+  id: string;
+  name: string;
+  tag: string;
+  leaderCharacterId: string;
+  myRole: ClubRole | string;
+  createdAt: string | null;
+  members: OnlineClubMember[];
+}
+
+export interface OnlineClubMembership {
+  clubId: string;
+  name: string;
+  tag: string;
+  role: ClubRole | string;
+}
+
+export interface OnlineClubLeaveResult {
+  status: "left" | "disbanded" | string;
+  clubId: string;
+  newLeaderCharacterId: string | null;
+}
+
+export interface OnlineTradeItem {
+  kind?: number;
+  item_id?: number;
+  qty?: number;
+}
+
+export interface OnlineTradeReceipt {
+  id: string;
+  partnerCharacterId: string;
+  partnerName: string;
+  partnerCartridge: string;
+  given: OnlineTradeItem[] | unknown;
+  received: OnlineTradeItem[] | unknown;
+  completedAt: string;
+}
+
+export interface OnlineCoopMilestone {
+  id: string;
+  partyId: string;
+  chapter: number;
+  milestoneId: number;
+  leaderCharacterId: string;
+  participantCount: number;
+  recordedAt: string;
+}
+
+export interface TradeOfferSummary {
+  items: number;
+  totalQty: number;
+}
+
+const ONLINE_PATH_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const CLUB_TAG_RE = /^[A-Z0-9]{2,5}$/;
+const CTRL_CHAR_RE = /[\u0000-\u001F\u007F-\u009F]/;
+
+/** Returns true when `raw` is a safe path-segment UUID/ASCII identifier (no slashes, queries, or traversal). */
+export function isValidOnlineId(raw: string): boolean {
+  return ONLINE_PATH_ID_RE.test(raw.trim());
+}
+
+/** Sorts accepted friends with live online players first, then alphabetically by name. */
+export function sortOnlineFriends(friends: readonly OnlineFriend[]): OnlineFriend[] {
+  return [...friends].sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    const cmp = a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    return cmp !== 0 ? cmp : a.characterId.localeCompare(b.characterId);
+  });
+}
+
+export type ClubNameValidation =
+  | { ok: true; name: string }
+  | { ok: false; code: "online.errors.badClubName" };
+
+/** Validates a player club name (3..=20 Unicode characters, no control characters). */
+export function validateClubName(raw: string): ClubNameValidation {
+  const name = raw.trim();
+  const len = Array.from(name).length;
+  if (len < 3 || len > 20 || CTRL_CHAR_RE.test(name)) {
+    return { ok: false, code: "online.errors.badClubName" };
+  }
+  return { ok: true, name };
+}
+
+export type ClubTagValidation =
+  | { ok: true; tag: string }
+  | { ok: false; code: "online.errors.badClubTag" };
+
+/** Normalizes and validates a player club tag (2..=5 uppercase ASCII letters or digits). */
+export function validateClubTag(raw: string): ClubTagValidation {
+  const tag = raw.trim().toUpperCase();
+  if (!CLUB_TAG_RE.test(tag)) {
+    return { ok: false, code: "online.errors.badClubTag" };
+  }
+  return { ok: true, tag };
+}
+
+/** Maps a club role (`leader`, `officer`, `member`) to a cloud-pill tone. */
+export function clubRoleTone(role: string): "warn" | "ok" | "" {
+  if (role === "leader") return "warn";
+  if (role === "officer") return "ok";
+  return "";
+}
+
+/** Summarizes a server trade offer (`given` or `received` JSON array of `{ kind, item_id, qty }`). */
+export function summarizeTradeOffer(offer: unknown): TradeOfferSummary {
+  if (!Array.isArray(offer) || offer.length === 0) {
+    return { items: 0, totalQty: 0 };
+  }
+  let totalQty = 0;
+  for (const entry of offer) {
+    const qty = typeof entry === "object" && entry !== null ? (entry as OnlineTradeItem).qty : undefined;
+    const n = typeof qty === "number" && Number.isFinite(qty) && qty >= 1 ? Math.trunc(qty) : 1;
+    totalQty += n;
+  }
+  return { items: offer.length, totalQty };
+}
+
 /** Returns the solo cloud save group for a game version, or null when unsupported (IE3 3DS, JP DS). */
 export function cloudGroupForGame(game: Game): CloudGroup | null {
   if (game.platform === "3ds" || game.id === "YEEJ" || game.id.endsWith("J")) return null;
@@ -744,6 +913,98 @@ export async function onlineMyMatches(): Promise<OnlineMyMatches> {
     };
   }
   return invoke<OnlineMyMatches>("online_my_matches");
+}
+
+function structuredOnlineError(code: string, message: string): Error {
+  return new Error(JSON.stringify({ code, params: {}, message }));
+}
+
+export async function onlineFriends(): Promise<OnlineFriends> {
+  if (!inTauri) return { friends: [], incomingRequests: [], outgoingRequests: [] };
+  return invoke<OnlineFriends>("online_friends");
+}
+
+export async function onlineSendFriendRequest(target: {
+  targetName?: string | null;
+  targetCharacterId?: string | null;
+}): Promise<OnlineFriendRequestReceipt> {
+  const id = (target.targetCharacterId ?? "").trim();
+  const name = (target.targetName ?? "").trim();
+  if (id) {
+    if (!isValidOnlineId(id)) {
+      throw structuredOnlineError("online.errors.badId", "Invalid online identifier");
+    }
+  } else if (!name) {
+    throw structuredOnlineError("online.errors.missingTarget", "Enter a player name first");
+  }
+  if (!inTauri) throw new Error("Online friends are only available in the desktop launcher");
+  return invoke<OnlineFriendRequestReceipt>("online_send_friend_request", {
+    targetName: id ? null : name,
+    targetCharacterId: id || null,
+  });
+}
+
+export async function onlineAcceptFriendRequest(friendshipId: string): Promise<OnlineFriendAcceptResult> {
+  const id = friendshipId.trim();
+  if (!isValidOnlineId(id)) {
+    throw structuredOnlineError("online.errors.badId", "Invalid online identifier");
+  }
+  if (!inTauri) throw new Error("Online friends are only available in the desktop launcher");
+  return invoke<OnlineFriendAcceptResult>("online_accept_friend_request", { friendshipId: id });
+}
+
+export async function onlineRemoveFriend(id: string): Promise<void> {
+  const clean = id.trim();
+  if (!isValidOnlineId(clean)) {
+    throw structuredOnlineError("online.errors.badId", "Invalid online identifier");
+  }
+  if (!inTauri) return;
+  await invoke("online_remove_friend", { id: clean });
+}
+
+export async function onlineMyClub(): Promise<OnlineClub | null> {
+  if (!inTauri) return null;
+  return invoke<OnlineClub | null>("online_my_club");
+}
+
+export async function onlineCreateClub(name: string, tag: string): Promise<OnlineClub> {
+  const checkedName = validateClubName(name);
+  if (!checkedName.ok) {
+    throw structuredOnlineError(checkedName.code, "Club name must be 3 to 20 allowed characters");
+  }
+  const checkedTag = validateClubTag(tag);
+  if (!checkedTag.ok) {
+    throw structuredOnlineError(checkedTag.code, "Club tag must be 2 to 5 letters or digits");
+  }
+  if (!inTauri) throw new Error("Online clubs are only available in the desktop launcher");
+  return invoke<OnlineClub>("online_create_club", {
+    name: checkedName.name,
+    tag: checkedTag.tag,
+  });
+}
+
+export async function onlineJoinClub(clubId: string): Promise<OnlineClubMembership> {
+  const id = clubId.trim();
+  if (!isValidOnlineId(id)) {
+    throw structuredOnlineError("online.errors.badId", "Invalid online identifier");
+  }
+  if (!inTauri) throw new Error("Online clubs are only available in the desktop launcher");
+  return invoke<OnlineClubMembership>("online_join_club", { clubId: id });
+}
+
+export async function onlineLeaveClub(): Promise<OnlineClubLeaveResult> {
+  if (!inTauri) throw new Error("Online clubs are only available in the desktop launcher");
+  return invoke<OnlineClubLeaveResult>("online_leave_club");
+}
+
+export async function onlineMyTrades(): Promise<OnlineTradeReceipt[]> {
+  if (!inTauri) return [];
+  return invoke<OnlineTradeReceipt[]>("online_my_trades");
+}
+
+export async function onlineMyCoopMilestones(): Promise<OnlineCoopMilestone[]> {
+  if (!inTauri) return [];
+  return invoke<OnlineCoopMilestone[]>("online_my_coop_milestones");
 }
 
 export async function onlineCharacterMe(): Promise<OnlineCharacter | null> {

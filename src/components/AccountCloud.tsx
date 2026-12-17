@@ -33,24 +33,37 @@ import {
   cloudPush,
   cloudResolveConflict,
   cloudSyncAll,
+  clubRoleTone,
   eloDeltaTone,
   formatEloDelta,
   formatMatchScore,
   isOnlineIe1Game,
   matchOutcome,
   matchStatusTone,
+  onlineAcceptFriendRequest,
   onlineCharacterMe,
   onlineCreateCharacter,
+  onlineCreateClub,
+  onlineFriends,
+  onlineJoinClub,
   onlineLeaderboard,
+  onlineLeaveClub,
   onlineLiveMatches,
+  onlineMyClub,
+  onlineMyCoopMilestones,
   onlineMyMatches,
+  onlineMyTrades,
   onlineQueueJoin,
   onlineQueueLeave,
   onlineQueueStatus,
+  onlineRemoveFriend,
   onlineRequestTicket,
+  onlineSendFriendRequest,
   onlineStatus,
   pendingLegalConsents,
   sanctionLifecycleState,
+  sortOnlineFriends,
+  summarizeTradeOffer,
   validateAppealText,
   type AccountConsents,
   type AccountSanction,
@@ -62,12 +75,16 @@ import {
   type DeviceInfo,
   type LegalDocKind,
   type OnlineCharacter,
+  type OnlineClub,
+  type OnlineCoopMilestone,
+  type OnlineFriends,
   type OnlineLeaderboard,
   type OnlineLiveMatches,
   type OnlineMyMatches,
   type OnlineQueueState,
   type OnlineServerStatus,
   type OnlineTicketResult,
+  type OnlineTradeReceipt,
   type SignInProvider,
   type SyncConflict,
 } from "../lib/cloud";
@@ -812,6 +829,14 @@ function ConflictModal({
 
 // ---------- IE1 Online Multiplayer modal (strictly separate from Solo) ----------
 
+type OnlineModalTab = "overview" | "pvp" | "social";
+
+function formatTradeOffer(offer: unknown, t: TFunction): string {
+  const s = summarizeTradeOffer(offer);
+  if (s.items === 0) return t("online.social.tradeOfferNone");
+  return t("online.social.tradeItems", { count: s.items, qty: s.totalQty });
+}
+
 function OnlineIe1Modal({
   game,
   status,
@@ -825,6 +850,7 @@ function OnlineIe1Modal({
 }) {
   const { t, i18n } = useTranslation();
   const mounted = useRef(true);
+  const [tab, setTab] = useState<OnlineModalTab>("overview");
   const [server, setServer] = useState<OnlineServerStatus | null>(null);
   const [character, setCharacter] = useState<OnlineCharacter | null | undefined>(undefined);
   const [queue, setQueue] = useState<OnlineQueueState | null>(null);
@@ -832,9 +858,23 @@ function OnlineIe1Modal({
   const [liveMatches, setLiveMatches] = useState<OnlineLiveMatches | null>(null);
   const [leaderboard, setLeaderboard] = useState<OnlineLeaderboard | null>(null);
   const [myMatches, setMyMatches] = useState<OnlineMyMatches | null>(null);
+  const [friends, setFriends] = useState<OnlineFriends | null>(null);
+  const [club, setClub] = useState<OnlineClub | null>(null);
+  const [trades, setTrades] = useState<OnlineTradeReceipt[] | null>(null);
+  const [coopMilestones, setCoopMilestones] = useState<OnlineCoopMilestone[] | null>(null);
   const [liveOpen, setLiveOpen] = useState(true);
+  const [tradesOpen, setTradesOpen] = useState(true);
+  const [coopOpen, setCoopOpen] = useState(true);
   const [pvpBusy, setPvpBusy] = useState<"live" | "leaderboard" | "history" | null>(null);
   const [pvpError, setPvpError] = useState<string | null>(null);
+  const [socialBusy, setSocialBusy] = useState<"friends" | "club" | "trades" | "coop" | null>(null);
+  const [socialError, setSocialError] = useState<string | null>(null);
+  const [socialNotice, setSocialNotice] = useState<string | null>(null);
+  const [friendInput, setFriendInput] = useState("");
+  const [clubName, setClubName] = useState("");
+  const [clubTag, setClubTag] = useState("");
+  const [joinClubId, setJoinClubId] = useState("");
+  const [confirmLeaveClub, setConfirmLeaveClub] = useState(false);
   const [charName, setCharName] = useState("");
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -847,10 +887,25 @@ function OnlineIe1Modal({
     };
   }, []);
 
+  const loadSocialForCharacter = useCallback(async () => {
+    const [fr, myClub, myTrades, myCoop] = await Promise.all([
+      onlineFriends().catch(() => null),
+      onlineMyClub().catch(() => null),
+      onlineMyTrades().catch(() => null),
+      onlineMyCoopMilestones().catch(() => null),
+    ]);
+    if (!mounted.current) return;
+    setFriends(fr);
+    setClub(myClub);
+    setTrades(myTrades);
+    setCoopMilestones(myCoop);
+  }, []);
+
   const loadAll = useCallback(async () => {
     if (!status.configured) return;
     setError(null);
     setPvpError(null);
+    setSocialError(null);
     try {
       const [st, live, lb] = await Promise.all([
         onlineStatus(),
@@ -870,20 +925,33 @@ function OnlineIe1Modal({
         setCharacter(ch);
         setQueue(q);
         if (ch) {
-          const mine = await onlineMyMatches().catch(() => null);
+          const [mine] = await Promise.all([
+            onlineMyMatches().catch(() => null),
+            loadSocialForCharacter(),
+          ]);
           if (mounted.current) setMyMatches(mine);
         } else {
           setMyMatches(null);
+          setFriends(null);
+          setClub(null);
+          setTrades(null);
+          setCoopMilestones(null);
+          setTab((cur) => (cur === "social" ? "overview" : cur));
         }
       } else {
         setCharacter(null);
         setQueue(null);
         setMyMatches(null);
+        setFriends(null);
+        setClub(null);
+        setTrades(null);
+        setCoopMilestones(null);
+        setTab((cur) => (cur === "social" ? "overview" : cur));
       }
     } catch (e) {
       if (mounted.current) setError(cloudErrorText(e, t));
     }
-  }, [status.configured, status.signedIn, t]);
+  }, [status.configured, status.signedIn, loadSocialForCharacter, t]);
 
   useEffect(() => {
     void loadAll();
@@ -929,6 +997,197 @@ function OnlineIe1Modal({
     }
   };
 
+  const refreshFriends = async () => {
+    if (!status.signedIn || !character) return;
+    setSocialBusy("friends");
+    setSocialError(null);
+    try {
+      const fr = await onlineFriends();
+      if (mounted.current) setFriends(fr);
+    } catch (e) {
+      if (mounted.current) setSocialError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const submitFriendRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!status.signedIn || !character) return;
+    setSocialBusy("friends");
+    setSocialError(null);
+    setSocialNotice(null);
+    try {
+      const receipt = await onlineSendFriendRequest({ targetName: friendInput });
+      if (!mounted.current) return;
+      setFriendInput("");
+      setSocialNotice(t("online.social.requestSentNotice", { name: receipt.targetName }));
+      const fr = await onlineFriends().catch(() => friends);
+      if (mounted.current) setFriends(fr);
+    } catch (err) {
+      if (mounted.current) setSocialError(cloudErrorText(err, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const acceptFriend = async (friendshipId: string) => {
+    if (!status.signedIn || !character) return;
+    setSocialBusy("friends");
+    setSocialError(null);
+    setSocialNotice(null);
+    try {
+      await onlineAcceptFriendRequest(friendshipId);
+      if (!mounted.current) return;
+      setSocialNotice(t("online.social.requestAcceptedNotice"));
+      const fr = await onlineFriends().catch(() => friends);
+      if (mounted.current) setFriends(fr);
+    } catch (e) {
+      if (mounted.current) setSocialError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const removeFriend = async (id: string) => {
+    if (!status.signedIn || !character) return;
+    setSocialBusy("friends");
+    setSocialError(null);
+    setSocialNotice(null);
+    try {
+      await onlineRemoveFriend(id);
+      if (!mounted.current) return;
+      setSocialNotice(t("online.social.friendRemovedNotice"));
+      const fr = await onlineFriends().catch(() => friends);
+      if (mounted.current) setFriends(fr);
+    } catch (e) {
+      if (mounted.current) setSocialError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const refreshClub = async () => {
+    if (!status.signedIn || !character) return;
+    setSocialBusy("club");
+    setSocialError(null);
+    try {
+      const c = await onlineMyClub();
+      if (mounted.current) {
+        setClub(c);
+        setConfirmLeaveClub(false);
+      }
+    } catch (e) {
+      if (mounted.current) setSocialError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const submitCreateClub = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!status.signedIn || !character) return;
+    setSocialBusy("club");
+    setSocialError(null);
+    setSocialNotice(null);
+    try {
+      const created = await onlineCreateClub(clubName, clubTag);
+      if (!mounted.current) return;
+      setClub(created);
+      setClubName("");
+      setClubTag("");
+      setConfirmLeaveClub(false);
+      setSocialNotice(t("online.social.clubCreatedNotice", { name: created.name, tag: created.tag }));
+      onlineMyClub()
+        .then((full) => {
+          if (mounted.current && full) setClub(full);
+        })
+        .catch(() => {});
+    } catch (err) {
+      if (mounted.current) setSocialError(cloudErrorText(err, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const submitJoinClub = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!status.signedIn || !character) return;
+    setSocialBusy("club");
+    setSocialError(null);
+    setSocialNotice(null);
+    try {
+      const joined = await onlineJoinClub(joinClubId);
+      if (!mounted.current) return;
+      setJoinClubId("");
+      setConfirmLeaveClub(false);
+      setSocialNotice(t("online.social.clubJoinedNotice", { name: joined.name, tag: joined.tag }));
+      const full = await onlineMyClub().catch(() => null);
+      if (mounted.current) setClub(full);
+    } catch (err) {
+      if (mounted.current) setSocialError(cloudErrorText(err, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const runLeaveClub = async () => {
+    if (!status.signedIn || !character) return;
+    setSocialBusy("club");
+    setSocialError(null);
+    setSocialNotice(null);
+    try {
+      const res = await onlineLeaveClub();
+      if (!mounted.current) return;
+      setClub(null);
+      setConfirmLeaveClub(false);
+      setSocialNotice(
+        t(res.status === "disbanded" ? "online.social.clubDisbandedNotice" : "online.social.clubLeftNotice"),
+      );
+    } catch (e) {
+      if (mounted.current) setSocialError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const copyClubId = async (clubId: string) => {
+    try {
+      await navigator.clipboard?.writeText(clubId);
+      if (mounted.current) setSocialNotice(t("online.social.clubIdCopied"));
+    } catch {
+      /* clipboard may be unavailable in restricted contexts */
+    }
+  };
+
+  const refreshTrades = async () => {
+    if (!status.signedIn || !character) return;
+    setSocialBusy("trades");
+    setSocialError(null);
+    try {
+      const list = await onlineMyTrades();
+      if (mounted.current) setTrades(list);
+    } catch (e) {
+      if (mounted.current) setSocialError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
+  const refreshCoopMilestones = async () => {
+    if (!status.signedIn || !character) return;
+    setSocialBusy("coop");
+    setSocialError(null);
+    try {
+      const list = await onlineMyCoopMilestones();
+      if (mounted.current) setCoopMilestones(list);
+    } catch (e) {
+      if (mounted.current) setSocialError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setSocialBusy(null);
+    }
+  };
+
   const createChar = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -944,6 +1203,7 @@ function OnlineIe1Modal({
           if (mounted.current) setMyMatches(mine);
         })
         .catch(() => {});
+      void loadSocialForCharacter();
     } catch (err) {
       if (mounted.current) setError(cloudErrorText(err, t));
     } finally {
@@ -1001,6 +1261,12 @@ function OnlineIe1Modal({
 
   if (!status.configured) return null;
 
+  const hasCharacter = Boolean(status.signedIn && character);
+  const activeTab: OnlineModalTab = tab === "social" && !hasCharacter ? "overview" : tab;
+  const sortedFriends = friends ? sortOnlineFriends(friends.friends) : [];
+  const onlineFriendsCount = sortedFriends.filter((f) => f.online).length;
+  const incomingCount = friends?.incomingRequests.length ?? 0;
+
   return (
     <Portal onClose={onClose}>
       <div className="vp modal confirm cloud-modal" role="dialog" aria-modal="true" aria-label={t("online.title")}>
@@ -1032,305 +1298,706 @@ function OnlineIe1Modal({
             </div>
           )}
 
-          {!status.signedIn ? (
-            <div className="cloud-section">
-              <h3>{t("online.signInNeededTitle")}</h3>
-              <p>{t("online.signInNeededDesc")}</p>
-              <Sk size="sm" icon="lock" onClick={() => { onClose(); onOpenAccount(); }}>
-                {t("account.openAccount")}
-              </Sk>
-            </div>
-          ) : character === null ? (
-            <form className="cloud-section" onSubmit={(e) => void createChar(e)}>
-              <h3>{t("online.createCharacterTitle")}</h3>
-              <p>{t("online.createCharacterDesc", { cartridge: game.id })}</p>
-              <div className="cloud-form-row">
-                <label className="cloud-field-label">
-                  <span>{t("online.characterName")}</span>
-                  <input
-                    className="field sm"
-                    required
-                    maxLength={24}
-                    value={charName}
-                    onChange={(e) => setCharName(e.target.value)}
-                  />
-                </label>
-                <label className="cloud-field-label">
-                  <span>{t("online.teamName")}</span>
-                  <input
-                    className="field sm"
-                    required
-                    maxLength={24}
-                    value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
-                  />
-                </label>
-              </div>
-              <div style={{ marginTop: 10 }}>
-                <Sk size="sm" on type="submit" disabled={busy || !charName.trim() || !teamName.trim()}>
-                  {t("online.createCharacterButton")}
-                </Sk>
-              </div>
-            </form>
-          ) : character ? (
-            <div className="cloud-section">
-              <h3>{t("online.characterTitle")}</h3>
-              <dl className="cloud-kv">
-                <dt>{t("online.characterName")}</dt>
-                <dd>
-                  {character.name} <span className="cloud-pill">{character.cartridge}</span>
-                </dd>
-                <dt>{t("online.teamName")}</dt>
-                <dd>{character.teamName}</dd>
-                <dt>{t("online.saveVersion")}</dt>
-                <dd>{character.save ? `v${character.save.version}` : t("online.freshSave")}</dd>
-                {queue && (
-                  <>
-                    <dt>{t("online.queueStatusLabel")}</dt>
-                    <dd>
-                      {queue.status === "ready"
-                        ? t("online.queueReady")
-                        : queue.status === "queued"
-                          ? t("online.queuePosition", { position: queue.position ?? 1, total: queue.queueLen ?? 1 })
-                          : t("online.queueNotJoined")}
-                    </dd>
-                  </>
-                )}
-              </dl>
-              <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {queue?.status !== "queued" && (
-                  <Sk size="sm" icon="bolt" disabled={busy} onClick={() => void joinQueue()}>
-                    {t("online.joinQueue")}
-                  </Sk>
-                )}
-                {queue?.status === "queued" && (
-                  <Sk size="sm" disabled={busy} onClick={() => void leaveQueue()}>
-                    {t("online.leaveQueue")}
-                  </Sk>
-                )}
-                <Sk size="sm" icon="refresh" disabled={busy} onClick={() => void loadAll()}>
-                  {t("online.refresh")}
-                </Sk>
-                <Sk size="sm" on disabled={busy} onClick={() => void requestTicket()}>
-                  {t("online.requestTicket")}
-                </Sk>
-              </div>
-              {ticket && (
-                <div className="cloud-bar-note" style={{ marginTop: 10 }}>
-                  {ticket.status === "admitted"
-                    ? t("online.ticketAdmitted", { seconds: ticket.expiresIn ?? 60 })
-                    : t("online.ticketQueued", { position: ticket.position ?? 1 })}
-                </div>
+          <div className="online-tabs" role="tablist" aria-label={t("online.title")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "overview"}
+              className={`online-tab${activeTab === "overview" ? " is-active" : ""}`}
+              onClick={() => setTab("overview")}
+            >
+              <span>{t("online.tabs.overview")}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "pvp"}
+              className={`online-tab${activeTab === "pvp" ? " is-active" : ""}`}
+              onClick={() => setTab("pvp")}
+            >
+              <span>{t("online.tabs.pvp")}</span>
+              {liveMatches && liveMatches.activeCount > 0 && (
+                <span className="cloud-pill ok">{liveMatches.activeCount}</span>
               )}
-            </div>
-          ) : null}
+            </button>
+            {hasCharacter && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "social"}
+                className={`online-tab${activeTab === "social" ? " is-active" : ""}`}
+                onClick={() => setTab("social")}
+              >
+                <span>{t("online.tabs.social")}</span>
+                {incomingCount > 0 && <span className="cloud-pill warn">{incomingCount}</span>}
+              </button>
+            )}
+          </div>
 
-          {pvpError && <div className="cloud-bar-err">{pvpError}</div>}
-
-          {status.signedIn && character && myMatches && (
-            <div className="cloud-section pvp-rating" role="region" aria-label={t("online.pvp.ratingTitle")}>
-              <div className="pvp-head">
-                <h3>{t("online.pvp.ratingTitle")}</h3>
-                <span className="cloud-pill">{t("online.pvp.seasonBadge", { season: myMatches.rating.season })}</span>
+          {activeTab === "overview" && (
+            !status.signedIn ? (
+              <div className="cloud-section">
+                <h3>{t("online.signInNeededTitle")}</h3>
+                <p>{t("online.signInNeededDesc")}</p>
+                <Sk size="sm" icon="lock" onClick={() => { onClose(); onOpenAccount(); }}>
+                  {t("account.openAccount")}
+                </Sk>
               </div>
-              <div className="online-stats">
-                <div className="online-stat">
-                  <small>{t("online.pvp.elo")}</small>
-                  <b>{myMatches.rating.elo}</b>
+            ) : character === null ? (
+              <form className="cloud-section" onSubmit={(e) => void createChar(e)}>
+                <h3>{t("online.createCharacterTitle")}</h3>
+                <p>{t("online.createCharacterDesc", { cartridge: game.id })}</p>
+                <div className="cloud-form-row">
+                  <label className="cloud-field-label">
+                    <span>{t("online.characterName")}</span>
+                    <input
+                      className="field sm"
+                      required
+                      maxLength={24}
+                      value={charName}
+                      onChange={(e) => setCharName(e.target.value)}
+                    />
+                  </label>
+                  <label className="cloud-field-label">
+                    <span>{t("online.teamName")}</span>
+                    <input
+                      className="field sm"
+                      required
+                      maxLength={24}
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                    />
+                  </label>
                 </div>
-                <div className="online-stat">
-                  <small>{t("online.pvp.record")}</small>
-                  <b>
-                    {t("online.pvp.wdlRecord", {
-                      wins: myMatches.rating.wins,
-                      draws: myMatches.rating.draws,
-                      losses: myMatches.rating.losses,
-                    })}
-                  </b>
+                <div style={{ marginTop: 10 }}>
+                  <Sk size="sm" on type="submit" disabled={busy || !charName.trim() || !teamName.trim()}>
+                    {t("online.createCharacterButton")}
+                  </Sk>
                 </div>
-                <div className="online-stat">
-                  <small>{t("online.pvp.season")}</small>
-                  <b>#{myMatches.rating.season}</b>
+              </form>
+            ) : character ? (
+              <div className="cloud-section">
+                <h3>{t("online.characterTitle")}</h3>
+                <dl className="cloud-kv">
+                  <dt>{t("online.characterName")}</dt>
+                  <dd>
+                    {character.name} <span className="cloud-pill">{character.cartridge}</span>
+                    {club && <> <span className="cloud-pill warn">[{club.tag}]</span></>}
+                  </dd>
+                  <dt>{t("online.teamName")}</dt>
+                  <dd>{character.teamName}</dd>
+                  <dt>{t("online.saveVersion")}</dt>
+                  <dd>{character.save ? `v${character.save.version}` : t("online.freshSave")}</dd>
+                  {queue && (
+                    <>
+                      <dt>{t("online.queueStatusLabel")}</dt>
+                      <dd>
+                        {queue.status === "ready"
+                          ? t("online.queueReady")
+                          : queue.status === "queued"
+                            ? t("online.queuePosition", { position: queue.position ?? 1, total: queue.queueLen ?? 1 })
+                            : t("online.queueNotJoined")}
+                      </dd>
+                    </>
+                  )}
+                </dl>
+                <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {queue?.status !== "queued" && (
+                    <Sk size="sm" icon="bolt" disabled={busy} onClick={() => void joinQueue()}>
+                      {t("online.joinQueue")}
+                    </Sk>
+                  )}
+                  {queue?.status === "queued" && (
+                    <Sk size="sm" disabled={busy} onClick={() => void leaveQueue()}>
+                      {t("online.leaveQueue")}
+                    </Sk>
+                  )}
+                  <Sk size="sm" icon="refresh" disabled={busy} onClick={() => void loadAll()}>
+                    {t("online.refresh")}
+                  </Sk>
+                  <Sk size="sm" on disabled={busy} onClick={() => void requestTicket()}>
+                    {t("online.requestTicket")}
+                  </Sk>
                 </div>
+                {ticket && (
+                  <div className="cloud-bar-note" style={{ marginTop: 10 }}>
+                    {ticket.status === "admitted"
+                      ? t("online.ticketAdmitted", { seconds: ticket.expiresIn ?? 60 })
+                      : t("online.ticketQueued", { position: ticket.position ?? 1 })}
+                  </div>
+                )}
               </div>
-            </div>
+            ) : null
           )}
 
-          <div className="cloud-section pvp-live" role="region" aria-label={t("online.pvp.liveTitle")}>
-            <div className="pvp-head">
-              <div className="pvp-head-title">
-                <h3>{t("online.pvp.liveTitle")}</h3>
-                {liveMatches && (
-                  <span className={`cloud-pill${liveMatches.activeCount > 0 ? " ok" : ""}`}>
-                    {t("online.pvp.liveSummary", {
-                      active: liveMatches.activeCount,
-                      spectators: liveMatches.totalSpectators,
-                    })}
-                  </span>
-                )}
-              </div>
-              <div className="pvp-head-actions">
-                <Sk size="sm" disabled={pvpBusy !== null} onClick={() => setLiveOpen((v) => !v)}>
-                  {t(liveOpen ? "online.pvp.liveToggleHide" : "online.pvp.liveToggleShow")}
-                </Sk>
-                <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshLive()}>
-                  {t("online.pvp.refresh")}
-                </Sk>
-              </div>
-            </div>
-            {liveOpen && (
-              !liveMatches || liveMatches.matches.length === 0 ? (
-                <p className="pvp-empty">{t("online.pvp.liveEmpty")}</p>
-              ) : (
-                <div className="pvp-live-list">
-                  {liveMatches.matches.map((m) => (
-                    <div key={m.matchId} className="pvp-live-row">
-                      <div className="pvp-live-top">
-                        <div className="pvp-live-matchup">
-                          <span className="pvp-player">
-                            <b>{m.home.name}</b>
-                            <span className="cloud-pill">{m.home.cartridge}</span>
-                          </span>
-                          <span className="pvp-vs">{t("online.pvp.vs")}</span>
-                          <span className="pvp-player">
-                            <b>{m.away.name}</b>
-                            <span className="cloud-pill">{m.away.cartridge}</span>
-                          </span>
-                        </div>
-                        <span className="pvp-score">{formatMatchScore(m.scoreHome, m.scoreAway)}</span>
-                      </div>
-                      <div className="pvp-live-meta">
-                        <span className={`cloud-pill${m.rated ? " warn" : ""}`}>
-                          {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
-                        </span>
-                        <span className="cloud-pill ok">
-                          {t(`online.pvp.phases.${m.phase}`, { defaultValue: m.phase })}
-                        </span>
-                        <small>
-                          {t("online.pvp.liveSpectators", {
-                            count: m.spectatorCount,
-                            max: m.maxSpectators,
-                          })}
-                        </small>
-                      </div>
+          {activeTab === "pvp" && (
+            <>
+              {pvpError && <div className="cloud-bar-err">{pvpError}</div>}
+
+              {hasCharacter && myMatches && (
+                <div className="cloud-section pvp-rating" role="region" aria-label={t("online.pvp.ratingTitle")}>
+                  <div className="pvp-head">
+                    <h3>{t("online.pvp.ratingTitle")}</h3>
+                    <span className="cloud-pill">{t("online.pvp.seasonBadge", { season: myMatches.rating.season })}</span>
+                  </div>
+                  <div className="online-stats">
+                    <div className="online-stat">
+                      <small>{t("online.pvp.elo")}</small>
+                      <b>{myMatches.rating.elo}</b>
                     </div>
-                  ))}
-                </div>
-              )
-            )}
-          </div>
-
-          <div className="cloud-section pvp-leaderboard" role="region" aria-label={t("online.pvp.leaderboardTitle")}>
-            <div className="pvp-head">
-              <div className="pvp-head-title">
-                <h3>{t("online.pvp.leaderboardTitle")}</h3>
-                {leaderboard && (
-                  <span className="cloud-pill">
-                    {t("online.pvp.seasonBadge", { season: leaderboard.season })}
-                  </span>
-                )}
-              </div>
-              <div className="pvp-head-actions">
-                <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshLeaderboard()}>
-                  {t("online.pvp.refresh")}
-                </Sk>
-              </div>
-            </div>
-            {!leaderboard || leaderboard.entries.length === 0 ? (
-              <p className="pvp-empty">{t("online.pvp.leaderboardEmpty")}</p>
-            ) : (
-              <div className="pvp-table-wrap">
-                <table className="pvp-table">
-                  <thead>
-                    <tr>
-                      <th className="pvp-col-rank">{t("online.pvp.colRank")}</th>
-                      <th>{t("online.pvp.colPlayer")}</th>
-                      <th className="pvp-col-num">{t("online.pvp.colElo")}</th>
-                      <th className="pvp-col-num">{t("online.pvp.colRecord")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leaderboard.entries.map((entry) => {
-                      const isSelf = Boolean(character && entry.characterId === character.id);
-                      return (
-                        <tr key={entry.characterId} className={isSelf ? "is-self" : undefined}>
-                          <td className="pvp-col-rank">#{entry.rank}</td>
-                          <td>
-                            <span className="pvp-player">
-                              <b>{entry.name}</b>
-                              <span className="cloud-pill">{entry.cartridge}</span>
-                              {isSelf && <span className="cloud-pill ok">{t("online.pvp.youBadge")}</span>}
-                            </span>
-                          </td>
-                          <td className="pvp-col-num pvp-elo">{entry.elo}</td>
-                          <td className="pvp-col-num">
-                            {t("online.pvp.wdlRecord", {
-                              wins: entry.wins,
-                              draws: entry.draws,
-                              losses: entry.losses,
-                            })}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {status.signedIn && character && (
-            <div className="cloud-section pvp-history" role="region" aria-label={t("online.pvp.recentTitle")}>
-              <div className="pvp-head">
-                <h3>{t("online.pvp.recentTitle")}</h3>
-                <div className="pvp-head-actions">
-                  <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshMyMatches()}>
-                    {t("online.pvp.refresh")}
-                  </Sk>
-                </div>
-              </div>
-              {!myMatches || myMatches.matches.length === 0 ? (
-                <p className="pvp-empty">{t("online.pvp.recentEmpty")}</p>
-              ) : (
-                <div className="pvp-history-list">
-                  {myMatches.matches.map((m) => {
-                    const outcome = matchOutcome(m);
-                    const statusCls = matchStatusTone(m.status);
-                    const deltaCls = eloDeltaTone(m.eloDelta);
-                    const ts = m.finishedAt ?? m.createdAt;
-                    const showDelta = m.mode === "ranked" || m.eloDelta !== 0;
-                    return (
-                      <div key={m.id} className={`pvp-history-row is-${outcome}`}>
-                        <div className="pvp-history-top">
-                          <div className="pvp-history-main">
-                            <span className="pvp-vs">{t("online.pvp.vs")}</span>
-                            <b className="pvp-opp-name">{m.opponentName}</b>
-                            <span className="cloud-pill">{m.opponentCartridge}</span>
-                          </div>
-                          <span className="pvp-score">{formatMatchScore(m.myScore, m.opponentScore)}</span>
-                        </div>
-                        <div className="pvp-history-meta">
-                          <span className={`cloud-pill${m.mode === "ranked" ? " warn" : ""}`}>
-                            {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
-                          </span>
-                          <span className={`cloud-pill${statusCls ? ` ${statusCls}` : ""}`}>
-                            {t(`online.pvp.statuses.${m.status}`, { defaultValue: m.status })}
-                          </span>
-                          {showDelta && (
-                            <span className={`cloud-pill${deltaCls ? ` ${deltaCls}` : ""}`}>
-                              {formatEloDelta(m.eloDelta)}
-                            </span>
-                          )}
-                          <small title={formatDate(ts, i18n.language)}>
-                            {formatRelativeDate(ts, t, i18n.language)}
-                          </small>
-                        </div>
-                      </div>
-                    );
-                  })}
+                    <div className="online-stat">
+                      <small>{t("online.pvp.record")}</small>
+                      <b>
+                        {t("online.pvp.wdlRecord", {
+                          wins: myMatches.rating.wins,
+                          draws: myMatches.rating.draws,
+                          losses: myMatches.rating.losses,
+                        })}
+                      </b>
+                    </div>
+                    <div className="online-stat">
+                      <small>{t("online.pvp.season")}</small>
+                      <b>#{myMatches.rating.season}</b>
+                    </div>
+                  </div>
                 </div>
               )}
-            </div>
+
+              <div className="cloud-section pvp-live" role="region" aria-label={t("online.pvp.liveTitle")}>
+                <div className="pvp-head">
+                  <div className="pvp-head-title">
+                    <h3>{t("online.pvp.liveTitle")}</h3>
+                    {liveMatches && (
+                      <span className={`cloud-pill${liveMatches.activeCount > 0 ? " ok" : ""}`}>
+                        {t("online.pvp.liveSummary", {
+                          active: liveMatches.activeCount,
+                          spectators: liveMatches.totalSpectators,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="pvp-head-actions">
+                    <Sk size="sm" disabled={pvpBusy !== null} onClick={() => setLiveOpen((v) => !v)}>
+                      {t(liveOpen ? "online.pvp.liveToggleHide" : "online.pvp.liveToggleShow")}
+                    </Sk>
+                    <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshLive()}>
+                      {t("online.pvp.refresh")}
+                    </Sk>
+                  </div>
+                </div>
+                {liveOpen && (
+                  !liveMatches || liveMatches.matches.length === 0 ? (
+                    <p className="pvp-empty">{t("online.pvp.liveEmpty")}</p>
+                  ) : (
+                    <div className="pvp-live-list">
+                      {liveMatches.matches.map((m) => (
+                        <div key={m.matchId} className="pvp-live-row">
+                          <div className="pvp-live-top">
+                            <div className="pvp-live-matchup">
+                              <span className="pvp-player">
+                                <b>{m.home.name}</b>
+                                <span className="cloud-pill">{m.home.cartridge}</span>
+                              </span>
+                              <span className="pvp-vs">{t("online.pvp.vs")}</span>
+                              <span className="pvp-player">
+                                <b>{m.away.name}</b>
+                                <span className="cloud-pill">{m.away.cartridge}</span>
+                              </span>
+                            </div>
+                            <span className="pvp-score">{formatMatchScore(m.scoreHome, m.scoreAway)}</span>
+                          </div>
+                          <div className="pvp-live-meta">
+                            <span className={`cloud-pill${m.rated ? " warn" : ""}`}>
+                              {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
+                            </span>
+                            <span className="cloud-pill ok">
+                              {t(`online.pvp.phases.${m.phase}`, { defaultValue: m.phase })}
+                            </span>
+                            <small>
+                              {t("online.pvp.liveSpectators", {
+                                count: m.spectatorCount,
+                                max: m.maxSpectators,
+                              })}
+                            </small>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                )}
+              </div>
+
+              <div className="cloud-section pvp-leaderboard" role="region" aria-label={t("online.pvp.leaderboardTitle")}>
+                <div className="pvp-head">
+                  <div className="pvp-head-title">
+                    <h3>{t("online.pvp.leaderboardTitle")}</h3>
+                    {leaderboard && (
+                      <span className="cloud-pill">
+                        {t("online.pvp.seasonBadge", { season: leaderboard.season })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="pvp-head-actions">
+                    <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshLeaderboard()}>
+                      {t("online.pvp.refresh")}
+                    </Sk>
+                  </div>
+                </div>
+                {!leaderboard || leaderboard.entries.length === 0 ? (
+                  <p className="pvp-empty">{t("online.pvp.leaderboardEmpty")}</p>
+                ) : (
+                  <div className="pvp-table-wrap">
+                    <table className="pvp-table">
+                      <thead>
+                        <tr>
+                          <th className="pvp-col-rank">{t("online.pvp.colRank")}</th>
+                          <th>{t("online.pvp.colPlayer")}</th>
+                          <th className="pvp-col-num">{t("online.pvp.colElo")}</th>
+                          <th className="pvp-col-num">{t("online.pvp.colRecord")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {leaderboard.entries.map((entry) => {
+                          const isSelf = Boolean(character && entry.characterId === character.id);
+                          return (
+                            <tr key={entry.characterId} className={isSelf ? "is-self" : undefined}>
+                              <td className="pvp-col-rank">#{entry.rank}</td>
+                              <td>
+                                <span className="pvp-player">
+                                  <b>{entry.name}</b>
+                                  <span className="cloud-pill">{entry.cartridge}</span>
+                                  {isSelf && <span className="cloud-pill ok">{t("online.pvp.youBadge")}</span>}
+                                </span>
+                              </td>
+                              <td className="pvp-col-num pvp-elo">{entry.elo}</td>
+                              <td className="pvp-col-num">
+                                {t("online.pvp.wdlRecord", {
+                                  wins: entry.wins,
+                                  draws: entry.draws,
+                                  losses: entry.losses,
+                                })}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {hasCharacter && (
+                <div className="cloud-section pvp-history" role="region" aria-label={t("online.pvp.recentTitle")}>
+                  <div className="pvp-head">
+                    <h3>{t("online.pvp.recentTitle")}</h3>
+                    <div className="pvp-head-actions">
+                      <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshMyMatches()}>
+                        {t("online.pvp.refresh")}
+                      </Sk>
+                    </div>
+                  </div>
+                  {!myMatches || myMatches.matches.length === 0 ? (
+                    <p className="pvp-empty">{t("online.pvp.recentEmpty")}</p>
+                  ) : (
+                    <div className="pvp-history-list">
+                      {myMatches.matches.map((m) => {
+                        const outcome = matchOutcome(m);
+                        const statusCls = matchStatusTone(m.status);
+                        const deltaCls = eloDeltaTone(m.eloDelta);
+                        const ts = m.finishedAt ?? m.createdAt;
+                        const showDelta = m.mode === "ranked" || m.eloDelta !== 0;
+                        return (
+                          <div key={m.id} className={`pvp-history-row is-${outcome}`}>
+                            <div className="pvp-history-top">
+                              <div className="pvp-history-main">
+                                <span className="pvp-vs">{t("online.pvp.vs")}</span>
+                                <b className="pvp-opp-name">{m.opponentName}</b>
+                                <span className="cloud-pill">{m.opponentCartridge}</span>
+                              </div>
+                              <span className="pvp-score">{formatMatchScore(m.myScore, m.opponentScore)}</span>
+                            </div>
+                            <div className="pvp-history-meta">
+                              <span className={`cloud-pill${m.mode === "ranked" ? " warn" : ""}`}>
+                                {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
+                              </span>
+                              <span className={`cloud-pill${statusCls ? ` ${statusCls}` : ""}`}>
+                                {t(`online.pvp.statuses.${m.status}`, { defaultValue: m.status })}
+                              </span>
+                              {showDelta && (
+                                <span className={`cloud-pill${deltaCls ? ` ${deltaCls}` : ""}`}>
+                                  {formatEloDelta(m.eloDelta)}
+                                </span>
+                              )}
+                              <small title={formatDate(ts, i18n.language)}>
+                                {formatRelativeDate(ts, t, i18n.language)}
+                              </small>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {activeTab === "social" && hasCharacter && character && (
+            <>
+              {socialError && <div className="cloud-bar-err">{socialError}</div>}
+              {socialNotice && <div className="cloud-bar-note">{socialNotice}</div>}
+
+              {/* Friends */}
+              <div className="cloud-section social-card" role="region" aria-label={t("online.social.friendsTitle")}>
+                <div className="pvp-head">
+                  <div className="pvp-head-title">
+                    <h3>{t("online.social.friendsTitle")}</h3>
+                    {friends && (
+                      <span className={`cloud-pill${onlineFriendsCount > 0 ? " ok" : ""}`}>
+                        {t("online.social.friendsCount", {
+                          online: onlineFriendsCount,
+                          total: sortedFriends.length,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="pvp-head-actions">
+                    <Sk size="sm" icon="refresh" disabled={socialBusy !== null} onClick={() => void refreshFriends()}>
+                      {t("online.pvp.refresh")}
+                    </Sk>
+                  </div>
+                </div>
+
+                <form className="social-inline-form" onSubmit={(e) => void submitFriendRequest(e)}>
+                  <label className="cloud-field-label social-grow">
+                    <span>{t("online.social.addFriendLabel")}</span>
+                    <input
+                      className="field sm"
+                      maxLength={24}
+                      placeholder={t("online.social.addFriendPlaceholder")}
+                      value={friendInput}
+                      onChange={(e) => setFriendInput(e.target.value)}
+                    />
+                  </label>
+                  <Sk size="sm" on type="submit" disabled={socialBusy !== null || !friendInput.trim()}>
+                    {t("online.social.addFriendButton")}
+                  </Sk>
+                </form>
+
+                {friends && friends.incomingRequests.length > 0 && (
+                  <div className="social-group">
+                    <h4>{t("online.social.incomingTitle", { count: friends.incomingRequests.length })}</h4>
+                    <div className="social-list">
+                      {friends.incomingRequests.map((req) => (
+                        <div key={req.id} className="social-row">
+                          <div className="social-row-main">
+                            <b>{req.name}</b>
+                            {req.cartridge && <span className="cloud-pill">{req.cartridge}</span>}
+                            <small title={formatDate(req.createdAt, i18n.language)}>
+                              {formatRelativeDate(req.createdAt, t, i18n.language)}
+                            </small>
+                          </div>
+                          <div className="social-row-actions">
+                            <Sk size="sm" on icon="check" disabled={socialBusy !== null} onClick={() => void acceptFriend(req.id)}>
+                              {t("online.social.accept")}
+                            </Sk>
+                            <Sk size="sm" disabled={socialBusy !== null} onClick={() => void removeFriend(req.id)}>
+                              {t("online.social.decline")}
+                            </Sk>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {sortedFriends.length > 0 && (
+                  <div className="social-group">
+                    <h4>{t("online.social.acceptedTitle", { count: sortedFriends.length })}</h4>
+                    <div className="social-list">
+                      {sortedFriends.map((f) => (
+                        <div key={f.id} className={`social-row${f.online ? " is-online" : ""}`}>
+                          <div className="social-row-main">
+                            <span className={`cloud-pill${f.online ? " ok" : ""}`}>
+                              {t(f.online ? "online.social.statusOnline" : "online.social.statusOffline")}
+                            </span>
+                            <b>{f.name}</b>
+                            {f.cartridge && <span className="cloud-pill">{f.cartridge}</span>}
+                            {f.online && f.channelId != null && (
+                              <span className="cloud-pill">{t("online.social.channelBadge", { channel: f.channelId })}</span>
+                            )}
+                            {f.online && f.mapId != null && (
+                              <span className="cloud-pill">{t("online.social.mapBadge", { map: f.mapId })}</span>
+                            )}
+                          </div>
+                          <div className="social-row-actions">
+                            <Sk size="sm" disabled={socialBusy !== null} onClick={() => void removeFriend(f.id)}>
+                              {t("online.social.removeFriend")}
+                            </Sk>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {friends && friends.outgoingRequests.length > 0 && (
+                  <div className="social-group">
+                    <h4>{t("online.social.outgoingTitle", { count: friends.outgoingRequests.length })}</h4>
+                    <div className="social-list">
+                      {friends.outgoingRequests.map((req) => (
+                        <div key={req.id} className="social-row">
+                          <div className="social-row-main">
+                            <b>{req.name}</b>
+                            {req.cartridge && <span className="cloud-pill">{req.cartridge}</span>}
+                            <small title={formatDate(req.createdAt, i18n.language)}>
+                              {formatRelativeDate(req.createdAt, t, i18n.language)}
+                            </small>
+                          </div>
+                          <div className="social-row-actions">
+                            <Sk size="sm" disabled={socialBusy !== null} onClick={() => void removeFriend(req.id)}>
+                              {t("online.social.cancelRequest")}
+                            </Sk>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {(!friends || (sortedFriends.length === 0 && friends.incomingRequests.length === 0 && friends.outgoingRequests.length === 0)) && (
+                  <p className="pvp-empty">{t("online.social.friendsEmpty")}</p>
+                )}
+              </div>
+
+              {/* Club */}
+              <div className="cloud-section social-card" role="region" aria-label={t("online.social.clubTitle")}>
+                <div className="pvp-head">
+                  <div className="pvp-head-title">
+                    <h3>{t("online.social.clubTitle")}</h3>
+                    {club && <span className="cloud-pill warn">[{club.tag}]</span>}
+                    {club && (
+                      <span className={`cloud-pill${clubRoleTone(club.myRole) ? ` ${clubRoleTone(club.myRole)}` : ""}`}>
+                        {t(`online.social.roles.${club.myRole}`, { defaultValue: club.myRole })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="pvp-head-actions">
+                    <Sk size="sm" icon="refresh" disabled={socialBusy !== null} onClick={() => void refreshClub()}>
+                      {t("online.pvp.refresh")}
+                    </Sk>
+                  </div>
+                </div>
+
+                {club ? (
+                  <>
+                    <div className="social-club-header">
+                      <div className="social-club-title">
+                        <b>{club.name}</b>
+                        <small>{t("online.social.clubMembersCount", { count: club.members.length })}</small>
+                      </div>
+                      <div className="social-row-actions">
+                        <Sk size="sm" icon="copy" disabled={socialBusy !== null} onClick={() => void copyClubId(club.id)}>
+                          {t("online.social.clubCopyId")}
+                        </Sk>
+                        {confirmLeaveClub ? (
+                          <>
+                            <Sk size="sm" red disabled={socialBusy !== null} onClick={() => void runLeaveClub()}>
+                              {t("online.social.clubLeaveConfirm")}
+                            </Sk>
+                            <Sk size="sm" disabled={socialBusy !== null} onClick={() => setConfirmLeaveClub(false)}>
+                              {t("app.cancel")}
+                            </Sk>
+                          </>
+                        ) : (
+                          <Sk size="sm" red disabled={socialBusy !== null} onClick={() => setConfirmLeaveClub(true)}>
+                            {t("online.social.clubLeave")}
+                          </Sk>
+                        )}
+                      </div>
+                    </div>
+                    <div className="social-group">
+                      <h4>{t("online.social.clubMembersTitle")}</h4>
+                      <div className="social-list">
+                        {club.members.map((m) => {
+                          const roleCls = clubRoleTone(m.role);
+                          const isSelf = m.characterId === character.id;
+                          return (
+                            <div key={m.characterId} className={`social-row${m.online ? " is-online" : ""}`}>
+                              <div className="social-row-main">
+                                <span className={`cloud-pill${m.online ? " ok" : ""}`}>
+                                  {t(m.online ? "online.social.statusOnline" : "online.social.statusOffline")}
+                                </span>
+                                <b>{m.name}</b>
+                                {m.cartridge && <span className="cloud-pill">{m.cartridge}</span>}
+                                <span className={`cloud-pill${roleCls ? ` ${roleCls}` : ""}`}>
+                                  {t(`online.social.roles.${m.role}`, { defaultValue: m.role })}
+                                </span>
+                                {isSelf && <span className="cloud-pill ok">{t("online.pvp.youBadge")}</span>}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="pvp-empty">{t("online.social.clubEmptyHint")}</p>
+                    <div className="social-club-forms">
+                      <form className="social-subform" onSubmit={(e) => void submitCreateClub(e)}>
+                        <h4>{t("online.social.clubCreateTitle")}</h4>
+                        <div className="cloud-form-row">
+                          <label className="cloud-field-label">
+                            <span>{t("online.social.clubNameLabel")}</span>
+                            <input
+                              className="field sm"
+                              required
+                              minLength={3}
+                              maxLength={20}
+                              value={clubName}
+                              onChange={(e) => setClubName(e.target.value)}
+                            />
+                          </label>
+                          <label className="cloud-field-label">
+                            <span>{t("online.social.clubTagLabel")}</span>
+                            <input
+                              className="field sm"
+                              required
+                              minLength={2}
+                              maxLength={5}
+                              placeholder="RMN"
+                              value={clubTag}
+                              onChange={(e) => setClubTag(e.target.value.toUpperCase())}
+                            />
+                          </label>
+                        </div>
+                        <div>
+                          <Sk size="sm" on type="submit" disabled={socialBusy !== null || !clubName.trim() || !clubTag.trim()}>
+                            {t("online.social.clubCreateButton")}
+                          </Sk>
+                        </div>
+                      </form>
+
+                      <form className="social-subform" onSubmit={(e) => void submitJoinClub(e)}>
+                        <h4>{t("online.social.clubJoinTitle")}</h4>
+                        <div className="social-inline-form">
+                          <label className="cloud-field-label social-grow">
+                            <span>{t("online.social.clubIdLabel")}</span>
+                            <input
+                              className="field sm"
+                              required
+                              maxLength={64}
+                              placeholder={t("online.social.clubIdPlaceholder")}
+                              value={joinClubId}
+                              onChange={(e) => setJoinClubId(e.target.value)}
+                            />
+                          </label>
+                          <Sk size="sm" type="submit" disabled={socialBusy !== null || !joinClubId.trim()}>
+                            {t("online.social.clubJoinButton")}
+                          </Sk>
+                        </div>
+                      </form>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Recent Trades */}
+              <div className="cloud-section social-card" role="region" aria-label={t("online.social.tradesTitle")}>
+                <div className="pvp-head">
+                  <div className="pvp-head-title">
+                    <h3>{t("online.social.tradesTitle")}</h3>
+                    {trades && <span className="cloud-pill">{trades.length}</span>}
+                  </div>
+                  <div className="pvp-head-actions">
+                    <Sk size="sm" disabled={socialBusy !== null} onClick={() => setTradesOpen((v) => !v)}>
+                      {t(tradesOpen ? "online.pvp.liveToggleHide" : "online.pvp.liveToggleShow")}
+                    </Sk>
+                    <Sk size="sm" icon="refresh" disabled={socialBusy !== null} onClick={() => void refreshTrades()}>
+                      {t("online.pvp.refresh")}
+                    </Sk>
+                  </div>
+                </div>
+                {tradesOpen && (
+                  !trades || trades.length === 0 ? (
+                    <p className="pvp-empty">{t("online.social.tradesEmpty")}</p>
+                  ) : (
+                    <div className="pvp-history-list">
+                      {trades.map((tr) => (
+                        <div key={tr.id} className="pvp-history-row">
+                          <div className="pvp-history-top">
+                            <div className="pvp-history-main">
+                              <b className="pvp-opp-name">{t("online.social.tradeWith", { name: tr.partnerName })}</b>
+                              {tr.partnerCartridge && <span className="cloud-pill">{tr.partnerCartridge}</span>}
+                            </div>
+                            <small title={formatDate(tr.completedAt, i18n.language)}>
+                              {formatRelativeDate(tr.completedAt, t, i18n.language)}
+                            </small>
+                          </div>
+                          <div className="pvp-history-meta">
+                            <span>
+                              {t("online.social.tradeSummary", {
+                                given: formatTradeOffer(tr.given, t),
+                                received: formatTradeOffer(tr.received, t),
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                )}
+              </div>
+
+              {/* Co-op Story Milestones (5.4) */}
+              <div className="cloud-section social-card" role="region" aria-label={t("online.social.coopTitle")}>
+                <div className="pvp-head">
+                  <div className="pvp-head-title">
+                    <h3>{t("online.social.coopTitle")}</h3>
+                    {coopMilestones && <span className="cloud-pill">{coopMilestones.length}</span>}
+                  </div>
+                  <div className="pvp-head-actions">
+                    <Sk size="sm" disabled={socialBusy !== null} onClick={() => setCoopOpen((v) => !v)}>
+                      {t(coopOpen ? "online.pvp.liveToggleHide" : "online.pvp.liveToggleShow")}
+                    </Sk>
+                    <Sk size="sm" icon="refresh" disabled={socialBusy !== null} onClick={() => void refreshCoopMilestones()}>
+                      {t("online.pvp.refresh")}
+                    </Sk>
+                  </div>
+                </div>
+                {coopOpen && (
+                  !coopMilestones || coopMilestones.length === 0 ? (
+                    <p className="pvp-empty">{t("online.social.coopEmpty")}</p>
+                  ) : (
+                    <div className="pvp-history-list">
+                      {coopMilestones.map((ms) => {
+                        const isLeader = ms.leaderCharacterId === character.id;
+                        return (
+                          <div key={ms.id} className="pvp-history-row">
+                            <div className="pvp-history-top">
+                              <div className="pvp-history-main">
+                                <span className="cloud-pill ok">{t("online.social.coopChapter", { chapter: ms.chapter })}</span>
+                                <b className="pvp-opp-name">{t("online.social.coopMilestone", { id: ms.milestoneId })}</b>
+                                {isLeader && <span className="cloud-pill warn">{t("online.social.coopLeaderBadge")}</span>}
+                              </div>
+                              <small title={formatDate(ms.recordedAt, i18n.language)}>
+                                {formatRelativeDate(ms.recordedAt, t, i18n.language)}
+                              </small>
+                            </div>
+                            <div className="pvp-history-meta">
+                              <span className="cloud-pill">
+                                {t("online.social.coopParticipants", { count: ms.participantCount })}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                )}
+              </div>
+            </>
           )}
         </div>
         <div className="ft">
