@@ -126,10 +126,11 @@ export function Backdrop({ className, neutral = false }: { className: string;
   return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(convertFileSrc(background)), backgroundColor: "#0a1430" }} />;
 }
 
-/** A version's thumbnail: its cartridge's icon (pixel art, kept crisp), otherwise its illustration. */
+/** A version's thumbnail: its cartridge's icon (DS 32 × 32 pixel art or 3DS 48 × 48 SMDH), otherwise its illustration. */
 export function GameThumb({ game, className }: { game: Game; className: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (!game.icon || failed === game.icon) return <Art id={game.art} className={className} />;
   const src = inTauri ? convertFileSrc(game.icon) : game.icon;
-  return <i className={`${className} dsicon`}><img src={src} alt="" draggable={false} onError={() => setFailed(game.icon!)} /></i>;
+  const kind = game.platform === "3ds" ? "dsicon icon3ds" : "dsicon";
+  return <i className={`${className} ${kind}`}><img src={src} alt="" draggable={false} onError={() => setFailed(game.icon!)} /></i>;
 }

@@ -322,6 +322,7 @@ fn undo(paths: &Paths, previous: &'static Version, added: Option<Added3ds>) {
     if let Some(a) = added {
         if a.new {
             cartridge_3ds::forget_dump(paths, a.version);
+            let _ = std::fs::remove_dir_all(paths.art_of(a.version));
         }
     }
     if game::version().code != previous.code {
@@ -399,6 +400,14 @@ fn prepare_steps(
         prepare::go_on(cancel)?;
         (version, dump)
     };
+
+    // Best-effort 48x48 SMDH icon extraction into <local>/art-<stem>/icon.png (non-fatal).
+    let art_dir = paths.art_of(version);
+    if cartridge.is_some() || crate::art::icon(&art_dir).is_none() {
+        if let Err(e) = crate::art::extract_icon_3ds(&dump_path, &art_dir) {
+            prepare::log(paths, &format!("[art-3ds] {e}"));
+        }
+    }
 
     let Some(sdk) = sdk.filter(|s| s.supports(version)) else {
         if cartridge.is_some() {
@@ -644,16 +653,57 @@ mod tests {
         let prev = game::version();
         let dump = root.join("ogre.3ds");
         std::fs::create_dir_all(paths.local.join("build-3ds/gen")).unwrap();
+        std::fs::create_dir_all(paths.art_of(ogre)).unwrap();
+        std::fs::write(paths.art_of(ogre).join(crate::art::ICON), b"png").unwrap();
         std::fs::write(&dump, b"dump").unwrap();
         cartridge_3ds::save_dump_path(&paths.data, ogre, &dump).unwrap();
         assert!(cartridge_3ds::has_dump(&paths, ogre));
+        assert!(crate::art::icon(&paths.art_of(ogre)).is_some());
 
         undo(&paths, prev, Some(Added3ds { version: ogre, new: true }));
         assert!(!cartridge_3ds::has_dump(&paths, ogre));
         assert!(dump.is_file(), "player's original dump is never deleted");
         assert!(!paths.local.join("build-3ds").exists());
+        assert!(!paths.art_of(ogre).exists());
         assert_eq!(game::version().code, prev.code);
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn prepare_extracts_3ds_icon_best_effort() {
+        let root = std::env::temp_dir().join(format!("ie-prep-3ds-icon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let paths = Paths { data: root.join("data"), shots: root.join("shots"), local: root.join("local"), single: false };
+        let prev = game::version();
+        let cancel = AtomicBool::new(false);
+        let noop = |_: Step| {};
+
+        // Valid dump with SMDH icon: extracted even when no 3DS kit is installed yet.
+        let smdh = cartridge_3ds::tests::synthetic_smdh_landmarks();
+        let with_icon = root.join("ogre.3ds");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            &with_icon,
+            cartridge_3ds::tests::synthetic_3ds_with_icon(0x0004_0000_000F_7F00, "CTR-P-AXGP", true, Some(&smdh)),
+        )
+        .unwrap();
+        let ogre = cartridge::version_of("AXGP").unwrap();
+        prepare(&paths, None, Some(&with_icon), None, &noop, &cancel).unwrap();
+        assert!(crate::art::icon(&paths.art_of(ogre)).is_some());
+
+        // Valid dump without SMDH icon: non-fatal, prepare still succeeds.
+        let no_icon = root.join("bomb.3ds");
+        std::fs::write(
+            &no_icon,
+            cartridge_3ds::tests::synthetic_3ds_with_icon(0x0004_0000_000F_7B00, "CTR-P-AXBP", true, None),
+        )
+        .unwrap();
+        let bomb = cartridge::version_of("AXBP").unwrap();
+        prepare(&paths, None, Some(&no_icon), None, &noop, &cancel).unwrap();
+        assert!(crate::art::icon(&paths.art_of(bomb)).is_none());
+
+        game::set_version(prev);
         let _ = std::fs::remove_dir_all(&root);
     }
 
