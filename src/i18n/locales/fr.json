@@ -794,6 +794,7 @@
     "failedText": "{{error}}. Enregistre le rapport et poste le .zip dans le forum des bugs sur Discord.",
     "offline": "Cette version ne peut pas envoyer de rapport. Enregistre-le en .zip et poste-le dans le forum des bugs sur Discord.",
     "savedZip": "Rapport enregistré",
+    "publicNotice": "Les rapports envoyés sont publiés publiquement dans #bugs sur Discord. Les chemins de ton profil utilisateur dans les journaux sont masqués automatiquement — évite d’inclure des informations personnelles dans ta description ou tes captures.",
     "privacy": "Envoyé : le contenu de ce formulaire, les images, le journal et un numéro au hasard qui limite le spam. Rien d’autre sur ton ordinateur."
   },
   "news": {
