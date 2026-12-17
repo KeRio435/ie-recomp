@@ -1,11 +1,11 @@
-// The achievements, computed from a save's summary: IE2's 23 and IE1's 22.
-// Same rules as the engine's config/ie2fr/achievements/achievements.json and
-// config/ie1/achievements/achievements.json (roadmap 2.1.e; the kit ships them as achievements/
-// and achievements-ie1/ next to the game): if those files change, change these lists too.
+// The achievements, computed from a save's summary (IE2's 23, IE1's 22) or read from the 3DS
+// engine's saves/<stem>/achievements.json (IE3's 8).
+// Same rules as the engines' config/*/achievements/achievements.json (roadmap 2.1.e & 6.2.f):
+// if those files change, change these lists too.
 // IE1 has the same rules as IE2 except "story finished": its save has no such mark.
 import type { Achievement, Save } from "./types";
 
-type Field = "saved" | "chapter" | "finished" | "level" | "members" | "play_hours";
+type Field = "saved" | "chapter" | "finished" | "level" | "members" | "play_hours" | "unlocked";
 interface Rule { id: string; icon: Achievement["icon"]; field: Field; value?: number }
 
 const ie2: Rule[] = [
@@ -19,30 +19,43 @@ const ie2: Rule[] = [
 
 const ie1: Rule[] = ie2.filter((r) => r.id !== "story_finished");
 
-/** The rules of a game ("ie2", "ie1"; none: IE2). */
-export const rulesFor = (game?: string): Rule[] => (game === "ie1" ? ie1 : ie2);
+const ie3: Rule[] = [
+  { id: "first_launch", icon: "ball", field: "unlocked" },
+  { id: "kickoff_story", icon: "flag", field: "unlocked" },
+  { id: "first_save", icon: "save", field: "unlocked" },
+  { id: "widescreen_match", icon: "monitor", field: "unlocked" },
+  { id: "second_window_pro", icon: "monitor", field: "unlocked" },
+  { id: "speed_runner", icon: "bolt", field: "unlocked" },
+  { id: "photographer", icon: "image", field: "unlocked" },
+  { id: "benchmarker", icon: "medal", field: "unlocked" },
+];
 
-function current(save: Save, field: Field): number {
-  switch (field) {
+/** The rules of a game ("ie2", "ie1", "ie3"; none: IE2). */
+export const rulesFor = (game?: string): Rule[] => (game === "ie3" ? ie3 : game === "ie1" ? ie1 : ie2);
+
+function current(save: Save | undefined, rule: Rule): number {
+  if (!save) return 0;
+  switch (rule.field) {
     case "saved": return 1;
     case "finished": return save.finished ? 1 : 0;
     case "chapter": return save.chapter;
     case "level": return save.level;
     case "members": return save.members;
     case "play_hours": return save.playMinutes / 60;
+    case "unlocked": return save.unlockedAchievements?.includes(rule.id) ? 1 : 0;
   }
 }
 
 /** Progress of each achievement: 1 unlocked, between 0 and 1 in progress, 0 locked. */
-export function achievementsFor(save: Save, game?: string): Achievement[] {
+export function achievementsFor(save?: Save, game?: string): Achievement[] {
   return rulesFor(game).map((r) => {
-    const v = current(save, r.field);
+    const v = current(save, r);
     const target = r.value ?? 1;
-    // A chapter is reached or not: no "in progress" bar for the chapters and the ending.
+    // A chapter is reached or not: no "in progress" bar for the chapters, ending, or 3DS unlocks.
     const partial = r.field === "level" || r.field === "members" || r.field === "play_hours";
     const progress = v >= target ? 1 : partial ? Math.max(0, v / target) : 0;
     return { id: r.id, icon: r.icon, progress };
   });
 }
 
-export const unlockedCount = (save: Save, game?: string) => achievementsFor(save, game).filter((a) => a.progress >= 1).length;
+export const unlockedCount = (save?: Save, game?: string) => achievementsFor(save, game).filter((a) => a.progress >= 1).length;

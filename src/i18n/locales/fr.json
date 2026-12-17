@@ -327,7 +327,40 @@
         "desc": "Temps de jeu de la sauvegarde"
       }
     },
-    "ie3Note": "Les succès d’Inazuma Eleven 3 arriveront dans une prochaine mise à jour."
+    "ie3": {
+      "first_launch": {
+        "name": "Premier coup d'envoi",
+        "desc": "Lance Inazuma Eleven 3 nativement sur PC."
+      },
+      "kickoff_story": {
+        "name": "L'aventure commence",
+        "desc": "Entre dans une partie d'Inazuma Eleven 3."
+      },
+      "first_save": {
+        "name": "Première sauvegarde",
+        "desc": "Sauvegarde ton aventure pour la première fois."
+      },
+      "widescreen_match": {
+        "name": "Terrain panoramique",
+        "desc": "Joue une scène 3D en écran large."
+      },
+      "second_window_pro": {
+        "name": "Pro du double écran",
+        "desc": "Ouvre l'écran du bas en mode Deuxième fenêtre."
+      },
+      "speed_runner": {
+        "name": "Pleine vitesse",
+        "desc": "Utilise l'accélération pendant la partie."
+      },
+      "photographer": {
+        "name": "Photographe de match",
+        "desc": "Enregistre une capture d'écran PNG en jeu avec F12."
+      },
+      "benchmarker": {
+        "name": "Testeur 3D",
+        "desc": "Termine le test de performance 3D intégré."
+      }
+    }
   },
   "gallery": {
     "title": "Galerie",

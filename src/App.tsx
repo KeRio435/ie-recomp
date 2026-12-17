@@ -444,7 +444,7 @@ export default function App() {
       {ctr ? (<>
         {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onBackups={saveActions.onBackups} />}
         {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onBackups={saveActions.onBackups} />}
-        {page === "achievements" && <div className="page"><Empty icon="trophy" title={t("achievements.title")} text={t("achievements.ie3Note")} /></div>}
+        {page === "achievements" && <Achievements game={game} list={achievementsFor(save, game.game)} menuOpen={false} />}
       </>) : save ? (<>
         {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={saveActions.onImport} />}
         {page === "saves" && <Saves game={game} saves={saves!} current={save.id} running={running} onPick={setSaveId} onPlay={play} onNew={() => setConfirmNew(true)} actions={saveActions}

@@ -11,9 +11,12 @@ type Filter = "all" | "unlocked" | "inProgress" | "locked";
 const state = (a: Achievement) => (a.progress >= 1 ? "unlocked" : a.progress > 0 ? "progress" : "locked");
 
 /** An achievement's name and description from its identifier (chapter_03 → "Chapter 3"). */
-function useLabel() {
+function useLabel(game?: string) {
   const { t } = useTranslation();
   return (id: string) => {
+    if (game === "ie3") {
+      return { name: t(`achievements.ie3.${id}.name`), desc: t(`achievements.ie3.${id}.desc`) };
+    }
     const m = id.match(/^(chapter|level|members|play)_(\d+)h?$/);
     const key = m ? m[1] : id;
     const n = m ? Number(m[2]) : undefined;
@@ -21,12 +24,13 @@ function useLabel() {
   };
 }
 
-/** `onSave` opens the list of saves (the achievements are those of the chosen save). */
-export function Achievements({ game, list, save, menuOpen, onSave }: { game?: Game; list: Achievement[]; save: Save; menuOpen: boolean; onSave: () => void }) {
+/** `onSave` opens the list of saves (DS games have several saves; 3DS editions keep one folder). */
+export function Achievements({ game, list, save, menuOpen, onSave }: { game?: Game; list: Achievement[]; save?: Save; menuOpen: boolean; onSave?: () => void }) {
   const { t } = useTranslation();
-  const label = useLabel();
+  const label = useLabel(game?.game);
   const [filter, setFilter] = useState<Filter>("all");
   const got = list.filter((a) => a.progress >= 1).length;
+  const pct = list.length ? Math.round((100 * got) / list.length) : 0;
   const filters: Filter[] = ["all", "unlocked", "inProgress", "locked"];
   const grid = useRef<HTMLDivElement>(null);
   const scroll = (d: number) => grid.current?.scrollBy({ top: d * 72, behavior: "smooth" });
@@ -35,11 +39,11 @@ export function Achievements({ game, list, save, menuOpen, onSave }: { game?: Ga
     || (filter === "inProgress" && a.progress > 0 && a.progress < 1) || (filter === "locked" && a.progress === 0));
   return (
     <>
-      <div className="ttl"><h1>{t("achievements.title")}</h1><span>{game && <>{gameName(t, game)} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} /> · </>}{t("achievements.save", { name: saveName(t, save) })}</span></div>
-      <div className="tools"><Sk size="sm" icon="save" on={menuOpen} onClick={onSave}>{saveName(t, save)} <LineIcon name="down" /></Sk></div>
+      <div className="ttl"><h1>{t("achievements.title")}</h1><span>{game && <>{gameName(t, game)} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />{save && onSave ? " · " : ""}</>}{save && onSave && t("achievements.save", { name: saveName(t, save) })}</span></div>
+      {save && onSave && <div className="tools"><Sk size="sm" icon="save" on={menuOpen} onClick={onSave}>{saveName(t, save)} <LineIcon name="down" /></Sk></div>}
       <div className="vp summary">
         <div className="big">{got}<small>/ {list.length}</small></div>
-        <div className="pb"><div className="row2">{t("achievements.progress")}<b>{Math.round((100 * got) / list.length)} %</b></div><Bar value={got / list.length} /></div>
+        <div className="pb"><div className="row2">{t("achievements.progress")}<b>{pct} %</b></div><Bar value={list.length ? got / list.length : 0} /></div>
         <div className="filters">
           {filters.map((f) => <Sk key={f} size="sm" on={filter === f} onClick={() => setFilter(f)}>{t(`achievements.${f}`)}</Sk>)}
         </div>

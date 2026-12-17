@@ -327,7 +327,40 @@
         "desc": "Spielzeit des Spielstands"
       }
     },
-    "ie3Note": "Erfolge für Inazuma Eleven 3 folgen in einem künftigen Update."
+    "ie3": {
+      "first_launch": {
+        "name": "Erster Anstoß",
+        "desc": "Starte Inazuma Eleven 3 nativ auf dem PC."
+      },
+      "kickoff_story": {
+        "name": "Das Abenteuer beginnt",
+        "desc": "Betritt das Spielgeschehen von Inazuma Eleven 3."
+      },
+      "first_save": {
+        "name": "Erster Spielstand",
+        "desc": "Speichere dein Abenteuer zum ersten Mal."
+      },
+      "widescreen_match": {
+        "name": "Breites Spielfeld",
+        "desc": "Spiele eine 3D-Szene im Breitbild."
+      },
+      "second_window_pro": {
+        "name": "Zweifenster-Profi",
+        "desc": "Öffne den unteren Bildschirm im Modus Zweites Fenster."
+      },
+      "speed_runner": {
+        "name": "Volle Geschwindigkeit",
+        "desc": "Nutze das Vorspulen während des Spiels."
+      },
+      "photographer": {
+        "name": "Spiel-Fotograf",
+        "desc": "Erstelle im Spiel einen PNG-Screenshot mit F12."
+      },
+      "benchmarker": {
+        "name": "3D-Tester",
+        "desc": "Schließe den integrierten 3D-Leistungstest ab."
+      }
+    }
   },
   "gallery": {
     "title": "Galerie",

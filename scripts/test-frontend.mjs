@@ -237,6 +237,7 @@ const nav = await import("../src/lib/nav.ts");
 const musicMod = await import("../src/lib/music.ts");
 const updates = await import("../src/lib/updates.ts");
 const source = await import("../src/data/source.ts");
+const achievements = await import("../src/data/achievements.ts");
 const virtualList = await import("../src/lib/virtualList.ts");
 const cartridges = await import("../src/lib/cartridges.ts");
 const keys = await import("../src/lib/keys.ts");
@@ -2336,6 +2337,64 @@ describe("Online Social & Co-op Hub (5.2 friends, clubs, trades; 5.4 co-op miles
         "notInClub",
       ]) {
         assert.equal(typeof cat.online?.errors?.[errCode], "string", `${loc}.json missing online.errors.${errCode}`);
+      }
+    }
+  });
+});
+
+describe("IE3 3DS achievements (src/data/achievements.ts & locales)", () => {
+  const ie3Ids = [
+    "first_launch",
+    "kickoff_story",
+    "first_save",
+    "widescreen_match",
+    "second_window_pro",
+    "speed_runner",
+    "photographer",
+    "benchmarker",
+  ];
+
+  test("rulesFor and achievementsFor handle IE3 3DS (with or without save) alongside IE1 and IE2", () => {
+    assert.equal(achievements.rulesFor("ie2").length, 23);
+    assert.equal(achievements.rulesFor("ie1").length, 22);
+    assert.deepEqual(achievements.rulesFor("ie3").map((r) => r.id), ie3Ids);
+
+    // Before first launch (no save entry yet): all 8 IE3 achievements exist and are locked (0).
+    const beforeLaunch = achievements.achievementsFor(undefined, "ie3");
+    assert.equal(beforeLaunch.length, 8);
+    assert.equal(achievements.unlockedCount(undefined, "ie3"), 0);
+    assert.ok(beforeLaunch.every((a) => a.progress === 0));
+
+    // After unlocking two achievements in saves/<stem>/achievements.json, toSave forwards them.
+    const mapped = source.toSave({
+      id: "ie3ogre",
+      modified: Date.UTC(2026, 11, 17, 12, 0, 0),
+      playFrames: 0,
+      chapter: 0,
+      finished: false,
+      level: 0,
+      members: 0,
+      player: "Inazuma Eleven 3: Team Ogre Attacks!",
+      team: "",
+      code: "AXGP",
+      unlockedAchievements: ["first_launch", "photographer"],
+    });
+    assert.deepEqual(mapped.unlockedAchievements, ["first_launch", "photographer"]);
+    const afterLaunch = achievements.achievementsFor(mapped, "ie3");
+    assert.equal(achievements.unlockedCount(mapped, "ie3"), 2);
+    assert.equal(afterLaunch.find((a) => a.id === "first_launch")?.progress, 1);
+    assert.equal(afterLaunch.find((a) => a.id === "photographer")?.progress, 1);
+    assert.equal(afterLaunch.find((a) => a.id === "benchmarker")?.progress, 0);
+  });
+
+  test("all 8 IE3 3DS achievements have localized name and desc in all 6 full locales", () => {
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      assert.equal(cat.achievements?.ie3Note, undefined, `${loc}.json should remove obsolete achievements.ie3Note`);
+      for (const id of ie3Ids) {
+        const entry = cat.achievements?.ie3?.[id];
+        assert.ok(entry && typeof entry.name === "string" && entry.name.trim().length > 0, `${loc}.json missing achievements.ie3.${id}.name`);
+        assert.ok(entry && typeof entry.desc === "string" && entry.desc.trim().length > 0, `${loc}.json missing achievements.ie3.${id}.desc`);
       }
     }
   });

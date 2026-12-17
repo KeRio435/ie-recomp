@@ -17,6 +17,8 @@ interface SaveFile {
   code: string;
   /** Permanent origin marks (decision 0011: modified / imported). */
   marks?: SaveMarks;
+  /** Unlocked achievement IDs read from a 3DS edition's achievements.json. */
+  unlockedAchievements?: string[];
 }
 
 // One illustration per chapter, until those from the cartridge (2.3.e-4, continued).
@@ -26,7 +28,7 @@ export function toSave(f: SaveFile): Save {
   return {
     id: f.id, player: f.player, name: f.name, copy: f.copy, team: f.team, chapter: f.chapter, finished: f.finished, level: f.level,
     members: f.members, playMinutes: Math.round(f.playFrames / 3600), lastPlayed: new Date(f.modified).toISOString(),
-    art: chapterArt[f.chapter] ?? "a18", code: f.code, marks: f.marks,
+    art: chapterArt[f.chapter] ?? "a18", code: f.code, marks: f.marks, unlockedAchievements: f.unlockedAchievements,
   };
 }
 

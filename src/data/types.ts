@@ -32,6 +32,8 @@ export interface Save {
   code?: string;
   /** Permanent origin marks (decision 0011: modified / imported). */
   marks?: SaveMarks;
+  /** Unlocked achievement identifiers read from a 3DS edition's achievements.json. */
+  unlockedAchievements?: string[];
 }
 
 export interface Mod {
@@ -69,7 +71,7 @@ export interface ModConflict {
 
 export interface Achievement {
   id: string;
-  icon: "save" | "flag" | "bolt" | "jersey" | "clock" | "trophy";
+  icon: "save" | "flag" | "bolt" | "jersey" | "clock" | "trophy" | "ball" | "monitor" | "image" | "medal";
   /** 1 = unlocked, 0 = locked, in between = in progress. */
   progress: number;
 }
