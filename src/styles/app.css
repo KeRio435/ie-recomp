@@ -235,9 +235,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .mi.dim .mthumb { filter: grayscale(.8) brightness(.6); }
 .mi.dim b { color: #9fb4dc; }
 .mthumb { width: 44px; height: 34px; border-radius: 3px; flex: none; }
-/* A version's cartridge icon (32 x 32 pixel art): whole pixels, in the thumbnail's skewed frame. */
+/* A version's cartridge icon (DS 32 x 32 pixel art, 3DS 48 x 48 SMDH): in the thumbnail's skewed frame. */
 .dsicon { display: block; overflow: hidden; background: #0a1430; }
-.dsicon img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.dsicon img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.dsicon.icon3ds img { image-rendering: auto; }
 .mthumb.dsicon { width: 32px; height: 32px; margin: 0 6px; transform: skewX(var(--skew-row)); }
 .mi .tx { flex: 1; } .mi b { font-family: KT; font-weight: 400; font-size: 14.5px; display: block; color: #fff; } .mi small { font-size: 12px; opacity: .85; }
 .mi > .ic { width: 18px; height: 18px; --i2: var(--orange); }

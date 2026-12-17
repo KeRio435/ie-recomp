@@ -116,8 +116,8 @@ impl Paths {
         self.data.join("backups")
     }
 
-    /// A version's illustrations, read from its own cartridge (art.rs): `art-ie2firestorm/`,
-    /// `art-ie2blizzard/`.
+    /// A version's illustrations and icon, read from its own cartridge (art.rs):
+    /// `art-ie2firestorm/`, `art-ie2blizzard/`, `art-ie3ogre/`, ...
     pub fn art_of(&self, v: &crate::cartridge::Version) -> PathBuf {
         self.local.join(format!("art-{}", v.stem))
     }

@@ -130,12 +130,22 @@ struct VersionInfo {
     /// Its cartridge was given: it can be played (after a preparation if needed).
     ready: bool,
     current: bool,
-    /// Its cartridge's icon (the DS menu's), once read from the cartridge (art.rs).
+    /// Its cartridge's icon (DS 32 × 32 banner or 3DS 48 × 48 SMDH), once read from the cartridge (art.rs).
     icon: Option<String>,
     /// The languages of the cartridge's text (en, fr, it, ja, de).
     languages: &'static [&'static str],
     /// The launcher takes its cartridge (YEEJ is recognised only: the game menu shows it, greyed).
     supported: bool,
+}
+
+fn version_icon(d: &paths::Paths, v: &cartridge::Version) -> Option<String> {
+    let art_dir = d.art_of(v);
+    if v.is_3ds() && art::icon(&art_dir).is_none() {
+        if let Some(dump) = cartridge_3ds::resolve_dump(d, v) {
+            let _ = art::extract_icon_3ds(&dump, &art_dir);
+        }
+    }
+    art::icon(&art_dir).map(|p| p.display().to_string())
 }
 
 #[tauri::command]
@@ -159,7 +169,7 @@ async fn versions() -> Vec<VersionInfo> {
                 playable: if v.is_3ds() { sdk3.as_ref().is_some_and(|s| s.supports(v)) } else { sdk.as_ref().is_some_and(|s| s.supports(v)) },
                 ready: prepare::has_cartridge(&d, v),
                 current: v.code == current,
-                icon: if v.is_3ds() { None } else { art::icon(&d.art_of(v)).map(|p| p.display().to_string()) },
+                icon: version_icon(&d, v),
                 languages: v.languages,
                 supported: cartridge::supported(v),
             })
@@ -1318,6 +1328,35 @@ mod status_tests {
         assert_eq!(play_3ds_body.matches("settings::load(").count(), 1, "lib.rs::play_3ds() must call settings::load once");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn version_icon_backfills_all_six_3ds_editions() {
+        let dir = std::env::temp_dir().join(format!("ie-lib-3ds-icons-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = paths::Paths::single(dir.clone());
+        let smdh = cartridge_3ds::tests::synthetic_smdh_landmarks();
+        let mut icon_paths = std::collections::HashSet::new();
+
+        for &(pid, prod, code, _) in cartridge_3ds::KNOWN_3DS {
+            let v = cartridge::version_of(code).unwrap_or_else(|| panic!("unknown 3DS code {code}"));
+            assert!(v.is_3ds());
+            assert!(version_icon(&p, v).is_none(), "{code}: no dump yet -> None");
+
+            let dump = dir.join(format!("{code}.3ds"));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(&dump, cartridge_3ds::tests::synthetic_3ds_with_icon(pid, prod, true, Some(&smdh))).unwrap();
+            cartridge_3ds::save_dump_path(&p.data, v, &dump).unwrap();
+
+            // Lazy backfill extracts <local>/art-<stem>/icon.png on first lookup.
+            let got = version_icon(&p, v).unwrap_or_else(|| panic!("{code}: expected backfilled icon"));
+            let expected = p.art_of(v).join(art::ICON);
+            assert_eq!(PathBuf::from(&got), expected);
+            assert!(expected.is_file());
+            assert!(icon_paths.insert(expected), "{code}: duplicate art_of icon path");
+        }
+        assert_eq!(icon_paths.len(), 6);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// Why the development kit could not be installed at startup (shown in Settings › Updates).
@@ -1917,6 +1956,10 @@ pub fn run() {
                     if v.is_3ds() {
                         if let Some(dump) = cartridge_3ds::resolve_dump(&d, v) {
                             let _ = cartridge::identify_cached(&meta_cache, &dump);
+                            let art_dir = d.art_of(v);
+                            if art::icon(&art_dir).is_none() {
+                                written |= art::extract_icon_3ds(&dump, &art_dir).unwrap_or(false);
+                            }
                         }
                         continue;
                     }

@@ -1940,10 +1940,12 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
     assert.equal(r5.next.B, "east");
     assert.deepEqual(r5.conflict, { action: "B", swappedWith: "east" });
   });
+
+  test("GameThumb preserves DS pixelated icons and enables smooth 48x48 scaling for 3DS SMDH icons", () => {
+    const artSrc = readFileSync(join(srcDir, "lib", "art.tsx"), "utf8");
+    const cssSrc = readFileSync(join(srcDir, "styles", "app.css"), "utf8");
+    assert.match(artSrc, /game\.platform === "3ds"\s*\?\s*"dsicon icon3ds"\s*:\s*"dsicon"/);
+    assert.match(cssSrc, /\.dsicon img\s*\{[^}]*object-fit:\s*cover;[^}]*image-rendering:\s*pixelated;/);
+    assert.match(cssSrc, /\.dsicon\.icon3ds img\s*\{[^}]*image-rendering:\s*auto;/);
+  });
 });
-
-
-
-
-
-

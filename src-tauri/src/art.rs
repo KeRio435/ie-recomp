@@ -10,9 +10,10 @@
 //! bits 10/11, palette bank in 12-15) and tiles (4 bpp, 8 bpp when the palette has more than 128
 //! colours). The stills are 32 cells wide.
 //!
-//! The version's thumbnail is the cartridge's own icon, the one the DS menu shows (`icon.png`,
-//! 32 × 32 with transparency): the header's u32 at 0x68 gives the banner, whose bitmap (4 bpp,
-//! 4 × 4 tiles of 8 × 8) is at +0x20 and its 16 BGR555 colours at +0x220, colour 0 transparent.
+//! The version's thumbnail is the cartridge's own icon (`icon.png`): on DS, the 32 × 32 banner
+//! bitmap with transparency (u32 at 0x68, 4 bpp 4 × 4 tiles of 8 × 8 at +0x20, 16 BGR555 colours
+//! at +0x220, colour 0 transparent); on 3DS, the 48 × 48 RGB565 Morton-tiled SMDH large icon from
+//! the decrypted NCCH partition 0 ExeFS `icon` entry (cartridge_3ds.rs).
 
 use crate::error::fail;
 use crate::nds::NdsFile;
@@ -288,10 +289,13 @@ fn icon_png_nds<R: Read + Seek>(nds: &mut NdsFile<R>) -> Result<Option<Vec<u8>>,
     banner_icon_nds(nds).map(|rgba| png(32, 32, &rgba, 4, 1)).transpose()
 }
 
+static ICON_TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 fn write_icon_bytes(bytes: Option<Vec<u8>>, dir: &Path) -> Result<bool, String> {
     let Some(bytes) = bytes else { return Ok(false) };
     std::fs::create_dir_all(dir).map_err(|e| String::from(fail("fs.createFailed").with("path", dir.display()).detail(e)))?;
-    let (path, tmp) = (dir.join(ICON), dir.join("icon.png.new"));
+    let seq = ICON_TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let (path, tmp) = (dir.join(ICON), dir.join(format!("icon.{}.{seq}.png.new", std::process::id())));
     if let Err(e) = std::fs::write(&tmp, bytes) {
         let _ = std::fs::remove_file(&tmp);
         return Err(fail("fs.writeFailed").with("path", tmp.display()).detail(e).into());
@@ -318,6 +322,16 @@ pub fn extract_icon_nds<R: Read + Seek>(nds: &mut NdsFile<R>, dir: &Path) -> Res
 pub fn extract_icon_from_path(rom_path: &Path, dir: &Path) -> Result<bool, String> {
     let mut nds = NdsFile::open(rom_path).map_err(|e| String::from(fail("fs.readFailed").with("path", rom_path.display()).detail(e)))?;
     extract_icon_nds(&mut nds, dir)
+}
+
+/// Extracts the 48 × 48 RGB565 SMDH icon from a decrypted Nintendo 3DS `.3ds` / `.cci` dump and
+/// writes `icon.png` atomically into `dir` without loading the dump into RAM. Returns `Ok(false)`
+/// when the dump has no readable SMDH icon.
+pub fn extract_icon_3ds(rom_path: &Path, dir: &Path) -> Result<bool, String> {
+    let bytes = crate::cartridge_3ds::read_icon_rgba(rom_path)?
+        .map(|rgba| png(crate::cartridge_3ds::SMDH_LARGE_ICON_DIM, crate::cartridge_3ds::SMDH_LARGE_ICON_DIM, &rgba, 4, 1))
+        .transpose()?;
+    write_icon_bytes(bytes, dir)
 }
 
 /// The cartridge's icon of a version's folder, if it is there.
@@ -556,5 +570,46 @@ mod tests {
         pac.extend_from_slice(&[0u8; 34]);
         assert!(picture(&pac, 0).is_none());
         assert!(picture(&pac, 32).is_none());
+    }
+
+    #[test]
+    fn extract_icon_3ds_writes_48x48_png_and_handles_missing_icon() {
+        let root = std::env::temp_dir().join(format!("ie-art-3ds-icon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let smdh = crate::cartridge_3ds::tests::synthetic_smdh_landmarks();
+        let valid_rom = root.join("ogre.3ds");
+        std::fs::write(&valid_rom, crate::cartridge_3ds::tests::synthetic_3ds_with_icon(0x0004_0000_000F_7F00, "CTR-P-AXGP", true, Some(&smdh))).unwrap();
+        let art_dir = root.join("art-ie3ogre");
+        assert!(extract_icon_3ds(&valid_rom, &art_dir).unwrap());
+        let icon_path = icon(&art_dir).expect("icon.png must exist");
+        let bytes = std::fs::read(&icon_path).unwrap();
+        let mut dec = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().unwrap();
+        assert_eq!((dec.info().width, dec.info().height), (48, 48));
+        assert_eq!(dec.info().color_type, png::ColorType::Rgba);
+        let mut buf = vec![0u8; dec.output_buffer_size()];
+        let frame = dec.next_frame(&mut buf).unwrap();
+        let px = &buf[..frame.buffer_size()];
+        let at = |x: usize, y: usize| &px[(y * 48 + x) * 4..(y * 48 + x) * 4 + 4];
+        assert_eq!(at(0, 0), &[255, 0, 0, 255]);
+        assert_eq!(at(1, 0), &[0, 255, 0, 255]);
+        assert_eq!(at(0, 1), &[0, 0, 255, 255]);
+        assert_eq!(at(7, 7), &[255, 255, 0, 255]);
+        assert_eq!(at(8, 0), &[0, 255, 255, 255]);
+        assert_eq!(at(0, 8), &[255, 0, 255, 255]);
+        assert_eq!(at(47, 47), &[140, 138, 74, 255]);
+
+        // Dump without ExeFS icon entry -> Ok(false), no icon written.
+        let no_icon_rom = root.join("no_icon.3ds");
+        std::fs::write(&no_icon_rom, crate::cartridge_3ds::tests::synthetic_3ds_with_icon(0x0004_0000_000F_7F00, "CTR-P-AXGP", true, None)).unwrap();
+        let empty_dir = root.join("art-empty");
+        assert!(!extract_icon_3ds(&no_icon_rom, &empty_dir).unwrap());
+        assert!(icon(&empty_dir).is_none());
+
+        // Non-existent ROM -> Err.
+        assert!(extract_icon_3ds(&root.join("nonexistent.3ds"), &empty_dir).is_err());
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
