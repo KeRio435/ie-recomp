@@ -1,13 +1,13 @@
 # The website
 
-`site/` holds IE Recomp's small website: an English page and a French one, built by `site/build.py`
+`site/` holds IE Recomp's small website in five languages (English, French, Spanish, Italian, German), built by `site/build.py`
 for search engines and new players, with everything they read:
 
-- titles, descriptions, `hreflang` between the two languages, Open Graph and Twitter cards (`site/og.png`);
+- titles, descriptions, `hreflang` across all five languages (`en`, `fr`, `es`, `it`, `de`, plus `x-default`), Open Graph and Twitter cards (`site/og.png`);
 - structured data (schema.org): the site, the project, the software (`SoftwareApplication`, `VideoGame`,
   with the latest launcher version) and the questions (`FAQPage`);
-- `robots.txt` (everyone allowed, AI crawlers included), `sitemap.xml` (both pages, today's date),
-  `llms.txt` (the project in a few lines for AI assistants), a `404.html` that is not indexed;
+- `robots.txt` (everyone allowed, AI crawlers included), `sitemap.xml` (all five pages with `xhtml:link` cross-links and today's date),
+  `llms.txt` (the project in a few lines), a `404.html` that is not indexed;
 - the Google and Bing verification tags and the IndexNow key, from repository variables.
 
 Try it locally: `python3 site/build.py --out _site --url http://localhost:8000/ --version 0.1.32`, then
