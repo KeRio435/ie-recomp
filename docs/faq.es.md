@@ -14,10 +14,10 @@ Es gratis y no hace falta ninguna cuenta. No se envía nada a ningún sitio, sal
 De tu propio cartucho: IE Recomp no incluye ningún dato del juego ni descarga nunca el juego. Necesitas el archivo `.nds` (o `.3ds` / `.cci` descifrado para *Inazuma Eleven 3* en la próxima versión) de un cartucho compatible (consulta la siguiente pregunta), obtenido a partir de un cartucho que poseas.
 
 ### ¿Qué versiones funcionan?
-Jugables de principio a fin: *Inazuma Eleven 2* en francés (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) e *Inazuma Eleven* en francés (`YEEF`), historia y después del final. Jugables y probadas (el mismo programa, comprobado con una partida guardada: cargar, caminar, menús y guardar): *Inazuma Eleven 2: Firestorm* y *Blizzard* europeos (`BEEP`, `BEBP`) e *Inazuma Eleven* europeo e italiano (`YEEP`, `YEEI`). Las ediciones españolas (`YEES`, `BEES`, `BEBS`), italianas de IE2 (`BEEI`, `BEBI`), el *Inazuma Eleven* japonés (`YEEJ`) y *Inazuma Eleven 3* (3DS Europa) ya se están preparando para el próximo lanzamiento. El lanzador comprueba el archivo y te indica de qué juego y región se trata. El progreso de cada versión está en [Estado](lang/README.es.md#estado).
+Jugables de principio a fin: *Inazuma Eleven 2* en francés (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) e *Inazuma Eleven* en francés (`YEEF`), historia y después del final. Jugables y probadas (el mismo programa, comprobado con una partida guardada: cargar, caminar, menús y guardar): *Inazuma Eleven 2: Firestorm* y *Blizzard* europeos en inglés (`BEEP`, `BEBP`) e *Inazuma Eleven* europeo inglés e italiano (`YEEP`, `YEEI`). En la próxima versión (19 cartuchos en total): *Inazuma Eleven* español (`YEES`), *Inazuma Eleven* japonés (`YEEJ`, 2008), *Inazuma Eleven 2* italiano (*Tempesta di Fuoco* `BEEI`, *Bufera di Neve* `BEBI`), *Inazuma Eleven 2* español (*Tormenta de Fuego* `BEES`, *Ventisca Eterna* `BEBS`) y las 6 ediciones europeas de Nintendo 3DS de *Inazuma Eleven 3* (*¡La amenaza del Ogro!* `AXGP`/`AXGZ`, *Fuego Explosivo* `AXBP`/`AXBZ`, *Rayo Celeste* `AXSP`/`AXSZ`). El editor de partidas y el editor del juego admiten los 4 cartuchos europeos de *Inazuma Eleven* y los 8 de *Inazuma Eleven 2* (en la próxima versión para IE1 e IE2 EN/IT/ES), mientras que la versión japonesa `YEEJ` permanece en solo lectura. El lanzador comprueba el archivo y te indica de qué juego y región se trata. El progreso de cada versión está en [Estado](lang/README.es.md#estado).
 
 ### ¿En qué idiomas está el lanzador?
-Inglés, francés, italiano, japonés, español y alemán: en el primer inicio se abre en inglés, y en Ajustes › Idioma puedes cambiarlo. Las traducciones nuevas agradecen las correcciones de hablantes nativos.
+Inglés, francés, italiano, japonés, español y alemán en el lanzador, el menú de pausa del juego, las guías y el sitio web: en el primer inicio se abre en inglés, y en Ajustes › Idioma puedes cambiarlo. Las correcciones de hablantes nativos son siempre bienvenidas.
 
 ### ¿Puedo conservar mi partida de la DS o de un emulador?
 Sí: importa tu `.sav` en la pestaña Partidas (o desde la pantalla de inicio). El lanzador hace una copia de seguridad de tus partidas antes de cada sesión.
@@ -29,10 +29,10 @@ Los guardados rápidos solo funcionan con la versión del juego que los creó. T
 El instalador todavía no está firmado. Haz clic en «Más información» y luego en «Ejecutar de todas formas».
 
 ### El juego va lento.
-Baja primero la resolución 3D (menú de pausa del juego › Pantalla): ×2 es el valor predeterminado; ×4 o más necesita un procesador de varios núcleos.
+Baja primero la resolución 3D (o cámbiala a Auto en menú de pausa del juego › Pantalla): ×2 es el valor predeterminado; ×4 o más necesita un procesador de varios núcleos (el próximo kit del juego añade renderizado 3D multinúcleo y la opción de límite a 30 fps).
 
 ### ¿Funciona en Linux o macOS?
-Sí, ambos están probados. Linux: AppImage o tar.xz en la página de versiones, con el compilador de C++ del sistema (probado en Fedora): consulta [En Linux](player-guide.es.md#en-linux). macOS: el `.dmg` en la página de versiones (macOS 11 o posterior), probado en Apple Silicon; también debería funcionar en Mac Intel: consulta [En Mac](player-guide.es.md#en-mac). Android: todavía no hay versión pública.
+Sí, ambos están probados. Linux: AppImage o tar.xz en la página de versiones, con el compilador de C++ del sistema (probado en Fedora): consulta [En Linux](player-guide.es.md#en-linux). macOS: el `.dmg` en la página de versiones (macOS 11 o posterior), probado en Apple Silicon (con shaders GPU nativos de Metal para FXAA, SMAA y AMD FSR 1 en la próxima versión); también debería funcionar en Mac Intel: consulta [En Mac](player-guide.es.md#en-mac). Android: todavía no hay versión pública.
 
 ### ¿Habrá versión para iOS (iPhone / iPad)?
 No en la App Store: las normas de Apple impiden la recompilación estática sin distribuir código del juego (algo que IE Recomp nunca hace). Solo se planteará una versión para iOS mediante instalación externa (*sideloading*), después de Android y de *Inazuma Eleven 3* (3DS).
