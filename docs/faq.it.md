@@ -1,6 +1,6 @@
 # FAQ
 
-<sub><a href="faq.md">English</a> · <a href="faq.fr.md">Français</a> · <b>Italiano</b> · <a href="faq.ja.md">日本語</a></sub>
+<sub><a href="faq.md">English</a> · <a href="faq.fr.md">Français</a> · <b>Italiano</b> · <a href="faq.ja.md">日本語</a> · <a href="faq.es.md">Español</a> · <a href="faq.de.md">Deutsch</a></sub>
 
 > Traduzione nuova: le correzioni di chi parla italiano sono benvenute.
 
@@ -17,7 +17,7 @@ Nella tua cartuccia: IE Recomp non fornisce alcun dato del gioco e non scarica m
 Giocabili dall’inizio alla fine: *Inazuma Eleven 2* francese (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) e *Inazuma Eleven* francese (`YEEF`), storia e post-partita. Giocabili e testate (lo stesso programma, verificato con un salvataggio: caricamento, giro sulla mappa, menu, salvataggio): *Inazuma Eleven 2: Firestorm* e *Blizzard* europee (`BEEP`, `BEBP`) e *Inazuma Eleven* europea e italiana (`YEEP`, `YEEI`). L’*Inazuma Eleven* giapponese (`YEEJ`) è riconosciuto ma non ancora supportato. Il launcher controlla il file e ti dice di quale gioco e regione si tratta. Lo stato di ogni versione: [Stato del progetto](lang/README.it.md#stato-del-progetto). *Inazuma Eleven 3* (3DS) è iniziato; gli altri giochi arriveranno più avanti.
 
 ### In quali lingue è il launcher?
-Inglese, francese, italiano e giapponese: al primo avvio si apre in inglese, e Impostazioni › Lingua la cambia. Le traduzioni italiana e giapponese accolgono volentieri le correzioni di chi parla queste lingue.
+Inglese, francese, italiano, giapponese, spagnolo e tedesco: al primo avvio si apre in inglese, e Impostazioni › Lingua la cambia. Le traduzioni italiana, giapponese, spagnola e tedesca accolgono volentieri le correzioni di chi parla queste lingue.
 
 ### Posso tenere il salvataggio del DS o di un emulatore?
 Sì: importa il tuo `.sav` nella scheda Salvataggi (o nella home). Il launcher fa una copia di sicurezza dei salvataggi prima di ogni partita.

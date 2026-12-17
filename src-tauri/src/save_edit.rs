@@ -34,7 +34,7 @@ use crate::art::rom_file;
 use crate::editor::Tables;
 use crate::error::fail;
 use crate::nds::NdsFile;
-use crate::saves::{from_sjis, mark_modified, read_marks, Marks};
+use crate::saves::{from_save_text, mark_modified, read_marks, Marks};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
@@ -399,10 +399,11 @@ fn record_for(d: &[u8], g: GameKind, uid: u16) -> Option<usize> {
 }
 
 fn summary_of(d: &[u8]) -> SaveSummaryView {
+    let code = String::from_utf8_lossy(&d[0x14..0x18]).into_owned();
     SaveSummaryView {
-        code: String::from_utf8_lossy(&d[0x14..0x18]).into_owned(),
-        player: from_sjis(&d[S_USER..S_USER + 24]),
-        team: from_sjis(&d[S_TEAM_NAME..S_TEAM_NAME + 16]),
+        player: from_save_text(&d[S_USER..S_USER + 24], &code),
+        team: from_save_text(&d[S_TEAM_NAME..S_TEAM_NAME + 16], &code),
+        code,
         chapter: d[S_CHAPTER].min(10),
         finished: d[S_CHAPTER] > 10,
         members: d[S_MEMBERS],

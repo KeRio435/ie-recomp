@@ -4,7 +4,7 @@
 </p>
 <p align="center">
   <img src="../../assets/badges/game-languages.svg" alt="Lingue delle cartucce: francese, inglese, italiano">
-  <img src="../../assets/badges/interface-languages.svg" alt="Lingue dell'interfaccia: inglese, francese, italiano, giapponese">
+  <img src="../../assets/badges/interface-languages.svg" alt="Lingue dell'interfaccia: inglese, francese, italiano, giapponese, spagnolo, tedesco">
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
   <a href="https://github.com/NassCT/ie-recomp-engine">Codice del motore</a>
 </p>
 
-<p align="center"><sub><a href="../../README.md">English</a> · <a href="README.fr.md">Français</a> · <b>Italiano</b> · <a href="README.ja.md">日本語</a></sub></p>
+<p align="center"><sub><a href="../../README.md">English</a> · <a href="README.fr.md">Français</a> · <b>Italiano</b> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a></sub></p>
 
 > Traduzione nuova, da rileggere: le correzioni di chi parla italiano sono benvenute (un ticket o una pull request). In caso di dubbio fa fede la [versione inglese](../../README.md).
 
@@ -47,7 +47,7 @@
   <br><sub><b>A sinistra:</b> il DS (×1, i due schermi come sulla console). <b>A destra:</b> IE Recomp nello stesso momento: 3D ×4, SMAA, testo HD, disposizione larga 16:9 con il 3D panoramico.</sub>
 </p>
 
-**Gratis, senza account, nessun file del gioco da scaricare.** Dai al launcher la tua cartuccia e costruisce il gioco per il tuo PC, in pochi minuti. Poi è la tua base per il gioco: salvataggi, mod, editor, obiettivi, screenshot, comandi e musica, in italiano, inglese, francese o giapponese.
+**Gratis, senza account, nessun file del gioco da scaricare.** Dai al launcher la tua cartuccia e costruisce il gioco per il tuo PC, in pochi minuti. Poi è la tua base per il gioco: salvataggi, mod, editor, obiettivi, screenshot, comandi e musica, in italiano, inglese, francese, giapponese, spagnolo o tedesco.
 
 - **Un’immagine più nitida**: 3D fino a ×10 la risoluzione del DS, texture morbide, SMAA, FXAA, AMD FSR 1 e testo HD.
 - **Il tuo schermo, la tua disposizione**: larga 16:9 o ultralarga 21:9 con l’altro schermo in un angolo, ibrida, sovrapposti, affiancati o uno schermo solo; 3D panoramico (sperimentale).
@@ -261,7 +261,7 @@ Il gioco DS è **ricompilato staticamente**: ognuna delle sue funzioni è tradot
 
 ## Lingue
 
-Il launcher è in **inglese**, **francese**, **italiano** e **giapponese**: si avvia in inglese per impostazione predefinita, e Impostazioni › Lingua la cambia (anche nel menu di pausa del gioco). Il testo del gioco resta nella lingua della tua cartuccia; le mod di traduzione lo cambiano. Le correzioni di chi parla queste lingue sono benvenute, e chiunque può [aggiungere una lingua](../adding-a-language.md) (in inglese) senza programmare.
+Il launcher è in **inglese**, **francese**, **italiano**, **giapponese**, **spagnolo** e **tedesco**: si avvia in inglese per impostazione predefinita, e Impostazioni › Lingua la cambia (anche nel menu di pausa del gioco). Il testo del gioco resta nella lingua della tua cartuccia; le mod di traduzione lo cambiano. Le correzioni di chi parla queste lingue sono benvenute, e chiunque può [aggiungere una lingua](../adding-a-language.md) (in inglese) senza programmare.
 
 ## Compilare dai sorgenti
 
@@ -288,7 +288,7 @@ npm run tauri build                # the full application (and its installer on 
 
 ## Aiuto
 
-[Guida del giocatore](../player-guide.it.md) ([English](../player-guide.md), [français](../player-guide.fr.md), [日本語](../player-guide.ja.md)) · [FAQ](../faq.it.md) ([English](../faq.md), [français](../faq.fr.md), [日本語](../faq.ja.md)) · [Comandi](../player-guide.it.md#i-comandi) · [Su Linux](../player-guide.it.md#su-linux) · [Su Mac](../player-guide.it.md#su-mac) · [In caso di problemi](../player-guide.it.md#in-caso-di-problemi) · [Sviluppo](../development.md) · [Segnala un bug](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
+[Guida del giocatore](../player-guide.it.md) ([English](../player-guide.md), [français](../player-guide.fr.md), [日本語](../player-guide.ja.md), [español](../player-guide.es.md), [Deutsch](../player-guide.de.md)) · [FAQ](../faq.it.md) ([English](../faq.md), [français](../faq.fr.md), [日本語](../faq.ja.md), [español](../faq.es.md), [Deutsch](../faq.de.md)) · [Comandi](../player-guide.it.md#i-comandi) · [Su Linux](../player-guide.it.md#su-linux) · [Su Mac](../player-guide.it.md#su-mac) · [In caso di problemi](../player-guide.it.md#in-caso-di-problemi) · [Sviluppo](../development.md) · [Segnala un bug](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
 
 <details>
 <summary><b>Dove sono i tuoi file</b></summary>

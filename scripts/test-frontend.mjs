@@ -150,7 +150,7 @@ const STUBS = {
   "test-stub:i18next": `export default { t: (k) => k };`,
   "test-stub:react-i18next": `export const useTranslation = () => ({ t: (k) => k, i18n: { language: "en" } });`,
   "test-stub:i18n": `
-    export const fullLanguages = ["en", "fr", "it", "ja"];
+    export const fullLanguages = ["en", "fr", "it", "ja", "es", "de"];
     export default { t: (k) => k };
   `,
   "test-stub:asset": `export default "stub-asset";`,
@@ -969,7 +969,7 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     }
   });
 
-  test("searchableSettings indexes widescreen, vsync, fpsCap, and secondWindow across all 4 locales (I18N-25)", () => {
+  test("searchableSettings indexes widescreen, vsync, fpsCap, and secondWindow across all 6 locales (I18N-25)", () => {
     const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
     const blockMatch = settingsSrc.match(/export const searchableSettings[\s\S]*?\];/);
     assert.ok(blockMatch, "searchableSettings declaration must exist in Settings.tsx");
@@ -977,7 +977,7 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     for (const key of ["widescreen", "vsync", "fpsCap", "secondWindow"]) {
       assert.ok(block.includes(`"${key}"`), `searchableSettings must index ${key}`);
     }
-    for (const loc of ["en", "fr", "it", "ja"]) {
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       for (const key of ["widescreen", "vsync", "fpsCap", "secondWindow"]) {
         assert.equal(typeof cat.settings?.[key]?.name, "string", `${loc}.json missing settings.${key}.name`);
@@ -1011,8 +1011,8 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     assert.ok(settingsSrc.includes('const cap30 = g["video.fps_cap"] === "30";'), "30 fps cap must also dim 3D interpolation on 3DS");
   });
 
-  test("Esc and Ctrl K shortcuts are localized in all 4 locales with no hardcoded keycaps (I18N-18)", () => {
-    for (const loc of ["en", "fr", "it", "ja"]) {
+  test("Esc and Ctrl K shortcuts are localized in all 6 locales with no hardcoded keycaps (I18N-18)", () => {
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       assert.equal(typeof cat.keys?.escape, "string", `${loc}.json missing keys.escape`);
       assert.equal(typeof cat.keys?.ctrlK, "string", `${loc}.json missing keys.ctrlK`);
@@ -1056,7 +1056,39 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     const jaCat = JSON.parse(jaJson);
     assert.equal(jaCat.settings.renderer.choices.auto, "自動");
 
-    for (const loc of ["en", "fr", "it", "ja"]) {
+    const esJson = readFileSync(join(srcDir, "i18n", "locales", "es.json"), "utf8");
+    const esNotes = readFileSync(join(srcDir, "i18n", "notes", "es.md"), "utf8");
+    assert.doesNotMatch(esJson, /\bAtaque del Ogro\b/i, "es.json must use ¡La amenaza del Ogro!");
+    assert.doesNotMatch(esNotes, /\bAtaque del Ogro\b/i, "notes/es.md must use ¡La amenaza del Ogro!");
+    assert.doesNotMatch(esJson, /\bFire Storm\b/, "es.json must not contain spaced Fire Storm");
+    const esCat = JSON.parse(esJson);
+    assert.equal(esCat.games.ogre, "¡La amenaza del Ogro!");
+    assert.equal(esCat.games.full.fireEs, "Inazuma Eleven 2: Tormenta de Fuego");
+    assert.equal(esCat.games.full.iceEs, "Inazuma Eleven 2: Ventisca Eterna");
+    assert.equal(esCat.settings.mode.fullscreen, "Pantalla completa");
+    assert.equal(esCat.settings.widescreen.name, "Pantalla panorámica");
+    assert.equal(esCat.settings.vsync.name, "Sincronización vertical");
+    assert.equal(esCat.settings.binder.devices.gamepad, "Mando");
+    assert.equal(esCat.settings.binder.pressKey, "Pulsa una tecla…");
+
+    const deJson = readFileSync(join(srcDir, "i18n", "locales", "de.json"), "utf8");
+    const deNotes = readFileSync(join(srcDir, "i18n", "notes", "de.md"), "utf8");
+    assert.doesNotMatch(deJson, /[«»]/, "de.json must not contain French guillemets");
+    assert.doesNotMatch(deNotes, /[«»]/, "notes/de.md must not contain French guillemets");
+    assert.doesNotMatch(deJson, /\bFire Storm\b/, "de.json must not contain spaced Fire Storm");
+    const deCat = JSON.parse(deJson);
+    assert.equal(deCat.games.full.fire, "Inazuma Eleven 2: Feuersturm");
+    assert.equal(deCat.games.full.ice, "Inazuma Eleven 2: Eissturm");
+    assert.equal(deCat.games.full.ogre, "Inazuma Eleven 3: Team Oger greift an!");
+    assert.equal(deCat.games.full.bomb, "Inazuma Eleven 3: Explosion");
+    assert.equal(deCat.games.full.spark, "Inazuma Eleven 3: Kettenblitz");
+    assert.equal(deCat.settings.mode.fullscreen, "Vollbild");
+    assert.equal(deCat.settings.widescreen.name, "Breitbild");
+    assert.equal(deCat.settings.resolution3d.name, "3D-Auflösung");
+    assert.equal(deCat.settings.binder.pressKey, "Taste drücken…");
+    assert.equal(deCat.app.close, "Schließen");
+
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const text = readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8");
       assert.doesNotMatch(text, /\b\d+×/, `${loc}.json must write ×N instead of N×`);
       assert.doesNotMatch(text, /\s>\s/, `${loc}.json must use › instead of > for breadcrumbs`);
@@ -1215,10 +1247,10 @@ describe("src/lib/virtualList.ts & Editor/SaveEditor virtualization", () => {
     assert.ok(!artSrc.includes("fire.webp") && !artSrc.includes("ice.webp") && !artSrc.includes("versionBackgrounds"));
     assert.ok(!mockSrc.includes("fire.webp") && !mockSrc.includes("ice.webp"));
 
-    // BugReport form renders the public #bugs visibility notice across all 4 locales.
+    // BugReport form renders the public #bugs visibility notice across all 6 locales.
     const dialogsSrc = readFileSync(join(srcDir, "components", "Dialogs.tsx"), "utf8");
     assert.ok(dialogsSrc.includes('t("report.publicNotice")'));
-    for (const loc of ["en", "fr", "it", "ja"]) {
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       assert.equal(typeof cat.report?.publicNotice, "string", `${loc}.json missing report.publicNotice`);
       assert.ok(cat.report.publicNotice.includes("#bugs"), `${loc}.json report.publicNotice must mention #bugs`);
@@ -1388,8 +1420,8 @@ describe("Nintendo 3DS console diagram & Binder.tsx spots3ds", () => {
       }
     }
 
-    // Localized 3DS binder strings exist across all four locales.
-    for (const loc of ["en", "fr", "it", "ja"]) {
+    // Localized 3DS binder strings exist across all six locales.
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       assert.equal(typeof cat.settings?.binder?.howTo3ds, "string", `${loc}.json missing settings.binder.howTo3ds`);
       assert.equal(typeof cat.settings?.binder?.chosenNote3ds, "string", `${loc}.json missing settings.binder.chosenNote3ds`);
@@ -1462,6 +1494,82 @@ describe("all 19 retail cartridges & region grouping", () => {
     assert.equal(cartridges.regionInUse(onIe2, "ie3"), "EU:en,fr,de");
   });
 });
+
+// ---------- 12. Spanish (es) & German (de) first-class language parity ----------
+
+describe("Spanish (es) and German (de) full language parity", () => {
+  test("src/i18n/index.ts registers es and de in fullLanguages and gameLanguages while keeping first-launch default strictly en", () => {
+    const i18nSrc = readFileSync(join(srcDir, "i18n", "index.ts"), "utf8");
+    const parseArray = (name) =>
+      (i18nSrc.match(new RegExp(`export\\s+const\\s+${name}\\s*=\\s*\\[([^\\]]*)\\]`))?.[1] ?? "")
+        .match(/["']([\w-]+)["']/g)?.map((s) => s.slice(1, -1)) ?? [];
+    assert.deepEqual(parseArray("fullLanguages"), ["en", "fr", "it", "ja", "es", "de"]);
+    assert.deepEqual(parseArray("gameLanguages"), ["en", "fr", "it", "ja", "es", "de"]);
+    assert.match(i18nSrc, /const\s+start\s*=\s*saved\s*&&\s*resources\[saved\]\s*\?\s*saved\s*:\s*"en"/);
+
+    // DisplayNames for es and de capitalize cleanly to Español and Deutsch.
+    const display = (code) => {
+      const n = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+      return n.charAt(0).toUpperCase() + n.slice(1);
+    };
+    assert.equal(display("es"), "Español");
+    assert.equal(display("de"), "Deutsch");
+  });
+
+  test("es.json and de.json load cleanly with full key parity, and es.md / de.md release notes resolve via notesOf", async () => {
+    const leaves = (o, p = "") =>
+      typeof o !== "object" || o === null ? [[p, o]] : Object.entries(o).flatMap(([k, v]) => leaves(v, p ? `${p}.${k}` : k));
+    const enLeaves = new Map(leaves(enCatalog));
+
+    for (const code of ["es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${code}.json`), "utf8"));
+      const got = new Map(leaves(cat));
+      assert.equal(got.size, enLeaves.size, `${code}.json leaf key count must match en.json`);
+      for (const [k, v] of got) {
+        assert.ok(enLeaves.has(k), `${code}.json has unknown key ${k}`);
+        assert.equal(typeof v, "string", `${code}.json key ${k} must be a string`);
+      }
+    }
+
+    const { releaseText } = await import("./notes-lib.mjs");
+    const ver = readFileSync(join(root, "src-tauri", "Cargo.toml"), "utf8").match(/^version = "([^"]+)"/m)[1];
+    const combined = releaseText(ver);
+    assert.ok(combined.includes("<!-- lang:es -->"), "combined release text must include es block");
+    assert.ok(combined.includes("<!-- lang:de -->"), "combined release text must include de block");
+
+    const esSections = updates.notesOf(combined, "es-ES");
+    assert.equal(esSections[0].title, "Añadido");
+    assert.ok(esSections[0].items.length > 0);
+
+    const deSections = updates.notesOf(combined, "de-DE");
+    assert.equal(deSections[0].title, "Hinzugefügt");
+    assert.ok(deSections[0].items.length > 0);
+  });
+
+  test("Spanish and German docs exist, include accurate iOS FAQ, and contain zero direct .exe links", () => {
+    const docPaths = [
+      join(root, "docs", "faq.es.md"),
+      join(root, "docs", "faq.de.md"),
+      join(root, "docs", "player-guide.es.md"),
+      join(root, "docs", "player-guide.de.md"),
+      join(root, "docs", "lang", "README.es.md"),
+      join(root, "docs", "lang", "README.de.md"),
+    ];
+    for (const p of docPaths) {
+      assert.equal(existsSync(p), true, `missing documentation file ${p}`);
+      const md = readFileSync(p, "utf8");
+      assert.doesNotMatch(md, /href=["'][^"']*\.exe["']/i, `${p} must not link directly to an .exe`);
+      assert.doesNotMatch(md, /\]\([^)]*\.exe\)/i, `${p} must not link directly to an .exe`);
+    }
+    for (const faq of [join(root, "docs", "faq.es.md"), join(root, "docs", "faq.de.md")]) {
+      const md = readFileSync(faq, "utf8");
+      assert.match(md, /iOS/i, `${faq} must include iOS FAQ`);
+      assert.match(md, /App Store/i, `${faq} must mention App Store`);
+      assert.match(md, /sideloading/i, `${faq} must mention sideloading`);
+    }
+  });
+});
+
 
 
 

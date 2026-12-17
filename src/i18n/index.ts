@@ -35,7 +35,7 @@ export function languages(): Language[] {
 
 /** The languages of the project: those of the supported cartridges, complete and checked by
  *  `npm run check-i18n`. */
-export const fullLanguages = ["en", "fr", "it", "ja"];
+export const fullLanguages = ["en", "fr", "it", "ja", "es", "de"];
 
 // The chosen language; defaults strictly to English at first launch (Settings › Language changes it).
 const saved = localStorage.getItem("language");
@@ -50,8 +50,8 @@ i18n.use(initReactI18next).init({
 });
 
 /** The languages of the game's pause menu (`[ui] language` in ie2firestorm.ini): the full
- *  languages. A game kit without one (before Italian and Japanese) shows its menu in English. */
-export const gameLanguages = ["en", "fr", "it", "ja"];
+ *  languages. A game kit without one shows its menu in English. */
+export const gameLanguages = ["en", "fr", "it", "ja", "es", "de"];
 
 /** Changes the launcher's language; the game's pause menu follows when it has it. */
 export function setLanguage(code: string) {

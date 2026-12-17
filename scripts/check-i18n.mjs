@@ -525,7 +525,7 @@ export function runCheck({ orphans = false, strictOrphans = false } = {}) {
   const indexSrc = readFileSync(join(root, "src", "i18n", "index.ts"), "utf8");
   const fullLanguages = new Set(
     (indexSrc.match(/export\s+const\s+fullLanguages\s*=\s*\[([^\]]*)\]/)?.[1] ?? "")
-      .match(/["']([\w-]+)["']/g)?.map((s) => s.slice(1, -1)) ?? ["en", "fr", "it", "ja"]
+      .match(/["']([\w-]+)["']/g)?.map((s) => s.slice(1, -1)) ?? ["en", "fr", "it", "ja", "es", "de"]
   );
   const load = (f) => {
     try { return JSON.parse(readFileSync(join(localesDir, f), "utf8")); }

@@ -1,6 +1,6 @@
 # Questions fréquentes
 
-<sub><a href="faq.md">English</a> · <b>Français</b> · <a href="faq.it.md">Italiano</a> · <a href="faq.ja.md">日本語</a></sub>
+<sub><a href="faq.md">English</a> · <b>Français</b> · <a href="faq.it.md">Italiano</a> · <a href="faq.ja.md">日本語</a> · <a href="faq.es.md">Español</a> · <a href="faq.de.md">Deutsch</a></sub>
 
 ### C'est un émulateur ?
 Non. Le code du jeu est traduit une fois en code pour ton PC (recompilation statique), puis construit sur ton ordinateur. Seules les parties de la DS auxquelles le jeu parle (écrans, son, écran tactile, sauvegardes) sont reconstruites dans le moteur.
@@ -15,7 +15,7 @@ Dans ta propre cartouche : IE Recomp ne fournit aucune donnée du jeu et ne tél
 Jouables du début à la fin : *Inazuma Eleven 2* en français (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) et *Inazuma Eleven* en français (`YEEF`), histoire et après-jeu. Jouables et testées (le même programme, vérifié avec une sauvegarde : chargement, balade, menus, sauvegarde) : *Inazuma Eleven 2 : Firestorm* et *Blizzard* européennes (`BEEP`, `BEBP`) et *Inazuma Eleven* européenne et italienne (`YEEP`, `YEEI`). L'*Inazuma Eleven* japonais (`YEEJ`) est reconnu mais pas encore pris en charge. Le launcher vérifie le fichier et te dit de quel jeu et de quelle région il s'agit. L'avancement de chaque version : [Où en est le projet](lang/README.fr.md#où-en-est-le-projet). *Inazuma Eleven 3* (3DS) est commencé ; les autres jeux viendront plus tard.
 
 ### En quelles langues est le launcher ?
-Anglais, français, italien et japonais : au premier lancement, il s'ouvre en anglais, et Paramètres › Langue change la langue. Les traductions italienne et japonaise accueillent volontiers les corrections de locuteurs natifs.
+Anglais, français, italien, japonais, espagnol et allemand : au premier lancement, il s'ouvre en anglais, et Paramètres › Langue change la langue. Les traductions italienne, japonaise, espagnole et allemande accueillent volontiers les corrections de locuteurs natifs.
 
 ### Je peux garder ma sauvegarde de la DS ou d'un émulateur ?
 Oui : importe ton `.sav` dans l'onglet Sauvegardes (ou depuis l'accueil). Le launcher garde une copie de tes sauvegardes avant chaque partie.

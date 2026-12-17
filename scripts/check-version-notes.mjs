@@ -63,7 +63,15 @@ export function checkVersionNotes(dir, version) {
 export function runCheck() {
   const root = join(import.meta.dirname, "..");
   const version = readFileSync(join(root, "src-tauri", "Cargo.toml"), "utf8").match(/^version = "([^"]+)"/m)[1];
+  const indexSrc = readFileSync(join(root, "src", "i18n", "index.ts"), "utf8");
+  const fullLanguages = (indexSrc.match(/export\s+const\s+fullLanguages\s*=\s*\[([^\]]*)\]/)?.[1] ?? "")
+    .match(/["']([\w-]+)["']/g)?.map((s) => s.slice(1, -1)) ?? ["en", "fr", "it", "ja", "es", "de"];
   const { problems, langs, checkedSections } = checkVersionNotes(notesDir, version);
+  for (const lang of fullLanguages) {
+    if (!langs.includes(lang)) {
+      problems.push(`${lang}.md: missing release notes for full language "${lang}"`);
+    }
+  }
   if (problems.length) {
     for (const p of problems) console.error(`✗ ${p}`);
     process.exit(1);

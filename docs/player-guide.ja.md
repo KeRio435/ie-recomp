@@ -1,6 +1,6 @@
 # プレイヤーガイド
 
-インストール後に **Inazuma Eleven Recomp** を遊ぶ方法です（インストールは [README](lang/README.ja.md#遊び方) を参照）。[英語](player-guide.md)、[フランス語](player-guide.fr.md)、[イタリア語](player-guide.it.md)版もあります。
+インストール後に **Inazuma Eleven Recomp** を遊ぶ方法です（インストールは [README](lang/README.ja.md#遊び方) を参照）。[英語](player-guide.md)、[フランス語](player-guide.fr.md)、[イタリア語](player-guide.it.md)、[スペイン語](player-guide.es.md)、[ドイツ語](player-guide.de.md)版もあります。
 
 > 新しい翻訳のため、日本語ネイティブの方からの修正を歓迎します。内容に迷ったときは[英語版](player-guide.md)が基準です。
 
