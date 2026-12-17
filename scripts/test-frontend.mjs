@@ -235,6 +235,7 @@ const updates = await import("../src/lib/updates.ts");
 const source = await import("../src/data/source.ts");
 const virtualList = await import("../src/lib/virtualList.ts");
 const cartridges = await import("../src/lib/cartridges.ts");
+const keys = await import("../src/lib/keys.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
 const notesCheck = await import("./check-version-notes.mjs");
@@ -1232,5 +1233,168 @@ describe("src/lib/virtualList.ts & Editor/SaveEditor virtualization", () => {
     }
   });
 });
+
+// ---------- 10. Nintendo 3DS controls binder diagram (roadmap 7.1) ----------
+
+describe("Nintendo 3DS console diagram & Binder.tsx spots3ds", () => {
+  test("src/assets/console/3ds.svg exists, is well-formed 600x660 SVG, and contains zero external URLs or scripts", () => {
+    const svgPath = join(srcDir, "assets", "console", "3ds.svg");
+    assert.equal(existsSync(svgPath), true, "src/assets/console/3ds.svg must exist");
+    const svg = readFileSync(svgPath, "utf8");
+    const trimmed = svg.trim();
+
+    assert.ok(trimmed.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 660">'), "3ds.svg must declare SVG namespace and 600x660 viewBox");
+    assert.ok(trimmed.endsWith("</svg>"), "3ds.svg must close with </svg>");
+
+    // Zero scripts, foreignObject, javascript:/data: URIs, inline event handlers, or external URLs.
+    const withoutXmlns = svg.replaceAll('xmlns="http://www.w3.org/2000/svg"', "");
+    assert.doesNotMatch(withoutXmlns, /https?:\/\//i, "3ds.svg must not reference external http(s) URLs");
+    assert.doesNotMatch(withoutXmlns, /\b(?:xlink:)?href\s*=/i, "3ds.svg must not contain href/xlink:href attributes");
+    assert.doesNotMatch(withoutXmlns, /\burl\(\s*['"]?(?!#)/i, "3ds.svg url() references must be internal fragment IDs only");
+    assert.doesNotMatch(withoutXmlns, /<script\b/i, "3ds.svg must not contain <script> tags");
+    assert.doesNotMatch(withoutXmlns, /<foreignObject\b/i, "3ds.svg must not contain <foreignObject> tags");
+    assert.doesNotMatch(withoutXmlns, /\bjavascript:|data:/i, "3ds.svg must not contain javascript: or data: URIs");
+    assert.doesNotMatch(withoutXmlns, /\son[a-z]+\s*=/i, "3ds.svg must not contain inline event handlers");
+
+    // Verify balanced XML tags (ignoring comments).
+    const noComments = trimmed.replace(/<!--[\s\S]*?-->/g, "");
+    const stack = [];
+    const tagRe = /<\/?([a-zA-Z][\w:-]*)(?:\s[^<>]*?)?(\/?)>/g;
+    let m;
+    while ((m = tagRe.exec(noComments)) !== null) {
+      const [full, tag, selfClose] = m;
+      if (full.startsWith("</")) {
+        assert.equal(stack.pop(), tag, `mismatched closing tag </${tag}> in 3ds.svg`);
+      } else if (!selfClose) {
+        stack.push(tag);
+      }
+    }
+    assert.deepEqual(stack, [], "all tags in 3ds.svg must be cleanly closed");
+
+    // Verify key 3DS hardware features: 5:3 top screen, 4:3 bottom screen, shoulders, Circle Pad, ABXY, SELECT/START.
+    assert.ok(svg.includes('width="330" height="198"'), "3ds.svg must draw a 5:3 top screen (330x198)");
+    assert.ok(svg.includes('width="240" height="180"'), "3ds.svg must draw a 4:3 bottom touchscreen (240x180)");
+    for (const label of [">L<", ">ZL<", ">ZR<", ">R<", ">X<", ">A<", ">B<", ">Y<", ">SELECT<", ">START<"]) {
+      assert.ok(svg.includes(label), `3ds.svg must render ${label} control marking`);
+    }
+  });
+
+  test("Binder.tsx maps every 3DS button (including all buttons3ds) in spots3ds with valid hotspots and non-crossing leader lines", () => {
+    const binderSrc = readFileSync(join(srcDir, "components", "Binder.tsx"), "utf8");
+    assert.ok(binderSrc.includes('import dsArt from "../assets/console/ds.svg";'), "Binder.tsx must keep ds.svg import");
+    assert.ok(binderSrc.includes('import ctrArt from "../assets/console/3ds.svg";'), "Binder.tsx must import 3ds.svg");
+    assert.ok(binderSrc.includes("src={is3ds ? ctrArt : dsArt}"), "Binder.tsx must switch console SVG on is3ds");
+
+    const spots3dsMatch = binderSrc.match(/const spots3ds:[\s\S]*?=\s*\{([\s\S]*?)\n\};/);
+    assert.ok(spots3dsMatch, "spots3ds table must exist in Binder.tsx");
+    const block = spots3dsMatch[1];
+
+    const DX = 200;
+    const evalCoord = (expr) => {
+      const trimmed = expr.trim();
+      const plus = /^DX\s*\+\s*(\d+)$/.exec(trimmed);
+      if (plus) return DX + Number(plus[1]);
+      if (/^\d+$/.test(trimmed)) return Number(trimmed);
+      throw new Error(`unexpected coordinate expression: ${expr}`);
+    };
+    const expandLine = (raw) => raw.replace(/\$\{DX\s*\+\s*(\d+)\}/g, (_, n) => String(DX + Number(n)));
+
+    const parsed = new Map();
+    const rowRe = /^\s*([A-Z0-9_]+):\s*\{\s*x:\s*([^,]+),\s*y:\s*([^,]+),\s*w:\s*(\d+),\s*h:\s*(\d+),\s*r:\s*(\d+),\s*side:\s*"([lr])",\s*row:\s*(\d+),\s*line:\s*`([^`]+)`\s*\},?\s*$/gm;
+    let m;
+    while ((m = rowRe.exec(block)) !== null) {
+      const [, id, xExpr, yExpr, wStr, hStr, rStr, side, rowStr, lineTpl] = m;
+      parsed.set(id, {
+        x: evalCoord(xExpr),
+        y: evalCoord(yExpr),
+        w: Number(wStr),
+        h: Number(hStr),
+        r: Number(rStr),
+        side,
+        row: Number(rowStr),
+        line: expandLine(lineTpl),
+      });
+    }
+
+    const expectedAll = [...keys.dsButtons, ...keys.buttons3ds];
+    for (const btn of keys.buttons3ds) {
+      assert.ok(parsed.has(btn), `spots3ds missing 3DS button ${btn}`);
+    }
+    for (const btn of expectedAll) {
+      assert.ok(parsed.has(btn), `spots3ds missing button ${btn}`);
+    }
+    assert.equal(parsed.size, expectedAll.length, "spots3ds must cover exactly all DS + 3DS console buttons");
+
+    const segmentsByButton = [];
+    for (const [id, spot] of parsed) {
+      assert.ok(spot.w > 0 && spot.h > 0 && spot.r >= 0, `${id} must have positive hotspot dimensions`);
+      assert.ok(spot.x - spot.w / 2 >= 200 && spot.x + spot.w / 2 <= 800, `${id} hotspot x must stay within 600px console width`);
+      assert.ok(spot.y - spot.h / 2 >= 0 && spot.y + spot.h / 2 <= 660, `${id} hotspot y must stay within 660px stage height`);
+      assert.ok(spot.row > 0 && spot.row < 660, `${id} label row must stay within stage height`);
+
+      // Parse orthogonal SVG path M x y (H x | V y)+ and verify anchor start & hotspot boundary end.
+      const tokens = [...spot.line.matchAll(/([MHV])(\d+(?:\s+\d+)?)/g)];
+      assert.ok(tokens.length >= 2 && tokens[0][1] === "M", `${id} leader line must be a valid orthogonal SVG path`);
+      const [startX, startY] = tokens[0][2].split(/\s+/).map(Number);
+      assert.equal(startX, spot.side === "l" ? 184 : 816, `${id} leader line must start at its column edge`);
+      assert.equal(startY, spot.row, `${id} leader line must start at its label row`);
+
+      let cx = startX;
+      let cy = startY;
+      const segs = [];
+      for (const [, cmd, val] of tokens.slice(1)) {
+        const n = Number(val);
+        const nx = cmd === "H" ? n : cx;
+        const ny = cmd === "V" ? n : cy;
+        segs.push({ x1: cx, y1: cy, x2: nx, y2: ny });
+        cx = nx;
+        cy = ny;
+      }
+      const left = spot.x - spot.w / 2;
+      const right = spot.x + spot.w / 2;
+      const top = spot.y - spot.h / 2;
+      const bottom = spot.y + spot.h / 2;
+      const onEdge =
+        ((cx === left || cx === right) && cy >= top && cy <= bottom) ||
+        ((cy === top || cy === bottom) && cx >= left && cx <= right);
+      assert.ok(onEdge, `${id} leader line endpoint (${cx},${cy}) must land on hotspot edge [${left}..${right}, ${top}..${bottom}]`);
+      segmentsByButton.push([id, segs]);
+    }
+
+    // Verify no two 3DS leader lines cross each other.
+    const segsIntersect = (a, b) => {
+      const aHoriz = a.y1 === a.y2;
+      const bHoriz = b.y1 === b.y2;
+      const axMin = Math.min(a.x1, a.x2), axMax = Math.max(a.x1, a.x2);
+      const ayMin = Math.min(a.y1, a.y2), ayMax = Math.max(a.y1, a.y2);
+      const bxMin = Math.min(b.x1, b.x2), bxMax = Math.max(b.x1, b.x2);
+      const byMin = Math.min(b.y1, b.y2), byMax = Math.max(b.y1, b.y2);
+      if (aHoriz && bHoriz) return a.y1 === b.y1 && axMin <= bxMax && bxMin <= axMax;
+      if (!aHoriz && !bHoriz) return a.x1 === b.x1 && ayMin <= byMax && byMin <= ayMax;
+      const h = aHoriz ? { xMin: axMin, xMax: axMax, y: a.y1 } : { xMin: bxMin, xMax: bxMax, y: b.y1 };
+      const v = aHoriz ? { x: b.x1, yMin: byMin, yMax: byMax } : { x: a.x1, yMin: ayMin, yMax: ayMax };
+      return v.x >= h.xMin && v.x <= h.xMax && h.y >= v.yMin && h.y <= v.yMax;
+    };
+    for (let i = 0; i < segmentsByButton.length; i++) {
+      for (let j = i + 1; j < segmentsByButton.length; j++) {
+        const [idA, segsA] = segmentsByButton[i];
+        const [idB, segsB] = segmentsByButton[j];
+        for (const sa of segsA) {
+          for (const sb of segsB) {
+            assert.equal(segsIntersect(sa, sb), false, `leader lines for ${idA} and ${idB} must not cross`);
+          }
+        }
+      }
+    }
+
+    // Localized 3DS binder strings exist across all four locales.
+    for (const loc of ["en", "fr", "it", "ja"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      assert.equal(typeof cat.settings?.binder?.howTo3ds, "string", `${loc}.json missing settings.binder.howTo3ds`);
+      assert.equal(typeof cat.settings?.binder?.chosenNote3ds, "string", `${loc}.json missing settings.binder.chosenNote3ds`);
+    }
+  });
+});
+
 
 

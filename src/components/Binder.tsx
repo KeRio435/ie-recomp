@@ -1,6 +1,6 @@
-// The controls binder (Settings > Controls): a Nintendo DS drawn for the project, its buttons
-// showing the key or controller button of each, then the port's shortcuts. Choosing a button
-// waits for a key (or a controller button); Esc cancels. The rules are the pause menu's
+// The controls binder (Settings > Controls): a Nintendo DS or Nintendo 3DS drawn for the project,
+// its buttons showing the key or controller button of each, then the port's shortcuts. Choosing a
+// button waits for a key (or a controller button); Esc cancels. The rules are the pause menu's
 // (runtime/ui/ui.cpp, finish_binding): an input belongs to one action only, so taking one from
 // another action gives that action the input replaced (a swap), or removes it there when the
 // input was added. Saved at once in the game's settings (game_settings.rs).
@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
 import { DpadGlyph, Face, ShoulderGlyph, StickGlyph, SystemGlyph } from "../icons/Glyph";
 import dsArt from "../assets/console/ds.svg";
+import ctrArt from "../assets/console/3ds.svg";
 import { noteInputDevice, usePadStyle, type PadStyle } from "../lib/pad";
 import { pauseNavigation } from "../lib/nav";
 import {
@@ -79,12 +80,16 @@ function Input({ input, device, style }: { input: string; device: Device; style:
   return <i className="key">{label(input, t)}</i>;
 }
 
-// The stage: the console (src/assets/console/ds.svg, 600 × 660, its coordinates in its comment)
-// in the middle of a 1000 × 660 area; the labels in a column on each side, each joined to its
-// button by a thin line.
+// The stage: the console (src/assets/console/ds.svg or 3ds.svg, 600 × 660, coordinates in each
+// SVG's header comment) in the middle of a 1000 × 660 area; the labels in a column on each side,
+// each joined to its button by a thin non-crossing line.
 const W = 1000, H = 660, DX = 200;
 interface Spot { x: number; y: number; w: number; h: number; r: number; side: "l" | "r"; row: number; line: string }
-const spots: Record<(typeof dsButtons)[number], Spot> = {
+type DsButton = (typeof dsButtons)[number];
+type CtrButton = DsButton | (typeof buttons3ds)[number];
+const consoleButtons3ds: readonly CtrButton[] = [...dsButtons, ...buttons3ds];
+
+const spots: Record<DsButton, Spot> = {
   L: { x: DX + 95, y: 324, w: 116, h: 22, r: 9, side: "l", row: 286, line: `M184 286H${DX + 95}V313` },
   UP: { x: DX + 96, y: 403, w: 30, h: 29, r: 5, side: "l", row: 356, line: `M184 356H${DX + 96}V388` },
   LEFT: { x: DX + 69, y: 430, w: 29, h: 30, r: 5, side: "l", row: 430, line: `M184 430H${DX + 54}` },
@@ -98,8 +103,61 @@ const spots: Record<(typeof dsButtons)[number], Spot> = {
   START: { x: DX + 500, y: 520, w: 34, h: 18, r: 9, side: "r", row: 560, line: `M816 560H${DX + 572}V520H${DX + 517}` },
   SELECT: { x: DX + 500, y: 552, w: 34, h: 18, r: 9, side: "r", row: 614, line: `M816 614H${DX + 550}V552H${DX + 517}` },
 };
+
+const spots3ds: Record<CtrButton, Spot> = {
+  ZL: { x: DX + 148, y: 321, w: 58, h: 18, r: 7, side: "l", row: 236, line: `M184 236H214V302H${DX + 148}V312` },
+  L: { x: DX + 77, y: 322, w: 70, h: 16, r: 7, side: "l", row: 280, line: `M184 280H204V307H${DX + 77}V314` },
+  CIRCLE_UP: { x: DX + 98, y: 354, w: 26, h: 18, r: 6, side: "l", row: 335, line: `M184 335H${DX + 98}V345` },
+  CIRCLE_LEFT: { x: DX + 76, y: 376, w: 18, h: 26, r: 6, side: "l", row: 376, line: `M184 376H${DX + 67}` },
+  CIRCLE_DOWN: { x: DX + 98, y: 398, w: 26, h: 18, r: 6, side: "l", row: 420, line: `M184 420H${DX + 98}V407` },
+  CIRCLE_RIGHT: { x: DX + 120, y: 376, w: 18, h: 26, r: 6, side: "l", row: 464, line: `M184 464H${DX + 120}V389` },
+  UP: { x: DX + 98, y: 531, w: 24, h: 22, r: 4, side: "l", row: 508, line: `M184 508H${DX + 98}V520` },
+  LEFT: { x: DX + 77, y: 552, w: 22, h: 24, r: 4, side: "l", row: 552, line: `M184 552H${DX + 66}` },
+  DOWN: { x: DX + 98, y: 573, w: 24, h: 22, r: 4, side: "l", row: 594, line: `M184 594H${DX + 98}V584` },
+  RIGHT: { x: DX + 119, y: 552, w: 22, h: 24, r: 4, side: "l", row: 636, line: `M184 636H${DX + 119}V564` },
+  ZR: { x: DX + 452, y: 321, w: 58, h: 18, r: 7, side: "r", row: 236, line: `M816 236H786V302H${DX + 452}V312` },
+  R: { x: DX + 523, y: 322, w: 70, h: 16, r: 7, side: "r", row: 280, line: `M816 280H796V307H${DX + 523}V314` },
+  X: { x: DX + 502, y: 402, w: 34, h: 34, r: 17, side: "r", row: 344, line: `M816 344H${DX + 502}V385` },
+  A: { x: DX + 534, y: 434, w: 34, h: 34, r: 17, side: "r", row: 400, line: `M816 400H${DX + 574}V434H${DX + 551}` },
+  B: { x: DX + 502, y: 466, w: 34, h: 34, r: 17, side: "r", row: 454, line: `M816 454H${DX + 560}V466H${DX + 519}` },
+  Y: { x: DX + 470, y: 434, w: 34, h: 34, r: 17, side: "r", row: 508, line: `M816 508H${DX + 470}V451` },
+  START: { x: DX + 372, y: 594, w: 58, h: 22, r: 11, side: "r", row: 574, line: `M816 574H${DX + 424}V594H${DX + 401}` },
+  SELECT: { x: DX + 228, y: 594, w: 58, h: 22, r: 11, side: "r", row: 636, line: `M816 636H${DX + 228}V605` },
+};
+
+const dsScreens = { top: { x: 174, y: 62, w: 252, h: 189 }, bottom: { x: 174, y: 384, w: 252, h: 189 } };
+const ctrScreens = { top: { x: 135, y: 52, w: 330, h: 198 }, bottom: { x: 180, y: 370, w: 240, h: 180 } };
+
+const circleDir: Partial<Record<CtrButton, DsButton>> = {
+  CIRCLE_UP: "UP",
+  CIRCLE_DOWN: "DOWN",
+  CIRCLE_LEFT: "LEFT",
+  CIRCLE_RIGHT: "RIGHT",
+};
+const dpadDirs = new Set<CtrButton>(["UP", "DOWN", "LEFT", "RIGHT"]);
+
+function CirclePadMark() {
+  return (
+    <svg className="ds-mark" viewBox="0 0 14 14" aria-hidden>
+      <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="7" cy="7" r="2.1" fill="currentColor" />
+    </svg>
+  );
+}
+
+function DpadMark() {
+  return (
+    <svg className="ds-mark" viewBox="0 0 14 14" aria-hidden>
+      <path d="M5.5 2h3v3.5H12v3H8.5V12h-3V8.5H2v-3h3.5z" fill="currentColor" />
+    </svg>
+  );
+}
+
 // Tab order of the labels: the left column, then the right one, each from top to bottom.
-const labelOrder = [...dsButtons].sort((a, b) => (spots[a].side === spots[b].side ? spots[a].row - spots[b].row : spots[a].side === "l" ? -1 : 1));
+const sortLabels = <T extends string>(list: readonly T[], map: Record<T, Spot>) =>
+  [...list].sort((a, b) => (map[a].side === map[b].side ? map[a].row - map[b].row : map[a].side === "l" ? -1 : 1));
+const labelOrder = sortLabels(dsButtons, spots);
+const labelOrder3ds = sortLabels(consoleButtons3ds, spots3ds);
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 export function Binder({ settings, onChange, is3ds = false }: { settings: GameSettings; onChange: (changes: GameSettings) => void; is3ds?: boolean }) {
@@ -112,9 +170,17 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
   const [hover, setHover] = useState<Action | null>(null);
   const activeActions = is3ds ? actions3ds : dsActions;
   const activeDefaults = is3ds ? defaults3ds : defaults;
+  const activeChosen: Action = activeActions.includes(chosen) ? chosen : "A";
   const bindings = bindingsOf(settings, device, is3ds);
   const label = useKeyLabel();
   const legacy = device === "keyboard" && settings["keyboard.by_position"] === "false";
+
+  useEffect(() => {
+    setPending(null);
+    setNotice(null);
+    setHover(null);
+    setChosen((c) => (is3ds || dsActions.includes(c) ? c : "A"));
+  }, [is3ds]);
 
   const name = useCallback((a: Action) => t(`settings.binder.actions.${a}`), [t]);
   const inputText = useCallback((input: string) => (device === "keyboard" ? label(input, t) : padText(input, style, t)), [device, label, t, style]);
@@ -262,6 +328,18 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
     </div>
   );
 
+  const stageButtons = is3ds ? consoleButtons3ds : dsButtons;
+  const stageLabels = is3ds ? labelOrder3ds : labelOrder;
+  const spotOf = (a: CtrButton): Spot => (is3ds ? spots3ds[a] : spots[a as DsButton]);
+  const screens = is3ds ? ctrScreens : dsScreens;
+  const stageName = (a: CtrButton) => {
+    if (!is3ds) return name(a);
+    const dir = circleDir[a];
+    if (dir) return <><CirclePadMark />{name(dir)}</>;
+    if (dpadDirs.has(a)) return <><DpadMark />{name(a)}</>;
+    return name(a);
+  };
+
   return (
     <div className="binder">
       <div className="binder-tools">
@@ -273,61 +351,50 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
         </div>
         <Sk size="sm" icon="refresh" onClick={reset}>{t("settings.binder.reset")}</Sk>
       </div>
-      <div className="ds-stage">
-        <img className="ds-art" src={dsArt} alt="" draggable={false} />
+      <div className={is3ds ? "ds-stage ctr" : "ds-stage"} role={is3ds ? "group" : undefined} aria-label={is3ds ? t("settings.binder.controls3ds") : undefined}>
+        <img className="ds-art" src={is3ds ? ctrArt : dsArt} alt="" draggable={false} />
         <svg className="ds-lines" viewBox={`0 0 ${W} ${H}`} aria-hidden>
-          {dsButtons.map((a) => (
-            <path key={a} d={spots[a].line} className={pending?.action === a ? "waiting" : chosen === a ? "chosen" : ""} />
+          {stageButtons.map((a) => (
+            <path key={a} d={spotOf(a).line} className={pending?.action === a ? "waiting" : activeChosen === a ? "chosen" : ""} />
           ))}
         </svg>
-        <div className="ds-screen top" style={{ left: pct(DX + 174, W), top: pct(62, H), width: pct(252, W), height: pct(189, H) }}>
+        <div className="ds-screen top" style={{ left: pct(DX + screens.top.x, W), top: pct(screens.top.y, H), width: pct(screens.top.w, W), height: pct(screens.top.h, H) }}>
           <b>{t(`settings.binder.devices.${device}`)}</b>
           <small>{device === "keyboard" ? t("settings.binder.layoutNote") : t("settings.binder.padNote")}</small>
         </div>
-        <div className={`ds-screen bottom${pending ? " waiting" : ""}`} style={{ left: pct(DX + 174, W), top: pct(384, H), width: pct(252, W), height: pct(189, H) }}>
+        <div className={`ds-screen bottom${pending ? " waiting" : ""}`} style={{ left: pct(DX + screens.bottom.x, W), top: pct(screens.bottom.y, H), width: pct(screens.bottom.w, W), height: pct(screens.bottom.h, H) }}>
           {pending ? (
             <><b>{name(pending.action)}</b><small>{waitText}</small><Sk size="sm" onClick={() => setPending(null)}>{t("settings.binder.cancel")}</Sk></>
-          ) : notice ? <small className="notice">{notice}</small> : <small>{t("settings.binder.howTo")}</small>}
+          ) : notice ? <small className="notice">{notice}</small> : <small>{t(is3ds ? "settings.binder.howTo3ds" : "settings.binder.howTo")}</small>}
         </div>
-        {dsButtons.map((a) => {
-          const p = spots[a];
-          const cls = `${pending?.action === a ? " waiting" : ""}${chosen === a ? " chosen" : ""}${hover === a ? " hover" : ""}`;
+        {stageButtons.map((a) => {
+          const p = spotOf(a);
+          const cls = `${pending?.action === a ? " waiting" : ""}${activeChosen === a ? " chosen" : ""}${hover === a ? " hover" : ""}`;
           return (
             <div key={a} className={`ds-hot${cls}`} aria-hidden
               style={{ left: pct(p.x - p.w / 2, W), top: pct(p.y - p.h / 2, H), width: pct(p.w, W), height: pct(p.h, H), borderRadius: p.r }}
               onMouseEnter={() => setHover(a)} onMouseLeave={() => setHover(null)} onClick={() => start(a, items(bindings[a]).length ? 0 : -1)} />
           );
         })}
-        {labelOrder.map((a) => {
-          const p = spots[a];
+        {stageLabels.map((a) => {
+          const p = spotOf(a);
           const input = first(a);
           const waiting = pending?.action === a;
           return (
-            <button key={a} className={`ds-label ${p.side}${waiting ? " waiting" : ""}${chosen === a ? " chosen" : ""}${hover === a ? " hover" : ""}`}
+            <button key={a} className={`ds-label ${p.side}${waiting ? " waiting" : ""}${activeChosen === a ? " chosen" : ""}${hover === a ? " hover" : ""}`}
               style={p.side === "l" ? { right: pct(W - 184, W), top: pct(p.row, H) } : { left: pct(816, W), top: pct(p.row, H) }}
-              aria-label={name(a)} onClick={() => start(a, items(bindings[a]).length ? 0 : -1)} onFocus={() => setChosen(a)}
+              title={is3ds ? name(a) : undefined} aria-label={name(a)} onClick={() => start(a, items(bindings[a]).length ? 0 : -1)} onFocus={() => setChosen(a)}
               onMouseEnter={() => setHover(a)} onMouseLeave={() => setHover(null)}>
-              <span className="ds-name">{name(a)}</span>
+              <span className="ds-name">{stageName(a)}</span>
               <span className="ds-input">{waiting ? <em>…</em> : input ? <Input input={input} device={device} style={style} /> : <i className="none">—</i>}</span>
             </button>
           );
         })}
       </div>
       <div className="opt bind-row chosen-row">
-        <div className="tx"><b>{name(chosen)}</b><small>{t("settings.binder.chosenNote")}</small></div>
-        {chips(chosen)}
+        <div className="tx"><b>{name(activeChosen)}</b><small>{t(is3ds ? "settings.binder.chosenNote3ds" : "settings.binder.chosenNote")}</small></div>
+        {chips(activeChosen)}
       </div>
-      {is3ds && (
-        <>
-          <div className="vt binder-vt">{t("settings.binder.controls3ds")}</div>
-          {buttons3ds.map((a) => (
-            <div key={a} className="opt bind-row">
-              <div className="tx"><b>{name(a)}</b>{t(`settings.binder.help.${a}`, { defaultValue: "" }) && <small>{t(`settings.binder.help.${a}`)}</small>}</div>
-              {chips(a)}
-            </div>
-          ))}
-        </>
-      )}
       <div className="vt binder-vt">{t("settings.binder.shortcuts")}</div>
       {(is3ds ? [...shortcuts3ds] : [...shortcuts, ...stylus]).map((a) => (
         <div key={a} className="opt bind-row">
