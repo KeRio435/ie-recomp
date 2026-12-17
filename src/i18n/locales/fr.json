@@ -366,7 +366,8 @@
       "credits": "Crédits",
       "display": "Affichage",
       "advanced": "Avancé",
-      "android": "Android"
+      "android": "Android",
+      "account": "Compte"
     },
     "buttonIcons": {
       "name": "Icônes des boutons",
@@ -1338,6 +1339,17 @@
     "apk": {
       "invalidArchive": "Archive APK/ZIP invalide",
       "tooLarge": "L’APK dépasse la limite de 4 Gio"
+    },
+    "account": {
+      "badDocKind": "Type de document légal inconnu",
+      "badDocVersion": "Version de document légal invalide",
+      "badAppealText": "Écris une explication de 1 à 2 000 caractères pour déposer un recours",
+      "appealAlreadySubmitted": "Un recours a déjà été déposé pour cette sanction",
+      "sanctionRevoked": "Cette sanction a déjà été levée",
+      "badReportCategory": "Catégorie de signalement inconnue",
+      "badReportReason": "Écris un motif de signalement valide (1 à 500 caractères)",
+      "badReportContext": "Contexte de signalement invalide",
+      "cannotReportSelf": "Tu ne peux pas signaler ton propre compte"
     }
   },
   "search": {
@@ -1464,6 +1476,49 @@
     "deleteConfirmCheck": "Je comprends que mon compte et mes sauvegardes cloud seront définitivement supprimés après 30 jours.",
     "deleteButton": "Programmer la suppression du compte",
     "deletionScheduledNotice": "Suppression du compte programmée pour le {{date}}. Tous les appareils ont été déconnectés.",
+    "legal": {
+      "title": "Documents légaux mis à jour",
+      "desc": "Consulte et accepte explicitement les documents légaux en vigueur pour ton Compte IE Recomp.",
+      "readDoc": "Lire",
+      "accept": "Accepter",
+      "acceptedNotice": "Consentement enregistré pour {{doc}} ({{version}}).",
+      "docs": {
+        "terms": "Conditions d’utilisation",
+        "privacy": "Politique de confidentialité"
+      }
+    },
+    "sanctions": {
+      "title": "Modération et sanctions",
+      "issuedAt": "Appliquée : {{date}}",
+      "expiresAt": "Expire : {{date}}",
+      "permanent": "Sans expiration",
+      "revokedAt": "Levée : {{date}}",
+      "appealLabel": "Recours",
+      "appealOpen": "Déposer un recours",
+      "appealPlaceholder": "Explique pourquoi tu estimes que cette décision de modération devrait être réexaminée…",
+      "appealSubmit": "Envoyer le recours",
+      "appealSent": "Recours envoyé pour examen humain.",
+      "yourAppeal": "Ton recours",
+      "decisionNote": "Motif de la décision",
+      "kinds": {
+        "warn": "Avertissement",
+        "mute": "Mise en sourdine",
+        "trade_ban": "Interdiction d’échange",
+        "suspend": "Suspension",
+        "ban": "Bannissement définitif"
+      },
+      "state": {
+        "active": "Active",
+        "expired": "Expirée",
+        "revoked": "Levée"
+      },
+      "appealState": {
+        "none": "Aucun recours",
+        "pending": "Recours en examen",
+        "upheld": "Décision maintenue",
+        "overturned": "Annulée"
+      }
+    },
     "errors": {
       "notConfigured": "Les services de compte en ligne ne sont pas configurés dans cette version.",
       "badServerUrl": "Adresse du serveur invalide.",

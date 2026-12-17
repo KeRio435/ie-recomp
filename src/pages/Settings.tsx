@@ -13,6 +13,8 @@ import type { Game, Mod } from "../data/types";
 import { Confirm } from "../components/Dialogs";
 import { Credits } from "../components/Credits";
 import { AndroidSection } from "../components/AndroidExport";
+import { AccountSettingsSection } from "../components/AccountCloud";
+import { CLOUD_CHANGED, accountStatus, type AccountStatus } from "../lib/cloud";
 import { autoWide, scales, scales3ds, wides, wides3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
@@ -348,10 +350,30 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
   const { t, i18n } = useTranslation();
   // The section may come from the address (#settings/controls), handy for screenshots.
   const [section, setSection] = useState(() => { const h = open ?? location.hash.split("/")[1]; return sections.some(([id]) => id === h) ? h : "display"; });
+  const [accountSt, setAccountSt] = useState<AccountStatus | null>(null);
   const [pad, setPad] = useState(getPadChoice);
   const [g, setG] = useState<GameSettings | null>(null);
   const [ver, setVer] = useState<{ launcher?: string | null; kit?: string | null; dev?: boolean }>({});
   const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const refreshAccount = useCallback(() => {
+    accountStatus()
+      .then((st) => { if (mounted.current) setAccountSt(st); })
+      .catch(() => { if (mounted.current) setAccountSt(null); });
+  }, []);
+  useEffect(() => {
+    refreshAccount();
+    window.addEventListener(CLOUD_CHANGED, refreshAccount);
+    return () => window.removeEventListener(CLOUD_CHANGED, refreshAccount);
+  }, [refreshAccount]);
+  useEffect(() => {
+    const requested = open ?? location.hash.split("/")[1];
+    if (requested === "account" && accountSt?.configured) setSection("account");
+  }, [open, accountSt?.configured]);
   useEffect(() => {
     let alive = true;
     gameSettings().then((s) => { if (!alive) return; setG(s); takeGameChoice(s["ui.button_icons"]); setPad(getPadChoice()); }).catch(fail);
@@ -381,17 +403,26 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
 
   const ctr = is3ds(game);
   const ctrLanguages = ["auto", "en", "fr", "de", "it", "es"];
+  const visibleSections: [string, FilledName][] = accountSt?.configured
+    ? [
+        ...sections.slice(0, sections.findIndex(([id]) => id === "advanced")),
+        ["account", "lock"],
+        ...sections.slice(sections.findIndex(([id]) => id === "advanced")),
+      ]
+    : sections;
+  const activeSection = section === "account" && !accountSt?.configured ? "display" : section;
 
   let body: ReactNode = null;
-  if (section === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} />;
-  else if (section === "saves") body = <BackupsSection onNote={onNote} />;
-  else if (section === "folders") body = <FoldersSection onNote={onNote} />;
-  else if (section === "updates") body = <UpdatesSection onNews={onNews} />;
-  else if (section === "advanced") body = <AdvancedSection onNote={onNote} onTool={onTool} />;
-  else if (section === "android") body = <AndroidSection onNote={onNote} />;
-  else if (section === "launcher") body = <LauncherSection onNote={onNote} onRebuild={onRebuild} />;
-  else if (section === "credits") body = <Credits />;
-  else if (section === "language") body = (
+  if (activeSection === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} />;
+  else if (activeSection === "saves") body = <BackupsSection onNote={onNote} />;
+  else if (activeSection === "folders") body = <FoldersSection onNote={onNote} />;
+  else if (activeSection === "updates") body = <UpdatesSection onNews={onNews} />;
+  else if (activeSection === "account" && accountSt?.configured) body = <AccountSettingsSection status={accountSt} game={game} onRefresh={refreshAccount} />;
+  else if (activeSection === "advanced") body = <AdvancedSection onNote={onNote} onTool={onTool} />;
+  else if (activeSection === "android") body = <AndroidSection onNote={onNote} />;
+  else if (activeSection === "launcher") body = <LauncherSection onNote={onNote} onRebuild={onRebuild} />;
+  else if (activeSection === "credits") body = <Credits />;
+  else if (activeSection === "language") body = (
     <>
       <Opt k="language"><Seg items={langs.map((l) => (l.done < 100 ? `${l.name} ${l.done} %` : l.name))}
         value={langs.findIndex((l) => l.code === i18n.language)} onChange={(i) => setLanguage(langs[i].code)} /></Opt>
@@ -412,7 +443,7 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       )}
     </>
   );
-  else if (section === "controls") body = (
+  else if (activeSection === "controls") body = (
     <>
       <Opt k="buttonIcons"><Seg items={padChoices.map((c) => t(`settings.buttonIcons.choices.${c}`))} value={padChoices.indexOf(pad)}
         onChange={(i) => { setPad(padChoices[i]); setPadChoice(padChoices[i]); }} /></Opt>
@@ -421,7 +452,7 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       {!ctr && g && <StylusSection g={g} save={save} />}
     </>
   );
-  else if (section === "about") body = (
+  else if (activeSection === "about") body = (
     <>
       <div className="opt"><div className="tx"><b>{t("settings.about.versions")}{ver.dev && <DevKitBadge version={ver.kit} />}</b><small>{t("settings.about.versionsValue", { launcher: ver.launcher ?? "—", kit: ver.kit ?? "—" })}</small></div></div>
       <div className="opt"><div className="tx"><b>{t("settings.about.source")}</b><small className="path">github.com/NassCT/ie-recomp</small></div></div>
@@ -436,10 +467,10 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       <div className="tools" />
       <div className="page settings">
         <div className="side-menu">
-          {sections.map(([id, icon]) => <Sk key={id} icon={icon} on={section === id} onClick={() => setSection(id)}>{t(`settings.sections.${id}`)}</Sk>)}
+          {visibleSections.map(([id, icon]) => <Sk key={id} icon={icon} on={activeSection === id} onClick={() => setSection(id)}>{t(`settings.sections.${id}`)}</Sk>)}
         </div>
         <div className="vp opts">
-          <div className="vt">{t(`settings.sections.${section}`)}</div>
+          <div className="vt">{t(`settings.sections.${activeSection}`)}</div>
           {body}
         </div>
       </div>

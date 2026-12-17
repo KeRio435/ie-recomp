@@ -60,6 +60,33 @@
 .cloud-check { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #ffd5d8; cursor: pointer; }
 .cloud-check input { margin-top: 2px; }
 
+.cloud-settings-stack { display: flex; flex-direction: column; gap: 12px; }
+
+.cloud-legal-banner { border-color: rgba(255, 196, 66, .48); background: rgba(52, 38, 8, .48); }
+.cloud-legal-banner h3 { color: var(--yellow); }
+.cloud-legal-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.cloud-legal-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 3px;
+  background: rgba(10, 22, 54, .7); border: 1px solid rgba(255, 196, 66, .28); }
+.cloud-legal-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-family: KS; font-size: 13px; color: #eaf1ff; }
+.cloud-legal-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.cloud-sanctions { border-color: rgba(255, 122, 122, .32); }
+.cloud-sanctions-list { display: flex; flex-direction: column; gap: 8px; }
+.cloud-sanction { padding: 8px 10px; border-radius: 3px; background: rgba(12, 24, 58, .72);
+  border: 1px solid rgba(120, 190, 255, .18); display: flex; flex-direction: column; gap: 6px; }
+.cloud-sanction.is-active { border-color: rgba(255, 110, 120, .48); background: rgba(46, 14, 22, .52); }
+.cloud-sanction-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cloud-sanction-reason { font-size: 12.5px; color: #eaf1ff; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.cloud-sanction-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: #9fb4dc; }
+.cloud-sanction-box { padding: 6px 8px; border-left: 2px solid rgba(120, 190, 255, .45); background: rgba(6, 16, 44, .58);
+  border-radius: 2px; font-size: 12px; color: #d8e7ff; display: flex; flex-direction: column; gap: 2px; }
+.cloud-sanction-box small { color: #8fa3cb; font-size: 11px; }
+.cloud-sanction-box p { margin: 0; font-size: 12px; color: #eaf1ff; white-space: pre-wrap; word-break: break-word; }
+.cloud-appeal-form { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.cloud-appeal-input { width: 100%; min-height: 68px; resize: vertical; font-family: BR; font-size: 12.5px; line-height: 1.4; }
+.cloud-appeal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 .cloud-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cloud-field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9fb4dc; }
 
@@ -88,6 +115,7 @@
   .modal.confirm.cloud-modal { width: min(620px, calc(100vw - 32px)); }
   .cloud-kv { grid-template-columns: 112px minmax(0, 1fr); gap: 4px 8px; }
   .cloud-device { flex-wrap: wrap; gap: 8px; }
+  .cloud-legal-row { flex-wrap: wrap; gap: 8px; }
   .cloud-form-row { grid-template-columns: 1fr; }
   .conflict-grid { grid-template-columns: 1fr; gap: 8px; }
   .online-stats { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }

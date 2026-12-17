@@ -3,6 +3,7 @@
 // with zero network requests and the UI renders nothing.
 import { invoke } from "@tauri-apps/api/core";
 import type { TFunction } from "i18next";
+import * as mock from "../data/mock";
 import type { Game, SaveMarks } from "../data/types";
 import { inTauri } from "./backend";
 import { errorText } from "./errors";
@@ -21,12 +22,82 @@ export function notifySavesChanged() {
 export type SignInProvider = "password" | "discord" | "google";
 export type CloudGroup = "ie2-eu" | "ie1-eu";
 export type ConflictChoice = "keep_local" | "keep_remote" | "keep_both";
+export type LegalDocKind = "terms" | "privacy";
+export type SanctionKind = "warn" | "mute" | "trade_ban" | "suspend" | "ban";
+export type AppealStatus = "none" | "pending" | "upheld" | "overturned";
+export type ReportCategory =
+  | "abuse"
+  | "chat"
+  | "username"
+  | "harassment"
+  | "profanity"
+  | "cheating"
+  | "impersonation"
+  | "other";
+
+export interface LegalVersions {
+  terms: string;
+  privacy: string;
+}
 
 export interface ServerPolicy {
   paused: boolean;
   minLauncherVersion: string;
   version: string;
   onlineEnabled: boolean;
+  legalVersions?: LegalVersions | null;
+}
+
+export interface ConsentRecord {
+  id: string;
+  docKind: LegalDocKind | string;
+  docVersion: string;
+  acceptedAt: string;
+  ipTruncated: string;
+  alreadyRecorded?: boolean;
+}
+
+export interface AccountConsents {
+  currentVersions: LegalVersions;
+  consents: ConsentRecord[];
+}
+
+export interface PendingLegalDoc {
+  kind: LegalDocKind;
+  requiredVersion: string;
+  acceptedVersion: string | null;
+}
+
+export interface AccountSanction {
+  id: string;
+  kind: SanctionKind | string;
+  scope: string;
+  reasonCode: string;
+  reasonText: string;
+  issuedAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  active: boolean;
+  appealStatus: AppealStatus | string;
+  appealText: string | null;
+  appealedAt: string | null;
+  decidedAt: string | null;
+  decidedNote: string | null;
+}
+
+export interface SanctionAppealResult {
+  id: string;
+  appealStatus: AppealStatus | string;
+  appealText: string;
+  appealedAt: string;
+}
+
+export interface OnlineReportReceipt {
+  id: string;
+  targetAccountId: string;
+  category: ReportCategory | string;
+  status: string;
+  createdAt: string;
 }
 
 export interface AccountProfile {
@@ -58,6 +129,7 @@ export interface AccountStatus {
   profile: AccountProfile | null;
   policy: ServerPolicy | null;
   offline: boolean;
+  serverUrl?: string | null;
 }
 
 export interface DeletionScheduled {
@@ -228,13 +300,114 @@ export function isOnlineIe1Game(game: Game): boolean {
   return game.game === "ie1" && (game.id === "YEEF" || game.id === "YEEP" || game.id === "YEEI");
 }
 
+export const SERVER_LANGS = ["en", "fr", "it", "ja", "es", "de"] as const;
+export type ServerLang = (typeof SERVER_LANGS)[number];
+
+const APPEAL_TEXT_MAX_CHARS = 2000;
+const APPEAL_BAD_CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
+
+/** Normalizes any BCP-47/POSIX language tag into one of the 6 server languages, defaulting to "en". */
+export function normalizeServerLang(raw?: string | null): ServerLang {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "en";
+  const primary = trimmed.split(/[-_]/)[0]?.toLowerCase() ?? "";
+  return (SERVER_LANGS as readonly string[]).includes(primary) ? (primary as ServerLang) : "en";
+}
+
+/** Builds a validated server URL for a public legal document (`terms` or `privacy`) in the requested UI language. */
+export function legalDocUrl(
+  serverUrl: string | null | undefined,
+  docKind: LegalDocKind,
+  lang?: string | null,
+): string | null {
+  if (docKind !== "terms" && docKind !== "privacy") return null;
+  const trimmed = (serverUrl ?? "").trim().replace(/\/+$/, "");
+  if (!trimmed || /[\s?#]/.test(trimmed)) return null;
+  const isHttps = trimmed.startsWith("https://");
+  const isLoopbackHttp = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed);
+  if (!isHttps && !isLoopbackHttp) return null;
+  return `${trimmed}/${docKind}?lang=${normalizeServerLang(lang)}`;
+}
+
+/** Computes legal documents (`terms` and/or `privacy`) whose current server version has not yet been explicitly accepted. */
+export function pendingLegalConsents(
+  consents: AccountConsents | null | undefined,
+  policyVersions?: LegalVersions | null,
+): PendingLegalDoc[] {
+  if (!consents) return [];
+  const pending: PendingLegalDoc[] = [];
+  for (const kind of ["terms", "privacy"] as const) {
+    const requiredVersion = (consents.currentVersions?.[kind] || policyVersions?.[kind] || "").trim();
+    if (!requiredVersion) continue;
+    const matching = consents.consents.filter((c) => c.docKind === kind);
+    if (matching.some((c) => c.docVersion.trim() === requiredVersion)) continue;
+    pending.push({
+      kind,
+      requiredVersion,
+      acceptedVersion: matching[0]?.docVersion.trim() || null,
+    });
+  }
+  return pending;
+}
+
+/** Maps a server sanction record to its display lifecycle state (`active`, `expired`, or `revoked`). */
+export function sanctionLifecycleState(
+  sanction: Pick<AccountSanction, "active" | "revokedAt">,
+): "active" | "expired" | "revoked" {
+  if (sanction.revokedAt) return "revoked";
+  return sanction.active ? "active" : "expired";
+}
+
+/** Returns true when a sanction is eligible for a DSA Art. 17 human-reviewed appeal (not lifted and not yet appealed). */
+export function canAppealSanction(
+  sanction: Pick<AccountSanction, "revokedAt" | "appealStatus">,
+): boolean {
+  return !sanction.revokedAt && (!sanction.appealStatus || sanction.appealStatus === "none");
+}
+
+export type AppealValidation =
+  | { ok: true; text: string }
+  | { ok: false; code: "account.badAppealText" };
+
+/** Validates an appeal message against the server's 1..=2000 Unicode character and control-char bounds. */
+export function validateAppealText(raw: string): AppealValidation {
+  const text = raw.trim();
+  const len = Array.from(text).length;
+  if (len === 0 || len > APPEAL_TEXT_MAX_CHARS || APPEAL_BAD_CTRL_RE.test(text)) {
+    return { ok: false, code: "account.badAppealText" };
+  }
+  return { ok: true, text };
+}
+
+/** Returns a new sanctions array with the submitted appeal applied to the matching sanction. */
+export function applyAppealToSanctions(
+  sanctions: AccountSanction[],
+  result: SanctionAppealResult,
+): AccountSanction[] {
+  return sanctions.map((s) =>
+    s.id === result.id
+      ? {
+          ...s,
+          appealStatus: result.appealStatus,
+          appealText: result.appealText,
+          appealedAt: result.appealedAt,
+        }
+      : s,
+  );
+}
+
 /** Translates structured errors returned by account.rs / cloud.rs, falling back to launcher errors.ts. */
 export function cloudErrorText(e: unknown, t: TFunction): string {
   const raw = (e instanceof Error ? e.message : String(e ?? "")).replace(/^Error: /, "");
   if (raw.startsWith("{")) {
     try {
       const parsed = JSON.parse(raw) as { code?: string; params?: Record<string, string>; message?: string };
-      if (parsed.code && (parsed.code.startsWith("account.") || parsed.code.startsWith("cloud.") || parsed.code.startsWith("online."))) {
+      if (
+        parsed.code
+        && (parsed.code.startsWith("account.errors.")
+          || parsed.code.startsWith("cloud.errors.")
+          || parsed.code.startsWith("online.errors."))
+      ) {
         const text = t(parsed.code, { ...(parsed.params ?? {}), defaultValue: "" });
         if (text && text !== parsed.code) return text;
         if (parsed.message) return parsed.message;
@@ -285,6 +458,63 @@ export async function accountSetAge(birthYear: number): Promise<void> {
   if (!inTauri) return;
   await invoke("account_set_age", { birthYear });
   notifyCloudChanged();
+}
+
+export async function accountConsents(): Promise<AccountConsents> {
+  if (!inTauri) return mock.mockAccountConsents();
+  return invoke<AccountConsents>("account_consents");
+}
+
+export async function accountAcceptConsent(docKind: LegalDocKind, docVersion: string): Promise<ConsentRecord> {
+  if (!inTauri) {
+    const rec = mock.mockAcceptConsent(docKind, docVersion);
+    notifyCloudChanged();
+    return rec;
+  }
+  const rec = await invoke<ConsentRecord>("account_accept_consent", { docKind, docVersion });
+  notifyCloudChanged();
+  return rec;
+}
+
+export async function accountSanctions(): Promise<AccountSanction[]> {
+  if (!inTauri) return mock.mockAccountSanctions();
+  return invoke<AccountSanction[]>("account_sanctions");
+}
+
+export async function accountAppealSanction(sanctionId: string, reason: string): Promise<SanctionAppealResult> {
+  const checked = validateAppealText(reason);
+  if (!checked.ok) {
+    throw new Error(JSON.stringify({
+      code: checked.code,
+      params: {},
+      message: "Write an explanation of 1 to 2,000 characters to submit an appeal",
+    }));
+  }
+  if (!inTauri) {
+    const res = mock.mockAppealSanction(sanctionId, checked.text);
+    notifyCloudChanged();
+    return res;
+  }
+  const res = await invoke<SanctionAppealResult>("account_appeal_sanction", {
+    sanctionId,
+    reason: checked.text,
+  });
+  notifyCloudChanged();
+  return res;
+}
+
+export async function accountOpenLegal(
+  docKind: LegalDocKind,
+  lang?: string | null,
+  serverUrl?: string | null,
+): Promise<void> {
+  const normLang = lang ? normalizeServerLang(lang) : null;
+  if (!inTauri) {
+    const url = legalDocUrl(serverUrl, docKind, normLang ?? "en");
+    if (url && typeof window !== "undefined") window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  await invoke("account_open_legal", { docKind, lang: normLang });
 }
 
 export async function accountDevices(): Promise<DeviceInfo[]> {
@@ -389,4 +619,19 @@ export async function onlineQueueLeave(): Promise<void> {
 export async function onlineRequestTicket(): Promise<OnlineTicketResult> {
   if (!inTauri) throw new Error("Online ticket is only available in the desktop launcher");
   return invoke<OnlineTicketResult>("online_request_ticket");
+}
+
+export async function onlineSubmitReport(
+  category: ReportCategory,
+  targetId: string,
+  reason: string,
+  context?: Record<string, unknown> | null,
+): Promise<OnlineReportReceipt> {
+  if (!inTauri) return mock.mockSubmitReport(category, targetId);
+  return invoke<OnlineReportReceipt>("online_submit_report", {
+    category,
+    targetId,
+    reason,
+    context: context ?? null,
+  });
 }

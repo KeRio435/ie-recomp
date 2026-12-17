@@ -350,7 +350,8 @@
       "credits": "クレジット",
       "display": "表示",
       "advanced": "詳細",
-      "android": "Android"
+      "android": "Android",
+      "account": "アカウント"
     },
     "buttonIcons": {
       "name": "ボタンアイコン",
@@ -1316,6 +1317,17 @@
     "apk": {
       "invalidArchive": "無効な APK/ZIP アーカイブです",
       "tooLarge": "APK が 4 GiB の上限を超えています"
+    },
+    "account": {
+      "badDocKind": "不明な法的文書の種類です",
+      "badDocVersion": "法的文書のバージョンが無効です",
+      "badAppealText": "異議申し立てを送信するには1〜2,000文字の説明を入力してください",
+      "appealAlreadySubmitted": "この措置に対する異議申し立ては既に送信済みです",
+      "sanctionRevoked": "この措置は既に解除されています",
+      "badReportCategory": "不明な通報カテゴリです",
+      "badReportReason": "有効な通報理由を入力してください（1〜500文字）",
+      "badReportContext": "通報のコンテキストが無効です",
+      "cannotReportSelf": "自分のアカウントを通報することはできません"
     }
   },
   "search": {
@@ -1442,6 +1454,49 @@
     "deleteConfirmCheck": "30日後にアカウントとクラウドセーブが完全に削除されることを理解しました。",
     "deleteButton": "アカウント削除を予約",
     "deletionScheduledNotice": "{{date}}にアカウント削除が予約されました。全端末からサインアウトしました。",
+    "legal": {
+      "title": "法的文書の更新",
+      "desc": "IE Recompアカウントに関する最新の法的文書を確認し、明示的に同意してください。",
+      "readDoc": "読む",
+      "accept": "同意する",
+      "acceptedNotice": "{{doc}}（{{version}}）への同意を記録しました。",
+      "docs": {
+        "terms": "利用規約",
+        "privacy": "プライバシーポリシー"
+      }
+    },
+    "sanctions": {
+      "title": "モデレーションと措置",
+      "issuedAt": "適用日時：{{date}}",
+      "expiresAt": "終了日時：{{date}}",
+      "permanent": "無期限",
+      "revokedAt": "解除日時：{{date}}",
+      "appealLabel": "異議申し立て",
+      "appealOpen": "異議申し立てを送信",
+      "appealPlaceholder": "このモデレーション判断の再審査を求める理由を記入してください…",
+      "appealSubmit": "送信する",
+      "appealSent": "人間による審査のため異議申し立てを送信しました。",
+      "yourAppeal": "送信した異議申し立て",
+      "decisionNote": "審査メモ",
+      "kinds": {
+        "warn": "警告",
+        "mute": "チャットミュート",
+        "trade_ban": "交換制限",
+        "suspend": "一時停止",
+        "ban": "永久停止"
+      },
+      "state": {
+        "active": "有効",
+        "expired": "期限切れ",
+        "revoked": "解除済み"
+      },
+      "appealState": {
+        "none": "申し立てなし",
+        "pending": "審査待ち",
+        "upheld": "措置を維持",
+        "overturned": "措置を取消"
+      }
+    },
     "errors": {
       "notConfigured": "このビルドではオンラインアカウント機能は設定されていません。",
       "badServerUrl": "サーバーURLの設定が正しくありません。",

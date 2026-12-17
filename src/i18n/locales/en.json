@@ -366,7 +366,8 @@
       "credits": "Credits",
       "display": "Display",
       "advanced": "Advanced",
-      "android": "Android"
+      "android": "Android",
+      "account": "Account"
     },
     "buttonIcons": {
       "name": "Button icons",
@@ -1338,6 +1339,17 @@
     "apk": {
       "invalidArchive": "Invalid APK/ZIP archive",
       "tooLarge": "The APK exceeds the 4 GiB limit"
+    },
+    "account": {
+      "badDocKind": "Unknown legal document type",
+      "badDocVersion": "Invalid legal document version",
+      "badAppealText": "Write an explanation of 1 to 2,000 characters to submit an appeal",
+      "appealAlreadySubmitted": "An appeal has already been submitted for this sanction",
+      "sanctionRevoked": "This sanction has already been lifted",
+      "badReportCategory": "Unknown report category",
+      "badReportReason": "Write a valid report reason (1 to 500 characters)",
+      "badReportContext": "Invalid report context",
+      "cannotReportSelf": "You cannot report your own account"
     }
   },
   "search": {
@@ -1464,6 +1476,49 @@
     "deleteConfirmCheck": "I understand that my account and cloud saves will be permanently deleted after 30 days.",
     "deleteButton": "Schedule account deletion",
     "deletionScheduledNotice": "Account deletion scheduled for {{date}}. All devices have been signed out.",
+    "legal": {
+      "title": "Updated legal documents",
+      "desc": "Review and explicitly accept the current legal documents for your IE Recomp Account.",
+      "readDoc": "Read",
+      "accept": "Accept",
+      "acceptedNotice": "Consent recorded for {{doc}} ({{version}}).",
+      "docs": {
+        "terms": "Terms of Service",
+        "privacy": "Privacy Policy"
+      }
+    },
+    "sanctions": {
+      "title": "Moderation & sanctions",
+      "issuedAt": "Issued: {{date}}",
+      "expiresAt": "Expires: {{date}}",
+      "permanent": "No expiry",
+      "revokedAt": "Lifted: {{date}}",
+      "appealLabel": "Appeal",
+      "appealOpen": "Submit an appeal",
+      "appealPlaceholder": "Explain why you believe this moderation decision should be reviewed…",
+      "appealSubmit": "Send appeal",
+      "appealSent": "Appeal submitted for human review.",
+      "yourAppeal": "Your appeal",
+      "decisionNote": "Review note",
+      "kinds": {
+        "warn": "Warning",
+        "mute": "Chat mute",
+        "trade_ban": "Trade ban",
+        "suspend": "Suspension",
+        "ban": "Permanent ban"
+      },
+      "state": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Lifted"
+      },
+      "appealState": {
+        "none": "No appeal",
+        "pending": "Appeal pending",
+        "upheld": "Decision upheld",
+        "overturned": "Overturned"
+      }
+    },
     "errors": {
       "notConfigured": "Online account services are not configured in this build.",
       "badServerUrl": "Invalid server URL configuration.",
