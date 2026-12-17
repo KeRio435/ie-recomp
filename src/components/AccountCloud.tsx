@@ -9,14 +9,21 @@ import { playTime, size } from "../lib/format";
 import type { Game, Save } from "../data/types";
 import {
   CLOUD_CHANGED,
+  accountAcceptConsent,
+  accountAppealSanction,
   accountCancelDeletion,
+  accountConsents,
   accountDelete,
   accountDevices,
   accountLogout,
+  accountOpenLegal,
   accountRemoveDevice,
+  accountSanctions,
   accountSetAge,
   accountSignIn,
   accountStatus,
+  applyAppealToSanctions,
+  canAppealSanction,
   cloudDeleteRemote,
   cloudErrorText,
   cloudGroupForGame,
@@ -33,12 +40,18 @@ import {
   onlineQueueStatus,
   onlineRequestTicket,
   onlineStatus,
+  pendingLegalConsents,
+  sanctionLifecycleState,
+  validateAppealText,
+  type AccountConsents,
+  type AccountSanction,
   type AccountStatus,
   type CloudGroup,
   type CloudOverview,
   type ConflictChoice,
   type ConflictSummary,
   type DeviceInfo,
+  type LegalDocKind,
   type OnlineCharacter,
   type OnlineQueueState,
   type OnlineServerStatus,
@@ -74,9 +87,9 @@ function Portal({ children, onClose }: { children: React.ReactNode; onClose: () 
   );
 }
 
-// ---------- Account modal (sign-in, profile, devices, discreet deletion) ----------
+// ---------- Shared Account panel (sign-in, legal consents banner, profile, sanctions/appeals, devices, discreet deletion) ----------
 
-function AccountModal({
+function AccountPanel({
   status,
   game,
   onClose,
@@ -84,8 +97,8 @@ function AccountModal({
   onOpenOnline,
 }: {
   status: AccountStatus;
-  game: Game;
-  onClose: () => void;
+  game?: Game;
+  onClose?: () => void;
   onRefresh: () => void;
   onOpenOnline?: () => void;
 }) {
@@ -94,26 +107,36 @@ function AccountModal({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [devices, setDevices] = useState<DeviceInfo[] | null>(null);
+  const [consents, setConsents] = useState<AccountConsents | null>(null);
+  const [sanctions, setSanctions] = useState<AccountSanction[] | null>(null);
+  const [appealTarget, setAppealTarget] = useState<string | null>(null);
+  const [appealDraft, setAppealDraft] = useState("");
   const [birthYear, setBirthYear] = useState("");
   const [delConfirm, setDelConfirm] = useState(false);
   const [delPassword, setDelPassword] = useState("");
   const [delTotp, setDelTotp] = useState("");
   const [overview, setOverview] = useState<CloudOverview | null>(null);
-  const group = cloudGroupForGame(game);
+  const group = game ? cloudGroupForGame(game) : null;
 
   const loadExtra = useCallback(() => {
     if (!status.signedIn) {
       setDevices(null);
+      setConsents(null);
+      setSanctions(null);
+      setAppealTarget(null);
+      setAppealDraft("");
       setOverview(null);
-      return;
+      return () => {};
     }
-    accountDevices().then(setDevices).catch(() => {});
-    if (group) cloudOverview(group).then(setOverview).catch(() => {});
+    let alive = true;
+    accountDevices().then((d) => { if (alive) setDevices(d); }).catch(() => {});
+    accountConsents().then((c) => { if (alive) setConsents(c); }).catch(() => {});
+    accountSanctions().then((s) => { if (alive) setSanctions(s); }).catch(() => {});
+    if (group) cloudOverview(group).then((o) => { if (alive) setOverview(o); }).catch(() => {});
+    return () => { alive = false; };
   }, [status.signedIn, group]);
 
-  useEffect(() => {
-    loadExtra();
-  }, [loadExtra]);
+  useEffect(() => loadExtra(), [loadExtra]);
 
   const signIn = async (provider: SignInProvider) => {
     setBusy(true);
@@ -158,6 +181,63 @@ function AccountModal({
       await accountSetAge(y);
       setBirthYear("");
       setNotice(t("account.ageSaved"));
+      onRefresh();
+    } catch (err) {
+      setError(cloudErrorText(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openLegal = async (kind: LegalDocKind) => {
+    setError(null);
+    try {
+      await accountOpenLegal(kind, i18n.language, status.serverUrl);
+    } catch (e) {
+      setError(cloudErrorText(e, t));
+    }
+  };
+
+  const acceptLegal = async (kind: LegalDocKind, version: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const rec = await accountAcceptConsent(kind, version);
+      setConsents((prev) =>
+        prev
+          ? {
+              ...prev,
+              consents: [
+                rec,
+                ...prev.consents.filter((c) => !(c.docKind === rec.docKind && c.docVersion === rec.docVersion)),
+              ],
+            }
+          : prev,
+      );
+      setNotice(t("account.legal.acceptedNotice", { doc: t(`account.legal.docs.${kind}`), version }));
+      onRefresh();
+    } catch (e) {
+      setError(cloudErrorText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitAppeal = async (e: React.FormEvent, sanctionId: string) => {
+    e.preventDefault();
+    const checked = validateAppealText(appealDraft);
+    if (!checked.ok) {
+      setError(t("errors.account.badAppealText"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await accountAppealSanction(sanctionId, checked.text);
+      setSanctions((prev) => (prev ? applyAppealToSanctions(prev, res) : prev));
+      setAppealTarget(null);
+      setAppealDraft("");
+      setNotice(t("account.sanctions.appealSent"));
       onRefresh();
     } catch (err) {
       setError(cloudErrorText(err, t));
@@ -230,7 +310,343 @@ function AccountModal({
   };
 
   const profile = status.profile;
+  const pendingDocs = pendingLegalConsents(consents, status.policy?.legalVersions);
 
+  return (
+    <>
+      {error && <div className="cloud-bar-err">{error}</div>}
+      {notice && <div className="cloud-bar-note">{notice}</div>}
+
+      {!status.signedIn ? (
+        <div className="cloud-section">
+          <h3>{t("account.signInTitle")}</h3>
+          <p>{t("account.signInDesc")}</p>
+          <div className="cloud-providers">
+            <Sk size="sm" icon="discord" disabled={busy} onClick={() => void signIn("discord")}>
+              {t("account.signInDiscord")}
+            </Sk>
+            <Sk size="sm" icon="globe" disabled={busy} onClick={() => void signIn("google")}>
+              {t("account.signInGoogle")}
+            </Sk>
+            <Sk size="sm" icon="lock" disabled={busy} onClick={() => void signIn("password")}>
+              {t("account.signInEmail")}
+            </Sk>
+          </div>
+        </div>
+      ) : (
+        <>
+          {pendingDocs.length > 0 && (
+            <div className="cloud-section cloud-legal-banner" role="region" aria-label={t("account.legal.title")}>
+              <h3>{t("account.legal.title")}</h3>
+              <p>{t("account.legal.desc")}</p>
+              <div className="cloud-legal-list">
+                {pendingDocs.map((doc) => (
+                  <div key={doc.kind} className="cloud-legal-row">
+                    <div className="cloud-legal-info">
+                      <span>{t(`account.legal.docs.${doc.kind}`)}</span>
+                      <span className="cloud-pill warn">{doc.requiredVersion}</span>
+                    </div>
+                    <div className="cloud-legal-actions">
+                      <Sk size="sm" icon="news" disabled={busy} onClick={() => void openLegal(doc.kind)}>
+                        {t("account.legal.readDoc")}
+                      </Sk>
+                      <Sk size="sm" on icon="check" disabled={busy} onClick={() => void acceptLegal(doc.kind, doc.requiredVersion)}>
+                        {t("account.legal.accept")}
+                      </Sk>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="cloud-section">
+            <h3>{t("account.profileTitle")}</h3>
+            <dl className="cloud-kv">
+              <dt>{t("account.emailLabel")}</dt>
+              <dd>
+                {profile?.email ?? profile?.id ?? "—"}
+                {profile && (
+                  <>
+                    {" "}
+                    <span className={`cloud-pill ${profile.emailVerified ? "ok" : "warn"}`}>
+                      {t(profile.emailVerified ? "account.verified" : "account.unverified")}
+                    </span>
+                  </>
+                )}
+              </dd>
+              <dt>{t("account.methodsLabel")}</dt>
+              <dd>
+                {profile?.signInMethods.length
+                  ? profile.signInMethods.map((m) => t(`account.methods.${m}`, { defaultValue: m })).join(" · ")
+                  : "—"}
+              </dd>
+              <dt>{t("account.twoFactorLabel")}</dt>
+              <dd>
+                <span className={`cloud-pill ${profile?.totpEnabled ? "ok" : ""}`}>
+                  {t(profile?.totpEnabled ? "account.twoFactorOn" : "account.twoFactorOff")}
+                </span>
+              </dd>
+            </dl>
+            {status.offline && <p style={{ marginTop: 8 }}>{t("account.offlineCached")}</p>}
+            {profile?.deletionScheduledFor && (
+              <div className="cloud-bar-err" style={{ marginTop: 10 }}>
+                <div>{t("account.pendingDeletionBanner", { date: formatDate(profile.deletionScheduledFor, i18n.language) })}</div>
+                <div style={{ marginTop: 6 }}>
+                  <Sk size="sm" disabled={busy} onClick={() => void cancelDeletion()}>
+                    {t("account.cancelDeletion")}
+                  </Sk>
+                </div>
+              </div>
+            )}
+            {profile && !profile.ageDeclared && (
+              <form onSubmit={(e) => void submitAge(e)} style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "flex-end" }}>
+                <label className="cloud-field-label" style={{ flex: 1 }}>
+                  <span>{t("account.birthYearLabel")}</span>
+                  <input
+                    className="field sm"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="2005"
+                    value={birthYear}
+                    onChange={(e) => setBirthYear(e.target.value)}
+                  />
+                </label>
+                <Sk size="sm" type="submit" disabled={busy}>
+                  {t("account.saveBirthYear")}
+                </Sk>
+              </form>
+            )}
+            <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Sk size="sm" disabled={busy} onClick={() => void logout()}>
+                {t("account.signOut")}
+              </Sk>
+              {game && isOnlineIe1Game(game) && onOpenOnline && (
+                <Sk size="sm" icon="bolt" onClick={() => { onClose?.(); onOpenOnline(); }}>
+                  {t("online.openButton")}
+                </Sk>
+              )}
+            </div>
+          </div>
+
+          {sanctions && sanctions.length > 0 && (
+            <div className="cloud-section cloud-sanctions" role="region" aria-label={t("account.sanctions.title")}>
+              <h3>{t("account.sanctions.title")}</h3>
+              <div className="cloud-sanctions-list">
+                {sanctions.map((s) => {
+                  const state = sanctionLifecycleState(s);
+                  const stateCls = state === "active" ? "err" : state === "revoked" ? "ok" : "warn";
+                  const appealCls =
+                    s.appealStatus === "overturned"
+                      ? "ok"
+                      : s.appealStatus === "upheld"
+                        ? "err"
+                        : s.appealStatus === "pending"
+                          ? "warn"
+                          : "";
+                  const appealable = canAppealSanction(s);
+                  return (
+                    <div key={s.id} className={`cloud-sanction${state === "active" ? " is-active" : ""}`}>
+                      <div className="cloud-sanction-head">
+                        <span className="cloud-pill">{t(`account.sanctions.kinds.${s.kind}`, { defaultValue: s.kind })}</span>
+                        <span className={`cloud-pill ${stateCls}`}>{t(`account.sanctions.state.${state}`)}</span>
+                        <span className={`cloud-pill ${appealCls}`}>
+                          {t(`account.sanctions.appealState.${s.appealStatus}`, { defaultValue: s.appealStatus })}
+                        </span>
+                      </div>
+                      {s.reasonText && <div className="cloud-sanction-reason">{s.reasonText}</div>}
+                      <div className="cloud-sanction-meta">
+                        <span>{t("account.sanctions.issuedAt", { date: formatDate(s.issuedAt, i18n.language) })}</span>
+                        <span>
+                          {s.expiresAt
+                            ? t("account.sanctions.expiresAt", { date: formatDate(s.expiresAt, i18n.language) })
+                            : t("account.sanctions.permanent")}
+                        </span>
+                        {s.revokedAt && (
+                          <span>{t("account.sanctions.revokedAt", { date: formatDate(s.revokedAt, i18n.language) })}</span>
+                        )}
+                      </div>
+                      {s.appealText && (
+                        <div className="cloud-sanction-box">
+                          <small>
+                            {t("account.sanctions.yourAppeal")}
+                            {s.appealedAt ? ` · ${formatDate(s.appealedAt, i18n.language)}` : ""}
+                          </small>
+                          <p>{s.appealText}</p>
+                        </div>
+                      )}
+                      {s.decidedNote && (
+                        <div className="cloud-sanction-box">
+                          <small>
+                            {t("account.sanctions.decisionNote")}
+                            {s.decidedAt ? ` · ${formatDate(s.decidedAt, i18n.language)}` : ""}
+                          </small>
+                          <p>{s.decidedNote}</p>
+                        </div>
+                      )}
+                      {appealable && (
+                        appealTarget === s.id ? (
+                          <form className="cloud-appeal-form" onSubmit={(e) => void submitAppeal(e, s.id)}>
+                            <label className="cloud-field-label">
+                              <span>{t("account.sanctions.appealLabel")}</span>
+                              <textarea
+                                className="field cloud-appeal-input"
+                                rows={3}
+                                maxLength={2000}
+                                placeholder={t("account.sanctions.appealPlaceholder")}
+                                value={appealDraft}
+                                onChange={(e) => setAppealDraft(e.target.value)}
+                              />
+                            </label>
+                            <div className="cloud-appeal-actions">
+                              <Sk size="sm" on type="submit" disabled={busy || !appealDraft.trim()}>
+                                {t("account.sanctions.appealSubmit")}
+                              </Sk>
+                              <Sk
+                                size="sm"
+                                type="button"
+                                disabled={busy}
+                                onClick={() => { setAppealTarget(null); setAppealDraft(""); }}
+                              >
+                                {t("app.cancel")}
+                              </Sk>
+                            </div>
+                          </form>
+                        ) : (
+                          <div>
+                            <Sk
+                              size="sm"
+                              icon="pen"
+                              disabled={busy}
+                              onClick={() => { setAppealTarget(s.id); setAppealDraft(""); setError(null); }}
+                            >
+                              {t("account.sanctions.appealOpen")}
+                            </Sk>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {overview && overview.saves.some((s) => s.status === "remote_only") && (
+            <div className="cloud-section">
+              <h3>{t("cloud.availableToDownload")}</h3>
+              <div className="cloud-devices">
+                {overview.saves
+                  .filter((s) => s.status === "remote_only")
+                  .map((s) => (
+                    <div key={s.id} className="cloud-device">
+                      <Icon name="save" />
+                      <div className="cloud-device-tx">
+                        <b>{s.label || s.summary?.player || s.id.slice(0, 8)}</b>
+                        <small>
+                          {s.summary ? `${s.summary.team} · Lv.${s.summary.level}` : formatDate(s.headCreatedAt, i18n.language)}
+                        </small>
+                      </div>
+                      <Sk size="sm" icon="import" disabled={busy} onClick={() => void pullRemoteFromModal(s.id)}>
+                        {t("cloud.download")}
+                      </Sk>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {devices && devices.length > 0 && (
+            <div className="cloud-section">
+              <h3>{t("account.devicesTitle")}</h3>
+              <div className="cloud-devices">
+                {devices.map((d) => (
+                  <div key={d.id} className="cloud-device">
+                    <Icon name="monitor" />
+                    <div className="cloud-device-tx">
+                      <b>
+                        {d.name}{" "}
+                        {d.current && <span className="cloud-pill ok">{t("account.currentDevice")}</span>}
+                      </b>
+                      <small>
+                        {d.platform} · {formatDate(d.lastSeenAt, i18n.language)}
+                      </small>
+                    </div>
+                    {!d.current && (
+                      <Sk size="sm" disabled={busy} onClick={() => void revokeDevice(d.id)}>
+                        {t("account.revokeDevice")}
+                      </Sk>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Discreet account deletion buried in a collapsible privacy section (decision 0011). */}
+          <details className="cloud-section cloud-danger">
+            <summary>{t("account.privacySummary")}</summary>
+            <form className="cloud-danger-body" onSubmit={(e) => void submitDelete(e)}>
+              <p>{t("account.deleteWarning")}</p>
+              <div className="cloud-form-row">
+                <label className="cloud-field-label">
+                  <span>{t("account.deletePassword")}</span>
+                  <input
+                    className="field sm"
+                    type="password"
+                    autoComplete="current-password"
+                    value={delPassword}
+                    onChange={(e) => setDelPassword(e.target.value)}
+                  />
+                </label>
+                <label className="cloud-field-label">
+                  <span>{t("account.deleteTotp")}</span>
+                  <input
+                    className="field sm"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={delTotp}
+                    onChange={(e) => setDelTotp(e.target.value)}
+                  />
+                </label>
+              </div>
+              <label className="cloud-check">
+                <input
+                  type="checkbox"
+                  checked={delConfirm}
+                  onChange={(e) => setDelConfirm(e.target.checked)}
+                />
+                <span>{t("account.deleteConfirmCheck")}</span>
+              </label>
+              <div>
+                <Sk size="sm" red icon="trash" type="submit" disabled={busy || !delConfirm}>
+                  {t("account.deleteButton")}
+                </Sk>
+              </div>
+            </form>
+          </details>
+        </>
+      )}
+    </>
+  );
+}
+
+// ---------- Account modal ----------
+
+function AccountModal({
+  status,
+  game,
+  onClose,
+  onRefresh,
+  onOpenOnline,
+}: {
+  status: AccountStatus;
+  game: Game;
+  onClose: () => void;
+  onRefresh: () => void;
+  onOpenOnline?: () => void;
+}) {
+  const { t } = useTranslation();
   return (
     <Portal onClose={onClose}>
       <div className="vp modal confirm cloud-modal" role="dialog" aria-modal="true" aria-label={t("account.title")}>
@@ -238,191 +654,13 @@ function AccountModal({
           <h2>{t("account.title")}</h2>
         </div>
         <div className="bd">
-          {error && <div className="cloud-bar-err">{error}</div>}
-          {notice && <div className="cloud-bar-note">{notice}</div>}
-
-          {!status.signedIn ? (
-            <div className="cloud-section">
-              <h3>{t("account.signInTitle")}</h3>
-              <p>{t("account.signInDesc")}</p>
-              <div className="cloud-providers">
-                <Sk size="sm" icon="discord" disabled={busy} onClick={() => void signIn("discord")}>
-                  {t("account.signInDiscord")}
-                </Sk>
-                <Sk size="sm" icon="globe" disabled={busy} onClick={() => void signIn("google")}>
-                  {t("account.signInGoogle")}
-                </Sk>
-                <Sk size="sm" icon="lock" disabled={busy} onClick={() => void signIn("password")}>
-                  {t("account.signInEmail")}
-                </Sk>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="cloud-section">
-                <h3>{t("account.profileTitle")}</h3>
-                <dl className="cloud-kv">
-                  <dt>{t("account.emailLabel")}</dt>
-                  <dd>
-                    {profile?.email ?? profile?.id ?? "—"}
-                    {profile && (
-                      <>
-                        {" "}
-                        <span className={`cloud-pill ${profile.emailVerified ? "ok" : "warn"}`}>
-                          {t(profile.emailVerified ? "account.verified" : "account.unverified")}
-                        </span>
-                      </>
-                    )}
-                  </dd>
-                  <dt>{t("account.methodsLabel")}</dt>
-                  <dd>
-                    {profile?.signInMethods.length
-                      ? profile.signInMethods.map((m) => t(`account.methods.${m}`, { defaultValue: m })).join(" · ")
-                      : "—"}
-                  </dd>
-                  <dt>{t("account.twoFactorLabel")}</dt>
-                  <dd>
-                    <span className={`cloud-pill ${profile?.totpEnabled ? "ok" : ""}`}>
-                      {t(profile?.totpEnabled ? "account.twoFactorOn" : "account.twoFactorOff")}
-                    </span>
-                  </dd>
-                </dl>
-                {status.offline && <p style={{ marginTop: 8 }}>{t("account.offlineCached")}</p>}
-                {profile?.deletionScheduledFor && (
-                  <div className="cloud-bar-err" style={{ marginTop: 10 }}>
-                    <div>{t("account.pendingDeletionBanner", { date: formatDate(profile.deletionScheduledFor, i18n.language) })}</div>
-                    <div style={{ marginTop: 6 }}>
-                      <Sk size="sm" disabled={busy} onClick={() => void cancelDeletion()}>
-                        {t("account.cancelDeletion")}
-                      </Sk>
-                    </div>
-                  </div>
-                )}
-                {profile && !profile.ageDeclared && (
-                  <form onSubmit={(e) => void submitAge(e)} style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "flex-end" }}>
-                    <label className="cloud-field-label" style={{ flex: 1 }}>
-                      <span>{t("account.birthYearLabel")}</span>
-                      <input
-                        className="field sm"
-                        inputMode="numeric"
-                        maxLength={4}
-                        placeholder="2005"
-                        value={birthYear}
-                        onChange={(e) => setBirthYear(e.target.value)}
-                      />
-                    </label>
-                    <Sk size="sm" type="submit" disabled={busy}>
-                      {t("account.saveBirthYear")}
-                    </Sk>
-                  </form>
-                )}
-                <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <Sk size="sm" disabled={busy} onClick={() => void logout()}>
-                    {t("account.signOut")}
-                  </Sk>
-                  {isOnlineIe1Game(game) && onOpenOnline && (
-                    <Sk size="sm" icon="bolt" onClick={() => { onClose(); onOpenOnline(); }}>
-                      {t("online.openButton")}
-                    </Sk>
-                  )}
-                </div>
-              </div>
-
-              {overview && overview.saves.some((s) => s.status === "remote_only") && (
-                <div className="cloud-section">
-                  <h3>{t("cloud.availableToDownload")}</h3>
-                  <div className="cloud-devices">
-                    {overview.saves
-                      .filter((s) => s.status === "remote_only")
-                      .map((s) => (
-                        <div key={s.id} className="cloud-device">
-                          <Icon name="save" />
-                          <div className="cloud-device-tx">
-                            <b>{s.label || s.summary?.player || s.id.slice(0, 8)}</b>
-                            <small>
-                              {s.summary ? `${s.summary.team} · Lv.${s.summary.level}` : formatDate(s.headCreatedAt, i18n.language)}
-                            </small>
-                          </div>
-                          <Sk size="sm" icon="import" disabled={busy} onClick={() => void pullRemoteFromModal(s.id)}>
-                            {t("cloud.download")}
-                          </Sk>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-
-              {devices && devices.length > 0 && (
-                <div className="cloud-section">
-                  <h3>{t("account.devicesTitle")}</h3>
-                  <div className="cloud-devices">
-                    {devices.map((d) => (
-                      <div key={d.id} className="cloud-device">
-                        <Icon name="monitor" />
-                        <div className="cloud-device-tx">
-                          <b>
-                            {d.name}{" "}
-                            {d.current && <span className="cloud-pill ok">{t("account.currentDevice")}</span>}
-                          </b>
-                          <small>
-                            {d.platform} · {formatDate(d.lastSeenAt, i18n.language)}
-                          </small>
-                        </div>
-                        {!d.current && (
-                          <Sk size="sm" disabled={busy} onClick={() => void revokeDevice(d.id)}>
-                            {t("account.revokeDevice")}
-                          </Sk>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Discreet account deletion buried in a collapsible privacy section (decision 0011). */}
-              <details className="cloud-section cloud-danger">
-                <summary>{t("account.privacySummary")}</summary>
-                <form className="cloud-danger-body" onSubmit={(e) => void submitDelete(e)}>
-                  <p>{t("account.deleteWarning")}</p>
-                  <div className="cloud-form-row">
-                    <label className="cloud-field-label">
-                      <span>{t("account.deletePassword")}</span>
-                      <input
-                        className="field sm"
-                        type="password"
-                        autoComplete="current-password"
-                        value={delPassword}
-                        onChange={(e) => setDelPassword(e.target.value)}
-                      />
-                    </label>
-                    <label className="cloud-field-label">
-                      <span>{t("account.deleteTotp")}</span>
-                      <input
-                        className="field sm"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        value={delTotp}
-                        onChange={(e) => setDelTotp(e.target.value)}
-                      />
-                    </label>
-                  </div>
-                  <label className="cloud-check">
-                    <input
-                      type="checkbox"
-                      checked={delConfirm}
-                      onChange={(e) => setDelConfirm(e.target.checked)}
-                    />
-                    <span>{t("account.deleteConfirmCheck")}</span>
-                  </label>
-                  <div>
-                    <Sk size="sm" red icon="trash" type="submit" disabled={busy || !delConfirm}>
-                      {t("account.deleteButton")}
-                    </Sk>
-                  </div>
-                </form>
-              </details>
-            </>
-          )}
+          <AccountPanel
+            status={status}
+            game={game}
+            onClose={onClose}
+            onRefresh={onRefresh}
+            onOpenOnline={onOpenOnline}
+          />
         </div>
         <div className="ft">
           <Sk size="lg" onClick={onClose}>
@@ -431,6 +669,39 @@ function AccountModal({
         </div>
       </div>
     </Portal>
+  );
+}
+
+// ---------- Settings > Account section (strictly gated behind IE_SERVER_URL) ----------
+
+export function AccountSettingsSection({
+  status,
+  game,
+  onRefresh,
+}: {
+  status: AccountStatus | null;
+  game?: Game;
+  onRefresh: () => void;
+}) {
+  const [openOnline, setOpenOnline] = useState(false);
+  if (!status?.configured) return null;
+  return (
+    <div className="cloud-settings-stack">
+      <AccountPanel
+        status={status}
+        game={game}
+        onRefresh={onRefresh}
+        onOpenOnline={game && isOnlineIe1Game(game) ? () => setOpenOnline(true) : undefined}
+      />
+      {openOnline && game && (
+        <OnlineIe1Modal
+          game={game}
+          status={status}
+          onClose={() => setOpenOnline(false)}
+          onOpenAccount={() => setOpenOnline(false)}
+        />
+      )}
+    </div>
   );
 }
 

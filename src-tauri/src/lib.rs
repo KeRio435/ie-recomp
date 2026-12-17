@@ -1546,6 +1546,7 @@ async fn account_status() -> account::AccountStatus {
         profile: None,
         policy: None,
         offline: false,
+        server_url: None,
     })
 }
 
@@ -1578,6 +1579,56 @@ async fn account_set_age(birth_year: i32) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let base = account::require_server_url()?;
         account::set_age(&root(), &base, birth_year)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_consents() -> Result<account::AccountConsents, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::list_consents(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_accept_consent(doc_kind: String, doc_version: String) -> Result<account::ConsentRecord, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::accept_consent(&root(), &base, &doc_kind, &doc_version)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_sanctions() -> Result<Vec<account::AccountSanction>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let base = account::require_server_url()?;
+        account::list_sanctions(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_appeal_sanction(sanction_id: String, reason: String) -> Result<account::SanctionAppealResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::appeal_sanction(&root(), &base, &sanction_id, &reason)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn account_open_legal(doc_kind: String, lang: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::open_legal_doc(&root(), &base, &doc_kind, lang.as_deref())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1706,7 +1757,8 @@ async fn cloud_sync_all(group: Option<String>) -> Result<cloud::SyncAllResult, S
 async fn online_status() -> Result<account::OnlineServerStatus, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let base = account::require_server_url()?;
-        account::online_status(&base)
+        let lang = account::launcher_language(&root());
+        account::online_status_with_lang(&base, lang)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1767,6 +1819,21 @@ async fn online_request_ticket() -> Result<account::OnlineTicketResult, String> 
     tauri::async_runtime::spawn_blocking(|| {
         let base = account::require_server_url()?;
         account::online_request_ticket(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn online_submit_report(
+    category: String,
+    target_id: String,
+    reason: String,
+    context: Option<serde_json::Value>,
+) -> Result<account::OnlineReportReceipt, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::submit_report(&root(), &base, &category, &target_id, &reason, context)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1860,7 +1927,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_devices, account_remove_device, account_delete, account_cancel_deletion, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_submit_report])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }

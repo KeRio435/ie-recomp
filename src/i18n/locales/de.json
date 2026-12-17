@@ -366,7 +366,8 @@
       "credits": "Mitwirkende",
       "display": "Anzeige",
       "advanced": "Erweitert",
-      "android": "Android"
+      "android": "Android",
+      "account": "Konto"
     },
     "buttonIcons": {
       "name": "Tastensymbole",
@@ -1338,6 +1339,17 @@
     "apk": {
       "invalidArchive": "Ungültiges APK/ZIP-Archiv",
       "tooLarge": "Die APK überschreitet das Limit von 4 GiB"
+    },
+    "account": {
+      "badDocKind": "Unbekannter Rechtsdokumenttyp",
+      "badDocVersion": "Ungültige Version des Rechtsdokuments",
+      "badAppealText": "Schreibe eine Begründung mit 1 bis 2.000 Zeichen, um Einspruch einzulegen",
+      "appealAlreadySubmitted": "Für diese Maßnahme wurde bereits ein Einspruch eingereicht",
+      "sanctionRevoked": "Diese Maßnahme wurde bereits aufgehoben",
+      "badReportCategory": "Unbekannte Meldekategorie",
+      "badReportReason": "Schreibe einen gültigen Meldegrund (1 bis 500 Zeichen)",
+      "badReportContext": "Ungültiger Meldekontext",
+      "cannotReportSelf": "Du kannst dein eigenes Konto nicht melden"
     }
   },
   "search": {
@@ -1464,6 +1476,49 @@
     "deleteConfirmCheck": "Ich verstehe, dass mein Konto und meine Cloud-Spielstände nach 30 Tagen endgültig gelöscht werden.",
     "deleteButton": "Kontolöschung planen",
     "deletionScheduledNotice": "Kontolöschung für den {{date}} geplant. Alle Geräte wurden abgemeldet.",
+    "legal": {
+      "title": "Aktualisierte Rechtsdokumente",
+      "desc": "Lies die aktuellen Rechtsdokumente für dein IE-Recomp-Konto und stimme ihnen ausdrücklich zu.",
+      "readDoc": "Lesen",
+      "accept": "Akzeptieren",
+      "acceptedNotice": "Zustimmung für {{doc}} ({{version}}) gespeichert.",
+      "docs": {
+        "terms": "Nutzungsbedingungen",
+        "privacy": "Datenschutzerklärung"
+      }
+    },
+    "sanctions": {
+      "title": "Moderation & Maßnahmen",
+      "issuedAt": "Ausgesprochen: {{date}}",
+      "expiresAt": "Läuft ab: {{date}}",
+      "permanent": "Unbefristet",
+      "revokedAt": "Aufgehoben: {{date}}",
+      "appealLabel": "Einspruch",
+      "appealOpen": "Einspruch einlegen",
+      "appealPlaceholder": "Erkläre, warum diese Moderationsentscheidung erneut geprüft werden sollte…",
+      "appealSubmit": "Einspruch senden",
+      "appealSent": "Einspruch zur menschlichen Prüfung eingereicht.",
+      "yourAppeal": "Dein Einspruch",
+      "decisionNote": "Prüfhinweis",
+      "kinds": {
+        "warn": "Verwarnung",
+        "mute": "Chat-Stummschaltung",
+        "trade_ban": "Tauschverbot",
+        "suspend": "Vorübergehende Sperre",
+        "ban": "Dauerhafter Ausschluss"
+      },
+      "state": {
+        "active": "Aktiv",
+        "expired": "Abgelaufen",
+        "revoked": "Aufgehoben"
+      },
+      "appealState": {
+        "none": "Kein Einspruch",
+        "pending": "Einspruch ausstehend",
+        "upheld": "Maßnahme bestätigt",
+        "overturned": "Aufgehoben"
+      }
+    },
     "errors": {
       "notConfigured": "Online-Kontodienste sind in diesem Build nicht konfiguriert.",
       "badServerUrl": "Ungültige Server-URL-Konfiguration.",

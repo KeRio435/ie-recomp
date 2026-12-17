@@ -193,6 +193,16 @@ pub const MESSAGES: &[(&str, &str)] = &[
     // Android APK archive and signing (apk.rs)
     ("apk.invalidArchive", "Invalid APK/ZIP archive"),
     ("apk.tooLarge", "The APK exceeds the 4 GiB limit"),
+    // Account legal consents, DSA appeals, and player reports (account.rs, decision 0014)
+    ("account.badDocKind", "Unknown legal document type"),
+    ("account.badDocVersion", "Invalid legal document version"),
+    ("account.badAppealText", "Write an explanation of 1 to 2,000 characters to submit an appeal"),
+    ("account.appealAlreadySubmitted", "An appeal has already been submitted for this sanction"),
+    ("account.sanctionRevoked", "This sanction has already been lifted"),
+    ("account.badReportCategory", "Unknown report category"),
+    ("account.badReportReason", "Write a valid report reason (1 to 500 characters)"),
+    ("account.badReportContext", "Invalid report context"),
+    ("account.cannotReportSelf", "You cannot report your own account"),
 ];
 
 /// An error for the player: a code from [`MESSAGES`] and its parameters.

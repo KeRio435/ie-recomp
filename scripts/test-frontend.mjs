@@ -73,6 +73,10 @@ globalThis.window = {
     if (!set) return;
     for (const entry of set) if (entry.fn === fn) set.delete(entry);
   },
+  dispatchEvent(ev) {
+    harness.dispatchWindowEvent(ev?.type ?? String(ev), ev);
+    return true;
+  },
   setInterval: globalThis.setInterval.bind(globalThis),
   clearInterval: globalThis.clearInterval.bind(globalThis),
   open() {},
@@ -1569,6 +1573,178 @@ describe("Spanish (es) and German (de) full language parity", () => {
     }
   });
 });
+
+// ---------- 13. Decision 0014 Jalon B/C: legal consents, DSA sanctions/appeals, Accept-Language & reports ----------
+
+describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
+  test("normalizeServerLang and legalDocUrl enforce 6 server languages and safe URLs", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+
+    assert.equal(cloud.normalizeServerLang(undefined), "en");
+    assert.equal(cloud.normalizeServerLang(""), "en");
+    assert.equal(cloud.normalizeServerLang("pt-BR"), "en");
+    assert.equal(cloud.normalizeServerLang("fr-FR"), "fr");
+    assert.equal(cloud.normalizeServerLang("IT"), "it");
+    assert.equal(cloud.normalizeServerLang("ja_JP"), "ja");
+    assert.equal(cloud.normalizeServerLang("es-ES"), "es");
+    assert.equal(cloud.normalizeServerLang("de-AT"), "de");
+
+    assert.equal(
+      cloud.legalDocUrl("https://api.ierecomp.com/", "terms", "fr-FR"),
+      "https://api.ierecomp.com/terms?lang=fr",
+    );
+    assert.equal(
+      cloud.legalDocUrl("http://127.0.0.1:8080/", "privacy", "de-DE"),
+      "http://127.0.0.1:8080/privacy?lang=de",
+    );
+    assert.equal(
+      cloud.legalDocUrl("http://localhost:3000", "terms", "unknown"),
+      "http://localhost:3000/terms?lang=en",
+    );
+    // Reject non-loopback HTTP, query/fragment injection, empty URLs, and unknown doc kinds.
+    assert.equal(cloud.legalDocUrl("http://api.ierecomp.com", "terms", "en"), null);
+    assert.equal(cloud.legalDocUrl("http://localhost.evil.example", "terms", "en"), null);
+    assert.equal(cloud.legalDocUrl("https://api.ierecomp.com?x=1", "terms", "en"), null);
+    assert.equal(cloud.legalDocUrl(null, "terms", "en"), null);
+    assert.equal(cloud.legalDocUrl("https://api.ierecomp.com", "cookies", "en"), null);
+  });
+
+  test("pendingLegalConsents detects missing and outdated versions without false positives before load", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+
+    assert.deepEqual(cloud.pendingLegalConsents(null, { terms: "2026-12-16", privacy: "2026-12-16" }), []);
+
+    const noneAccepted = cloud.pendingLegalConsents({
+      currentVersions: { terms: "2026-12-16", privacy: "2026-12-17" },
+      consents: [],
+    });
+    assert.deepEqual(noneAccepted, [
+      { kind: "terms", requiredVersion: "2026-12-16", acceptedVersion: null },
+      { kind: "privacy", requiredVersion: "2026-12-17", acceptedVersion: null },
+    ]);
+
+    const partial = cloud.pendingLegalConsents({
+      currentVersions: { terms: "2026-12-16", privacy: "2026-12-17" },
+      consents: [
+        { id: "c1", docKind: "terms", docVersion: "2026-12-16", acceptedAt: "2026-12-16T10:00:00Z", ipTruncated: "192.0.2.0/24" },
+        { id: "c2", docKind: "privacy", docVersion: "2026-10-01", acceptedAt: "2026-10-01T10:00:00Z", ipTruncated: "192.0.2.0/24" },
+      ],
+    });
+    assert.deepEqual(partial, [
+      { kind: "privacy", requiredVersion: "2026-12-17", acceptedVersion: "2026-10-01" },
+    ]);
+
+    // Falls back to policy.legalVersions when currentVersions fields are empty.
+    const fromPolicy = cloud.pendingLegalConsents(
+      { currentVersions: { terms: "", privacy: "" }, consents: [] },
+      { terms: "2026-12-16", privacy: "" },
+    );
+    assert.deepEqual(fromPolicy, [
+      { kind: "terms", requiredVersion: "2026-12-16", acceptedVersion: null },
+    ]);
+  });
+
+  test("sanctionLifecycleState, canAppealSanction, validateAppealText, and applyAppealToSanctions match DSA Art. 17 rules", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+
+    const activeMute = {
+      id: "s-1", kind: "mute", scope: "online", reasonCode: "chat_abuse", reasonText: "Spam",
+      issuedAt: "2026-12-15T10:00:00Z", expiresAt: "2026-12-22T10:00:00Z", revokedAt: null,
+      active: true, appealStatus: "none", appealText: null, appealedAt: null, decidedAt: null, decidedNote: null,
+    };
+    const revokedWarn = { ...activeMute, id: "s-2", active: false, revokedAt: "2026-12-16T08:00:00Z", appealStatus: "overturned" };
+    const expiredMute = { ...activeMute, id: "s-3", active: false, revokedAt: null, appealStatus: "none" };
+    const pendingAppeal = { ...activeMute, id: "s-4", appealStatus: "pending" };
+
+    assert.equal(cloud.sanctionLifecycleState(activeMute), "active");
+    assert.equal(cloud.sanctionLifecycleState(revokedWarn), "revoked");
+    assert.equal(cloud.sanctionLifecycleState(expiredMute), "expired");
+
+    assert.equal(cloud.canAppealSanction(activeMute), true);
+    assert.equal(cloud.canAppealSanction(expiredMute), true);
+    assert.equal(cloud.canAppealSanction(revokedWarn), false);
+    assert.equal(cloud.canAppealSanction(pendingAppeal), false);
+
+    assert.deepEqual(cloud.validateAppealText("   "), { ok: false, code: "account.badAppealText" });
+    assert.deepEqual(cloud.validateAppealText("a".repeat(2001)), { ok: false, code: "account.badAppealText" });
+    assert.deepEqual(cloud.validateAppealText("bell\x07char"), { ok: false, code: "account.badAppealText" });
+    assert.deepEqual(cloud.validateAppealText("  Line 1\nLine 2\t😊  "), { ok: true, text: "Line 1\nLine 2\t😊" });
+    assert.equal(cloud.validateAppealText("😀".repeat(2000)).ok, true);
+
+    const updated = cloud.applyAppealToSanctions([activeMute, revokedWarn], {
+      id: "s-1",
+      appealStatus: "pending",
+      appealText: "Please review",
+      appealedAt: "2026-12-16T19:00:00Z",
+    });
+    assert.equal(activeMute.appealStatus, "none", "must not mutate original sanction");
+    assert.equal(updated[0].appealStatus, "pending");
+    assert.equal(updated[0].appealText, "Please review");
+    assert.equal(updated[1].appealStatus, "overturned");
+  });
+
+  test("cloudErrorText translates both account.errors.* and error.rs errors.account.* codes", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+
+    const apiErr = JSON.stringify({ code: "account.errors.sessionExpired", params: {}, message: "fallback" });
+    assert.equal(cloud.cloudErrorText(apiErr, t), lookupEn("account.errors.sessionExpired"));
+
+    const failErr = JSON.stringify({ code: "account.appealAlreadySubmitted", params: {}, message: "English fallback" });
+    const frCatalog = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8"));
+    const tFr = (key) => key.split(".").reduce((acc, k) => (acc && typeof acc === "object" ? acc[k] : undefined), frCatalog) ?? "";
+    assert.equal(cloud.cloudErrorText(failErr, tFr), frCatalog.errors.account.appealAlreadySubmitted);
+  });
+
+  test("Tauri IPC commands pass exact camelCase payloads and Account UI stays strictly gated behind configured", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+    harness.resetInvoke(async (cmd, args) => {
+      if (cmd === "account_consents") {
+        return { currentVersions: { terms: "2026-12-16", privacy: "2026-12-16" }, consents: [] };
+      }
+      if (cmd === "account_accept_consent") {
+        return { id: "c-1", docKind: args.docKind, docVersion: args.docVersion, acceptedAt: "2026-12-16T20:00:00Z", ipTruncated: "192.0.2.0/24" };
+      }
+      if (cmd === "account_sanctions") return [];
+      if (cmd === "account_appeal_sanction") {
+        return { id: args.sanctionId, appealStatus: "pending", appealText: args.reason, appealedAt: "2026-12-16T20:05:00Z" };
+      }
+      if (cmd === "account_open_legal") return null;
+      if (cmd === "online_submit_report") {
+        return { id: "rep-1", targetAccountId: args.targetId, category: args.category, status: "open", createdAt: "2026-12-16T20:10:00Z" };
+      }
+      return null;
+    });
+
+    const consents = await cloud.accountConsents();
+    assert.equal(consents.currentVersions.terms, "2026-12-16");
+    await cloud.accountAcceptConsent("terms", "2026-12-16");
+    await cloud.accountSanctions();
+    await assert.rejects(() => cloud.accountAppealSanction("s-1", "   "), /account\.badAppealText/);
+    await cloud.accountAppealSanction("s-1", "  My appeal explanation  ");
+    await cloud.accountOpenLegal("privacy", "es-ES");
+    await cloud.onlineSubmitReport("chat", "acc-target", "Abusive message", { channel: "room" });
+
+    assert.deepEqual(
+      harness.invokeCalls.map((c) => [c.cmd, c.args]),
+      [
+        ["account_consents", undefined],
+        ["account_accept_consent", { docKind: "terms", docVersion: "2026-12-16" }],
+        ["account_sanctions", undefined],
+        ["account_appeal_sanction", { sanctionId: "s-1", reason: "My appeal explanation" }],
+        ["account_open_legal", { docKind: "privacy", lang: "es" }],
+        ["online_submit_report", { category: "chat", targetId: "acc-target", reason: "Abusive message", context: { channel: "room" } }],
+      ],
+    );
+
+    // Strict offline-by-default UI gating: AccountBadge, AccountCloud, AccountSettingsSection, and Settings.tsx
+    // must gate every Account panel behind status?.configured / accountSt?.configured.
+    const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    assert.match(accountCloudSrc, /export function AccountSettingsSection[\s\S]*?if\s*\(!status\?\.configured\)\s*return null;/);
+    assert.match(settingsSrc, /accountSt\?\.configured/);
+  });
+});
+
 
 
 

@@ -163,3 +163,71 @@ export async function mockReportDraft() {
     shots: [] as { name: string; data: string }[],
   };
 }
+
+// Account legal consents, DSA sanctions/appeals, and player reports (browser mock only; desktop uses Tauri commands).
+const mockConsentsState = {
+  currentVersions: { terms: "2026-12-16", privacy: "2026-12-16" },
+  consents: [] as { id: string; docKind: "terms" | "privacy"; docVersion: string; acceptedAt: string; ipTruncated: string; alreadyRecorded?: boolean }[],
+};
+
+const mockSanctionsState: {
+  id: string; kind: string; scope: string; reasonCode: string; reasonText: string;
+  issuedAt: string; expiresAt: string | null; revokedAt: string | null; active: boolean;
+  appealStatus: string; appealText: string | null; appealedAt: string | null;
+  decidedAt: string | null; decidedNote: string | null;
+}[] = [];
+
+export function mockAccountConsents() {
+  return {
+    currentVersions: { ...mockConsentsState.currentVersions },
+    consents: mockConsentsState.consents.map((c) => ({ ...c })),
+  };
+}
+
+export function mockAcceptConsent(docKind: "terms" | "privacy", docVersion: string) {
+  const existing = mockConsentsState.consents.find((c) => c.docKind === docKind && c.docVersion === docVersion);
+  if (existing) return { ...existing, alreadyRecorded: true };
+  const rec = {
+    id: `mock-consent-${mockConsentsState.consents.length + 1}`,
+    docKind,
+    docVersion,
+    acceptedAt: new Date().toISOString(),
+    ipTruncated: "127.0.0.0/24",
+    alreadyRecorded: false,
+  };
+  mockConsentsState.consents.unshift(rec);
+  return { ...rec };
+}
+
+export function mockAccountSanctions() {
+  return mockSanctionsState.map((s) => ({ ...s }));
+}
+
+export function mockAppealSanction(sanctionId: string, reason: string) {
+  const target = mockSanctionsState.find((s) => s.id === sanctionId);
+  if (target?.revokedAt) {
+    throw new Error(JSON.stringify({ code: "account.sanctionRevoked", params: {}, message: "This sanction has already been lifted" }));
+  }
+  if (target && target.appealStatus !== "none") {
+    throw new Error(JSON.stringify({ code: "account.appealAlreadySubmitted", params: {}, message: "An appeal has already been submitted for this sanction" }));
+  }
+  const appealedAt = new Date().toISOString();
+  const appealText = reason.trim();
+  if (target) {
+    target.appealStatus = "pending";
+    target.appealText = appealText;
+    target.appealedAt = appealedAt;
+  }
+  return { id: sanctionId, appealStatus: "pending", appealText, appealedAt };
+}
+
+export function mockSubmitReport(category: string, targetId: string) {
+  return {
+    id: `mock-report-${Date.now()}`,
+    targetAccountId: targetId.trim(),
+    category: category.trim(),
+    status: "open",
+    createdAt: new Date().toISOString(),
+  };
+}
+

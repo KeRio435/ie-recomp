@@ -366,7 +366,8 @@
       "credits": "Créditos",
       "display": "Pantalla",
       "advanced": "Avanzado",
-      "android": "Android"
+      "android": "Android",
+      "account": "Cuenta"
     },
     "buttonIcons": {
       "name": "Iconos de botones",
@@ -1338,6 +1339,17 @@
     "apk": {
       "invalidArchive": "Archivo APK/ZIP no válido",
       "tooLarge": "El APK supera el límite de 4 GiB"
+    },
+    "account": {
+      "badDocKind": "Tipo de documento legal desconocido",
+      "badDocVersion": "Versión de documento legal no válida",
+      "badAppealText": "Escribe una explicación de 1 a 2000 caracteres para enviar un recurso",
+      "appealAlreadySubmitted": "Ya se ha enviado un recurso para esta sanción",
+      "sanctionRevoked": "Esta sanción ya ha sido levantada",
+      "badReportCategory": "Categoría de denuncia desconocida",
+      "badReportReason": "Escribe un motivo de denuncia válido (de 1 a 500 caracteres)",
+      "badReportContext": "Contexto de denuncia no válido",
+      "cannotReportSelf": "No puedes denunciar tu propia cuenta"
     }
   },
   "search": {
@@ -1464,6 +1476,49 @@
     "deleteConfirmCheck": "Entiendo que mi cuenta y mis partidas en la nube se eliminarán permanentemente tras 30 días.",
     "deleteButton": "Programar eliminación de la cuenta",
     "deletionScheduledNotice": "Eliminación de la cuenta programada para el {{date}}. Se ha cerrado sesión en todos los dispositivos.",
+    "legal": {
+      "title": "Documentos legales actualizados",
+      "desc": "Revisa y acepta explícitamente los documentos legales vigentes de tu cuenta de IE Recomp.",
+      "readDoc": "Leer",
+      "accept": "Aceptar",
+      "acceptedNotice": "Consentimiento registrado para {{doc}} ({{version}}).",
+      "docs": {
+        "terms": "Condiciones de uso",
+        "privacy": "Política de privacidad"
+      }
+    },
+    "sanctions": {
+      "title": "Moderación y sanciones",
+      "issuedAt": "Aplicada: {{date}}",
+      "expiresAt": "Expira: {{date}}",
+      "permanent": "Sin vencimiento",
+      "revokedAt": "Levantada: {{date}}",
+      "appealLabel": "Recurso",
+      "appealOpen": "Presentar un recurso",
+      "appealPlaceholder": "Explica por qué crees que esta decisión de moderación debería revisarse…",
+      "appealSubmit": "Enviar recurso",
+      "appealSent": "Recurso enviado para revisión humana.",
+      "yourAppeal": "Tu recurso",
+      "decisionNote": "Nota de revisión",
+      "kinds": {
+        "warn": "Advertencia",
+        "mute": "Silencio en el chat",
+        "trade_ban": "Prohibición de intercambio",
+        "suspend": "Suspensión",
+        "ban": "Bloqueo definitivo"
+      },
+      "state": {
+        "active": "Activa",
+        "expired": "Expirada",
+        "revoked": "Levantada"
+      },
+      "appealState": {
+        "none": "Sin recurso",
+        "pending": "Recurso pendiente",
+        "upheld": "Sanción mantenida",
+        "overturned": "Anulada"
+      }
+    },
     "errors": {
       "notConfigured": "Los servicios de cuenta en línea no están configurados en esta compilación.",
       "badServerUrl": "Configuración de URL del servidor no válida.",

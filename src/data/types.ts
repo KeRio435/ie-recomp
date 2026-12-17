@@ -204,16 +204,27 @@ export interface EditorData {
 }
 
 export type {
+  AccountConsents,
   AccountProfile,
+  AccountSanction,
   AccountStatus,
+  AppealStatus,
   CloudGroup,
   CloudOverview,
   CloudSaveView,
   ConflictChoice,
+  ConsentRecord,
   DeviceInfo,
+  LegalDocKind,
+  LegalVersions,
   OnlineCharacter,
   OnlineQueueState,
+  OnlineReportReceipt,
   OnlineServerStatus,
   OnlineTicketResult,
+  PendingLegalDoc,
+  ReportCategory,
+  SanctionAppealResult,
+  SanctionKind,
   SyncConflict,
 } from "../lib/cloud";

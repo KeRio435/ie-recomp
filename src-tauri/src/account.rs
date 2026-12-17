@@ -20,6 +20,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub const SERVER_URL_ENV: &str = "IE_SERVER_URL";
 /// Public RFC 8252 native client identifier registered on `ie-recomp-server` (no client secret).
 pub const LAUNCHER_CLIENT_ID: &str = "ie-recomp-launcher";
+/// Allowed `Accept-Language` codes matching the 6 full launcher locales and `ie-recomp-server`.
+pub const ALLOWED_LANGS: &[&str] = &["en", "fr", "it", "ja", "es", "de"];
 
 const ACCOUNT_FILE: &str = "account.json";
 const MAX_CALLBACK_REQUEST_BYTES: usize = 8 * 1024;
@@ -27,6 +29,11 @@ const TOKEN_REFRESH_SKEW_SECS: u64 = 60;
 const DEFAULT_OAUTH_TIMEOUT_SECS: u64 = 180;
 const HTTP_CONNECT_TIMEOUT_SECS: u64 = 10;
 const HTTP_TOTAL_TIMEOUT_SECS: u64 = 25;
+const APPEAL_TEXT_MAX_CHARS: usize = 2000;
+const REPORT_REASON_MAX_CHARS: usize = 500;
+const REPORT_CONTEXT_MAX_BYTES: usize = 2048;
+const REPORT_CONTEXT_MAX_KEYS: usize = 16;
+const REPORT_CONTEXT_MAX_DEPTH: usize = 3;
 
 /// Serialises refresh-token rotations so concurrent commands never reuse a spent refresh token
 /// (the server revokes the device if a rotated refresh token is presented twice).
@@ -125,6 +132,12 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::CONFLICT, Some("no_deletion_pending")) => {
             api_err("account.errors.noDeletionPending", "No account deletion is scheduled")
         }
+        (StatusCode::CONFLICT, Some("appeal_already_submitted")) => {
+            crate::error::fail("account.appealAlreadySubmitted").into()
+        }
+        (StatusCode::CONFLICT, Some("sanction_revoked")) => {
+            crate::error::fail("account.sanctionRevoked").into()
+        }
         (StatusCode::BAD_REQUEST, Some("bad_character_name" | "bad_team_name")) => {
             api_err("online.errors.badName", "That name is not allowed; choose another name")
         }
@@ -133,6 +146,27 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         }
         (StatusCode::BAD_REQUEST, Some("bad_birth_year")) => {
             api_err("account.errors.badBirthYear", "Enter a valid birth year")
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_doc_kind")) => {
+            crate::error::fail("account.badDocKind").into()
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_doc_version")) => {
+            crate::error::fail("account.badDocVersion").into()
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_appeal_text")) => {
+            crate::error::fail("account.badAppealText").into()
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_report_category" | "bad_report_kind")) => {
+            crate::error::fail("account.badReportCategory").into()
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_reason")) => {
+            crate::error::fail("account.badReportReason").into()
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_report_context")) => {
+            crate::error::fail("account.badReportContext").into()
+        }
+        (StatusCode::BAD_REQUEST, Some("cannot_report_self")) => {
+            crate::error::fail("account.cannotReportSelf").into()
         }
         (StatusCode::PAYLOAD_TOO_LARGE, _) => {
             api_err("cloud.errors.tooLarge", "The save file exceeds the server size limit")
@@ -237,14 +271,71 @@ pub(crate) fn valid_path_id(id: &str) -> bool {
         && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-pub(crate) fn http_client() -> Result<Client, String> {
+/// Normalises a language tag (e.g. `"fr-FR"`, `"ES"`, `"ja_JP"`) into one of [`ALLOWED_LANGS`],
+/// defaulting to `"en"` when empty or unsupported.
+pub fn normalize_accept_language(raw: Option<&str>) -> &'static str {
+    let Some(s) = raw else { return "en" };
+    let trimmed = s.trim();
+    if trimmed.is_empty() {
+        return "en";
+    }
+    let primary = trimmed.split(['-', '_']).next().unwrap_or("").to_ascii_lowercase();
+    ALLOWED_LANGS.iter().copied().find(|&code| code == primary).unwrap_or("en")
+}
+
+/// Reads the launcher UI language from `[ui] language` in the active version's `.ini` file (or any
+/// existing version `.ini` file in `data_dir`), defaulting to `"en"`. Never writes to disk.
+pub fn launcher_language(data_dir: &Path) -> &'static str {
+    let active = crate::game::ini(data_dir);
+    if let Ok(text) = std::fs::read_to_string(&active) {
+        if let Some(raw) = crate::game::ini_get(&text, "ui", "language") {
+            return normalize_accept_language(Some(&raw));
+        }
+    }
+    for v in crate::cartridge::versions() {
+        let p = crate::game::ini_of(data_dir, v);
+        if p == active {
+            continue;
+        }
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            if let Some(raw) = crate::game::ini_get(&text, "ui", "language") {
+                return normalize_accept_language(Some(&raw));
+            }
+        }
+    }
+    "en"
+}
+
+/// Builds the server URL for a public legal document (`terms` or `privacy`) in the requested UI language.
+pub fn legal_doc_url(base_url: &str, doc_kind: &str, lang: &str) -> Result<String, String> {
+    let kind = doc_kind.trim();
+    if !matches!(kind, "terms" | "privacy") {
+        return Err(crate::error::fail("account.badDocKind").into());
+    }
+    let norm_lang = normalize_accept_language(Some(lang));
+    Ok(format!("{}/{kind}?lang={norm_lang}", base_url.trim_end_matches('/')))
+}
+
+pub(crate) fn http_client_for_lang(lang: &str) -> Result<Client, String> {
+    let norm = normalize_accept_language(Some(lang));
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert(
+        reqwest::header::ACCEPT_LANGUAGE,
+        reqwest::header::HeaderValue::from_static(norm),
+    );
     Client::builder()
         .connect_timeout(Duration::from_secs(HTTP_CONNECT_TIMEOUT_SECS))
         .timeout(Duration::from_secs(HTTP_TOTAL_TIMEOUT_SECS))
         .redirect(reqwest::redirect::Policy::none())
+        .default_headers(headers)
         .user_agent(format!("IE-Recomp-Launcher/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("HTTP client setup failed: {e}")))
+}
+
+#[cfg(test)]
+pub(crate) fn http_client() -> Result<Client, String> {
+    http_client_for_lang("en")
 }
 
 pub(crate) fn now_secs() -> u64 {
@@ -406,10 +497,21 @@ pub fn authorize_url(
     pkce: &PkceChallenge,
     provider: &str,
 ) -> Result<String, String> {
+    authorize_url_with_lang(base_url, redirect_uri, pkce, provider, None)
+}
+
+/// Builds `/oauth/authorize` with an optional UI language (`?lang=`) so server sign-in pages match the launcher.
+pub fn authorize_url_with_lang(
+    base_url: &str,
+    redirect_uri: &str,
+    pkce: &PkceChallenge,
+    provider: &str,
+    lang: Option<&str>,
+) -> Result<String, String> {
     if !matches!(provider, "password" | "discord" | "google") {
         return Err(api_err("account.errors.unknownProvider", "Unsupported sign-in provider"));
     }
-    let qs = form_encode(&[
+    let mut pairs = vec![
         ("response_type", "code"),
         ("client_id", LAUNCHER_CLIENT_ID),
         ("redirect_uri", redirect_uri),
@@ -417,7 +519,12 @@ pub fn authorize_url(
         ("code_challenge_method", "S256"),
         ("state", &pkce.state),
         ("provider", provider),
-    ]);
+    ];
+    let norm_lang = lang.map(|l| normalize_accept_language(Some(l)));
+    if let Some(code) = norm_lang {
+        pairs.push(("lang", code));
+    }
+    let qs = form_encode(&pairs);
     Ok(format!("{}/oauth/authorize?{qs}", base_url.trim_end_matches('/')))
 }
 
@@ -619,11 +726,28 @@ fn default_device_name() -> String {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct LegalVersions {
+    pub terms: String,
+    pub privacy: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireLegalVersions {
+    #[serde(default)]
+    terms: String,
+    #[serde(default)]
+    privacy: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct ServerPolicy {
     pub paused: bool,
     pub min_launcher_version: String,
     pub version: String,
     pub online_enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legal_versions: Option<LegalVersions>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -636,6 +760,180 @@ struct WirePolicy {
     version: String,
     #[serde(default)]
     online_enabled: bool,
+    #[serde(default)]
+    legal_versions: Option<WireLegalVersions>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsentRecord {
+    pub id: String,
+    pub doc_kind: String,
+    pub doc_version: String,
+    pub accepted_at: String,
+    pub ip_truncated: String,
+    #[serde(default)]
+    pub already_recorded: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireConsentRecord {
+    id: String,
+    doc_kind: String,
+    doc_version: String,
+    #[serde(default)]
+    accepted_at: String,
+    #[serde(default)]
+    ip_truncated: String,
+    #[serde(default)]
+    already_recorded: bool,
+}
+
+impl From<WireConsentRecord> for ConsentRecord {
+    fn from(w: WireConsentRecord) -> Self {
+        Self {
+            id: w.id,
+            doc_kind: w.doc_kind,
+            doc_version: w.doc_version,
+            accepted_at: w.accepted_at,
+            ip_truncated: w.ip_truncated,
+            already_recorded: w.already_recorded,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountConsents {
+    pub current_versions: LegalVersions,
+    pub consents: Vec<ConsentRecord>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireAccountConsents {
+    #[serde(default)]
+    current_versions: Option<WireLegalVersions>,
+    #[serde(default)]
+    consents: Vec<WireConsentRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountSanction {
+    pub id: String,
+    pub kind: String,
+    pub scope: String,
+    pub reason_code: String,
+    pub reason_text: String,
+    pub issued_at: String,
+    pub expires_at: Option<String>,
+    pub revoked_at: Option<String>,
+    pub active: bool,
+    pub appeal_status: String,
+    pub appeal_text: Option<String>,
+    pub appealed_at: Option<String>,
+    pub decided_at: Option<String>,
+    pub decided_note: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireSanctions {
+    #[serde(default)]
+    sanctions: Vec<WireSanction>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireSanction {
+    id: String,
+    kind: String,
+    #[serde(default)]
+    scope: String,
+    #[serde(default)]
+    reason_code: String,
+    #[serde(default)]
+    reason_text: String,
+    #[serde(default)]
+    issued_at: String,
+    #[serde(default)]
+    expires_at: Option<String>,
+    #[serde(default)]
+    revoked_at: Option<String>,
+    #[serde(default)]
+    active: bool,
+    #[serde(default)]
+    appeal_status: String,
+    #[serde(default)]
+    appeal_text: Option<String>,
+    #[serde(default)]
+    appealed_at: Option<String>,
+    #[serde(default)]
+    decided_at: Option<String>,
+    #[serde(default)]
+    decided_note: Option<String>,
+}
+
+impl From<WireSanction> for AccountSanction {
+    fn from(w: WireSanction) -> Self {
+        Self {
+            id: w.id,
+            kind: w.kind,
+            scope: w.scope,
+            reason_code: w.reason_code,
+            reason_text: w.reason_text,
+            issued_at: w.issued_at,
+            expires_at: w.expires_at,
+            revoked_at: w.revoked_at,
+            active: w.active,
+            appeal_status: if w.appeal_status.is_empty() { "none".into() } else { w.appeal_status },
+            appeal_text: w.appeal_text,
+            appealed_at: w.appealed_at,
+            decided_at: w.decided_at,
+            decided_note: w.decided_note,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SanctionAppealResult {
+    pub id: String,
+    pub appeal_status: String,
+    pub appeal_text: String,
+    pub appealed_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireSanctionAppealResult {
+    id: String,
+    #[serde(default)]
+    appeal_status: String,
+    #[serde(default)]
+    appeal_text: String,
+    #[serde(default)]
+    appealed_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineReportReceipt {
+    pub id: String,
+    pub target_account_id: String,
+    pub category: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineReportReceipt {
+    id: String,
+    #[serde(default)]
+    target_account_id: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    created_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -732,6 +1030,8 @@ pub struct AccountStatus {
     pub profile: Option<AccountProfile>,
     pub policy: Option<ServerPolicy>,
     pub offline: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -883,13 +1183,14 @@ pub fn sign_in_with(
     timeout: Duration,
     open_url: impl FnOnce(&str) -> Result<(), String>,
 ) -> Result<AccountProfile, String> {
+    let lang = launcher_language(data_dir);
     let pkce = PkceChallenge::generate();
     let listener = LoopbackListener::bind()?;
     let redirect_uri = listener.redirect_uri();
-    let auth_url = authorize_url(base_url, &redirect_uri, &pkce, provider)?;
+    let auth_url = authorize_url_with_lang(base_url, &redirect_uri, &pkce, provider, Some(lang))?;
     open_url(&auth_url)?;
     let code = listener.wait_for_code(&pkce.state, timeout)?;
-    let client = http_client()?;
+    let client = http_client_for_lang(lang)?;
     let device_name = default_device_name();
     let tokens = exchange_token_form(
         &client,
@@ -938,7 +1239,7 @@ fn refresh_session_locked(data_dir: &Path, base_url: &str, force: bool) -> Resul
     if !force && now_secs().saturating_add(TOKEN_REFRESH_SKEW_SECS) < session.expires_at {
         return Ok(session);
     }
-    let client = http_client()?;
+    let client = http_client_for_lang(launcher_language(data_dir))?;
     let url = format!("{}/oauth/token", base_url.trim_end_matches('/'));
     let resp = client
         .post(&url)
@@ -994,13 +1295,13 @@ fn is_reauth_401(body: &str) -> bool {
     )
 }
 
-/// Executes an authenticated request, automatically refreshing and retrying once on expired-token `401`.
+/// Executes an authenticated request with `Accept-Language`, automatically refreshing and retrying once on expired-token `401`.
 pub(crate) fn authed_send(
     data_dir: &Path,
     base_url: &str,
     build: impl Fn(&Client) -> RequestBuilder,
 ) -> Result<(StatusCode, reqwest::header::HeaderMap, Vec<u8>), String> {
-    let client = http_client()?;
+    let client = http_client_for_lang(launcher_language(data_dir))?;
     let token = ensure_access_token(data_dir, base_url)?;
     let resp = send_once(&client, build(&client).bearer_auth(&token))?;
     let status = resp.status();
@@ -1033,7 +1334,11 @@ fn send_once(_client: &Client, req: RequestBuilder) -> Result<Response, String> 
 // ---------- public policy & account endpoints ----------
 
 pub fn fetch_policy(base_url: &str) -> Result<ServerPolicy, String> {
-    let client = http_client()?;
+    fetch_policy_with_lang(base_url, "en")
+}
+
+pub fn fetch_policy_with_lang(base_url: &str, lang: &str) -> Result<ServerPolicy, String> {
+    let client = http_client_for_lang(lang)?;
     let url = format!("{}/v1/policy", base_url.trim_end_matches('/'));
     let resp = client.get(&url).send().map_err(|e| {
         api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
@@ -1046,11 +1351,21 @@ pub fn fetch_policy(base_url: &str) -> Result<ServerPolicy, String> {
     }
     let w: WirePolicy = serde_json::from_str(&body)
         .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable policy response"))?;
+    let legal_versions = w.legal_versions.and_then(|lv| {
+        let terms = lv.terms.trim().to_string();
+        let privacy = lv.privacy.trim().to_string();
+        if terms.is_empty() && privacy.is_empty() {
+            None
+        } else {
+            Some(LegalVersions { terms, privacy })
+        }
+    });
     Ok(ServerPolicy {
         paused: w.paused,
         min_launcher_version: w.min_launcher_version,
         version: w.version,
         online_enabled: w.online_enabled,
+        legal_versions,
     })
 }
 
@@ -1081,9 +1396,11 @@ pub fn account_status(data_dir: &Path, base_url: Option<&str>) -> AccountStatus 
             profile: None,
             policy: None,
             offline: false,
+            server_url: None,
         };
     };
-    let policy = fetch_policy(base_url).ok();
+    let normalized_url = base_url.trim_end_matches('/').to_string();
+    let policy = fetch_policy_with_lang(base_url, launcher_language(data_dir)).ok();
     let stored = load_session(data_dir, base_url);
     let Some(session) = stored else {
         return AccountStatus {
@@ -1092,6 +1409,7 @@ pub fn account_status(data_dir: &Path, base_url: Option<&str>) -> AccountStatus 
             profile: None,
             offline: policy.is_none(),
             policy,
+            server_url: Some(normalized_url),
         };
     };
     match fetch_me(data_dir, base_url) {
@@ -1101,6 +1419,7 @@ pub fn account_status(data_dir: &Path, base_url: Option<&str>) -> AccountStatus 
             profile: Some(profile),
             offline: false,
             policy,
+            server_url: Some(normalized_url),
         },
         Err(err) => {
             // If refresh cleared the session, report signed-out; otherwise stay signed-in offline.
@@ -1112,6 +1431,7 @@ pub fn account_status(data_dir: &Path, base_url: Option<&str>) -> AccountStatus 
                     profile: None,
                     offline: false,
                     policy,
+                    server_url: Some(normalized_url),
                 };
             }
             let _ = err;
@@ -1121,6 +1441,7 @@ pub fn account_status(data_dir: &Path, base_url: Option<&str>) -> AccountStatus 
                 profile: session.cached_profile,
                 offline: true,
                 policy,
+                server_url: Some(normalized_url),
             }
         }
     }
@@ -1135,6 +1456,130 @@ pub fn set_age(data_dir: &Path, base_url: &str, birth_year: i32) -> Result<(), S
         return Err(map_http_error(status, retry, &String::from_utf8_lossy(&bytes)));
     }
     Ok(())
+}
+
+/// Lists recorded versioned legal consents and current document versions (`GET /v1/account/consents`).
+pub fn list_consents(data_dir: &Path, base_url: &str) -> Result<AccountConsents, String> {
+    let url = format!("{}/v1/account/consents", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let wire: WireAccountConsents = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable consents response"))?;
+    let cv = wire.current_versions.unwrap_or(WireLegalVersions {
+        terms: String::new(),
+        privacy: String::new(),
+    });
+    Ok(AccountConsents {
+        current_versions: LegalVersions {
+            terms: cv.terms,
+            privacy: cv.privacy,
+        },
+        consents: wire.consents.into_iter().map(Into::into).collect(),
+    })
+}
+
+fn validate_doc_version(raw: &str) -> Result<&str, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 32
+        || !trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    {
+        return Err(crate::error::fail("account.badDocVersion").into());
+    }
+    Ok(trimmed)
+}
+
+/// Records explicit versioned consent for `terms` or `privacy` (`POST /v1/account/consents`).
+pub fn accept_consent(
+    data_dir: &Path,
+    base_url: &str,
+    doc_kind: &str,
+    doc_version: &str,
+) -> Result<ConsentRecord, String> {
+    let kind = doc_kind.trim();
+    if !matches!(kind, "terms" | "privacy") {
+        return Err(crate::error::fail("account.badDocKind").into());
+    }
+    let version = validate_doc_version(doc_version)?;
+    let url = format!("{}/v1/account/consents", base_url.trim_end_matches('/'));
+    let payload = serde_json::json!({
+        "doc_kind": kind,
+        "doc_version": version,
+    });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let wire: WireConsentRecord = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable consent response"))?;
+    Ok(wire.into())
+}
+
+/// Lists DSA Art. 17 reasoned moderation sanctions and appeal state (`GET /v1/account/sanctions`).
+pub fn list_sanctions(data_dir: &Path, base_url: &str) -> Result<Vec<AccountSanction>, String> {
+    let url = format!("{}/v1/account/sanctions", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let wire: WireSanctions = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable sanctions response"))?;
+    Ok(wire.sanctions.into_iter().map(Into::into).collect())
+}
+
+/// Submits a single human-reviewed DSA Art. 17 appeal for a sanction (`POST /v1/account/sanctions/{id}/appeal`).
+pub fn appeal_sanction(
+    data_dir: &Path,
+    base_url: &str,
+    sanction_id: &str,
+    reason: &str,
+) -> Result<SanctionAppealResult, String> {
+    if !valid_path_id(sanction_id) {
+        return Err(api_err("account.errors.badId", "Invalid sanction identifier"));
+    }
+    let text = reason.trim();
+    if text.is_empty()
+        || text.chars().count() > APPEAL_TEXT_MAX_CHARS
+        || text.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+    {
+        return Err(crate::error::fail("account.badAppealText").into());
+    }
+    let url = format!("{}/v1/account/sanctions/{sanction_id}/appeal", base_url.trim_end_matches('/'));
+    let payload = serde_json::json!({ "appeal_text": text });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let wire: WireSanctionAppealResult = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable appeal response"))?;
+    Ok(SanctionAppealResult {
+        id: wire.id,
+        appeal_status: wire.appeal_status,
+        appeal_text: wire.appeal_text,
+        appealed_at: wire.appealed_at,
+    })
+}
+
+/// Opens a server legal document (`terms` or `privacy`) in the system browser using the player's UI language.
+pub fn open_legal_doc(data_dir: &Path, base_url: &str, doc_kind: &str, lang: Option<&str>) -> Result<(), String> {
+    let chosen = match lang.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(l) => normalize_accept_language(Some(l)),
+        None => launcher_language(data_dir),
+    };
+    let url = legal_doc_url(base_url, doc_kind, chosen)?;
+    open_system_browser(&url)
 }
 
 pub fn list_devices(data_dir: &Path, base_url: &str) -> Result<Vec<DeviceInfo>, String> {
@@ -1177,7 +1622,7 @@ pub fn remove_device(data_dir: &Path, base_url: &str, device_id: &str) -> Result
 /// Signs out by revoking the refresh token on the server (`POST /oauth/revoke`) and clearing local tokens.
 pub fn logout(data_dir: &Path, base_url: &str) -> Result<(), String> {
     if let Some(session) = load_session(data_dir, base_url) {
-        if let Ok(client) = http_client() {
+        if let Ok(client) = http_client_for_lang(launcher_language(data_dir)) {
             let url = format!("{}/oauth/revoke", base_url.trim_end_matches('/'));
             let _ = client
                 .post(&url)
@@ -1383,7 +1828,12 @@ struct WireOnlineTicket {
 
 /// Public IE1 online server status (`GET /v1/online/status`).
 pub fn online_status(base_url: &str) -> Result<OnlineServerStatus, String> {
-    let client = http_client()?;
+    online_status_with_lang(base_url, "en")
+}
+
+/// Public IE1 online server status (`GET /v1/online/status`) with an explicit `Accept-Language` header.
+pub fn online_status_with_lang(base_url: &str, lang: &str) -> Result<OnlineServerStatus, String> {
+    let client = http_client_for_lang(lang)?;
     let url = format!("{}/v1/online/status", base_url.trim_end_matches('/'));
     let resp = client.get(&url).send().map_err(|e| {
         api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
@@ -1542,6 +1992,100 @@ pub fn online_request_ticket(data_dir: &Path, base_url: &str) -> Result<OnlineTi
         online_players: w.online_players,
         max_players: w.max_players,
         estimated_wait_secs: w.estimated_wait_secs,
+    })
+}
+
+fn validate_context_node(val: &serde_json::Value, depth: usize) -> bool {
+    if depth > REPORT_CONTEXT_MAX_DEPTH {
+        return false;
+    }
+    match val {
+        serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::Number(_) => true,
+        serde_json::Value::String(s) => {
+            s.chars().count() <= REPORT_REASON_MAX_CHARS && !s.chars().any(|c| c.is_control() && c != ' ')
+        }
+        serde_json::Value::Array(arr) => {
+            arr.len() <= REPORT_CONTEXT_MAX_KEYS && arr.iter().all(|v| validate_context_node(v, depth + 1))
+        }
+        serde_json::Value::Object(map) => {
+            map.len() <= REPORT_CONTEXT_MAX_KEYS
+                && map.iter().all(|(k, v)| {
+                    !k.is_empty()
+                        && k.len() <= 64
+                        && k.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+                        && validate_context_node(v, depth + 1)
+                })
+        }
+    }
+}
+
+/// Validates optional DSA Art. 16 report `context_json`: shallow bounded JSON object (<= 2 KiB, depth <= 3).
+pub fn validate_report_context(raw: Option<&serde_json::Value>) -> Result<(), String> {
+    let Some(val) = raw else { return Ok(()) };
+    if !val.is_object() || !validate_context_node(val, 0) {
+        return Err(crate::error::fail("account.badReportContext").into());
+    }
+    let bytes = serde_json::to_vec(val).map_err(|_| String::from(crate::error::fail("account.badReportContext")))?;
+    if bytes.len() > REPORT_CONTEXT_MAX_BYTES {
+        return Err(crate::error::fail("account.badReportContext").into());
+    }
+    Ok(())
+}
+
+/// Submits a DSA Art. 16 player abuse/chat/username report (`POST /v1/reports`).
+pub fn submit_report(
+    data_dir: &Path,
+    base_url: &str,
+    category: &str,
+    target_id: &str,
+    reason: &str,
+    context: Option<serde_json::Value>,
+) -> Result<OnlineReportReceipt, String> {
+    let target = target_id.trim();
+    if !valid_path_id(target) {
+        return Err(api_err("account.errors.badId", "Invalid account identifier"));
+    }
+    let cat = category.trim();
+    if !matches!(
+        cat,
+        "abuse" | "chat" | "username" | "harassment" | "profanity" | "cheating" | "impersonation" | "other"
+    ) {
+        return Err(crate::error::fail("account.badReportCategory").into());
+    }
+    let trimmed_reason = reason.trim();
+    if trimmed_reason.is_empty()
+        || trimmed_reason.chars().count() > REPORT_REASON_MAX_CHARS
+        || trimmed_reason.chars().any(|c| c.is_control() && c != ' ')
+    {
+        return Err(crate::error::fail("account.badReportReason").into());
+    }
+    validate_report_context(context.as_ref())?;
+
+    let mut body_map = serde_json::Map::new();
+    body_map.insert("target_account_id".into(), serde_json::Value::String(target.to_string()));
+    body_map.insert("category".into(), serde_json::Value::String(cat.to_string()));
+    body_map.insert("reason".into(), serde_json::Value::String(trimmed_reason.to_string()));
+    if let Some(ctx) = context {
+        body_map.insert("context_json".into(), ctx);
+    }
+    let payload = serde_json::Value::Object(body_map);
+
+    let url = format!("{}/v1/reports", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let wire: WireOnlineReportReceipt = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable report response"))?;
+    Ok(OnlineReportReceipt {
+        id: wire.id,
+        target_account_id: wire.target_account_id,
+        category: wire.category,
+        status: wire.status,
+        created_at: wire.created_at,
     })
 }
 
@@ -2039,5 +2583,424 @@ mod tests {
         let err2 = listener2.wait_for_code("state-2", Duration::from_secs(2)).unwrap_err();
         handle.join().unwrap();
         assert!(err2.contains("account.errors.accessDenied"));
+    }
+
+    fn save_valid_session(dir: &Path, base_url: &str) {
+        save_session(
+            dir,
+            &StoredSession {
+                server_url: base_url.to_string(),
+                access_token: "iea_valid".into(),
+                refresh_token: "ier_valid".into(),
+                expires_at: now_secs() + 600,
+                device_id: "dev-1".into(),
+                cached_profile: None,
+            },
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn accept_language_normalization_and_http_header() {
+        assert_eq!(normalize_accept_language(None), "en");
+        assert_eq!(normalize_accept_language(Some("")), "en");
+        assert_eq!(normalize_accept_language(Some("   ")), "en");
+        assert_eq!(normalize_accept_language(Some("pt-BR")), "en");
+        assert_eq!(normalize_accept_language(Some("en")), "en");
+        assert_eq!(normalize_accept_language(Some("fr-FR")), "fr");
+        assert_eq!(normalize_accept_language(Some("IT")), "it");
+        assert_eq!(normalize_accept_language(Some("ja_JP")), "ja");
+        assert_eq!(normalize_accept_language(Some("es-ES")), "es");
+        assert_eq!(normalize_accept_language(Some("de-DE")), "de");
+
+        let dir = tmp_dir("accept-lang");
+        assert_eq!(launcher_language(&dir), "en");
+        std::fs::write(dir.join("ie2firestorm.ini"), "[ui]\nlanguage = es\n").unwrap();
+        assert_eq!(launcher_language(&dir), "es");
+
+        let seen_langs = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let langs_ref = seen_langs.clone();
+        let (base_url, server_join) = spawn_mock(3, move |req| {
+            langs_ref
+                .lock()
+                .unwrap()
+                .push(req.headers.get("accept-language").cloned().unwrap_or_default());
+            match req.target.as_str() {
+                "/v1/policy" => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "paused": false,
+                        "min_launcher_version": "0.1.32",
+                        "version": "0.1.0",
+                        "online_enabled": true,
+                        "legal_versions": { "terms": "2026-12-16", "privacy": "2026-12-16" }
+                    }),
+                ),
+                "/v1/me" => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "id": "acc-1", "email": "u@example.org", "email_verified": true,
+                        "sign_in_methods": ["password"], "totp_enabled": false,
+                        "age_declared": true, "locale": "es", "created_at": "2026-12-16T00:00:00Z",
+                        "device_id": "dev-1"
+                    }),
+                ),
+                "/v1/online/status" => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "enabled": true, "protocol_version": 1, "games": ["ie1"],
+                        "cartridges": ["YEEF", "YEEP", "YEEI", "YEES"],
+                        "online_players": 1, "max_players": 50, "queue_len": 0, "reserved_slots": 0
+                    }),
+                ),
+                _ => MockResp::empty("404 Not Found"),
+            }
+        });
+
+        save_valid_session(&dir, &base_url);
+        let status = account_status(&dir, Some(&base_url));
+        assert!(status.configured && status.signed_in);
+        assert_eq!(status.server_url.as_deref(), Some(base_url.as_str()));
+        let _ = online_status_with_lang(&base_url, "de-AT").unwrap();
+        server_join.join().unwrap();
+
+        assert_eq!(*seen_langs.lock().unwrap(), vec!["es", "es", "de"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn policy_parses_optional_legal_versions() {
+        let (base_url, server_join) = spawn_mock(2, move |req| {
+            assert_eq!(req.target, "/v1/policy");
+            if req.headers.get("accept-language").map(String::as_str) == Some("fr") {
+                MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "paused": false,
+                        "min_launcher_version": "0.1.32",
+                        "version": "0.1.0",
+                        "online_enabled": true,
+                        "legal_versions": { "terms": "2026-12-16", "privacy": "2026-12-17" }
+                    }),
+                )
+            } else {
+                // Legacy server without legal_versions field.
+                MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "paused": false,
+                        "min_launcher_version": "0.1.32",
+                        "version": "0.1.0",
+                        "online_enabled": false
+                    }),
+                )
+            }
+        });
+
+        let modern = fetch_policy_with_lang(&base_url, "fr").unwrap();
+        assert_eq!(
+            modern.legal_versions,
+            Some(LegalVersions {
+                terms: "2026-12-16".into(),
+                privacy: "2026-12-17".into(),
+            })
+        );
+        let legacy = fetch_policy(&base_url).unwrap();
+        assert_eq!(legacy.legal_versions, None);
+        server_join.join().unwrap();
+    }
+
+    #[test]
+    fn consents_list_accept_idempotent_and_validation() {
+        let dir = tmp_dir("consents");
+        let (base_url, server_join) = spawn_mock(3, move |req| match (req.method.as_str(), req.target.as_str()) {
+            ("GET", "/v1/account/consents") => MockResp::json(
+                "200 OK",
+                serde_json::json!({
+                    "current_versions": { "terms": "2026-12-16", "privacy": "2026-12-16" },
+                    "consents": [
+                        {
+                            "id": "c-1",
+                            "doc_kind": "terms",
+                            "doc_version": "2026-10-01",
+                            "accepted_at": "2026-10-01T12:00:00Z",
+                            "ip_truncated": "192.0.2.0/24"
+                        }
+                    ]
+                }),
+            ),
+            ("POST", "/v1/account/consents") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                if b["doc_kind"] == "terms" {
+                    MockResp::json(
+                        "201 Created",
+                        serde_json::json!({
+                            "id": "c-2",
+                            "doc_kind": "terms",
+                            "doc_version": b["doc_version"],
+                            "accepted_at": "2026-12-16T18:00:00Z",
+                            "ip_truncated": "192.0.2.0/24"
+                        }),
+                    )
+                } else {
+                    MockResp::json(
+                        "200 OK",
+                        serde_json::json!({
+                            "id": "c-3",
+                            "doc_kind": "privacy",
+                            "doc_version": b["doc_version"],
+                            "accepted_at": "2026-12-16T18:01:00Z",
+                            "ip_truncated": "192.0.2.0/24",
+                            "already_recorded": true
+                        }),
+                    )
+                }
+            }
+            _ => MockResp::empty("404 Not Found"),
+        });
+
+        save_valid_session(&dir, &base_url);
+
+        // Client-side validation rejects invalid doc_kind / doc_version before any network call.
+        assert_eq!(
+            crate::error::code_of(&accept_consent(&dir, &base_url, "cookies", "2026-12-16").unwrap_err()).as_deref(),
+            Some("account.badDocKind")
+        );
+        assert_eq!(
+            crate::error::code_of(&accept_consent(&dir, &base_url, "terms", "").unwrap_err()).as_deref(),
+            Some("account.badDocVersion")
+        );
+        assert_eq!(
+            crate::error::code_of(&accept_consent(&dir, &base_url, "privacy", "2026/12/16").unwrap_err()).as_deref(),
+            Some("account.badDocVersion")
+        );
+        assert_eq!(
+            legal_doc_url("https://api.ierecomp.com/", "terms", "fr-FR").unwrap(),
+            "https://api.ierecomp.com/terms?lang=fr"
+        );
+        assert_eq!(
+            legal_doc_url("https://api.ierecomp.com", "privacy", "unknown").unwrap(),
+            "https://api.ierecomp.com/privacy?lang=en"
+        );
+        assert_eq!(
+            crate::error::code_of(&legal_doc_url("https://api.ierecomp.com", "other", "en").unwrap_err()).as_deref(),
+            Some("account.badDocKind")
+        );
+
+        let listed = list_consents(&dir, &base_url).unwrap();
+        assert_eq!(listed.current_versions.terms, "2026-12-16");
+        assert_eq!(listed.consents.len(), 1);
+        assert_eq!(listed.consents[0].doc_version, "2026-10-01");
+
+        let rec1 = accept_consent(&dir, &base_url, "terms", "2026-12-16").unwrap();
+        assert_eq!(rec1.id, "c-2");
+        assert!(!rec1.already_recorded);
+
+        let rec2 = accept_consent(&dir, &base_url, "privacy", "2026-12-16").unwrap();
+        assert_eq!(rec2.id, "c-3");
+        assert!(rec2.already_recorded);
+
+        server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sanctions_list_appeal_validation_and_conflict_mapping() {
+        let dir = tmp_dir("sanctions");
+        let (base_url, server_join) = spawn_mock(4, move |req| match (req.method.as_str(), req.target.as_str()) {
+            ("GET", "/v1/account/sanctions") => MockResp::json(
+                "200 OK",
+                serde_json::json!({
+                    "sanctions": [
+                        {
+                            "id": "sanc-1",
+                            "kind": "mute",
+                            "scope": "online",
+                            "reason_code": "chat_abuse",
+                            "reason_text": "Repeated spam in global chat.",
+                            "issued_at": "2026-12-15T10:00:00Z",
+                            "expires_at": "2026-12-22T10:00:00Z",
+                            "revoked_at": null,
+                            "active": true,
+                            "appeal_status": "none",
+                            "appeal_text": null,
+                            "appealed_at": null,
+                            "decided_at": null,
+                            "decided_note": null
+                        },
+                        {
+                            "id": "sanc-2",
+                            "kind": "warn",
+                            "scope": "online",
+                            "reason_code": "name_policy",
+                            "reason_text": "Disallowed character name.",
+                            "issued_at": "2026-12-01T08:00:00Z",
+                            "expires_at": null,
+                            "revoked_at": "2026-12-02T09:00:00Z",
+                            "active": false,
+                            "appeal_status": "overturned",
+                            "appeal_text": "False positive.",
+                            "appealed_at": "2026-12-01T12:00:00Z",
+                            "decided_at": "2026-12-02T09:00:00Z",
+                            "decided_note": "Confirmed false positive, warning lifted."
+                        }
+                    ]
+                }),
+            ),
+            ("POST", "/v1/account/sanctions/sanc-1/appeal") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                assert_eq!(b["appeal_text"], "My keyboard stuck, sorry.");
+                MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "id": "sanc-1",
+                        "appeal_status": "pending",
+                        "appeal_text": "My keyboard stuck, sorry.",
+                        "appealed_at": "2026-12-16T19:00:00Z"
+                    }),
+                )
+            }
+            ("POST", "/v1/account/sanctions/sanc-dup/appeal") => MockResp::json(
+                "409 Conflict",
+                serde_json::json!({ "error": "appeal_already_submitted" }),
+            ),
+            ("POST", "/v1/account/sanctions/sanc-2/appeal") => MockResp::json(
+                "409 Conflict",
+                serde_json::json!({ "error": "sanction_revoked" }),
+            ),
+            _ => MockResp::empty("404 Not Found"),
+        });
+
+        save_valid_session(&dir, &base_url);
+
+        // Client-side validation before network.
+        assert!(appeal_sanction(&dir, &base_url, "../evil", "reason").unwrap_err().contains("account.errors.badId"));
+        assert_eq!(
+            crate::error::code_of(&appeal_sanction(&dir, &base_url, "sanc-1", "   ").unwrap_err()).as_deref(),
+            Some("account.badAppealText")
+        );
+        let too_long = "a".repeat(2001);
+        assert_eq!(
+            crate::error::code_of(&appeal_sanction(&dir, &base_url, "sanc-1", &too_long).unwrap_err()).as_deref(),
+            Some("account.badAppealText")
+        );
+        assert_eq!(
+            crate::error::code_of(&appeal_sanction(&dir, &base_url, "sanc-1", "bad\x07bell").unwrap_err()).as_deref(),
+            Some("account.badAppealText")
+        );
+
+        let list = list_sanctions(&dir, &base_url).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].kind, "mute");
+        assert!(list[0].active);
+        assert_eq!(list[0].appeal_status, "none");
+        assert_eq!(list[1].appeal_status, "overturned");
+        assert_eq!(
+            list[1].decided_note.as_deref(),
+            Some("Confirmed false positive, warning lifted.")
+        );
+
+        let appealed = appeal_sanction(&dir, &base_url, "sanc-1", "  My keyboard stuck, sorry.  ").unwrap();
+        assert_eq!(appealed.appeal_status, "pending");
+        assert_eq!(appealed.appeal_text, "My keyboard stuck, sorry.");
+
+        // 409 appeal_already_submitted and sanction_revoked map cleanly via error.rs.
+        let dup_err = appeal_sanction(&dir, &base_url, "sanc-dup", "Second attempt").unwrap_err();
+        assert_eq!(crate::error::code_of(&dup_err).as_deref(), Some("account.appealAlreadySubmitted"));
+        let rev_err = appeal_sanction(&dir, &base_url, "sanc-2", "Already lifted").unwrap_err();
+        assert_eq!(crate::error::code_of(&rev_err).as_deref(), Some("account.sanctionRevoked"));
+
+        server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_report_submission_and_validation() {
+        let dir = tmp_dir("reports");
+        let (base_url, server_join) = spawn_mock(2, move |req| {
+            assert_eq!(req.method, "POST");
+            assert_eq!(req.target, "/v1/reports");
+            let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+            if b["target_account_id"] == "self-acc" {
+                return MockResp::json("400 Bad Request", serde_json::json!({ "error": "cannot_report_self" }));
+            }
+            assert_eq!(b["category"], "chat");
+            assert_eq!(b["reason"], "Abusive message in room");
+            assert_eq!(b["context_json"]["channel"], "room");
+            MockResp::json(
+                "201 Created",
+                serde_json::json!({
+                    "id": "rep-1",
+                    "target_account_id": b["target_account_id"],
+                    "category": "chat",
+                    "status": "open",
+                    "created_at": "2026-12-16T19:30:00Z"
+                }),
+            )
+        });
+
+        save_valid_session(&dir, &base_url);
+
+        // Client-side validation rejects bad inputs before any HTTP call.
+        assert_eq!(
+            crate::error::code_of(&submit_report(&dir, &base_url, "invalid", "target-1", "reason", None).unwrap_err()).as_deref(),
+            Some("account.badReportCategory")
+        );
+        assert!(submit_report(&dir, &base_url, "chat", "../bad", "reason", None).unwrap_err().contains("account.errors.badId"));
+        assert_eq!(
+            crate::error::code_of(&submit_report(&dir, &base_url, "chat", "target-1", "   ", None).unwrap_err()).as_deref(),
+            Some("account.badReportReason")
+        );
+        let long_reason = "x".repeat(501);
+        assert_eq!(
+            crate::error::code_of(&submit_report(&dir, &base_url, "chat", "target-1", &long_reason, None).unwrap_err()).as_deref(),
+            Some("account.badReportReason")
+        );
+        assert_eq!(
+            crate::error::code_of(&submit_report(&dir, &base_url, "chat", "target-1", "line1\nline2", None).unwrap_err()).as_deref(),
+            Some("account.badReportReason")
+        );
+        // Context must be a shallow bounded JSON object (not array, not too deep, <= 2 KiB).
+        assert_eq!(
+            crate::error::code_of(
+                &submit_report(&dir, &base_url, "chat", "target-1", "valid", Some(serde_json::json!([1, 2]))).unwrap_err()
+            ).as_deref(),
+            Some("account.badReportContext")
+        );
+        assert_eq!(
+            crate::error::code_of(
+                &submit_report(
+                    &dir,
+                    &base_url,
+                    "chat",
+                    "target-1",
+                    "valid",
+                    Some(serde_json::json!({ "a": { "b": { "c": { "d": 1 } } } }))
+                )
+                .unwrap_err()
+            )
+            .as_deref(),
+            Some("account.badReportContext")
+        );
+
+        let receipt = submit_report(
+            &dir,
+            &base_url,
+            "chat",
+            "target-1",
+            "  Abusive message in room  ",
+            Some(serde_json::json!({ "channel": "room", "room_code": "ABC123" })),
+        )
+        .unwrap();
+        assert_eq!(receipt.id, "rep-1");
+        assert_eq!(receipt.target_account_id, "target-1");
+        assert_eq!(receipt.category, "chat");
+        assert_eq!(receipt.status, "open");
+
+        let self_err = submit_report(&dir, &base_url, "abuse", "self-acc", "Testing self report", None).unwrap_err();
+        assert_eq!(crate::error::code_of(&self_err).as_deref(), Some("account.cannotReportSelf"));
+
+        server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
