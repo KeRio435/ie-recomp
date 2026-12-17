@@ -658,19 +658,20 @@
     },
     "renderer": {
       "name": "Motor de renderizado",
-      "desc": "Cómo muestra el juego la imagen a través de tu tarjeta gráfica; Auto elige Direct3D 12 o Vulkan cuando puede. Se aplica al iniciar el juego.",
+      "desc": "Cómo muestra el juego la imagen a través de tu tarjeta gráfica; Auto elige Direct3D 12, Vulkan o Metal cuando puede. Se aplica al iniciar el juego.",
       "choices": {
         "auto": "Auto",
         "d3d11": "Direct3D 11",
         "d3d12": "Direct3D 12",
         "vulkan": "Vulkan",
+        "metal": "Metal",
         "opengl": "OpenGL"
       }
     },
     "antialiasing": {
       "name": "Suavizado de bordes (antialiasing)",
       "desc": "Elimina los bordes dentados. SMAA es más nítido, FXAA es más ligero para la GPU.",
-      "needs": "Necesita Direct3D 12 o Vulkan: elige uno en Motor de renderizado y reinicia el juego."
+      "needs": "Necesita Direct3D 12, Vulkan o Metal: elige uno en Motor de renderizado y reinicia el juego."
     },
     "upscaler": {
       "name": "Reescalado (FSR 1)",

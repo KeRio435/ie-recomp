@@ -33,3 +33,38 @@ export function autoWide(width: number, height: number): string {
   const r = width > 0 && height > 0 ? width / height : 0;
   return r >= 2.05 ? "21:9" : r >= 1.68 ? "16:9" : r >= 1.5 ? "16:10" : "off";
 }
+
+export function isWindowsAgent(userAgent: string): boolean {
+  return userAgent.includes("Windows");
+}
+
+export function isMacAgent(userAgent: string): boolean {
+  return userAgent.includes("Macintosh") || (userAgent.includes("Mac OS X") && !/iPhone|iPad|iPod/.test(userAgent));
+}
+
+/** Graphics APIs offered in Settings > Display for the current host OS. */
+export function rendererApis(userAgent: string): string[] {
+  if (isWindowsAgent(userAgent)) return ["auto", "d3d11", "d3d12", "vulkan", "opengl"];
+  if (isMacAgent(userAgent)) return ["auto", "metal", "vulkan", "opengl"];
+  return ["auto", "vulkan", "opengl"];
+}
+
+/** Whether SDL_GPU post-processing shaders (FXAA, SMAA, AMD FSR 1) run on this graphics API. */
+export function hasGpuShaders(api: string | undefined): boolean {
+  return ["auto", "d3d12", "vulkan", "metal"].includes(api ?? "");
+}
+
+/** Screen layout and picture-in-picture visibility for DS and 3DS Display settings.
+ *  Second window moves the bottom screen to its own window on both DS and 3DS, overriding layout
+ *  and (on 3DS) picture-in-picture; widescreen overrides layout on DS only. */
+export function displayScreenControls(ctr: boolean, wide: boolean, secondWin: boolean): {
+  showLayout: boolean;
+  showPip: boolean;
+  effectiveLayout: (savedLayout: string | undefined) => string;
+} {
+  return {
+    showLayout: !secondWin && (ctr || !wide),
+    showPip: ctr && !secondWin,
+    effectiveLayout: (savedLayout) => (secondWin || (!ctr && wide) ? "" : (savedLayout ?? "")),
+  };
+}

@@ -15,7 +15,7 @@ import { Credits } from "../components/Credits";
 import { AndroidSection } from "../components/AndroidExport";
 import { AccountSettingsSection } from "../components/AccountCloud";
 import { CLOUD_CHANGED, accountStatus, type AccountStatus } from "../lib/cloud";
-import { autoWide, scales, scales3ds, wides, wides3ds } from "../lib/scale";
+import { autoWide, displayScreenControls, hasGpuShaders, rendererApis, scales, scales3ds, wides, wides3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
 import { getUpdateStatus, getUpdateStatusForSettings, peekUpdateStatus } from "../lib/updates";
@@ -48,7 +48,7 @@ function Pick({ values, labels, value, onChange, disabled }: { values: string[];
   return <Seg items={labels} value={disabled ? -1 : values.indexOf(value ?? "")} disabled={disabled} onChange={(i) => onChange(values[i])} />;
 }
 
-const onWindows = typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
+const userAgent = typeof navigator !== "undefined" ? (navigator.userAgent ?? "") : "";
 /** The controller's stylus cursor (the pause menu's Controls page, "Touch screen"): the stick
  *  that moves it over the bottom screen, its speed and its acceleration. */
 function StylusSection({ g, save }: { g: GameSettings; save: (c: GameSettings) => void }) {
@@ -76,20 +76,21 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
   const set = (id: string) => (v: string) => save({ [id]: v });
   const on = (id: string) => g[id] === "true";
   const toggle = (id: string, disabled?: boolean) => <Toggle on={on(id) && !disabled} onChange={disabled ? undefined : (v) => save({ [id]: String(v) })} />;
-  // With widescreen or second window on, the window layout is overridden (and hidden); Auto
-  // follows the shape of this screen, as the game does with the display it opens on.
+  // Second window moves the bottom screen to its own window on both DS and 3DS, overriding layout
+  // (and PiP on 3DS); on DS, widescreen also overrides layout. Auto follows the display shape.
   const picked = autoWide(window.screen.width, window.screen.height);
   const activeWides = ctr ? wides3ds : wides;
   const widescreen = g["video.widescreen"] ?? "auto";
   const wide = (widescreen === "auto" ? picked : widescreen) !== "off";
-  const secondWin = !ctr && on("video.second_window");
-  const layout = !ctr && (wide || secondWin) ? "" : g["video.layout"];
+  const secondWin = on("video.second_window");
+  const { showLayout, showPip, effectiveLayout } = displayScreenControls(ctr, wide, secondWin);
+  const layout = effectiveLayout(g["video.layout"]);
   const ds3d = !ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) <= 1;
   const cap30 = g["video.fps_cap"] === "30";
   const interpOff = ds3d || cap30;
-  const apis = onWindows ? ["auto", "d3d11", "d3d12", "vulkan", "opengl"] : ["auto", "vulkan", "opengl"];
-  // Anti-aliasing and FSR 1 are passes of Direct3D 12 and Vulkan (Auto picks one of them).
-  const gpu = ["auto", "d3d12", "vulkan"].includes(g["video.api"]);
+  const apis = rendererApis(userAgent);
+  // Anti-aliasing and FSR 1 are passes of Direct3D 12, Vulkan and Metal (Auto picks one of them).
+  const gpu = hasGpuShaders(g["video.api"]);
   const fsr = !ctr && gpu && g["video.upscaler"] === "fsr1";
   const needs = t("settings.antialiasing.needs");
   const activeScales = ctr ? scales3ds : scales;
@@ -99,10 +100,10 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
       <div className="vt binder-vt">{t("settings.display.screens")}</div>
       <Opt k="mode"><Pick values={["false", "true"]} labels={[t("settings.mode.window"), t("settings.mode.fullscreen")]} value={g["video.fullscreen"]} onChange={set("video.fullscreen")} /></Opt>
       <Opt k="widescreen"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreen} onChange={set("video.widescreen")} /></Opt>
-      {!ctr && <Opt k="secondWindow">{toggle("video.second_window")}</Opt>}
-      {(ctr || (!wide && !secondWin)) && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
+      <Opt k="secondWindow">{toggle("video.second_window")}</Opt>
+      {showLayout && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
       <Opt k="swap">{toggle("video.swap_screens")}</Opt>
-      {ctr && <Opt k="pip">{toggle("video.pip")}</Opt>}
+      {showPip && <Opt k="pip">{toggle("video.pip")}</Opt>}
       {!ctr && layout === "hybrid" && <Opt k="wideSide"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}
       {!ctr && (layout === "stacked" || layout === "side-by-side") && <>
         <Opt k="windowScale"><Pick values={["1", "2", "3", "4"]} labels={["×1", "×2", "×3", "×4"]} value={g["video.window_scale"]} onChange={set("video.window_scale")} /></Opt>

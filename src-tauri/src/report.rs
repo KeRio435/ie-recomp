@@ -780,6 +780,9 @@ mod tests {
     fn names() {
         assert_eq!(parse_name("ie2firestorm-2026-12-10_14-03-22.log"), Some(("ie2firestorm", "2026-12-10_14-03-22")));
         assert_eq!(parse_name("ie2firestorm-en-2026-12-10_14-03-22.log"), Some(("ie2firestorm-en", "2026-12-10_14-03-22")));
+        assert_eq!(parse_name("ie3ogre-esit-2026-12-17_10-00-00.log"), Some(("ie3ogre-esit", "2026-12-17_10-00-00")));
+        assert_eq!(parse_name("ie3bomb-esit-2026-12-17_10-00-00.log"), Some(("ie3bomb-esit", "2026-12-17_10-00-00")));
+        assert_eq!(parse_name("ie3spark-esit-2026-12-17_10-00-00.log"), Some(("ie3spark-esit", "2026-12-17_10-00-00")));
         assert_eq!(parse_name("preparation.log"), None);
         assert_eq!(parse_name("-2026-12-10_14-03-22.log"), None);
         assert_eq!(parse_name("x-2026-12-10 14-03-22.log"), None);
@@ -876,7 +879,9 @@ mod tests {
         assert_eq!((v("BEEF").game_id, v("BEEF").region, v("BEEF").language), ("ie2-firestorm", "BEEF", "fr"));
         assert_eq!((v("BEBP").game_id, v("BEBP").language), ("ie2-blizzard", "en"));
         assert_eq!((v("YEEI").game_id, v("YEEI").language), ("ie1", "it"));
-        assert_eq!((v("AXGP").game_id, v("AXGP").region, v("AXGP").language), ("ie3", "AXGP", "en"));
+        for code in ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"] {
+            assert_eq!((v(code).game_id, v(code).region, v(code).language), ("ie3", code, "en"), "{code}");
+        }
         assert!(["windows", "linux", "macos"].contains(&v("BEEF").os));
         let ds_hdr = header("0.1.32", Some("0.1.63"), crate::cartridge::version_of("BEEF").unwrap(), true);
         assert!(ds_hdr.contains("Environment: NTR_PACING_LOG=1 NTR_LOG_3D=1 NTR_LOG_WM=1\n"));

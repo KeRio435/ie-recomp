@@ -13,7 +13,7 @@ import ctrArt from "../assets/console/3ds.svg";
 import { noteInputDevice, usePadStyle, type PadStyle } from "../lib/pad";
 import { pauseNavigation } from "../lib/nav";
 import {
-  actions3ds, buttons3ds, defaults, defaults3ds, dsActions, dsButtons, fromPrintedName, items, join, padInputs, same,
+  actions3ds, applyBinding, buttons3ds, defaults, defaults3ds, dsActions, dsButtons, fromPrintedName, items, join, padInputs,
   sdlName, shortcuts, shortcuts3ds, stylus, useKeyLabel,
   type Action, type Device,
 } from "../lib/keys";
@@ -194,27 +194,12 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
   /** The input captured goes to the action waiting (the pause menu's rules, above). */
   const bind = useCallback((input: string) => {
     if (!pending) return;
-    const next = { ...bindings };
-    const own = items(next[pending.action]);
-    let replaced = "";
-    if (pending.index >= 0 && pending.index < own.length) { replaced = own[pending.index]; own[pending.index] = input; } else own.push(input);
-    if (same(replaced, input)) replaced = "";
-    next[pending.action] = join(own.filter((v, i) => own.findIndex((w) => same(v, w)) === i));
-    const changed: Action[] = [pending.action];
-    let note: string | null = null;
-    for (const a of activeActions) {
-      if (a === pending.action || !items(next[a]).some((v) => same(v, input))) continue;
-      const rest: string[] = [];
-      for (const v of items(next[a])) {
-        if (!same(v, input)) rest.push(v);
-        else if (replaced && !rest.some((w) => same(w, replaced))) rest.push(replaced);
-      }
-      next[a] = join(rest);
-      changed.push(a);
-      note = replaced
-        ? t("settings.binder.swapped", { input: inputText(input), action: name(a), other: inputText(replaced) })
-        : t("settings.binder.moved", { input: inputText(input), action: name(a) });
-    }
+    const { next, changed, conflict } = applyBinding(bindings, activeActions, pending.action, pending.index, input);
+    const note = conflict
+      ? conflict.swappedWith
+        ? t("settings.binder.swapped", { input: inputText(input), action: name(conflict.action), other: inputText(conflict.swappedWith) })
+        : t("settings.binder.moved", { input: inputText(input), action: name(conflict.action) })
+      : null;
     setNotice(note);
     setPending(null);
     write(next, changed);

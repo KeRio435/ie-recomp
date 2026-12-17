@@ -658,19 +658,20 @@
     },
     "renderer": {
       "name": "Renderer",
-      "desc": "Wie das Spiel sein Bild über deine Grafikkarte ausgibt; Auto wählt nach Möglichkeit Direct3D 12 oder Vulkan. Gilt ab dem Spielstart.",
+      "desc": "Wie das Spiel sein Bild über deine Grafikkarte ausgibt; Auto wählt nach Möglichkeit Direct3D 12, Vulkan oder Metal. Gilt ab dem Spielstart.",
       "choices": {
         "auto": "Auto",
         "d3d11": "Direct3D 11",
         "d3d12": "Direct3D 12",
         "vulkan": "Vulkan",
+        "metal": "Metal",
         "opengl": "OpenGL"
       }
     },
     "antialiasing": {
       "name": "Kantenglättung",
       "desc": "Entfernt Treppeneffekte an Kanten. SMAA ist schärfer, FXAA schont die GPU.",
-      "needs": "Erfordert Direct3D 12 oder Vulkan: Wähle einen davon unter Renderer und starte das Spiel neu."
+      "needs": "Erfordert Direct3D 12, Vulkan oder Metal: Wähle einen davon unter Renderer und starte das Spiel neu."
     },
     "upscaler": {
       "name": "Hochskalierung (FSR 1)",

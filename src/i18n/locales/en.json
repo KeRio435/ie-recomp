@@ -658,19 +658,20 @@
     },
     "renderer": {
       "name": "Renderer",
-      "desc": "How the game shows its picture through your graphics card; Auto picks Direct3D 12 or Vulkan when it can. Used when the game starts.",
+      "desc": "How the game shows its picture through your graphics card; Auto picks Direct3D 12, Vulkan or Metal when it can. Used when the game starts.",
       "choices": {
         "auto": "Auto",
         "d3d11": "Direct3D 11",
         "d3d12": "Direct3D 12",
         "vulkan": "Vulkan",
+        "metal": "Metal",
         "opengl": "OpenGL"
       }
     },
     "antialiasing": {
       "name": "Edge smoothing (anti-aliasing)",
       "desc": "Removes jagged edges. SMAA is sharper, FXAA is lighter on the GPU.",
-      "needs": "Needs Direct3D 12 or Vulkan: choose one in Renderer, then start the game again."
+      "needs": "Needs Direct3D 12, Vulkan or Metal: choose one in Renderer, then start the game again."
     },
     "upscaler": {
       "name": "Upscaling (FSR 1)",
