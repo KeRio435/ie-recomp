@@ -1,11 +1,12 @@
 // Account, Cloud Saves (solo, max 3/game), 3-way Conflict Resolution, and IE1 Online UI.
 // Renders nothing (and performs zero network requests) unless IE_SERVER_URL is configured.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
 import { Sk } from "./ui";
-import { playTime, size } from "../lib/format";
+import { ago, playTime, size } from "../lib/format";
 import type { Game, Save } from "../data/types";
 import {
   CLOUD_CHANGED,
@@ -32,9 +33,17 @@ import {
   cloudPush,
   cloudResolveConflict,
   cloudSyncAll,
+  eloDeltaTone,
+  formatEloDelta,
+  formatMatchScore,
   isOnlineIe1Game,
+  matchOutcome,
+  matchStatusTone,
   onlineCharacterMe,
   onlineCreateCharacter,
+  onlineLeaderboard,
+  onlineLiveMatches,
+  onlineMyMatches,
   onlineQueueJoin,
   onlineQueueLeave,
   onlineQueueStatus,
@@ -53,6 +62,9 @@ import {
   type DeviceInfo,
   type LegalDocKind,
   type OnlineCharacter,
+  type OnlineLeaderboard,
+  type OnlineLiveMatches,
+  type OnlineMyMatches,
   type OnlineQueueState,
   type OnlineServerStatus,
   type OnlineTicketResult,
@@ -72,6 +84,13 @@ function formatDate(isoOrMs: string | number | null | undefined, lang: string): 
     hour: "2-digit",
     minute: "2-digit",
   }).format(d);
+}
+
+function formatRelativeDate(iso: string | null | undefined, t: TFunction, lang: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return ago(t, iso, lang);
 }
 
 function Portal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
@@ -804,40 +823,111 @@ function OnlineIe1Modal({
   onClose: () => void;
   onOpenAccount: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const mounted = useRef(true);
   const [server, setServer] = useState<OnlineServerStatus | null>(null);
   const [character, setCharacter] = useState<OnlineCharacter | null | undefined>(undefined);
   const [queue, setQueue] = useState<OnlineQueueState | null>(null);
   const [ticket, setTicket] = useState<OnlineTicketResult | null>(null);
+  const [liveMatches, setLiveMatches] = useState<OnlineLiveMatches | null>(null);
+  const [leaderboard, setLeaderboard] = useState<OnlineLeaderboard | null>(null);
+  const [myMatches, setMyMatches] = useState<OnlineMyMatches | null>(null);
+  const [liveOpen, setLiveOpen] = useState(true);
+  const [pvpBusy, setPvpBusy] = useState<"live" | "leaderboard" | "history" | null>(null);
+  const [pvpError, setPvpError] = useState<string | null>(null);
   const [charName, setCharName] = useState("");
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const loadAll = useCallback(async () => {
+    if (!status.configured) return;
     setError(null);
+    setPvpError(null);
     try {
-      const st = await onlineStatus();
+      const [st, live, lb] = await Promise.all([
+        onlineStatus(),
+        onlineLiveMatches().catch(() => null),
+        onlineLeaderboard().catch(() => null),
+      ]);
+      if (!mounted.current) return;
       setServer(st);
+      setLiveMatches(live);
+      setLeaderboard(lb);
       if (status.signedIn) {
         const [ch, q] = await Promise.all([
           onlineCharacterMe().catch(() => null),
           onlineQueueStatus().catch(() => null),
         ]);
+        if (!mounted.current) return;
         setCharacter(ch);
         setQueue(q);
+        if (ch) {
+          const mine = await onlineMyMatches().catch(() => null);
+          if (mounted.current) setMyMatches(mine);
+        } else {
+          setMyMatches(null);
+        }
       } else {
         setCharacter(null);
         setQueue(null);
+        setMyMatches(null);
       }
     } catch (e) {
-      setError(cloudErrorText(e, t));
+      if (mounted.current) setError(cloudErrorText(e, t));
     }
-  }, [status.signedIn, t]);
+  }, [status.configured, status.signedIn, t]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const refreshLive = async () => {
+    setPvpBusy("live");
+    setPvpError(null);
+    try {
+      const live = await onlineLiveMatches();
+      if (mounted.current) setLiveMatches(live);
+    } catch (e) {
+      if (mounted.current) setPvpError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setPvpBusy(null);
+    }
+  };
+
+  const refreshLeaderboard = async () => {
+    setPvpBusy("leaderboard");
+    setPvpError(null);
+    try {
+      const lb = await onlineLeaderboard();
+      if (mounted.current) setLeaderboard(lb);
+    } catch (e) {
+      if (mounted.current) setPvpError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setPvpBusy(null);
+    }
+  };
+
+  const refreshMyMatches = async () => {
+    if (!status.signedIn || !character) return;
+    setPvpBusy("history");
+    setPvpError(null);
+    try {
+      const mine = await onlineMyMatches();
+      if (mounted.current) setMyMatches(mine);
+    } catch (e) {
+      if (mounted.current) setPvpError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setPvpBusy(null);
+    }
+  };
 
   const createChar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -845,13 +935,19 @@ function OnlineIe1Modal({
     setError(null);
     try {
       const created = await onlineCreateCharacter(game.id, charName, teamName);
+      if (!mounted.current) return;
       setCharacter(created);
       setCharName("");
       setTeamName("");
+      onlineMyMatches()
+        .then((mine) => {
+          if (mounted.current) setMyMatches(mine);
+        })
+        .catch(() => {});
     } catch (err) {
-      setError(cloudErrorText(err, t));
+      if (mounted.current) setError(cloudErrorText(err, t));
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 
@@ -859,12 +955,15 @@ function OnlineIe1Modal({
     setBusy(true);
     setError(null);
     try {
-      setQueue(await onlineQueueJoin());
-      setServer(await onlineStatus().catch(() => server));
+      const q = await onlineQueueJoin();
+      if (!mounted.current) return;
+      setQueue(q);
+      const st = await onlineStatus().catch(() => server);
+      if (mounted.current) setServer(st);
     } catch (e) {
-      setError(cloudErrorText(e, t));
+      if (mounted.current) setError(cloudErrorText(e, t));
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 
@@ -873,12 +972,14 @@ function OnlineIe1Modal({
     setError(null);
     try {
       await onlineQueueLeave();
-      setQueue(await onlineQueueStatus().catch(() => null));
+      const q = await onlineQueueStatus().catch(() => null);
+      if (!mounted.current) return;
+      setQueue(q);
       setTicket(null);
     } catch (e) {
-      setError(cloudErrorText(e, t));
+      if (mounted.current) setError(cloudErrorText(e, t));
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 
@@ -887,14 +988,18 @@ function OnlineIe1Modal({
     setError(null);
     try {
       const res = await onlineRequestTicket();
+      if (!mounted.current) return;
       setTicket(res);
-      setQueue(await onlineQueueStatus().catch(() => queue));
+      const q = await onlineQueueStatus().catch(() => queue);
+      if (mounted.current) setQueue(q);
     } catch (e) {
-      setError(cloudErrorText(e, t));
+      if (mounted.current) setError(cloudErrorText(e, t));
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
+
+  if (!status.configured) return null;
 
   return (
     <Portal onClose={onClose}>
@@ -1019,6 +1124,214 @@ function OnlineIe1Modal({
               )}
             </div>
           ) : null}
+
+          {pvpError && <div className="cloud-bar-err">{pvpError}</div>}
+
+          {status.signedIn && character && myMatches && (
+            <div className="cloud-section pvp-rating" role="region" aria-label={t("online.pvp.ratingTitle")}>
+              <div className="pvp-head">
+                <h3>{t("online.pvp.ratingTitle")}</h3>
+                <span className="cloud-pill">{t("online.pvp.seasonBadge", { season: myMatches.rating.season })}</span>
+              </div>
+              <div className="online-stats">
+                <div className="online-stat">
+                  <small>{t("online.pvp.elo")}</small>
+                  <b>{myMatches.rating.elo}</b>
+                </div>
+                <div className="online-stat">
+                  <small>{t("online.pvp.record")}</small>
+                  <b>
+                    {t("online.pvp.wdlRecord", {
+                      wins: myMatches.rating.wins,
+                      draws: myMatches.rating.draws,
+                      losses: myMatches.rating.losses,
+                    })}
+                  </b>
+                </div>
+                <div className="online-stat">
+                  <small>{t("online.pvp.season")}</small>
+                  <b>#{myMatches.rating.season}</b>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="cloud-section pvp-live" role="region" aria-label={t("online.pvp.liveTitle")}>
+            <div className="pvp-head">
+              <div className="pvp-head-title">
+                <h3>{t("online.pvp.liveTitle")}</h3>
+                {liveMatches && (
+                  <span className={`cloud-pill${liveMatches.activeCount > 0 ? " ok" : ""}`}>
+                    {t("online.pvp.liveSummary", {
+                      active: liveMatches.activeCount,
+                      spectators: liveMatches.totalSpectators,
+                    })}
+                  </span>
+                )}
+              </div>
+              <div className="pvp-head-actions">
+                <Sk size="sm" disabled={pvpBusy !== null} onClick={() => setLiveOpen((v) => !v)}>
+                  {t(liveOpen ? "online.pvp.liveToggleHide" : "online.pvp.liveToggleShow")}
+                </Sk>
+                <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshLive()}>
+                  {t("online.pvp.refresh")}
+                </Sk>
+              </div>
+            </div>
+            {liveOpen && (
+              !liveMatches || liveMatches.matches.length === 0 ? (
+                <p className="pvp-empty">{t("online.pvp.liveEmpty")}</p>
+              ) : (
+                <div className="pvp-live-list">
+                  {liveMatches.matches.map((m) => (
+                    <div key={m.matchId} className="pvp-live-row">
+                      <div className="pvp-live-top">
+                        <div className="pvp-live-matchup">
+                          <span className="pvp-player">
+                            <b>{m.home.name}</b>
+                            <span className="cloud-pill">{m.home.cartridge}</span>
+                          </span>
+                          <span className="pvp-vs">{t("online.pvp.vs")}</span>
+                          <span className="pvp-player">
+                            <b>{m.away.name}</b>
+                            <span className="cloud-pill">{m.away.cartridge}</span>
+                          </span>
+                        </div>
+                        <span className="pvp-score">{formatMatchScore(m.scoreHome, m.scoreAway)}</span>
+                      </div>
+                      <div className="pvp-live-meta">
+                        <span className={`cloud-pill${m.rated ? " warn" : ""}`}>
+                          {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
+                        </span>
+                        <span className="cloud-pill ok">
+                          {t(`online.pvp.phases.${m.phase}`, { defaultValue: m.phase })}
+                        </span>
+                        <small>
+                          {t("online.pvp.liveSpectators", {
+                            count: m.spectatorCount,
+                            max: m.maxSpectators,
+                          })}
+                        </small>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
+          </div>
+
+          <div className="cloud-section pvp-leaderboard" role="region" aria-label={t("online.pvp.leaderboardTitle")}>
+            <div className="pvp-head">
+              <div className="pvp-head-title">
+                <h3>{t("online.pvp.leaderboardTitle")}</h3>
+                {leaderboard && (
+                  <span className="cloud-pill">
+                    {t("online.pvp.seasonBadge", { season: leaderboard.season })}
+                  </span>
+                )}
+              </div>
+              <div className="pvp-head-actions">
+                <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshLeaderboard()}>
+                  {t("online.pvp.refresh")}
+                </Sk>
+              </div>
+            </div>
+            {!leaderboard || leaderboard.entries.length === 0 ? (
+              <p className="pvp-empty">{t("online.pvp.leaderboardEmpty")}</p>
+            ) : (
+              <div className="pvp-table-wrap">
+                <table className="pvp-table">
+                  <thead>
+                    <tr>
+                      <th className="pvp-col-rank">{t("online.pvp.colRank")}</th>
+                      <th>{t("online.pvp.colPlayer")}</th>
+                      <th className="pvp-col-num">{t("online.pvp.colElo")}</th>
+                      <th className="pvp-col-num">{t("online.pvp.colRecord")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leaderboard.entries.map((entry) => {
+                      const isSelf = Boolean(character && entry.characterId === character.id);
+                      return (
+                        <tr key={entry.characterId} className={isSelf ? "is-self" : undefined}>
+                          <td className="pvp-col-rank">#{entry.rank}</td>
+                          <td>
+                            <span className="pvp-player">
+                              <b>{entry.name}</b>
+                              <span className="cloud-pill">{entry.cartridge}</span>
+                              {isSelf && <span className="cloud-pill ok">{t("online.pvp.youBadge")}</span>}
+                            </span>
+                          </td>
+                          <td className="pvp-col-num pvp-elo">{entry.elo}</td>
+                          <td className="pvp-col-num">
+                            {t("online.pvp.wdlRecord", {
+                              wins: entry.wins,
+                              draws: entry.draws,
+                              losses: entry.losses,
+                            })}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {status.signedIn && character && (
+            <div className="cloud-section pvp-history" role="region" aria-label={t("online.pvp.recentTitle")}>
+              <div className="pvp-head">
+                <h3>{t("online.pvp.recentTitle")}</h3>
+                <div className="pvp-head-actions">
+                  <Sk size="sm" icon="refresh" disabled={pvpBusy !== null} onClick={() => void refreshMyMatches()}>
+                    {t("online.pvp.refresh")}
+                  </Sk>
+                </div>
+              </div>
+              {!myMatches || myMatches.matches.length === 0 ? (
+                <p className="pvp-empty">{t("online.pvp.recentEmpty")}</p>
+              ) : (
+                <div className="pvp-history-list">
+                  {myMatches.matches.map((m) => {
+                    const outcome = matchOutcome(m);
+                    const statusCls = matchStatusTone(m.status);
+                    const deltaCls = eloDeltaTone(m.eloDelta);
+                    const ts = m.finishedAt ?? m.createdAt;
+                    const showDelta = m.mode === "ranked" || m.eloDelta !== 0;
+                    return (
+                      <div key={m.id} className={`pvp-history-row is-${outcome}`}>
+                        <div className="pvp-history-top">
+                          <div className="pvp-history-main">
+                            <span className="pvp-vs">{t("online.pvp.vs")}</span>
+                            <b className="pvp-opp-name">{m.opponentName}</b>
+                            <span className="cloud-pill">{m.opponentCartridge}</span>
+                          </div>
+                          <span className="pvp-score">{formatMatchScore(m.myScore, m.opponentScore)}</span>
+                        </div>
+                        <div className="pvp-history-meta">
+                          <span className={`cloud-pill${m.mode === "ranked" ? " warn" : ""}`}>
+                            {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
+                          </span>
+                          <span className={`cloud-pill${statusCls ? ` ${statusCls}` : ""}`}>
+                            {t(`online.pvp.statuses.${m.status}`, { defaultValue: m.status })}
+                          </span>
+                          {showDelta && (
+                            <span className={`cloud-pill${deltaCls ? ` ${deltaCls}` : ""}`}>
+                              {formatEloDelta(m.eloDelta)}
+                            </span>
+                          )}
+                          <small title={formatDate(ts, i18n.language)}>
+                            {formatRelativeDate(ts, t, i18n.language)}
+                          </small>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="ft">
           <Sk size="lg" onClick={onClose}>

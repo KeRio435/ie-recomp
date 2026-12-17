@@ -1643,6 +1643,50 @@
     "requestTicket": "Demander un ticket de session",
     "ticketAdmitted": "Ticket à usage unique émis (valide {{seconds}} s) pour le moteur en ligne d’IE1.",
     "ticketQueued": "Le serveur est complet : tu es n°{{position}} dans la file d’attente.",
+    "pvp": {
+      "ratingTitle": "Classement JcJ de la saison",
+      "season": "Saison",
+      "seasonBadge": "Saison {{season}}",
+      "elo": "Elo",
+      "record": "Bilan",
+      "wdlRecord": "{{wins}}V - {{draws}}N - {{losses}}D",
+      "liveTitle": "Matchs en direct",
+      "liveSummary": "En cours : {{active}} · Spectateurs : {{spectators}}",
+      "liveToggleShow": "Afficher",
+      "liveToggleHide": "Masquer",
+      "liveEmpty": "Aucun match JcJ en cours pour le moment.",
+      "liveSpectators": "Spectateurs : {{count}}/{{max}}",
+      "vs": "vs",
+      "leaderboardTitle": "Classement de la saison",
+      "leaderboardEmpty": "Aucun joueur classé pour cette saison pour le moment.",
+      "colRank": "#",
+      "colPlayer": "Joueur",
+      "colElo": "Elo",
+      "colRecord": "Bilan",
+      "youBadge": "Toi",
+      "recentTitle": "Matchs récents",
+      "recentEmpty": "Tu n’as encore joué aucun match JcJ en ligne.",
+      "refresh": "Actualiser",
+      "modes": {
+        "ranked": "Classé",
+        "friendly": "Amical"
+      },
+      "phases": {
+        "warmup": "Échauffement",
+        "first_half": "1re mi-temps",
+        "half_time": "Mi-temps",
+        "second_half": "2e mi-temps",
+        "extra_time": "Prolongations",
+        "penalties": "Tirs au but",
+        "finished": "Terminé"
+      },
+      "statuses": {
+        "active": "En cours",
+        "completed": "Terminé",
+        "disputed": "Contesté",
+        "cancelled": "Annulé"
+      }
+    },
     "errors": {
       "disabled": "Le multijoueur en ligne est actuellement désactivé sur ce serveur.",
       "ageRequired": "Déclare ton année de naissance dans les détails du compte avant de jouer en ligne.",

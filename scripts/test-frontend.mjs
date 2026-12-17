@@ -1949,3 +1949,153 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
     assert.match(cssSrc, /\.dsicon\.icon3ds img\s*\{[^}]*image-rendering:\s*auto;/);
   });
 });
+
+// ---------- 15. Roadmap 5.3 Online PvP Hub (Live Matches, Seasonal Leaderboard & Personal History) ----------
+
+describe("Online PvP Hub (5.3 leaderboard, live matches, personal history)", () => {
+  test("formatEloDelta, eloDeltaTone, formatMatchScore, matchOutcome, and matchStatusTone handle all edge cases", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+
+    assert.equal(cloud.formatEloDelta(16), "+16");
+    assert.equal(cloud.formatEloDelta(-16), "-16");
+    assert.equal(cloud.formatEloDelta(0), "0");
+    assert.equal(cloud.formatEloDelta(-0), "0");
+    assert.equal(cloud.formatEloDelta(14.9), "+14");
+    assert.equal(cloud.formatEloDelta(Number.NaN), "0");
+    assert.equal(cloud.formatEloDelta(Number.POSITIVE_INFINITY), "0");
+
+    assert.equal(cloud.eloDeltaTone(16), "ok");
+    assert.equal(cloud.eloDeltaTone(-16), "err");
+    assert.equal(cloud.eloDeltaTone(0), "");
+    assert.equal(cloud.eloDeltaTone(Number.NaN), "");
+
+    assert.equal(cloud.formatMatchScore(3, 1), "3 – 1");
+    assert.equal(cloud.formatMatchScore(0, 0), "0 – 0");
+    assert.equal(cloud.formatMatchScore(null, 1), "—");
+    assert.equal(cloud.formatMatchScore(2, undefined), "—");
+    assert.equal(cloud.formatMatchScore(Number.NaN, 0), "—");
+
+    assert.equal(cloud.matchOutcome({ status: "completed", myScore: 3, opponentScore: 1 }), "win");
+    assert.equal(cloud.matchOutcome({ status: "completed", myScore: 1, opponentScore: 2 }), "loss");
+    assert.equal(cloud.matchOutcome({ status: "completed", myScore: 2, opponentScore: 2 }), "draw");
+    assert.equal(cloud.matchOutcome({ status: "active", myScore: 1, opponentScore: 0 }), "pending");
+    assert.equal(cloud.matchOutcome({ status: "disputed", myScore: 2, opponentScore: 2 }), "pending");
+    assert.equal(cloud.matchOutcome({ status: "cancelled", myScore: null, opponentScore: null }), "pending");
+    assert.equal(cloud.matchOutcome({ status: "completed", myScore: null, opponentScore: 1 }), "pending");
+
+    assert.equal(cloud.matchStatusTone("active"), "ok");
+    assert.equal(cloud.matchStatusTone("disputed"), "warn");
+    assert.equal(cloud.matchStatusTone("cancelled"), "err");
+    assert.equal(cloud.matchStatusTone("completed"), "");
+    assert.equal(cloud.matchStatusTone("unknown"), "");
+
+    // Re-exports in source.ts stay in sync with lib/cloud.ts.
+    assert.equal(source.formatEloDelta, cloud.formatEloDelta);
+    assert.equal(source.eloDeltaTone, cloud.eloDeltaTone);
+    assert.equal(source.formatMatchScore, cloud.formatMatchScore);
+    assert.equal(source.matchOutcome, cloud.matchOutcome);
+    assert.equal(source.matchStatusTone, cloud.matchStatusTone);
+    assert.equal(source.onlineLeaderboard, cloud.onlineLeaderboard);
+    assert.equal(source.onlineMyMatches, cloud.onlineMyMatches);
+    assert.equal(source.onlineLiveMatches, cloud.onlineLiveMatches);
+  });
+
+  test("onlineLeaderboard and onlineMyMatches pass exact IPC payloads and parse server DTOs", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+    harness.resetInvoke(async (cmd, args) => {
+      if (cmd === "online_leaderboard") {
+        return {
+          season: args?.season ?? 1,
+          entries: [
+            {
+              rank: 1,
+              characterId: "char-fr",
+              name: "Mark",
+              cartridge: "YEEF",
+              elo: 1248,
+              wins: 14,
+              losses: 3,
+              draws: 2,
+              updatedAt: "2026-12-17T08:00:00Z",
+            },
+          ],
+        };
+      }
+      if (cmd === "online_my_matches") {
+        return {
+          rating: { season: 1, elo: 1032, wins: 4, losses: 2, draws: 1 },
+          matches: [
+            {
+              id: "m-1",
+              mode: "ranked",
+              status: "completed",
+              opponentCharacterId: "char-es",
+              opponentName: "Axel",
+              opponentCartridge: "YEES",
+              myScore: 3,
+              opponentScore: 1,
+              eloDelta: 16,
+              createdAt: "2026-12-17T07:50:00Z",
+              finishedAt: "2026-12-17T07:58:00Z",
+            },
+          ],
+        };
+      }
+      return null;
+    });
+
+    const lbDefault = await cloud.onlineLeaderboard();
+    assert.equal(lbDefault.season, 1);
+    assert.equal(lbDefault.entries[0].name, "Mark");
+    const lbSeason3 = await cloud.onlineLeaderboard(3);
+    assert.equal(lbSeason3.season, 3);
+    const lbClamped = await cloud.onlineLeaderboard(0);
+    assert.equal(lbClamped.season, 1);
+
+    const mine = await cloud.onlineMyMatches();
+    assert.equal(mine.rating.elo, 1032);
+    assert.equal(mine.matches[0].opponentCartridge, "YEES");
+    assert.equal(cloud.formatEloDelta(mine.matches[0].eloDelta), "+16");
+
+    assert.deepEqual(
+      harness.invokeCalls.map((c) => [c.cmd, c.args]),
+      [
+        ["online_leaderboard", { season: null }],
+        ["online_leaderboard", { season: 3 }],
+        ["online_leaderboard", { season: 1 }],
+        ["online_my_matches", undefined],
+      ],
+    );
+  });
+
+  test("AccountCloud OnlineIe1Modal wires PvP Overview strictly gated behind status.configured with full 6-locale coverage", () => {
+    const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    const modalIdx = accountCloudSrc.indexOf("function OnlineIe1Modal");
+    assert.ok(modalIdx > 0, "OnlineIe1Modal must exist in AccountCloud.tsx");
+    const badgeIdx = accountCloudSrc.indexOf("export function AccountBadge", modalIdx);
+    const modalSrc = accountCloudSrc.slice(modalIdx, badgeIdx);
+
+    assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return;/);
+    assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return null;/);
+    assert.ok(modalSrc.includes("onlineLiveMatches()"), "OnlineIe1Modal must fetch live matches");
+    assert.ok(modalSrc.includes("onlineLeaderboard()"), "OnlineIe1Modal must fetch seasonal leaderboard");
+    assert.ok(modalSrc.includes("onlineMyMatches()"), "OnlineIe1Modal must fetch personal matches");
+    assert.ok(!modalSrc.includes("profile?.email"), "OnlineIe1Modal must never render player emails");
+    assert.ok(!modalSrc.includes("profile?.id"), "OnlineIe1Modal must never render account IDs");
+
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      const pvp = cat.online?.pvp;
+      assert.ok(pvp, `${loc}.json missing online.pvp`);
+      for (const mode of ["ranked", "friendly"]) {
+        assert.equal(typeof pvp.modes?.[mode], "string", `${loc}.json missing online.pvp.modes.${mode}`);
+      }
+      for (const phase of ["warmup", "first_half", "half_time", "second_half", "extra_time", "penalties", "finished"]) {
+        assert.equal(typeof pvp.phases?.[phase], "string", `${loc}.json missing online.pvp.phases.${phase}`);
+      }
+      for (const st of ["active", "completed", "disputed", "cancelled"]) {
+        assert.equal(typeof pvp.statuses?.[st], "string", `${loc}.json missing online.pvp.statuses.${st}`);
+      }
+    }
+  });
+});

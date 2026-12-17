@@ -1910,6 +1910,136 @@ struct WireOnlineLiveMatches {
     matches: Vec<WireOnlineLiveMatch>,
 }
 
+/// One ranked player entry in the public seasonal Elo leaderboard (`GET /v1/online/leaderboard`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineLeaderboardEntry {
+    pub rank: usize,
+    pub character_id: String,
+    pub name: String,
+    pub cartridge: String,
+    pub elo: i32,
+    pub wins: i32,
+    pub losses: i32,
+    pub draws: i32,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineLeaderboardEntry {
+    #[serde(default)]
+    rank: usize,
+    character_id: String,
+    name: String,
+    #[serde(default)]
+    cartridge: String,
+    #[serde(default)]
+    elo: i32,
+    #[serde(default)]
+    wins: i32,
+    #[serde(default)]
+    losses: i32,
+    #[serde(default)]
+    draws: i32,
+    #[serde(default)]
+    updated_at: String,
+}
+
+/// Response payload from `GET /v1/online/leaderboard`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineLeaderboard {
+    pub season: i32,
+    pub entries: Vec<OnlineLeaderboardEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineLeaderboard {
+    season: i32,
+    #[serde(default)]
+    entries: Vec<WireOnlineLeaderboardEntry>,
+}
+
+/// Seasonal Elo rating snapshot for the signed-in online character (`GET /v1/online/matches/me`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineRating {
+    pub season: i32,
+    pub elo: i32,
+    pub wins: i32,
+    pub losses: i32,
+    pub draws: i32,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineRating {
+    season: i32,
+    elo: i32,
+    #[serde(default)]
+    wins: i32,
+    #[serde(default)]
+    losses: i32,
+    #[serde(default)]
+    draws: i32,
+}
+
+/// One historical PvP match entry for the signed-in online character (`GET /v1/online/matches/me`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineMatchHistoryEntry {
+    pub id: String,
+    pub mode: String,
+    pub status: String,
+    pub opponent_character_id: String,
+    pub opponent_name: String,
+    pub opponent_cartridge: String,
+    pub my_score: Option<i16>,
+    pub opponent_score: Option<i16>,
+    pub elo_delta: i32,
+    pub created_at: String,
+    pub finished_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineMatchHistoryEntry {
+    id: String,
+    #[serde(default)]
+    mode: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    opponent_character_id: String,
+    #[serde(default)]
+    opponent_name: String,
+    #[serde(default)]
+    opponent_cartridge: String,
+    #[serde(default)]
+    my_score: Option<i16>,
+    #[serde(default)]
+    opponent_score: Option<i16>,
+    #[serde(default)]
+    elo_delta: i32,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    finished_at: Option<String>,
+}
+
+/// Personal seasonal rating and recent match history (`GET /v1/online/matches/me`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineMyMatches {
+    pub rating: OnlineRating,
+    pub matches: Vec<OnlineMatchHistoryEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineMyMatches {
+    rating: WireOnlineRating,
+    #[serde(default)]
+    matches: Vec<WireOnlineMatchHistoryEntry>,
+}
+
 /// Public IE1 online server status (`GET /v1/online/status`).
 pub fn online_status(base_url: &str) -> Result<OnlineServerStatus, String> {
     online_status_with_lang(base_url, "en")
@@ -1994,6 +2124,125 @@ pub fn online_live_matches_with_lang(base_url: &str, lang: &str) -> Result<Onlin
             })
             .collect(),
     })
+}
+
+/// Public read-only seasonal Elo leaderboard (`GET /v1/online/leaderboard`).
+pub fn online_leaderboard(base_url: &str, season: Option<i32>) -> Result<OnlineLeaderboard, String> {
+    online_leaderboard_with_lang(base_url, season, "en")
+}
+
+/// Public read-only seasonal Elo leaderboard (`GET /v1/online/leaderboard[?season=<n>]`) with an
+/// explicit `Accept-Language` header.
+pub fn online_leaderboard_with_lang(
+    base_url: &str,
+    season: Option<i32>,
+    lang: &str,
+) -> Result<OnlineLeaderboard, String> {
+    let client = http_client_for_lang(lang)?;
+    let base = base_url.trim_end_matches('/');
+    let url = match season {
+        Some(s) => format!("{base}/v1/online/leaderboard?season={}", s.max(1)),
+        None => format!("{base}/v1/online/leaderboard"),
+    };
+    let resp = client.get(&url).send().map_err(|e| {
+        api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
+    })?;
+    let status = resp.status();
+    let retry = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        return Err(map_http_error(status, retry.as_deref(), &body));
+    }
+    let w: WireOnlineLeaderboard = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable leaderboard response"))?;
+    Ok(OnlineLeaderboard {
+        season: w.season,
+        entries: w
+            .entries
+            .into_iter()
+            .map(|e| OnlineLeaderboardEntry {
+                rank: e.rank,
+                character_id: e.character_id,
+                name: e.name,
+                cartridge: e.cartridge,
+                elo: e.elo,
+                wins: e.wins,
+                losses: e.losses,
+                draws: e.draws,
+                updated_at: e.updated_at,
+            })
+            .collect(),
+    })
+}
+
+fn parse_online_my_matches(
+    status: StatusCode,
+    retry_after: Option<&str>,
+    body: &str,
+) -> Result<OnlineMyMatches, String> {
+    if !status.is_success() {
+        return Err(map_http_error(status, retry_after, body));
+    }
+    let w: WireOnlineMyMatches = serde_json::from_str(body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable match history response"))?;
+    Ok(OnlineMyMatches {
+        rating: OnlineRating {
+            season: w.rating.season,
+            elo: w.rating.elo,
+            wins: w.rating.wins,
+            losses: w.rating.losses,
+            draws: w.rating.draws,
+        },
+        matches: w
+            .matches
+            .into_iter()
+            .map(|m| OnlineMatchHistoryEntry {
+                id: m.id,
+                mode: m.mode,
+                status: m.status,
+                opponent_character_id: m.opponent_character_id,
+                opponent_name: m.opponent_name,
+                opponent_cartridge: m.opponent_cartridge,
+                my_score: m.my_score,
+                opponent_score: m.opponent_score,
+                elo_delta: m.elo_delta,
+                created_at: m.created_at,
+                finished_at: m.finished_at,
+            })
+            .collect(),
+    })
+}
+
+/// Fetches the signed-in character's seasonal rating and recent match history (`GET /v1/online/matches/me`)
+/// using an explicit Bearer access token and `Accept-Language` header.
+pub fn online_my_matches_with_lang(
+    base_url: &str,
+    access_token: &str,
+    lang: &str,
+) -> Result<OnlineMyMatches, String> {
+    let token = access_token.trim();
+    if token.is_empty() {
+        return Err(api_err("account.errors.notSignedIn", "Sign in to your IE Recomp account first"));
+    }
+    let client = http_client_for_lang(lang)?;
+    let url = format!("{}/v1/online/matches/me", base_url.trim_end_matches('/'));
+    let resp = client.get(&url).bearer_auth(token).send().map_err(|e| {
+        api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
+    })?;
+    let status = resp.status();
+    let retry = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.text().unwrap_or_default();
+    parse_online_my_matches(status, retry.as_deref(), &body)
+}
+
+/// Fetches the signed-in character's seasonal rating and recent match history (`GET /v1/online/matches/me`)
+/// with automatic session token refresh rotation and launcher `Accept-Language`.
+pub fn online_my_matches(data_dir: &Path, base_url: &str) -> Result<OnlineMyMatches, String> {
+    let url = format!("{}/v1/online/matches/me", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+    let body = String::from_utf8_lossy(&bytes);
+    parse_online_my_matches(status, retry, &body)
 }
 
 /// Fetches the signed-in player's IE1 online character (`GET /v1/online/characters/me`); `None` if not created yet.
@@ -2254,6 +2503,7 @@ mod tests {
         status: &'static str,
         content_type: &'static str,
         body: Vec<u8>,
+        retry_after: Option<&'static str>,
     }
 
     impl MockResp {
@@ -2262,10 +2512,23 @@ mod tests {
                 status,
                 content_type: "application/json",
                 body: val.to_string().into_bytes(),
+                retry_after: None,
+            }
+        }
+        fn text(status: &'static str, body: &'static str) -> Self {
+            Self {
+                status,
+                content_type: "application/json",
+                body: body.as_bytes().to_vec(),
+                retry_after: None,
             }
         }
         fn empty(status: &'static str) -> Self {
-            Self { status, content_type: "text/plain", body: Vec::new() }
+            Self { status, content_type: "text/plain", body: Vec::new(), retry_after: None }
+        }
+        fn with_retry_after(mut self, secs: &'static str) -> Self {
+            self.retry_after = Some(secs);
+            self
         }
     }
 
@@ -2283,10 +2546,15 @@ mod tests {
                 let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
                 let req = read_http_req(&mut stream);
                 let resp = handler(req);
+                let retry_line = resp
+                    .retry_after
+                    .map(|s| format!("Retry-After: {s}\r\n"))
+                    .unwrap_or_default();
                 let head = format!(
-                    "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    "HTTP/1.1 {}\r\nContent-Type: {}\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n",
                     resp.status,
                     resp.content_type,
+                    retry_line,
                     resp.body.len()
                 );
                 let _ = stream.write_all(head.as_bytes());
@@ -3238,6 +3506,338 @@ mod tests {
         assert_eq!(crate::error::code_of(&self_err).as_deref(), Some("account.cannotReportSelf"));
 
         server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_leaderboard_fetches_entries_season_query_and_maps_errors() {
+        let seen = Arc::new(StdMutex::new(Vec::<(String, String)>::new()));
+        let seen_ref = seen.clone();
+        let calls = Arc::new(StdMutex::new(0usize));
+        let calls_ref = calls.clone();
+        let (base_url, server_join) = spawn_mock(7, move |req| {
+            assert_eq!(req.method, "GET");
+            seen_ref.lock().unwrap().push((
+                req.target.clone(),
+                req.headers.get("accept-language").cloned().unwrap_or_default(),
+            ));
+            let mut n = calls_ref.lock().unwrap();
+            *n += 1;
+            match *n {
+                1 => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "season": 1,
+                        "entries": [
+                            {
+                                "rank": 1,
+                                "character_id": "char-fr",
+                                "name": "Mark",
+                                "cartridge": "YEEF",
+                                "elo": 1248,
+                                "wins": 14,
+                                "losses": 3,
+                                "draws": 2,
+                                "updated_at": "2026-12-17T08:00:00Z"
+                            },
+                            {
+                                "rank": 2,
+                                "character_id": "char-es",
+                                "name": "Axel",
+                                "cartridge": "YEES",
+                                "elo": 1190,
+                                "wins": 11,
+                                "losses": 5,
+                                "draws": 1,
+                                "updated_at": "2026-12-17T07:45:00Z"
+                            }
+                        ]
+                    }),
+                ),
+                2 => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "season": 3,
+                        "entries": []
+                    }),
+                ),
+                3 => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "season": 1,
+                        "entries": []
+                    }),
+                ),
+                4 => MockResp::json(
+                    "503 Service Unavailable",
+                    serde_json::json!({ "error": "online_disabled" }),
+                ),
+                5 => MockResp::json(
+                    "429 Too Many Requests",
+                    serde_json::json!({ "error": "rate_limited" }),
+                )
+                .with_retry_after("45"),
+                6 => MockResp::text("200 OK", "{not-valid-json"),
+                _ => MockResp::json("200 OK", serde_json::json!({})),
+            }
+        });
+
+        let lb = online_leaderboard_with_lang(&base_url, None, "fr-FR").unwrap();
+        assert_eq!(lb.season, 1);
+        assert_eq!(lb.entries.len(), 2);
+        assert_eq!(lb.entries[0].rank, 1);
+        assert_eq!(lb.entries[0].character_id, "char-fr");
+        assert_eq!(lb.entries[0].name, "Mark");
+        assert_eq!(lb.entries[0].cartridge, "YEEF");
+        assert_eq!((lb.entries[0].elo, lb.entries[0].wins, lb.entries[0].losses, lb.entries[0].draws), (1248, 14, 3, 2));
+        assert_eq!(lb.entries[0].updated_at, "2026-12-17T08:00:00Z");
+        // Verify camelCase serialization for frontend IPC.
+        let serialized = serde_json::to_value(&lb).unwrap();
+        assert_eq!(serialized["entries"][0]["characterId"], "char-fr");
+        assert_eq!(serialized["entries"][0]["updatedAt"], "2026-12-17T08:00:00Z");
+
+        let s3 = online_leaderboard_with_lang(&base_url, Some(3), "de-DE").unwrap();
+        assert_eq!(s3.season, 3);
+        assert!(s3.entries.is_empty());
+
+        // Non-positive season values clamp safely to season=1.
+        let clamped = online_leaderboard(&base_url, Some(0)).unwrap();
+        assert_eq!(clamped.season, 1);
+
+        let disabled_err = online_leaderboard(&base_url, None).unwrap_err();
+        assert!(disabled_err.contains("online.errors.disabled"));
+
+        let rate_err = online_leaderboard(&base_url, None).unwrap_err();
+        assert!(rate_err.contains("account.errors.rateLimited"));
+        assert!(rate_err.contains("45"));
+
+        let syntax_err = online_leaderboard(&base_url, None).unwrap_err();
+        assert!(syntax_err.contains("account.errors.badResponse"));
+
+        let schema_err = online_leaderboard(&base_url, None).unwrap_err();
+        assert!(schema_err.contains("account.errors.badResponse"));
+
+        server_join.join().unwrap();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                ("/v1/online/leaderboard".to_string(), "fr".to_string()),
+                ("/v1/online/leaderboard?season=3".to_string(), "de".to_string()),
+                ("/v1/online/leaderboard?season=1".to_string(), "en".to_string()),
+                ("/v1/online/leaderboard".to_string(), "en".to_string()),
+                ("/v1/online/leaderboard".to_string(), "en".to_string()),
+                ("/v1/online/leaderboard".to_string(), "en".to_string()),
+                ("/v1/online/leaderboard".to_string(), "en".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn online_my_matches_with_lang_sends_bearer_and_maps_errors() {
+        let seen = Arc::new(StdMutex::new(Vec::<(String, String)>::new()));
+        let seen_ref = seen.clone();
+        let calls = Arc::new(StdMutex::new(0usize));
+        let calls_ref = calls.clone();
+        let (base_url, server_join) = spawn_mock(7, move |req| {
+            assert_eq!(req.method, "GET");
+            assert_eq!(req.target, "/v1/online/matches/me");
+            seen_ref.lock().unwrap().push((
+                req.headers.get("authorization").cloned().unwrap_or_default(),
+                req.headers.get("accept-language").cloned().unwrap_or_default(),
+            ));
+            let mut n = calls_ref.lock().unwrap();
+            *n += 1;
+            match *n {
+                1 => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "rating": {
+                            "season": 1,
+                            "elo": 1032,
+                            "wins": 4,
+                            "losses": 2,
+                            "draws": 1
+                        },
+                        "matches": [
+                            {
+                                "id": "match-win",
+                                "mode": "ranked",
+                                "status": "completed",
+                                "opponent_character_id": "char-es",
+                                "opponent_name": "Axel",
+                                "opponent_cartridge": "YEES",
+                                "my_score": 3,
+                                "opponent_score": 1,
+                                "elo_delta": 16,
+                                "created_at": "2026-12-17T07:50:00Z",
+                                "finished_at": "2026-12-17T07:58:00Z"
+                            },
+                            {
+                                "id": "match-active",
+                                "mode": "friendly",
+                                "status": "active",
+                                "opponent_character_id": "char-it",
+                                "opponent_name": "Jude",
+                                "opponent_cartridge": "YEEI",
+                                "my_score": null,
+                                "opponent_score": null,
+                                "elo_delta": 0,
+                                "created_at": "2026-12-17T08:05:00Z",
+                                "finished_at": null
+                            }
+                        ]
+                    }),
+                ),
+                2 => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "rating": {
+                            "season": 1,
+                            "elo": 1000,
+                            "wins": 0,
+                            "losses": 0,
+                            "draws": 0
+                        },
+                        "matches": []
+                    }),
+                ),
+                3 => MockResp::json("401 Unauthorized", serde_json::json!({ "error": "invalid_token" })),
+                4 => MockResp::json("429 Too Many Requests", serde_json::json!({ "error": "rate_limited" }))
+                    .with_retry_after("30"),
+                5 => MockResp::json("503 Service Unavailable", serde_json::json!({ "error": "online_disabled" })),
+                6 => MockResp::text("200 OK", "not-json"),
+                _ => MockResp::json("200 OK", serde_json::json!({ "matches": [] })),
+            }
+        });
+
+        // Empty token is rejected client-side without hitting the server.
+        let empty_tok_err = online_my_matches_with_lang(&base_url, "   ", "en").unwrap_err();
+        assert!(empty_tok_err.contains("account.errors.notSignedIn"));
+
+        let res = online_my_matches_with_lang(&base_url, "iea_secret_1", "ja_JP").unwrap();
+        assert_eq!(res.rating, OnlineRating { season: 1, elo: 1032, wins: 4, losses: 2, draws: 1 });
+        assert_eq!(res.matches.len(), 2);
+        assert_eq!(res.matches[0].id, "match-win");
+        assert_eq!(res.matches[0].mode, "ranked");
+        assert_eq!(res.matches[0].status, "completed");
+        assert_eq!(res.matches[0].opponent_character_id, "char-es");
+        assert_eq!(res.matches[0].opponent_name, "Axel");
+        assert_eq!(res.matches[0].opponent_cartridge, "YEES");
+        assert_eq!(res.matches[0].my_score, Some(3));
+        assert_eq!(res.matches[0].opponent_score, Some(1));
+        assert_eq!(res.matches[0].elo_delta, 16);
+        assert_eq!(res.matches[0].finished_at.as_deref(), Some("2026-12-17T07:58:00Z"));
+        assert_eq!(res.matches[1].my_score, None);
+        assert_eq!(res.matches[1].opponent_score, None);
+        assert_eq!(res.matches[1].finished_at, None);
+        // Verify camelCase serialization for frontend IPC.
+        let serialized = serde_json::to_value(&res).unwrap();
+        assert_eq!(serialized["matches"][0]["opponentCharacterId"], "char-es");
+        assert_eq!(serialized["matches"][0]["opponentName"], "Axel");
+        assert_eq!(serialized["matches"][0]["opponentCartridge"], "YEES");
+        assert_eq!(serialized["matches"][0]["myScore"], 3);
+        assert_eq!(serialized["matches"][0]["opponentScore"], 1);
+        assert_eq!(serialized["matches"][0]["eloDelta"], 16);
+        assert_eq!(serialized["matches"][0]["createdAt"], "2026-12-17T07:50:00Z");
+
+        let empty = online_my_matches_with_lang(&base_url, "iea_secret_2", "es-ES").unwrap();
+        assert_eq!(empty.rating.elo, 1000);
+        assert!(empty.matches.is_empty());
+
+        let unauth_err = online_my_matches_with_lang(&base_url, "iea_bad", "en").unwrap_err();
+        assert!(unauth_err.contains("account.errors.sessionExpired"));
+
+        let rate_err = online_my_matches_with_lang(&base_url, "iea_rate", "en").unwrap_err();
+        assert!(rate_err.contains("account.errors.rateLimited"));
+        assert!(rate_err.contains("30"));
+
+        let disabled_err = online_my_matches_with_lang(&base_url, "iea_off", "en").unwrap_err();
+        assert!(disabled_err.contains("online.errors.disabled"));
+
+        let bad_syntax = online_my_matches_with_lang(&base_url, "iea_badjson", "en").unwrap_err();
+        assert!(bad_syntax.contains("account.errors.badResponse"));
+
+        let bad_schema = online_my_matches_with_lang(&base_url, "iea_norating", "en").unwrap_err();
+        assert!(bad_schema.contains("account.errors.badResponse"));
+
+        server_join.join().unwrap();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                ("Bearer iea_secret_1".to_string(), "ja".to_string()),
+                ("Bearer iea_secret_2".to_string(), "es".to_string()),
+                ("Bearer iea_bad".to_string(), "en".to_string()),
+                ("Bearer iea_rate".to_string(), "en".to_string()),
+                ("Bearer iea_off".to_string(), "en".to_string()),
+                ("Bearer iea_badjson".to_string(), "en".to_string()),
+                ("Bearer iea_norating".to_string(), "en".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn online_my_matches_refreshes_expired_token_via_session() {
+        let dir = tmp_dir("my-matches-refresh");
+        std::fs::write(dir.join("ie1.ini"), "[ui]\nlanguage = it\n").unwrap();
+        let seen_langs = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let langs_ref = seen_langs.clone();
+        let (base_url, server_join) = spawn_mock(2, move |req| {
+            langs_ref
+                .lock()
+                .unwrap()
+                .push(req.headers.get("accept-language").cloned().unwrap_or_default());
+            match (req.method.as_str(), req.target.as_str()) {
+                ("POST", "/oauth/token") => {
+                    let form = parse_query(&String::from_utf8_lossy(&req.body));
+                    assert_eq!(form.get("grant_type").map(String::as_str), Some("refresh_token"));
+                    assert_eq!(form.get("refresh_token").map(String::as_str), Some("ier_stale"));
+                    MockResp::json(
+                        "200 OK",
+                        serde_json::json!({
+                            "access_token": "iea_fresh",
+                            "token_type": "Bearer",
+                            "expires_in": 900,
+                            "refresh_token": "ier_fresh",
+                            "device_id": "dev-1"
+                        }),
+                    )
+                }
+                ("GET", "/v1/online/matches/me") => {
+                    assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_fresh"));
+                    MockResp::json(
+                        "200 OK",
+                        serde_json::json!({
+                            "rating": { "season": 2, "elo": 1120, "wins": 6, "losses": 1, "draws": 0 },
+                            "matches": []
+                        }),
+                    )
+                }
+                _ => MockResp::empty("404 Not Found"),
+            }
+        });
+
+        save_session(
+            &dir,
+            &StoredSession {
+                server_url: base_url.clone(),
+                access_token: "iea_expired".into(),
+                refresh_token: "ier_stale".into(),
+                expires_at: 1,
+                device_id: "dev-1".into(),
+                cached_profile: None,
+            },
+        )
+        .unwrap();
+
+        let res = online_my_matches(&dir, &base_url).unwrap();
+        assert_eq!(res.rating, OnlineRating { season: 2, elo: 1120, wins: 6, losses: 1, draws: 0 });
+        assert!(res.matches.is_empty());
+        let rotated = load_session(&dir, &base_url).unwrap();
+        assert_eq!(rotated.access_token, "iea_fresh");
+        assert_eq!(rotated.refresh_token, "ier_fresh");
+
+        server_join.join().unwrap();
+        assert_eq!(*seen_langs.lock().unwrap(), vec!["it", "it"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
