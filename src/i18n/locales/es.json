@@ -1643,6 +1643,50 @@
     "requestTicket": "Solicitar pase de sesión",
     "ticketAdmitted": "Pase de sesión en línea de un solo uso emitido (válido durante {{seconds}} s) para el entorno en línea de IE1.",
     "ticketQueued": "El servidor está al máximo de capacidad: ocupas el puesto #{{position}} en la lista de espera.",
+    "pvp": {
+      "ratingTitle": "Clasificación JcJ de temporada",
+      "season": "Temporada",
+      "seasonBadge": "Temporada {{season}}",
+      "elo": "Elo",
+      "record": "Balance",
+      "wdlRecord": "{{wins}}V - {{draws}}E - {{losses}}D",
+      "liveTitle": "Partidos en directo",
+      "liveSummary": "En curso: {{active}} · Espectadores: {{spectators}}",
+      "liveToggleShow": "Mostrar",
+      "liveToggleHide": "Ocultar",
+      "liveEmpty": "No hay partidos JcJ en directo en este momento.",
+      "liveSpectators": "Espectadores: {{count}}/{{max}}",
+      "vs": "vs",
+      "leaderboardTitle": "Clasificación de temporada",
+      "leaderboardEmpty": "Todavía no hay jugadores clasificados esta temporada.",
+      "colRank": "#",
+      "colPlayer": "Jugador",
+      "colElo": "Elo",
+      "colRecord": "Balance",
+      "youBadge": "Tú",
+      "recentTitle": "Partidos recientes",
+      "recentEmpty": "Todavía no has jugado ningún partido JcJ en línea.",
+      "refresh": "Actualizar",
+      "modes": {
+        "ranked": "Clasificatorio",
+        "friendly": "Amistoso"
+      },
+      "phases": {
+        "warmup": "Calentamiento",
+        "first_half": "1.ª parte",
+        "half_time": "Descanso",
+        "second_half": "2.ª parte",
+        "extra_time": "Prórroga",
+        "penalties": "Penaltis",
+        "finished": "Finalizado"
+      },
+      "statuses": {
+        "active": "En curso",
+        "completed": "Finalizado",
+        "disputed": "En disputa",
+        "cancelled": "Cancelado"
+      }
+    },
     "errors": {
       "disabled": "El multijugador en línea está desactivado actualmente en este servidor.",
       "ageRequired": "Declara tu año de nacimiento en los datos de tu cuenta antes de jugar en línea.",

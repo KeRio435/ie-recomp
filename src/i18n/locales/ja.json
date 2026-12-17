@@ -1621,6 +1621,50 @@
     "requestTicket": "セッションチケットを取得",
     "ticketAdmitted": "IE1オンラインエンジン用の使い捨てセッションチケットを発行しました（有効{{seconds}}秒）。",
     "ticketQueued": "サーバーが満員です。待機列の{{position}}番目です。",
+    "pvp": {
+      "ratingTitle": "シーズンPvPレート",
+      "season": "シーズン",
+      "seasonBadge": "シーズン{{season}}",
+      "elo": "Elo",
+      "record": "戦績",
+      "wdlRecord": "{{wins}}勝{{draws}}分{{losses}}敗",
+      "liveTitle": "対戦中の試合",
+      "liveSummary": "対戦中：{{active}}・観戦：{{spectators}}",
+      "liveToggleShow": "表示",
+      "liveToggleHide": "非表示",
+      "liveEmpty": "現在進行中のPvP試合はありません。",
+      "liveSpectators": "観戦：{{count}}/{{max}}",
+      "vs": "VS",
+      "leaderboardTitle": "シーズンランキング",
+      "leaderboardEmpty": "今シーズンのランキング登録者はまだいません。",
+      "colRank": "順位",
+      "colPlayer": "プレイヤー",
+      "colElo": "Elo",
+      "colRecord": "戦績",
+      "youBadge": "あなた",
+      "recentTitle": "最近の試合",
+      "recentEmpty": "オンラインPvPの試合履歴はまだありません。",
+      "refresh": "更新",
+      "modes": {
+        "ranked": "ランク戦",
+        "friendly": "フレンドリー戦"
+      },
+      "phases": {
+        "warmup": "準備中",
+        "first_half": "前半",
+        "half_time": "ハーフタイム",
+        "second_half": "後半",
+        "extra_time": "延長戦",
+        "penalties": "PK戦",
+        "finished": "試合終了"
+      },
+      "statuses": {
+        "active": "進行中",
+        "completed": "終了",
+        "disputed": "異議あり",
+        "cancelled": "中止"
+      }
+    },
     "errors": {
       "disabled": "このサーバーでは現在オンラインマルチプレイが無効です。",
       "ageRequired": "オンラインプレイの前にアカウント管理で生まれ年を登録してください。",

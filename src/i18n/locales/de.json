@@ -1643,6 +1643,50 @@
     "requestTicket": "Sitzungsticket anfordern",
     "ticketAdmitted": "Einmaliges Online-Sitzungsticket ausgestellt (gültig für {{seconds}} s) für die IE1-Online-Laufzeit.",
     "ticketQueued": "Der Server ist ausgelastet: Du stehst auf Platz #{{position}} der Warteschlange.",
+    "pvp": {
+      "ratingTitle": "Saisonale PvP-Wertung",
+      "season": "Saison",
+      "seasonBadge": "Saison {{season}}",
+      "elo": "Elo",
+      "record": "Bilanz",
+      "wdlRecord": "{{wins}}S - {{draws}}U - {{losses}}N",
+      "liveTitle": "Laufende Spiele",
+      "liveSummary": "Aktiv: {{active}} · Zuschauer: {{spectators}}",
+      "liveToggleShow": "Anzeigen",
+      "liveToggleHide": "Ausblenden",
+      "liveEmpty": "Derzeit laufen keine PvP-Spiele.",
+      "liveSpectators": "Zuschauer: {{count}}/{{max}}",
+      "vs": "vs",
+      "leaderboardTitle": "Saison-Rangliste",
+      "leaderboardEmpty": "In dieser Saison gibt es noch keine gelisteten Spieler.",
+      "colRank": "#",
+      "colPlayer": "Spieler",
+      "colElo": "Elo",
+      "colRecord": "Bilanz",
+      "youBadge": "Du",
+      "recentTitle": "Letzte Spiele",
+      "recentEmpty": "Du hast noch keine Online-PvP-Spiele absolviert.",
+      "refresh": "Aktualisieren",
+      "modes": {
+        "ranked": "Rangliste",
+        "friendly": "Freundschaft"
+      },
+      "phases": {
+        "warmup": "Aufwärmen",
+        "first_half": "1. Halbzeit",
+        "half_time": "Halbzeit",
+        "second_half": "2. Halbzeit",
+        "extra_time": "Verlängerung",
+        "penalties": "Elfmeterschießen",
+        "finished": "Beendet"
+      },
+      "statuses": {
+        "active": "Läuft",
+        "completed": "Beendet",
+        "disputed": "Strittig",
+        "cancelled": "Abgebrochen"
+      }
+    },
     "errors": {
       "disabled": "Der Online-Mehrspieler ist auf diesem Server derzeit deaktiviert.",
       "ageRequired": "Gib dein Geburtsjahr in deinen Kontodaten an, bevor du online spielst.",

@@ -1643,6 +1643,50 @@
     "requestTicket": "Richiedi ticket di sessione",
     "ticketAdmitted": "Ticket monouso emesso (valido per {{seconds}} s) per il motore online di IE1.",
     "ticketQueued": "Il server è pieno: sei #{{position}} nella coda d’attesa.",
+    "pvp": {
+      "ratingTitle": "Valutazione PvP stagionale",
+      "season": "Stagione",
+      "seasonBadge": "Stagione {{season}}",
+      "elo": "Elo",
+      "record": "Bilancio",
+      "wdlRecord": "{{wins}}V - {{draws}}P - {{losses}}S",
+      "liveTitle": "Partite in diretta",
+      "liveSummary": "In corso: {{active}} · Spettatori: {{spectators}}",
+      "liveToggleShow": "Mostra",
+      "liveToggleHide": "Nascondi",
+      "liveEmpty": "Nessuna partita PvP in diretta al momento.",
+      "liveSpectators": "Spettatori: {{count}}/{{max}}",
+      "vs": "vs",
+      "leaderboardTitle": "Classifica stagionale",
+      "leaderboardEmpty": "Nessun giocatore in classifica in questa stagione.",
+      "colRank": "#",
+      "colPlayer": "Giocatore",
+      "colElo": "Elo",
+      "colRecord": "Bilancio",
+      "youBadge": "Tu",
+      "recentTitle": "Partite recenti",
+      "recentEmpty": "Non hai ancora giocato nessuna partita PvP online.",
+      "refresh": "Aggiorna",
+      "modes": {
+        "ranked": "Classificata",
+        "friendly": "Amichevole"
+      },
+      "phases": {
+        "warmup": "Riscaldamento",
+        "first_half": "1° tempo",
+        "half_time": "Intervallo",
+        "second_half": "2° tempo",
+        "extra_time": "Supplementari",
+        "penalties": "Rigori",
+        "finished": "Terminata"
+      },
+      "statuses": {
+        "active": "In corso",
+        "completed": "Conclusa",
+        "disputed": "Contestata",
+        "cancelled": "Annullata"
+      }
+    },
     "errors": {
       "disabled": "Il multigiocatore online è attualmente disattivato su questo server.",
       "ageRequired": "Dichiara il tuo anno di nascita nei dettagli dell’account prima di giocare online.",

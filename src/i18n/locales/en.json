@@ -1643,6 +1643,50 @@
     "requestTicket": "Request session ticket",
     "ticketAdmitted": "One-time online session ticket issued (valid for {{seconds}} s) for the IE1 online runtime.",
     "ticketQueued": "Server is at capacity: you are #{{position}} in the waiting queue.",
+    "pvp": {
+      "ratingTitle": "Seasonal PvP rating",
+      "season": "Season",
+      "seasonBadge": "Season {{season}}",
+      "elo": "Elo",
+      "record": "Record",
+      "wdlRecord": "{{wins}}W - {{draws}}D - {{losses}}L",
+      "liveTitle": "Live matches",
+      "liveSummary": "{{active}} live · {{spectators}} watching",
+      "liveToggleShow": "Show",
+      "liveToggleHide": "Hide",
+      "liveEmpty": "No PvP matches are live right now.",
+      "liveSpectators": "Spectators: {{count}}/{{max}}",
+      "vs": "vs",
+      "leaderboardTitle": "Seasonal leaderboard",
+      "leaderboardEmpty": "No ranked players on the leaderboard yet this season.",
+      "colRank": "#",
+      "colPlayer": "Player",
+      "colElo": "Elo",
+      "colRecord": "Record",
+      "youBadge": "You",
+      "recentTitle": "Recent matches",
+      "recentEmpty": "No online PvP matches played yet.",
+      "refresh": "Refresh",
+      "modes": {
+        "ranked": "Ranked",
+        "friendly": "Friendly"
+      },
+      "phases": {
+        "warmup": "Warmup",
+        "first_half": "1st half",
+        "half_time": "Half-time",
+        "second_half": "2nd half",
+        "extra_time": "Extra time",
+        "penalties": "Penalties",
+        "finished": "Finished"
+      },
+      "statuses": {
+        "active": "In progress",
+        "completed": "Completed",
+        "disputed": "Disputed",
+        "cancelled": "Cancelled"
+      }
+    },
     "errors": {
       "disabled": "Online multiplayer is currently disabled on this server.",
       "ageRequired": "Declare your birth year in your account details before playing online.",

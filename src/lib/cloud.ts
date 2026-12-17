@@ -314,6 +314,109 @@ export interface OnlineLiveMatches {
   matches: OnlineLiveMatch[];
 }
 
+export interface OnlineLeaderboardEntry {
+  rank: number;
+  characterId: string;
+  name: string;
+  cartridge: string;
+  elo: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  updatedAt: string;
+}
+
+export interface OnlineLeaderboard {
+  season: number;
+  entries: OnlineLeaderboardEntry[];
+}
+
+export interface OnlineRating {
+  season: number;
+  elo: number;
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+export interface OnlineMatchHistoryEntry {
+  id: string;
+  mode: string;
+  status: string;
+  opponentCharacterId: string;
+  opponentName: string;
+  opponentCartridge: string;
+  myScore: number | null;
+  opponentScore: number | null;
+  eloDelta: number;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface OnlineMyMatches {
+  rating: OnlineRating;
+  matches: OnlineMatchHistoryEntry[];
+}
+
+export type MatchOutcome = "win" | "loss" | "draw" | "pending";
+export type EloDeltaTone = "ok" | "err" | "";
+
+/** Formats a signed Elo delta for display ("+16", "-16", or "0"). */
+export function formatEloDelta(delta: number): string {
+  if (!Number.isFinite(delta)) return "0";
+  const rounded = Math.trunc(delta);
+  if (rounded === 0) return "0";
+  return rounded > 0 ? `+${rounded}` : `${rounded}`;
+}
+
+/** Maps a signed Elo delta to a cloud-pill visual tone ("ok" positive, "err" negative, "" neutral). */
+export function eloDeltaTone(delta: number): EloDeltaTone {
+  if (!Number.isFinite(delta) || Math.trunc(delta) === 0) return "";
+  return delta > 0 ? "ok" : "err";
+}
+
+/** Formats a football match score pair ("2 – 1") or "—" when scores are not yet recorded. */
+export function formatMatchScore(
+  leftScore: number | null | undefined,
+  rightScore: number | null | undefined,
+): string {
+  if (
+    typeof leftScore !== "number"
+    || typeof rightScore !== "number"
+    || !Number.isFinite(leftScore)
+    || !Number.isFinite(rightScore)
+  ) {
+    return "—";
+  }
+  return `${Math.trunc(leftScore)} – ${Math.trunc(rightScore)}`;
+}
+
+/** Classifies a personal PvP match history entry as win, loss, draw, or pending. */
+export function matchOutcome(
+  entry: Pick<OnlineMatchHistoryEntry, "status" | "myScore" | "opponentScore">,
+): MatchOutcome {
+  if (
+    entry.status !== "completed"
+    || typeof entry.myScore !== "number"
+    || typeof entry.opponentScore !== "number"
+    || !Number.isFinite(entry.myScore)
+    || !Number.isFinite(entry.opponentScore)
+  ) {
+    return "pending";
+  }
+  if (entry.myScore > entry.opponentScore) return "win";
+  if (entry.myScore < entry.opponentScore) return "loss";
+  return "draw";
+}
+
+/** Maps a match status string to a cloud-pill tone ("ok" active, "warn" disputed, "err" cancelled, "" completed). */
+export function matchStatusTone(status: string): "ok" | "warn" | "err" | "" {
+  if (status === "active") return "ok";
+  if (status === "disputed") return "warn";
+  if (status === "cancelled") return "err";
+  return "";
+}
+
 /** Returns the solo cloud save group for a game version, or null when unsupported (IE3 3DS, JP DS). */
 export function cloudGroupForGame(game: Game): CloudGroup | null {
   if (game.platform === "3ds" || game.id === "YEEJ" || game.id.endsWith("J")) return null;
@@ -625,6 +728,22 @@ export async function onlineStatus(): Promise<OnlineServerStatus> {
 export async function onlineLiveMatches(): Promise<OnlineLiveMatches> {
   if (!inTauri) return { activeCount: 0, totalSpectators: 0, matches: [] };
   return invoke<OnlineLiveMatches>("online_live_matches");
+}
+
+export async function onlineLeaderboard(season?: number | null): Promise<OnlineLeaderboard> {
+  const normalized = season != null && Number.isFinite(season) ? Math.max(1, Math.trunc(season)) : null;
+  if (!inTauri) return { season: normalized ?? 1, entries: [] };
+  return invoke<OnlineLeaderboard>("online_leaderboard", { season: normalized });
+}
+
+export async function onlineMyMatches(): Promise<OnlineMyMatches> {
+  if (!inTauri) {
+    return {
+      rating: { season: 1, elo: 1000, wins: 0, losses: 0, draws: 0 },
+      matches: [],
+    };
+  }
+  return invoke<OnlineMyMatches>("online_my_matches");
 }
 
 export async function onlineCharacterMe(): Promise<OnlineCharacter | null> {
