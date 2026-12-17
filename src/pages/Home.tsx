@@ -9,7 +9,7 @@ import { gameName, openFolder } from "../data/source";
 import { errorText } from "../lib/errors";
 import { useModalClose, usePageKeys } from "../lib/nav";
 import { RegionSwitch } from "../components/Cartridges";
-import type { RegionOf } from "../lib/cartridges";
+import { regionKey, type RegionOf } from "../lib/cartridges";
 
 /** What the game played is, in a few lines: Inazuma Eleven 1, 2 or 3, and for 2 what differs
  *  between Fire Storm and Blizzard (the names of the region played). The story's differences
@@ -21,8 +21,10 @@ export function GameInfo({ game, onClose }: { game: Game; onClose: () => void })
   const f = game.game ?? "ie2";
   const ie2 = f === "ie2";
   const ie3 = f === "ie3";
-  const eu = game.nameKey.endsWith("Eu");
-  const names = { fire: t(eu ? "games.fireEu" : "games.fire"), ice: t(eu ? "games.iceEu" : "games.ice") };
+  const suffix = game.nameKey.match(/(Eu|Es|It)$/)?.[1] ?? "";
+  const fireKey = suffix === "Eu" ? "games.fireEu" : suffix === "Es" ? "games.fireEs" : suffix === "It" ? "games.fireIt" : "games.fire";
+  const iceKey = suffix === "Eu" ? "games.iceEu" : suffix === "Es" ? "games.iceEs" : suffix === "It" ? "games.iceIt" : "games.ice";
+  const names = { fire: t(fireKey), ice: t(iceKey) };
   return (
     <>
       <div className="veil clear" onClick={onClose} />
@@ -75,7 +77,7 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
   return (
     <>
       <div className={`hero${info ? " raised" : ""}`}>
-        <div className="gname">{gameName(t, game)} {regions.length > 1 && onRegion ? <RegionSwitch regions={regions} current={game.region} onPick={onRegion} />
+        <div className="gname">{gameName(t, game)} {regions.length > 1 && onRegion ? <RegionSwitch regions={regions} current={regionKey(game)} onPick={onRegion} />
           : <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />}
           <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={() => setInfo((v) => !v)}><Icon name="info" /></button></div>
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
@@ -120,7 +122,7 @@ export function Home({ game, regions = [], onRegion, save, count, running, error
   return (
     <>
       <div className={`hero${info ? " raised" : ""}`}>
-        <div className="gname">{gameName(t, game)} {regions.length > 1 && onRegion ? <RegionSwitch regions={regions} current={game.region} onPick={onRegion} />
+        <div className="gname">{gameName(t, game)} {regions.length > 1 && onRegion ? <RegionSwitch regions={regions} current={regionKey(game)} onPick={onRegion} />
           : <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />}
           <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={() => setInfo((v) => !v)}><Icon name="info" /></button></div>
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}

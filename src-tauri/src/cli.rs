@@ -116,12 +116,18 @@ pub fn title(v: &Version) -> String {
     format!("{} ({})", english(v), region_name(v.region))
 }
 
-/// What an option asks for: "Inazuma Eleven 2: Fire Storm (France or Europe)".
+/// What an option asks for: "Inazuma Eleven 2: Fire Storm (France, Europe, Spain or Italy)".
 fn wanted(accepted: &[&'static Version]) -> String {
-    match accepted {
-        [one] => title(one),
+    let mut regions: Vec<&str> = Vec::new();
+    for v in accepted {
+        let r = region_name(v.region);
+        if !regions.contains(&r) {
+            regions.push(r);
+        }
+    }
+    match regions.as_slice() {
+        [one] => format!("{} ({one})", english(accepted[0])),
         _ => {
-            let regions: Vec<&str> = accepted.iter().map(|v| region_name(v.region)).collect();
             let (last, rest) = regions.split_last().unwrap();
             format!("{} ({} or {last})", english(accepted[0]), rest.join(", "))
         }
@@ -195,14 +201,16 @@ pub fn parse(raw: Vec<OsString>) -> Args {
 }
 
 const USAGE: &str = "Usage:
-  IE-Recomp --prepare --data <folder> [--ie2firestorm=<cartridge>] [--ie2blizzard=<cartridge>] [--ie1=<cartridge>] [--dry-run]
-  IE-Recomp --play --data <folder> [--game=ie2firestorm|ie2blizzard|ie1]
+  IE-Recomp --prepare --data <folder> [--ie2firestorm=<cartridge>] [--ie2blizzard=<cartridge>] [--ie1=<cartridge>] [--ie3ogre=<dump>] [--dry-run]
+  IE-Recomp --play --data <folder> [--game=ie2firestorm|ie2blizzard|ie1|ie3ogre|ie3bomb|ie3spark]
   IE-Recomp [--data <folder>]   (the launcher's window)
-A cartridge is your own dump of the DS cartridge, .nds or zipped: Fire Storm and Blizzard from
-France (BEEF, BEBF) or Europe (BEEP, BEBP); Inazuma Eleven from France, Europe or Italy
-(YEEF, YEEP, YEEI; the Japanese YEEJ is not supported yet). Its header says which one it is. To
-keep several regions side by side, each has its own option and --game name too: --ie2firestorm-en,
---ie2blizzard-en, --ie1en, --ie1it.";
+A cartridge is your own dump (.nds or zipped for DS, decrypted .3ds/.cci for 3DS): Fire Storm and
+Blizzard from France, Europe, Spain or Italy (BEEF, BEBF, BEEP, BEBP, BEES, BEBS, BEEI, BEBI);
+Inazuma Eleven from France, Europe, Italy, Spain or Japan (YEEF, YEEP, YEEI, YEES, YEEJ);
+Inazuma Eleven 3 from Europe (AXGP, AXGZ, AXBP, AXBZ, AXSP, AXSZ). Its header says which one it is.
+To keep several regions side by side, each has its own option and --game name too: --ie2firestorm-en,
+--ie2firestorm-es, --ie2firestorm-it, --ie2blizzard-en, --ie2blizzard-es, --ie2blizzard-it, --ie1en,
+--ie1it, --ie1es, --ie1jp, --ie3ogre-esit, --ie3bomb-esit, --ie3spark-esit.";
 
 fn cli_args() -> Vec<OsString> {
     std::env::args_os().skip(1).filter(|a| !a.to_string_lossy().starts_with("discord-")).collect()
@@ -676,7 +684,8 @@ fn play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Ver
             return EXIT_NOT_BUILT;
         };
         let game_dir = paths.game();
-        crate::prepare_3ds::launch_command(&exe, &dump, root, &paths.shots, &ini, &game_dir, &game_dir, false)
+        let mod_dir = crate::prepare_3ds::module_dir(paths, v);
+        crate::prepare_3ds::launch_command(&exe, &dump, root, &paths.shots, &ini, &mod_dir, &game_dir, false)
     } else {
         let mut cmd = std::process::Command::new(&exe);
         crate::host_env::apply(&mut cmd);
@@ -761,8 +770,11 @@ mod tests {
         let a = parse(os(&["--play", "--data=/d", "--game=ie2blizzard"]));
         assert!(a.play && a.game.is_some_and(|v| v.code == "BEBF") && a.data == Some(PathBuf::from("/d")));
         assert_eq!(parse(os(&["--play", "--game", "ie1"])).game.map(|v| v.code), Some("YEEF"));
-        // The Japanese cartridge is recognised, not supported: no option, no game.
-        assert!(parse(os(&["--play", "--game=ie1jp"])).errors[0].starts_with("unknown game ie1jp"));
+        assert_eq!(parse(os(&["--play", "--game=ie1jp"])).game.map(|v| v.code), Some("YEEJ"));
+        assert_eq!(parse(os(&["--play", "--game=ie1es"])).game.map(|v| v.code), Some("YEES"));
+        assert_eq!(parse(os(&["--play", "--game=ie2firestorm-es"])).game.map(|v| v.code), Some("BEES"));
+        assert_eq!(parse(os(&["--play", "--game=ie2blizzard-it"])).game.map(|v| v.code), Some("BEBI"));
+        assert_eq!(parse(os(&["--play", "--game=ie3ogre-esit"])).game.map(|v| v.code), Some("AXGZ"));
         let a = parse(os(&["--prepare", "--ie2firestorm-en=/r/eu.nds", "--ie1it", "/r/it.nds", "--ie1="]));
         assert_eq!(a.inputs.iter().map(|(v, _)| v.code).collect::<Vec<_>>(), ["BEEP", "YEEI"]);
         // Mistakes are kept for --prepare and --play to report; the window ignores other words.
@@ -870,12 +882,12 @@ mod tests {
         fake_cartridge(&blizzard, "BEBF");
         let (code, out, _) = run(&paths, Some(&sdk), &[(fire, blizzard.clone())], &b);
         assert_eq!(code, EXIT_WRONG_INPUT);
-        assert!(out.starts_with("wrong-input ie2firestorm This is the Inazuma Eleven 2: Blizzard (France) cartridge (BEBF). Choose your Inazuma Eleven 2: Fire Storm (France or Europe) cartridge (BEEF or BEEP)."), "{out}");
-        // A region not supported yet, another game, not a cartridge at all.
+        assert!(out.starts_with("wrong-input ie2firestorm This is the Inazuma Eleven 2: Blizzard (France) cartridge (BEBF). Choose your Inazuma Eleven 2: Fire Storm (France, Europe, Spain or Italy) cartridge (BEEF, BEEP, BEES or BEEI)."), "{out}");
+        // A region not supported yet (Germany), another game, not a cartridge at all.
         let other = d.join("other.nds");
-        fake_cartridge(&other, "BEES");
+        fake_cartridge(&other, "BEED");
         let out = run(&paths, Some(&sdk), &[(fire, other.clone())], &b).1;
-        assert!(out.contains("This cartridge's region (Spain, BEES) is not supported yet"), "{out}");
+        assert!(out.contains("This cartridge's region (Germany, BEED) is not supported yet"), "{out}");
         fake_cartridge(&other, "BOEJ");
         assert!(run(&paths, Some(&sdk), &[(fire, other.clone())], &b).1.contains("This is not Inazuma Eleven 2: Fire Storm"));
         // A version's own option takes that version only.
@@ -956,14 +968,24 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
-    /// The European and Italian cartridges, with a kit that plays them: each option takes its
-    /// game in every region, and each version is built on its own, beside the French one.
+    /// The European, Spanish, Italian and Japanese cartridges, with a kit that plays them: each
+    /// option takes its game in every region, and each version is built on its own, beside the French one.
     #[test]
     fn prepare_regions() {
         let (d, paths, _) = setup("regions");
         // A kit of every game, as tools/release.py makes it (the launcher's own names: the
         // versions it knows stay as they are).
-        let games = [("ie2fr", "ie2", "BEEF:ie2firestorm,BEBF:ie2blizzard"), ("ie2en", "ie2", "BEEP:ie2firestorm-en,BEBP:ie2blizzard-en"), ("ie1", "ie1", "YEEF:ie1"), ("ie1en", "ie1", "YEEP:ie1en"), ("ie1it", "ie1", "YEEI:ie1it")];
+        let games = [
+            ("ie2fr", "ie2", "BEEF:ie2firestorm,BEBF:ie2blizzard"),
+            ("ie2en", "ie2", "BEEP:ie2firestorm-en,BEBP:ie2blizzard-en"),
+            ("ie2es", "ie2", "BEES:ie2firestorm-es,BEBS:ie2blizzard-es"),
+            ("ie2it", "ie2", "BEEI:ie2firestorm-it,BEBI:ie2blizzard-it"),
+            ("ie1", "ie1", "YEEF:ie1"),
+            ("ie1en", "ie1", "YEEP:ie1en"),
+            ("ie1it", "ie1", "YEEI:ie1it"),
+            ("ie1es", "ie1", "YEES:ie1es"),
+            ("ie1jp", "ie1", "YEEJ:ie1jp"),
+        ];
         let all: Vec<&str> = games.iter().map(|g| g.2).collect();
         let ids: Vec<&str> = games.iter().map(|g| g.0).collect();
         std::fs::write(d.join("sdk/game.txt"), format!("game=ie2fr\nstem=ie2\nversions={}\ngames={}\n", all.join(","), ids.join(","))).unwrap();
@@ -979,31 +1001,48 @@ mod tests {
             p
         };
         let (fire, ice, ie1) = (version_named("ie2firestorm").unwrap(), version_named("ie2blizzard").unwrap(), version_named("ie1").unwrap());
-        let inputs = [(fire, cart("fs-eu", "BEEP")), (ice, cart("bz-eu", "BEBP")), (ie1, cart("ie1en", "YEEP")), (version_named("ie1it").unwrap(), cart("ie1it", "YEEI")), (version_named("ie2firestorm-en").unwrap(), cart("fs-fr", "BEEF"))];
+        let inputs = [
+            (fire, cart("fs-eu", "BEEP")),
+            (ice, cart("bz-eu", "BEBP")),
+            (ie1, cart("ie1en", "YEEP")),
+            (version_named("ie1it").unwrap(), cart("ie1it", "YEEI")),
+            (version_named("ie1es").unwrap(), cart("ie1es", "YEES")),
+            (version_named("ie1jp").unwrap(), cart("ie1jp", "YEEJ")),
+            (version_named("ie2firestorm-es").unwrap(), cart("fs-es", "BEES")),
+            (version_named("ie2blizzard-it").unwrap(), cart("bz-it", "BEBI")),
+            (version_named("ie2firestorm-en").unwrap(), cart("fs-fr", "BEEF")),
+        ];
         let out = run(&paths, Some(&sdk), &inputs, &b).1;
         // The last one is refused (BEEF given for the European Fire Storm option) before anything is built.
         assert!(out.starts_with("wrong-input ie2firestorm-en This is the Inazuma Eleven 2: Fire Storm (France) cartridge (BEEF)."), "{out}");
         assert!(b.built.borrow().is_empty());
-        let (code, out, err) = run(&paths, Some(&sdk), &inputs[..4], &b);
+        let (code, out, err) = run(&paths, Some(&sdk), &inputs[..8], &b);
         assert_eq!((code, err.as_str()), (EXIT_OK, ""), "{out}");
         check_progress(&out);
         assert!(out.contains("Inazuma Eleven (Italy): Compiling the game"), "{out}");
-        assert_eq!(*b.built.borrow(), ["BEEP", "BEBP", "YEEP", "YEEI"]);
-        // The Japanese cartridge is recognised but refused: no game plays it yet.
-        let out = run(&paths, Some(&sdk), &[(ie1, cart("ie1jp", "YEEJ"))], &b).1;
-        assert!(out.starts_with("wrong-input ie1 This is the Inazuma Eleven (Japan) cartridge (YEEJ): it is recognised, but not supported yet. Choose your Inazuma Eleven (France, Europe or Italy) cartridge (YEEF, YEEP or YEEI)."), "{out}");
+        assert_eq!(*b.built.borrow(), ["BEEP", "BEBP", "YEEP", "YEEI", "YEES", "YEEJ", "BEES", "BEBI"]);
+        // An unsupported region (Germany) is refused.
+        let out = run(&paths, Some(&sdk), &[(ie1, cart("ie1de", "YEED"))], &b).1;
+        assert!(out.contains("This cartridge's region (Germany, YEED) is not supported yet"), "{out}");
         // Two cartridges of one version: refused.
         let twice = [(fire, cart("a", "BEEP")), (version_named("ie2firestorm-en").unwrap(), cart("b", "BEEP"))];
         assert!(run(&paths, Some(&sdk), &twice, &b).1.contains("is given twice"));
         // --play with a game's name plays its region that is built.
-        assert_eq!(accepted_by(fire).iter().map(|v| v.code).collect::<Vec<_>>(), ["BEEF", "BEEP"]);
-        assert_eq!(accepted_by(ie1).iter().map(|v| v.code).collect::<Vec<_>>(), ["YEEF", "YEEP", "YEEI"]);
+        assert_eq!(accepted_by(fire).iter().map(|v| v.code).collect::<Vec<_>>(), ["BEEF", "BEEP", "BEES", "BEEI"]);
+        assert_eq!(accepted_by(ice).iter().map(|v| v.code).collect::<Vec<_>>(), ["BEBF", "BEBP", "BEBS", "BEBI"]);
+        assert_eq!(accepted_by(ie1).iter().map(|v| v.code).collect::<Vec<_>>(), ["YEEF", "YEEP", "YEEI", "YEES", "YEEJ"]);
         assert_eq!(accepted_by(version_named("YEEI").unwrap()).iter().map(|v| v.code).collect::<Vec<_>>(), ["YEEI"]);
-        // The kit changed none of the launcher's versions; the European IE2 and the IE1 of each
-        // region take their own executable (same stem as the French game's: the game's name).
+        assert_eq!(accepted_by(version_named("ie3ogre").unwrap()).iter().map(|v| v.code).collect::<Vec<_>>(), ["AXGP", "AXGZ"]);
+        assert_eq!(wanted(&accepted_by(version_named("ie3ogre").unwrap())), "Inazuma Eleven 3: Team Ogre Attacks! (Europe)");
+        // The kit changed none of the launcher's versions; the European/Spanish/Italian/Japanese
+        // games take their own executable (same stem as the French game's: the game's name).
         assert_eq!(cartridge::versions(), cartridge::BUILTIN);
         assert_eq!((sdk.for_version(fire).exe.as_str(), sdk.for_version(version_named("BEEP").unwrap()).exe.as_str()), ("ie2", "ie2en"));
+        assert_eq!(sdk.for_version(version_named("BEES").unwrap()).exe, "ie2es");
+        assert_eq!(sdk.for_version(version_named("BEEI").unwrap()).exe, "ie2it");
         assert_eq!(sdk.for_version(version_named("YEEI").unwrap()).exe, "ie1it");
+        assert_eq!(sdk.for_version(version_named("YEES").unwrap()).exe, "ie1es");
+        assert_eq!(sdk.for_version(version_named("YEEJ").unwrap()).exe, "ie1jp");
         std::fs::remove_dir_all(&d).unwrap();
     }
 

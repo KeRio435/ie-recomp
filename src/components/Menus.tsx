@@ -10,7 +10,7 @@ import { FireIce } from "./FireIce";
 import { RegionBadge } from "./Cartridges";
 import { Region } from "./ui";
 import { cartridgeLanguages } from "../lib/format";
-import { family, families, ownedRegions, regionInUse, regionsOf, sideOf, switchTo, versionIn, type AddFor } from "../lib/cartridges";
+import { family, families, ownedRegions, regionInUse, regionKey, regionsOf, sideOf, switchTo, versionIn, type AddFor } from "../lib/cartridges";
 
 /** Under Home's "Change", or (`at`) under another button that opens it. */
 export function SaveMenu({ saves, current, at, onPick, onManage, onImport }: { saves: Save[]; current: string; at?: CSSProperties; onPick: (id: string) => void; onManage: () => void; onImport: () => void }) {
@@ -67,12 +67,12 @@ export function GameMenu({ games, current, onPick, onAdd }: { games: Game[]; cur
         const region = regionInUse(games, f);
         // The versions shown: the region in use's, else (nothing given yet) the first region taken.
         const allRegions = regionsOf(games, f);
-        const shown = region ?? allRegions.find((r) => r.supported)?.region ?? games.find((g) => family(g) === f)!.region;
-        const shownRegion = allRegions.find((r) => r.region === shown);
+        const shown = region ?? allRegions.find((r) => r.supported)?.key ?? regionKey(games.find((g) => family(g) === f)!);
+        const shownRegion = allRegions.find((r) => r.key === shown);
         const pick = (g: Game) => (g.ready && g.supported !== false ? onPick(g.id) : onAdd({ family: f, side: sideOf(g), from: g.id }));
         const switchRegion = (r: string) => { const g = switchTo(games, f, r); if (g) onPick(g.id); };
         const fire = versionIn(games, f, shown, "fire"), ice = versionIn(games, f, shown, "ice");
-        const editions = f === "ie3" ? games.filter((g) => family(g) === f && g.region === shown && g.supported !== false) : [];
+        const editions = f === "ie3" ? games.filter((g) => family(g) === f && regionKey(g) === shown && g.supported !== false) : [];
         const one = versionIn(games, f, shown);
         return (
           <div key={f} className={`gm-card${region ? "" : " empty"}`}>

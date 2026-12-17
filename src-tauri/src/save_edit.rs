@@ -1,5 +1,5 @@
 //! The save editor (roadmap 2.3.d, 3.1, 4.1): confirmed fields of an IE2 save and a European IE1
-//! save (`YEEF`, `YEEP`, `YEEI`), never guessing unverified offsets:
+//! save (`YEEF`, `YEEP`, `YEEI`, `YEES`), never guessing unverified offsets:
 //!
 //! Shared container and summary (IE2 and European IE1; `runtime/src/savedata.cpp`, `ie-save`):
 //!   0x00  CRC32 of 0x04..0x3F             0x40  CRC32 of 0x44..0xBF (the summary)
@@ -18,7 +18,7 @@
 //!   IE2 (`INAZUMA2_`):
 //!     0x12A8 103 player records of 0x70 (+0x00 XP u32, +0x04 uid u16, +0x4A level u8)
 //!     0x3FF8 active lineup: 16 uids (team record 0x3FB8 + 0x40)
-//!   European IE1 (`INAZUMA_11_EU`, `YEEF`/`YEEP`/`YEEI`; `YEEJ` is refused):
+//!   European IE1 (`INAZUMA_11_EU`, `YEEF`/`YEEP`/`YEEI`/`YEES`; `YEEJ` is refused):
 //!     0x18/0x48 0x19150A04, 0x1C 0x40, 0x24 1, 0x4C 0x7DC4 (body end 0x7E04)
 //!     0x8C  optional 4th CRC32 over 0x7E04..0xD014 (0x90 = 0x5210), verified when non-zero and
 //!           left untouched on edit
@@ -80,7 +80,7 @@ const IE1_SUMMARY_OFFSET: u32 = 0x40;
 const IE1_DATA_SIZE: u32 = 0x7DC4;
 const IE1_EXTRA_SIZE: u32 = 0x5210;
 /// Verified European IE1 cartridges (`INAZUMA_11_EU` layout; `YEEJ` has a different layout).
-const IE1_CODES: [&[u8; 4]; 3] = [b"YEEF", b"YEEP", b"YEEI"];
+const IE1_CODES: [&[u8; 4]; 4] = [b"YEEF", b"YEEP", b"YEEI", b"YEES"];
 /// Verified IE1 System › Settings bytes in the save body (0 = Speakers / Run, 1 = Headphones / Walk).
 const IE1_SOUND: usize = 0x9CA;
 const IE1_B_BUTTON: usize = 0x9CB;

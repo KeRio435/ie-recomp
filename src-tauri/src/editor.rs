@@ -99,13 +99,13 @@ impl Layout {
 }
 
 /// The `data_iz/logic/<lang>` folder for a cartridge's game code (FR: BEEF/BEBF/YEEF -> fr,
-/// EN: BEEP/BEBP/YEEP -> en, IT: YEEI -> it, DE -> de, ES -> es).
+/// EN: BEEP/BEBP/YEEP -> en, IT: BEEI/BEBI/YEEI -> it, ES: BEES/BEBS/YEES -> sp, DE -> de).
 fn logic_dir_of(code: &[u8]) -> &'static str {
     match code.get(3) {
         Some(b'P' | b'E' | b'X' | b'Y') => "data_iz/logic/en",
         Some(b'I') => "data_iz/logic/it",
         Some(b'D') => "data_iz/logic/de",
-        Some(b'S') => "data_iz/logic/es",
+        Some(b'S') => "data_iz/logic/sp",
         _ => LOGIC,
     }
 }
@@ -453,12 +453,12 @@ impl Tables {
             (Layout::Ie2, "data_iz/logic/en") => "editor-ie2en",
             (Layout::Ie2, "data_iz/logic/it") => "editor-ie2it",
             (Layout::Ie2, "data_iz/logic/de") => "editor-ie2de",
-            (Layout::Ie2, "data_iz/logic/es") => "editor-ie2es",
+            (Layout::Ie2, "data_iz/logic/sp") => "editor-ie2es",
             (Layout::Ie2, _) => MOD_ID,
             (Layout::Ie1, "data_iz/logic/en") => "editor-ie1en",
             (Layout::Ie1, "data_iz/logic/it") => "editor-ie1it",
             (Layout::Ie1, "data_iz/logic/de") => "editor-ie1de",
-            (Layout::Ie1, "data_iz/logic/es") => "editor-ie1es",
+            (Layout::Ie1, "data_iz/logic/sp") => "editor-ie1es",
             (Layout::Ie1, _) => "editor-ie1",
         }
     }
@@ -1521,8 +1521,12 @@ mod tests {
         assert!(dir.join("files").join(COMMON).join("games.dat.bps").is_file());
         assert!(std::fs::read_to_string(dir.join("mod.ini")).unwrap().contains("game = BEEF, BEBF\n"));
         std::fs::remove_dir_all(&dir).unwrap();
-        // European/Italian IE1 cartridges keep their own language folder and mod id (IE1-DATA.md).
-        for (code, folder, mod_id, game_line) in [(*b"YEEP", "data_iz/logic/en", "editor-ie1en", "game = YEEP\n"), (*b"YEEI", "data_iz/logic/it", "editor-ie1it", "game = YEEI\n")] {
+        // European/Italian/Spanish IE1 cartridges keep their own language folder and mod id (IE1-DATA.md).
+        for (code, folder, mod_id, game_line) in [
+            (*b"YEEP", "data_iz/logic/en", "editor-ie1en", "game = YEEP\n"),
+            (*b"YEEI", "data_iz/logic/it", "editor-ie1it", "game = YEEI\n"),
+            (*b"YEES", "data_iz/logic/sp", "editor-ie1es", "game = YEES\n"),
+        ] {
             let mut regional = ie1_tables();
             regional.code = code;
             assert_eq!((regional.logic_dir(), regional.mod_id()), (folder, mod_id));
@@ -1532,16 +1536,23 @@ mod tests {
             assert!(std::fs::read_to_string(dir.join("mod.ini")).unwrap().contains(game_line));
             std::fs::remove_dir_all(&dir).unwrap();
         }
-        // European English IE2 cartridges (BEEP, BEBP) use data_iz/logic/en, editor-ie2en, and game = BEEP, BEBP.
-        for code in [*b"BEEP", *b"BEBP"] {
-            let mut ie2_en = tables();
-            ie2_en.code = code;
-            assert_eq!((ie2_en.logic_dir(), ie2_en.mod_id(), ie2_en.mod_games()), ("data_iz/logic/en", "editor-ie2en", "BEEP, BEBP".into()));
-            let mut p = ie2_en.player(1);
+        // European English/Spanish/Italian IE2 cartridges use their own logic folder, mod id, and sibling pair.
+        for (code, folder, mod_id, game_list) in [
+            (*b"BEEP", "data_iz/logic/en", "editor-ie2en", "BEEP, BEBP"),
+            (*b"BEBP", "data_iz/logic/en", "editor-ie2en", "BEEP, BEBP"),
+            (*b"BEES", "data_iz/logic/sp", "editor-ie2es", "BEES, BEBS"),
+            (*b"BEBS", "data_iz/logic/sp", "editor-ie2es", "BEES, BEBS"),
+            (*b"BEEI", "data_iz/logic/it", "editor-ie2it", "BEEI, BEBI"),
+            (*b"BEBI", "data_iz/logic/it", "editor-ie2it", "BEEI, BEBI"),
+        ] {
+            let mut ie2_reg = tables();
+            ie2_reg.code = code;
+            assert_eq!((ie2_reg.logic_dir(), ie2_reg.mod_id(), ie2_reg.mod_games()), (folder, mod_id, game_list.into()));
+            let mut p = ie2_reg.player(1);
             p.short = "Mark".into();
-            assert_eq!(write_mod(&ie2_en, &dir, Edits { players: vec![p], ..Default::default() }).unwrap(), 1);
-            assert!(dir.join("files/data_iz/logic/en/unitbase.dat.bps").is_file());
-            assert!(std::fs::read_to_string(dir.join("mod.ini")).unwrap().contains("game = BEEP, BEBP\n"));
+            assert_eq!(write_mod(&ie2_reg, &dir, Edits { players: vec![p], ..Default::default() }).unwrap(), 1);
+            assert!(dir.join("files").join(folder).join("unitbase.dat.bps").is_file());
+            assert!(std::fs::read_to_string(dir.join("mod.ini")).unwrap().contains(&format!("game = {game_list}\n")));
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

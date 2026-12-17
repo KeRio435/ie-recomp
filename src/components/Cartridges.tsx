@@ -11,8 +11,10 @@ import { families, regionsOf, sideOf, type AddFor, type RegionOf } from "../lib/
 import { gameName } from "../data/source";
 import type { Game } from "../data/types";
 
-/** A region's short badge: its code, and its language's when it says something else (FR, EU·EN, IT). */
+/** A region's short badge: its code, and its language(s) when it says something else
+ *  (FR, EU·EN, ES, IT, JP·JA, EU·EN/FR/DE, EU·EN/ES/IT). */
 export const regionShort = (r: Pick<RegionOf, "region" | "languages">) => {
+  if (r.languages.length > 1) return `${r.region}·${r.languages.map((l) => l.toUpperCase()).join("/")}`;
   const lang = r.languages.length === 1 ? r.languages[0].toUpperCase() : "";
   return lang && !r.region.startsWith(lang) ? `${r.region}·${lang}` : r.region;
 };
@@ -25,11 +27,12 @@ const regionTitle = (t: (k: string, o?: Record<string, unknown>) => string, r: P
  *  plays that region's cartridge. */
 export function RegionSwitch({ regions, current, onPick }: { regions: RegionOf[]; current: string | null; onPick: (region: string) => void }) {
   const { t } = useTranslation();
+  const activeKey = regions.find((x) => x.key === current)?.key ?? regions.find((x) => x.region === current)?.key ?? null;
   return (
     <span className="rsw" role="radiogroup" aria-label={t("cartridges.switch")}>
       {regions.map((r) => (
-        <button key={r.region} role="radio" aria-checked={r.region === current} className={r.region === current ? "on" : ""}
-          title={regionTitle(t, r)} onClick={(e) => { e.stopPropagation(); if (r.region !== current) onPick(r.region); }}>{regionShort(r)}</button>
+        <button key={r.key} role="radio" aria-checked={r.key === activeKey} className={r.key === activeKey ? "on" : ""}
+          title={regionTitle(t, r)} onClick={(e) => { e.stopPropagation(); if (r.key !== activeKey) onPick(r.key); }}>{regionShort(r)}</button>
       ))}
     </span>
   );
@@ -38,9 +41,9 @@ export function RegionSwitch({ regions, current, onPick }: { regions: RegionOf[]
 /** The region in use of a game, with the language of its cartridge; the switch when several were given. */
 export function RegionBadge({ regions, current, onPick }: { regions: RegionOf[]; current: string | null; onPick?: (region: string) => void }) {
   const { t } = useTranslation();
-  const r = regions.find((x) => x.region === current);
+  const r = regions.find((x) => x.key === current) ?? regions.find((x) => x.region === current);
   if (!r) return null;
-  if (regions.length > 1 && onPick) return <RegionSwitch regions={regions} current={current} onPick={onPick} />;
+  if (regions.length > 1 && onPick) return <RegionSwitch regions={regions} current={r.key} onPick={onPick} />;
   return <Region code={r.region} title={t(`regions.${r.region}`, { defaultValue: r.region })} lang={cartridgeLanguages(r.languages)} />;
 }
 
@@ -60,7 +63,7 @@ export function Compatible({ games, only }: { games: Game[]; only?: string }) {
           <b>{t(`games.family.${f}`, { defaultValue: f })}</b>
           <ul>
             {regionsOf(games, f).map((r) => (
-              <li key={r.region} className={r.supported ? "" : "off"}>
+              <li key={r.key} className={r.supported ? "" : "off"}>
                 <span className="where">{t(`regions.${r.region}`, { defaultValue: r.region })}</span>
                 <Region code={r.region} lang={cartridgeLanguages(r.languages)} />
                 {versionNames(t, r) && <small>{versionNames(t, r)}</small>}

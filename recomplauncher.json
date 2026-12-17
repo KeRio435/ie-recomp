@@ -6,33 +6,39 @@
   "inputs": [
     {
       "id": "ie2firestorm",
-      "label": "Your Inazuma Eleven 2: Fire Storm (Firestorm) cartridge dump (.nds, or zipped): French (BEEF) or European (BEEP) release.",
+      "label": "Your Inazuma Eleven 2: Fire Storm (Firestorm) cartridge dump (.nds, or zipped): French (BEEF), European (BEEP), Spanish (BEES) or Italian (BEEI) release.",
       "formats": [{ "type": "file", "extensions": ["nds", "zip"] }],
-      "check": { "ids": ["BEEF", "BEEP"] },
+      "check": { "ids": ["BEEF", "BEEP", "BEES", "BEEI"] },
       "dumps": [
         { "name": "France", "size": 268435456, "crc32": "b574d31b" },
-        { "name": "Europe", "size": 268435456, "crc32": "c32471b6" }
+        { "name": "Europe", "size": 268435456, "crc32": "c32471b6" },
+        { "name": "Spain", "size": 268435456, "crc32": "207df617" },
+        { "name": "Italy", "size": 268435456, "crc32": "094f2f8e" }
       ]
     },
     {
       "id": "ie2blizzard",
-      "label": "Your Inazuma Eleven 2: Blizzard cartridge dump (.nds, or zipped): French (BEBF) or European (BEBP) release.",
+      "label": "Your Inazuma Eleven 2: Blizzard cartridge dump (.nds, or zipped): French (BEBF), European (BEBP), Spanish (BEBS) or Italian (BEBI) release.",
       "formats": [{ "type": "file", "extensions": ["nds", "zip"] }],
-      "check": { "ids": ["BEBF", "BEBP"] },
+      "check": { "ids": ["BEBF", "BEBP", "BEBS", "BEBI"] },
       "dumps": [
         { "name": "France", "size": 268435456, "crc32": "73f7a01a" },
-        { "name": "Europe", "size": 268435456, "crc32": "391e1b3c" }
+        { "name": "Europe", "size": 268435456, "crc32": "391e1b3c" },
+        { "name": "Spain", "size": 268435456, "crc32": "925ecc40" },
+        { "name": "Italy", "size": 268435456, "crc32": "d88a7aee" }
       ]
     },
     {
       "id": "ie1",
-      "label": "Your Inazuma Eleven cartridge dump (.nds, or zipped): French (YEEF), European (YEEP) or Italian (YEEI) release.",
+      "label": "Your Inazuma Eleven cartridge dump (.nds, or zipped): French (YEEF), European (YEEP), Italian (YEEI), Spanish (YEES) or Japanese (YEEJ) release.",
       "formats": [{ "type": "file", "extensions": ["nds", "zip"] }],
-      "check": { "ids": ["YEEF", "YEEP", "YEEI"] },
+      "check": { "ids": ["YEEF", "YEEP", "YEEI", "YEES", "YEEJ"] },
       "dumps": [
         { "name": "France", "size": 268435456, "crc32": "1ab39bca" },
         { "name": "Europe", "size": 268435456, "crc32": "c18c1468" },
-        { "name": "Italy", "size": 268435456, "crc32": "40734946" }
+        { "name": "Italy", "size": 268435456, "crc32": "40734946" },
+        { "name": "Spain", "size": 268435456, "crc32": "fb0ffbdc" },
+        { "name": "Japan", "size": 134217728, "crc32": "edcfa217" }
       ]
     }
   ],

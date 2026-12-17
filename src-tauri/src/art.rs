@@ -22,43 +22,65 @@ use std::path::{Path, PathBuf};
 /// The stills: `aNN` comes from `eduNN.pac_`.
 pub const COUNT: usize = 26;
 const DIR: &str = "data_iz/pic2d/ending";
-const FALLBACK_LANGS: &[&str] = &["fr", "en", "it", "es", "de", "jp"];
+const FALLBACK_LANGS: &[&str] = &["fr", "en", "it", "sp", "es", "de", "jp", ""];
 const SCALE: usize = 1;
 /// The cartridge's icon, in the version's folder.
 pub const ICON: &str = "icon.png";
 
+/// Joins `<prefix>/<lang>/<file>`, or `<prefix>/<file>` when `lang` is empty (Japanese IE1 `YEEJ`
+/// stores its assets directly under `data_iz/pic2d/ending/` and `data_iz/sound/` without a
+/// language subdirectory).
+pub(crate) fn join_lang_path(prefix: &str, lang: &str, file: &str) -> String {
+    if lang.is_empty() {
+        format!("{prefix}/{file}")
+    } else {
+        format!("{prefix}/{lang}/{file}")
+    }
+}
+
 /// Language folders to try inside a cartridge's file system from its 4-byte header game code
-/// (at 0x0C), falling back through the other known folders.
+/// (at 0x0C), falling back through the other known folders (and root `""` for Japanese IE1).
 pub(crate) fn rom_langs_of_code(code_bytes: Option<&[u8]>) -> Vec<&'static str> {
     let mut langs = Vec::new();
-    if let Some(code) = code_bytes.and_then(|b| std::str::from_utf8(b).ok()) {
-        if let Some(v) = crate::cartridge::version_of(code) {
-            for &l in v.languages {
-                let folder = if l == "ja" { "jp" } else { l };
-                if !langs.contains(&folder) {
-                    langs.push(folder);
-                }
-            }
-        }
-        let by_region = match code.as_bytes().get(3) {
-            Some(b'F') => Some("fr"),
-            Some(b'P' | b'E' | b'X' | b'Y') => Some("en"),
-            Some(b'I') => Some("it"),
-            Some(b'S') => Some("es"),
-            Some(b'D') => Some("de"),
-            Some(b'J') => Some("jp"),
-            _ => None,
-        };
-        if let Some(l) = by_region {
-            if !langs.contains(&l) {
-                langs.push(l);
-            }
-        }
-    }
-    for &l in FALLBACK_LANGS {
+    let mut push = |l: &'static str| {
         if !langs.contains(&l) {
             langs.push(l);
         }
+    };
+    if let Some(code) = code_bytes.and_then(|b| std::str::from_utf8(b).ok()) {
+        if let Some(v) = crate::cartridge::version_of(code) {
+            for &l in v.languages {
+                match l {
+                    "ja" => {
+                        push("jp");
+                        push("");
+                    }
+                    "es" => {
+                        push("sp");
+                        push("es");
+                    }
+                    other => push(other),
+                }
+            }
+        }
+        match code.as_bytes().get(3) {
+            Some(b'F') => push("fr"),
+            Some(b'P' | b'E' | b'X' | b'Y' | b'Z') => push("en"),
+            Some(b'I') => push("it"),
+            Some(b'S') => {
+                push("sp");
+                push("es");
+            }
+            Some(b'D') => push("de"),
+            Some(b'J') => {
+                push("jp");
+                push("");
+            }
+            _ => {}
+        }
+    }
+    for &l in FALLBACK_LANGS {
+        push(l);
     }
     langs
 }
@@ -69,9 +91,10 @@ pub(crate) fn rom_langs(rom: &[u8]) -> Vec<&'static str> {
     rom_langs_of_code(rom.get(0x0C..0x10))
 }
 
-/// Finds `<prefix>/<lang>/<file>` in `rom`, trying the cartridge's language(s) first.
+/// Finds `<prefix>/<lang>/<file>` (or `<prefix>/<file>` for empty `lang`) in `rom`, trying the
+/// cartridge's language(s) first.
 pub(crate) fn rom_lang_file<'a>(rom: &'a [u8], prefix: &str, file: &str) -> Option<&'a [u8]> {
-    rom_langs(rom).into_iter().find_map(|lang| rom_file(rom, &format!("{prefix}/{lang}/{file}")))
+    rom_langs(rom).into_iter().find_map(|lang| rom_file(rom, &join_lang_path(prefix, lang, file)))
 }
 
 fn u16_at(d: &[u8], at: usize) -> Option<u16> {
@@ -348,7 +371,10 @@ pub fn extract(rom: &[u8], dir: &Path) -> Result<usize, String> {
     let icon_bytes = icon_png(rom)?;
     extract_with(
         dir,
-        |n| langs.iter().find_map(|lang| rom_file(rom, &format!("{DIR}/{lang}/edu{n:02}.pac_"))).map(|b| b.to_vec()),
+        |n| {
+            let file = format!("edu{n:02}.pac_");
+            langs.iter().find_map(|lang| rom_file(rom, &join_lang_path(DIR, lang, &file))).map(|b| b.to_vec())
+        },
         icon_bytes,
     )
 }
@@ -359,7 +385,10 @@ pub fn extract_nds<R: Read + Seek>(nds: &mut NdsFile<R>, dir: &Path) -> Result<u
     let icon_bytes = icon_png_nds(nds)?;
     extract_with(
         dir,
-        |n| langs.iter().find_map(|lang| nds.read_file(&format!("{DIR}/{lang}/edu{n:02}.pac_")).ok().flatten()),
+        |n| {
+            let file = format!("edu{n:02}.pac_");
+            langs.iter().find_map(|lang| nds.read_file(&join_lang_path(DIR, lang, &file)).ok().flatten())
+        },
         icon_bytes,
     )
 }
@@ -485,9 +514,14 @@ mod tests {
         };
         assert_eq!(rom_langs(&header(b"BEEP"))[0], "en");
         assert_eq!(rom_langs(&header(b"YEEI"))[0], "it");
-        assert_eq!(rom_langs(&header(b"YEEJ"))[0], "jp");
+        assert_eq!(rom_langs(&header(b"BEEI"))[0], "it");
+        assert_eq!(rom_langs(&header(b"BEES"))[0], "sp");
+        assert_eq!(rom_langs(&header(b"YEES"))[0], "sp");
+        assert_eq!(&rom_langs(&header(b"YEEJ"))[..2], &["jp", ""]);
         assert_eq!(rom_langs(&header(b"BEEF"))[0], "fr");
         assert_eq!(rom_langs(&[]), FALLBACK_LANGS);
+        assert_eq!(join_lang_path("data_iz/sound", "sp", "TITLE.SAD"), "data_iz/sound/sp/TITLE.SAD");
+        assert_eq!(join_lang_path("data_iz/sound", "", "TITLE.SAD"), "data_iz/sound/TITLE.SAD");
 
         // A corrupt FNT directory id < 0xF000 returns None instead of panicking.
         let mut rom = vec![0u8; 0x240];

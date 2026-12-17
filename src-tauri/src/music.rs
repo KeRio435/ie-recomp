@@ -372,8 +372,59 @@ mod tests {
     fn non_french_cartridges_find_music() {
         let en_rom = fake_rom_lang(b"BEEP", "en", &[("TITLE", 3), ("op00", 5)]);
         let it_rom = fake_rom_lang(b"YEEI", "it", &[("TITLE", 2)]);
+        let es_rom = fake_rom_lang(b"BEES", "sp", &[("TITLE", 4), ("bg_end", 6)]);
+        let es_ie1 = fake_rom_lang(b"YEES", "sp", &[("TITLE", 2)]);
         assert_eq!(list_rom(&GAMES[0], &en_rom).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["TITLE", "op00"]);
         assert_eq!(list_rom(&GAMES[1], &it_rom).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["ie1:TITLE"]);
+        assert_eq!(list_rom(&GAMES[0], &es_rom).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["TITLE", "bg_end"]);
+        assert_eq!(list_rom(&GAMES[1], &es_ie1).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["ie1:TITLE"]);
+
+        // Japanese IE1 (YEEJ): SAD files live directly under data_iz/sound/ (no language subfolder).
+        let mut sad = vec![0u8; 0x100];
+        sad[0..4].copy_from_slice(b"sadl");
+        sad[0x32] = 2;
+        sad[0x33] = 0xB4;
+        sad.extend(std::iter::repeat(0x80u8).take(2 * 1091 * 32));
+        let mut fnt = Vec::new();
+        let dirs = 3usize; // root (F000) > data_iz (F001) > sound (F002) > TITLE.SAD
+        let mut subs: Vec<Vec<u8>> = Vec::new();
+        for (name, child) in [("data_iz", 0xF001u16), ("sound", 0xF002)] {
+            let mut t = vec![0x80 | name.len() as u8];
+            t.extend_from_slice(name.as_bytes());
+            t.extend_from_slice(&child.to_le_bytes());
+            t.push(0);
+            subs.push(t);
+        }
+        let mut files = vec![9u8];
+        files.extend_from_slice(b"TITLE.SAD");
+        files.push(0);
+        subs.push(files);
+        let mut at = dirs * 8;
+        for (i, t) in subs.iter().enumerate() {
+            fnt.extend_from_slice(&(at as u32).to_le_bytes());
+            fnt.extend_from_slice(&0u16.to_le_bytes());
+            fnt.extend_from_slice(&(if i == 0 { dirs as u16 } else { 0xF000 + i as u16 - 1 }).to_le_bytes());
+            at += t.len();
+        }
+        for t in &subs {
+            fnt.extend_from_slice(t);
+        }
+        let fnt_at = 0x200usize;
+        let fat_at = fnt_at + fnt.len().next_multiple_of(4);
+        let data_at = fat_at + 8;
+        let mut jp_rom = vec![0u8; data_at];
+        jp_rom[0x0C..0x10].copy_from_slice(b"YEEJ");
+        jp_rom[0x40..0x44].copy_from_slice(&(fnt_at as u32).to_le_bytes());
+        jp_rom[0x44..0x48].copy_from_slice(&(fnt.len() as u32).to_le_bytes());
+        jp_rom[0x48..0x4C].copy_from_slice(&(fat_at as u32).to_le_bytes());
+        jp_rom[0x4C..0x50].copy_from_slice(&8u32.to_le_bytes());
+        jp_rom[fnt_at..fnt_at + fnt.len()].copy_from_slice(&fnt);
+        jp_rom[fat_at..fat_at + 4].copy_from_slice(&(data_at as u32).to_le_bytes());
+        jp_rom[fat_at + 4..fat_at + 8].copy_from_slice(&((data_at + sad.len()) as u32).to_le_bytes());
+        jp_rom.extend_from_slice(&sad);
+        assert_eq!(list_rom(&GAMES[1], &jp_rom).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["ie1:TITLE"]);
+        let mut nds = NdsFile::from_bytes(&jp_rom).unwrap();
+        assert_eq!(list_nds(&GAMES[1], &mut nds).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["ie1:TITLE"]);
     }
 
     /// With real cartridges: IE_TEST_ROM=…/ie2.nds [IE_TEST_ROM_IE1=…/ie1.nds]

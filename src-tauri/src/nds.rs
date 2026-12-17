@@ -253,21 +253,22 @@ impl<R: Read + Seek> NdsFile<R> {
         Ok(Some((prefix, size)))
     }
 
-    /// Reads `<prefix>/<lang>/<file>`, trying the cartridge's own language(s) first.
+    /// Reads `<prefix>/<lang>/<file>` (or `<prefix>/<file>` when `lang` is empty), trying the
+    /// cartridge's own language(s) first.
     pub fn read_lang_file(&mut self, prefix: &str, file: &str) -> io::Result<Option<Vec<u8>>> {
         for lang in self.langs() {
-            if let Some(bytes) = self.read_file(&format!("{prefix}/{lang}/{file}"))? {
+            if let Some(bytes) = self.read_file(&crate::art::join_lang_path(prefix, lang, file))? {
                 return Ok(Some(bytes));
             }
         }
         Ok(None)
     }
 
-    /// Reads up to `max_len` bytes of `<prefix>/<lang>/<file>` plus its full size, trying the
-    /// cartridge's own language(s) first.
+    /// Reads up to `max_len` bytes of `<prefix>/<lang>/<file>` (or `<prefix>/<file>`) plus its
+    /// full size, trying the cartridge's own language(s) first.
     pub fn read_lang_file_prefix(&mut self, prefix: &str, file: &str, max_len: usize) -> io::Result<Option<(Vec<u8>, u64)>> {
         for lang in self.langs() {
-            if let Some(found) = self.read_file_prefix(&format!("{prefix}/{lang}/{file}"), max_len)? {
+            if let Some(found) = self.read_file_prefix(&crate::art::join_lang_path(prefix, lang, file), max_len)? {
                 return Ok(Some(found));
             }
         }
