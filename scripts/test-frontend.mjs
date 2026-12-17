@@ -283,7 +283,8 @@ describe("src/lib/format.ts", () => {
     assert.equal(format.saveOrigin(t, undefined, "BEEF"), null);
     assert.equal(format.saveOrigin(t, "SHORT", "BEEF"), null);
     assert.equal(format.saveOrigin(t, "BEEP", "BEEF"), "Firestorm · EU");
-    assert.equal(format.saveOrigin(t, "BEBS", "BEEF"), "Blizzard · ES");
+    assert.equal(format.saveOrigin(t, "BEBS", "BEEF"), "Ventisca Eterna · ES");
+    assert.equal(format.saveOrigin(t, "BEBD", "BEEF"), "Blizzard · DE");
     assert.equal(format.saveOrigin(t, "YEEI", "YEEF"), "Inazuma Eleven · IT");
     assert.equal(format.saveOrigin(t, "ZZZZ", "BEEF"), "ZZZZ");
   });
@@ -1393,6 +1394,72 @@ describe("Nintendo 3DS console diagram & Binder.tsx spots3ds", () => {
       assert.equal(typeof cat.settings?.binder?.howTo3ds, "string", `${loc}.json missing settings.binder.howTo3ds`);
       assert.equal(typeof cat.settings?.binder?.chosenNote3ds, "string", `${loc}.json missing settings.binder.chosenNote3ds`);
     }
+  });
+});
+
+// ---------- 11. All 19 retail cartridges & dual EU 3DS language packs ----------
+
+describe("all 19 retail cartridges & region grouping", () => {
+  test("mock catalog lists all 19 supported retail cartridges with distinct EU 3DS language packs", async () => {
+    const mock = await import("../src/data/mock.ts");
+    assert.equal(mock.games.length, 19);
+    assert.equal(mock.games.every((g) => g.supported !== false), true);
+    assert.deepEqual(
+      mock.games.map((g) => g.id),
+      [
+        "BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEBS", "BEEI", "BEBI",
+        "YEEF", "YEEP", "YEEI", "YEES", "YEEJ",
+        "AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ",
+      ],
+    );
+
+    // Every game's short and full title resolves cleanly in en.json.
+    for (const g of mock.games) {
+      assert.notEqual(lookupEn(g.nameKey), g.nameKey, `missing i18n key ${g.nameKey}`);
+      const fullKey = g.nameKey.replace("games.", "games.full.");
+      assert.notEqual(lookupEn(fullKey), fullKey, `missing i18n key ${fullKey}`);
+    }
+
+    // Region code mapping covers Spain (S), Italy (I), Japan (J), and EU-2 (Z).
+    assert.equal(source.regionOfCode("BEES"), "ES");
+    assert.equal(source.regionOfCode("BEEI"), "IT");
+    assert.equal(source.regionOfCode("YEES"), "ES");
+    assert.equal(source.regionOfCode("YEEJ"), "JP");
+    assert.equal(source.regionOfCode("AXGP"), "EU");
+    assert.equal(source.regionOfCode("AXGZ"), "EU");
+
+    // IE1 has 5 regions (FR, EU, IT, ES, JP), IE2 has 4 (FR, EU, ES, IT), IE3 splits EU into 2 language packs.
+    assert.deepEqual(cartridges.regionsOf(mock.games, "ie1").map((r) => r.key), ["FR", "EU", "IT", "ES", "JP"]);
+    assert.deepEqual(cartridges.regionsOf(mock.games, "ie2").map((r) => r.key), ["FR", "EU", "ES", "IT"]);
+    const ie3Regions = cartridges.regionsOf(mock.games, "ie3");
+    assert.deepEqual(ie3Regions.map((r) => r.key), ["EU:en,fr,de", "EU:en,es,it"]);
+    assert.deepEqual(ie3Regions[0].versions.map((v) => v.id), ["AXGP", "AXBP", "AXSP"]);
+    assert.deepEqual(ie3Regions[1].versions.map((v) => v.id), ["AXGZ", "AXBZ", "AXSZ"]);
+  });
+
+  test("regionInUse, rememberRegion, and switchTo preserve 3DS edition across EU language packs and support legacy EU storage", async () => {
+    const mock = await import("../src/data/mock.ts");
+    harness.resetStorage();
+    const allReady = mock.games.map((g) => ({ ...g, ready: true, current: g.id === "AXBP" }));
+
+    assert.equal(cartridges.regionKey(allReady.find((g) => g.id === "AXBP")), "EU:en,fr,de");
+    assert.equal(cartridges.regionKey(allReady.find((g) => g.id === "AXBZ")), "EU:en,es,it");
+    assert.equal(cartridges.regionKey(allReady.find((g) => g.id === "BEES")), "ES");
+    assert.equal(cartridges.regionInUse(allReady, "ie3"), "EU:en,fr,de");
+
+    // Switching from Bomb Blast (En,Fr,De) to the En,Es,It pack lands on Bomb Blast (AXBZ), not Team Ogre.
+    assert.equal(cartridges.switchTo(allReady, "ie3", "EU:en,es,it")?.id, "AXBZ");
+    // Switching from Ogre (En,Es,It) to En,Fr,De lands on AXGP.
+    const onOgreEsIt = allReady.map((g) => ({ ...g, current: g.id === "AXGZ" }));
+    assert.equal(cartridges.switchTo(onOgreEsIt, "ie3", "EU:en,fr,de")?.id, "AXGP");
+
+    // Remembered 3DS pack persists across games; legacy "EU" storage falls back to first owned EU pack.
+    cartridges.rememberRegion(onOgreEsIt.find((g) => g.id === "AXGZ"));
+    const onIe2 = allReady.map((g) => ({ ...g, current: g.id === "BEEF" }));
+    assert.equal(cartridges.regionInUse(onIe2, "ie3"), "EU:en,es,it");
+
+    localStorage.setItem("ie.region.ie3", "EU");
+    assert.equal(cartridges.regionInUse(onIe2, "ie3"), "EU:en,fr,de");
   });
 });
 

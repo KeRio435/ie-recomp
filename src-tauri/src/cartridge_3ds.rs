@@ -19,17 +19,17 @@ pub const MEDIA_UNIT: u64 = 0x200;
 /// Supported Inazuma Eleven 3 (Europe) dumps: `(program_id, product_code, game_code, region)`.
 pub const KNOWN_3DS: &[(u64, &str, &str, &str)] = &[
     (0x0004_0000_000F_7F00, "CTR-P-AXGP", "AXGP", "EU"), // Team Ogre Attacks! (EN/FR/DE)
+    (0x0004_0000_000F_8000, "CTR-P-AXGZ", "AXGZ", "EU"), // Team Ogre Attacks! (EN/ES/IT)
     (0x0004_0000_000F_7B00, "CTR-P-AXBP", "AXBP", "EU"), // Bomb Blast (EN/FR/DE)
+    (0x0004_0000_000F_7C00, "CTR-P-AXBZ", "AXBZ", "EU"), // Bomb Blast (EN/ES/IT)
     (0x0004_0000_000F_7D00, "CTR-P-AXSP", "AXSP", "EU"), // Lightning Bolt (EN/FR/DE)
+    (0x0004_0000_000F_7E00, "CTR-P-AXSZ", "AXSZ", "EU"), // Lightning Bolt (EN/ES/IT)
 ];
-
-/// Recognised but not yet supported IE3 (Europe ES/IT) product codes.
-pub const UNSUPPORTED_IE3_PRODUCTS: &[&str] = &["CTR-P-AXGZ", "CTR-P-AXBZ", "CTR-P-AXSZ"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Checked3ds {
-    /// Four-letter game code (`AXGP`, `AXBP`, `AXSP`).
+    /// Four-letter game code (`AXGP`, `AXGZ`, `AXBP`, `AXBZ`, `AXSP`, `AXSZ`).
     pub code: String,
     /// Full CTR product code (`CTR-P-AXGP`, ...).
     pub product_code: String,
@@ -94,9 +94,6 @@ pub fn check_file(path: &Path) -> Result<Checked3ds, String> {
     // 3. Known IE3 Europe program ID and product code.
     let program_id = u64_le(&ncch, 0x118);
     let product_code = String::from_utf8_lossy(&ncch[0x150..0x160]).trim_end_matches('\0').trim().to_string();
-    if UNSUPPORTED_IE3_PRODUCTS.contains(&product_code.as_str()) {
-        return Err(fail("cartridge.ie3NotSupported").into());
-    }
     let Some(&(_, _, code, region)) = KNOWN_3DS.iter().find(|&&(pid, prod, _, _)| pid == program_id && prod == product_code) else {
         return Err(fail("cartridge.ie3NotSupported").into());
     };
@@ -312,20 +309,20 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_editions_and_other_games() {
-        // ES/IT editions (AXGZ, AXBZ, AXSZ)
-        for prod in UNSUPPORTED_IE3_PRODUCTS {
-            let p = temp_file(&format!("{prod}.3ds"), &synthetic_3ds(0x0004_0000_000F_9900, prod, true, true));
-            assert_eq!(code_of(&check_file(&p).unwrap_err()).as_deref(), Some("cartridge.ie3NotSupported"));
-            let _ = std::fs::remove_file(&p);
-        }
+        // Japanese IE3 3DS collection (not supported)
+        let jp = temp_file("ie123jp.3ds", &synthetic_3ds(0x0004_0000_000B_8B00, "CTR-P-AENJ", true, true));
+        assert_eq!(code_of(&check_file(&jp).unwrap_err()).as_deref(), Some("cartridge.ie3NotSupported"));
         // Another 3DS game (Yo-kai Watch)
         let yw = temp_file("yw1.3ds", &synthetic_3ds(0x0004_0000_0016_7800, "CTR-P-AYWP", true, true));
         assert_eq!(code_of(&check_file(&yw).unwrap_err()).as_deref(), Some("cartridge.ie3NotSupported"));
-        // Mismatched program ID for AXGP
+        // Mismatched program ID for AXGP and AXGZ
         let mismatch = temp_file("mismatch.3ds", &synthetic_3ds(0x0004_0000_000F_7B00, "CTR-P-AXGP", true, true));
         assert_eq!(code_of(&check_file(&mismatch).unwrap_err()).as_deref(), Some("cartridge.ie3NotSupported"));
-        let _ = std::fs::remove_file(&yw);
-        let _ = std::fs::remove_file(&mismatch);
+        let mismatch_z = temp_file("mismatch_z.3ds", &synthetic_3ds(0x0004_0000_000F_7F00, "CTR-P-AXGZ", true, true));
+        assert_eq!(code_of(&check_file(&mismatch_z).unwrap_err()).as_deref(), Some("cartridge.ie3NotSupported"));
+        for p in [jp, yw, mismatch, mismatch_z] {
+            let _ = std::fs::remove_file(&p);
+        }
     }
 
     #[test]
@@ -396,6 +393,15 @@ mod tests {
         // Second lookup hits meta.json cleanly with identical metadata.
         let second = check_file_cached(&cache, &dump).unwrap();
         assert_eq!(second, first);
+
+        // En,Es,It edition (AXGZ) caches its distinct code and language pack.
+        let dump_z = root.join("ogre-esit.3ds");
+        std::fs::write(&dump_z, synthetic_3ds(0x0004_0000_000F_8000, "CTR-P-AXGZ", true, true)).unwrap();
+        let esit = check_file_cached(&cache, &dump_z).unwrap();
+        assert_eq!(esit.code, "AXGZ");
+        assert_eq!(esit.region, "EU");
+        assert_eq!(esit.format, "3ds");
+        assert_eq!(esit.languages, vec!["en", "es", "it"]);
 
         let _ = std::fs::remove_dir_all(&root);
     }

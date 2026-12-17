@@ -438,7 +438,8 @@ interface VersionInfo {
   languages?: string[]; supported?: boolean;
 }
 const versionArt: Record<string, Game["art"]> = {
-  fire: "a18", ice: "a05", fireEu: "a18", iceEu: "a05", ie1: "a12", ie1Eu: "a12", ie1It: "a12", ie1Jp: "a12",
+  fire: "a18", ice: "a05", fireEu: "a18", iceEu: "a05", fireEs: "a18", iceEs: "a05", fireIt: "a18", iceIt: "a05",
+  ie1: "a12", ie1Eu: "a12", ie1It: "a12", ie1Es: "a12", ie1Jp: "a12",
   ogre: "a25", bomb: "a12", spark: "a02",
 };
 /** In the browser, `?game=ie1` shows Inazuma Eleven 1 as the game played (its editor's music);
@@ -450,8 +451,12 @@ if (mockCode && mock.games.some((g) => g.id === mockCode)) mock.games.forEach((g
 
 /** The languages of the known cartridges, for a Rust side that does not send them (cartridge.rs). */
 const fallbackLanguages: Record<string, string[]> = {
-  BEEF: ["fr"], BEBF: ["fr"], BEEP: ["en"], BEBP: ["en"], YEEF: ["fr"], YEEP: ["en"], YEEI: ["it"], YEEJ: ["ja"],
-  AXGP: ["en", "fr", "de"], AXBP: ["en", "fr", "de"], AXSP: ["en", "fr", "de"],
+  BEEF: ["fr"], BEBF: ["fr"], BEEP: ["en"], BEBP: ["en"],
+  BEES: ["es"], BEBS: ["es"], BEEI: ["it"], BEBI: ["it"],
+  YEEF: ["fr"], YEEP: ["en"], YEEI: ["it"], YEES: ["es"], YEEJ: ["ja"],
+  AXGP: ["en", "fr", "de"], AXGZ: ["en", "es", "it"],
+  AXBP: ["en", "fr", "de"], AXBZ: ["en", "es", "it"],
+  AXSP: ["en", "fr", "de"], AXSZ: ["en", "es", "it"],
 };
 
 /** The versions last read (`loadGames`): names and regions of game codes, stems of screenshots. */
@@ -478,9 +483,9 @@ export async function setGame(code: string): Promise<void> {
   else mock.games.forEach((g) => { g.current = g.id === code; });
 }
 
-/** The region of a game code's last letter (BEEF FR, BEEP EU, YEEI IT, YEEJ JP...). */
+/** The region of a game code's last letter (BEEF FR, BEEP EU, YEEI IT, YEES ES, YEEJ JP, AXGZ EU...). */
 export function regionOfCode(code: string): string {
-  return ({ F: "FR", P: "EU", I: "IT", J: "JP", D: "DE", S: "ES", E: "US", K: "KR", X: "EU", Y: "EU" } as Record<string, string>)[code[3]] ?? code.slice(3);
+  return ({ F: "FR", P: "EU", I: "IT", J: "JP", D: "DE", S: "ES", E: "US", K: "KR", X: "EU", Y: "EU", Z: "EU" } as Record<string, string>)[code[3]] ?? code.slice(3);
 }
 
 /** The version of a game code, when the launcher knows it. */

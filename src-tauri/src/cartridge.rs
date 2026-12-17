@@ -92,13 +92,21 @@ pub const BUILTIN: &[Version] = &[
     version("BEBF", "ie2blizzard", "ie2glace", "ice", "ie2", "ie2fr", "FR", "Inazuma Eleven 2 - Tempête de Glace", "ie2", true, false, &["fr"]),
     version("BEEP", "ie2firestorm-en", "ie2firestorm-en", "fireEu", "ie2", "ie2en", "EU", "Inazuma Eleven 2: Firestorm", "ie2", true, true, &["en"]),
     version("BEBP", "ie2blizzard-en", "ie2blizzard-en", "iceEu", "ie2", "ie2en", "EU", "Inazuma Eleven 2: Blizzard", "ie2", true, false, &["en"]),
+    version("BEES", "ie2firestorm-es", "ie2firestorm-es", "fireEs", "ie2", "ie2es", "ES", "Inazuma Eleven 2: Tormenta de Fuego", "ie2", true, true, &["es"]),
+    version("BEBS", "ie2blizzard-es", "ie2blizzard-es", "iceEs", "ie2", "ie2es", "ES", "Inazuma Eleven 2: Ventisca Eterna", "ie2", true, false, &["es"]),
+    version("BEEI", "ie2firestorm-it", "ie2firestorm-it", "fireIt", "ie2", "ie2it", "IT", "Inazuma Eleven 2: Tempesta di Fuoco", "ie2", true, true, &["it"]),
+    version("BEBI", "ie2blizzard-it", "ie2blizzard-it", "iceIt", "ie2", "ie2it", "IT", "Inazuma Eleven 2: Bufera di Neve", "ie2", true, false, &["it"]),
     version("YEEF", "ie1", "ie1", "ie1", "ie1", "ie1", "FR", "Inazuma Eleven", "ie1", true, true, &["fr"]),
     version("YEEP", "ie1en", "ie1en", "ie1Eu", "ie1", "ie1en", "EU", "Inazuma Eleven", "ie1", true, true, &["en"]),
     version("YEEI", "ie1it", "ie1it", "ie1It", "ie1", "ie1it", "IT", "Inazuma Eleven", "ie1", true, true, &["it"]),
+    version("YEES", "ie1es", "ie1es", "ie1Es", "ie1", "ie1es", "ES", "Inazuma Eleven", "ie1", true, true, &["es"]),
     version("YEEJ", "ie1jp", "ie1jp", "ie1Jp", "ie1", "ie1jp", "JP", "イナズマイレブン", "ie1jp", false, true, &["ja"]),
     version_3ds("AXGP", "ie3ogre", "ogre", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Team Ogre Attacks!", true, &["en", "fr", "de"]),
+    version_3ds("AXGZ", "ie3ogre-esit", "ogre", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Team Ogre Attacks!", false, &["en", "es", "it"]),
     version_3ds("AXBP", "ie3bomb", "bomb", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Bomb Blast", false, &["en", "fr", "de"]),
+    version_3ds("AXBZ", "ie3bomb-esit", "bomb", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Bomb Blast", false, &["en", "es", "it"]),
     version_3ds("AXSP", "ie3spark", "spark", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Lightning Bolt", false, &["en", "fr", "de"]),
+    version_3ds("AXSZ", "ie3spark-esit", "spark", "ie3", "ie3_eur", "EU", "Inazuma Eleven 3: Lightning Bolt", false, &["en", "es", "it"]),
 ];
 
 /// The recognised cartridges (the `dumps` of the engine's `config/<game>/dumps.json`; keep in step).
@@ -122,11 +130,15 @@ pub const KNOWN: &[Known] = &[
     known("8d14f2c396c52502f3c1b2386fb9b94648f1bd22", 268_435_456, "glace", "FRA", "BEBF"),
     known("e4fc850fb5e574d5cce7b33ea333a4851eaea061", 268_435_456, "retail", "EUR", "BEEP"),
     known("18f2efd017f9e17779dbbb2c6834fd5e46b7459c", 268_435_456, "blizzard", "EUR", "BEBP"),
+    known("d5332d94137e5378a548f7bb3a7b8431f353743a", 268_435_456, "retail", "ESP", "BEES"),
+    known("2d261051432e60f74fb7fa0da747ff4f70816c88", 268_435_456, "blizzard", "ESP", "BEBS"),
+    known("c2c7469648bca819ba73a56f341d14806baf0bc5", 268_435_456, "retail", "ITA", "BEEI"),
+    known("2a5a4673e45f674a2d69881c27f0e4507be774ac", 268_435_456, "blizzard", "ITA", "BEBI"),
     known("7fd6dfbd3821b17e0f8dbbf0bcea151c659d2b52", 268_435_456, "retail", "FRA", "YEEF"),
     known("d55169c0b93d26b4037379d3b81a61b5404945e5", 268_435_456, "retail", "EUR", "YEEP"),
     known("c9208e3548a690bf74a481c4eaad61277fe862e5", 268_435_456, "retail", "ITA", "YEEI"),
-    // Recognised, not supported yet: no game of the engine plays the Japanese cartridge.
-    Known { sha1: "e74f1ccb2e948dea1f094a89df6247ce4fd631da", size: 134_217_728, variant: "retail", region: "JPN", supported: false, code: "YEEJ" },
+    known("bd19705d83b1ccaf512ee873ff6ff574d8e211de", 268_435_456, "retail", "ESP", "YEES"),
+    known("e74f1ccb2e948dea1f094a89df6247ce4fd631da", 134_217_728, "retail", "JPN", "YEEJ"),
 ];
 
 /// The versions and dumps in use: `BUILTIN` and `KNOWN`, with what the kit adds (`load_kit`).
@@ -143,8 +155,7 @@ pub fn known_dumps() -> &'static [Known] {
 }
 
 /// The launcher takes this version's cartridge: one of its dumps is supported (a version the kit
-/// added without dumps is too). The Japanese Inazuma Eleven (YEEJ) is recognised but not
-/// supported until a kit's dumps.json lists its dump as supported: it is not offered.
+/// added without dumps is too).
 pub fn supported(v: &Version) -> bool {
     let mut dumps = known_dumps().iter().filter(|k| k.code == v.code).peekable();
     dumps.peek().is_none() || dumps.any(|k| k.supported)
@@ -154,11 +165,11 @@ pub fn version_of(code: &str) -> Option<&'static Version> {
     versions().iter().find(|v| v.code == code)
 }
 
-/// The region of a game code, from its last letter (BEEF FR, BEEP EU, YEEI IT, YEEJ JP...).
+/// The region of a game code, from its last letter (BEEF FR, BEEP/AXGZ EU, YEEI IT, YEES ES, YEEJ JP...).
 pub fn region_of_code(code: &str) -> &'static str {
     match code.as_bytes().get(3) {
         Some(b'F') => "FR",
-        Some(b'P') | Some(b'X') | Some(b'Y') => "EU",
+        Some(b'P') | Some(b'X') | Some(b'Y') | Some(b'Z') => "EU",
         Some(b'I') => "IT",
         Some(b'J') => "JP",
         Some(b'D') => "DE",
@@ -1045,8 +1056,11 @@ mod tests {
     fn saves_of_every_region() {
         assert_eq!(version_of_save("BEEF").map(|v| v.id), Some("fire"));
         assert_eq!(version_of_save("BEEP").map(|v| v.id), Some("fireEu"));
+        assert_eq!(version_of_save("BEBS").map(|v| v.id), Some("iceEs"));
+        assert_eq!(version_of_save("BEBI").map(|v| v.id), Some("iceIt"));
+        assert_eq!(version_of_save("YEES").map(|v| v.id), Some("ie1Es"));
         // A region without a version of its own: the first one of its game with its layout.
-        assert_eq!(version_of_save("BEBS").map(|v| v.id), Some("ice"));
+        assert_eq!(version_of_save("BEBD").map(|v| v.id), Some("ice"));
         assert_eq!(version_of_save("YEED").map(|v| v.id), Some("ie1"));
         // The Japanese saves go with a Japanese version only.
         assert!(version_of_save("BEBJ").is_none());
@@ -1056,8 +1070,8 @@ mod tests {
         assert!(version_of_save("").is_none());
         // The European cartridges share their saves; IE1's Japanese one has its own.
         let group = |c: &str| version_of(c).unwrap().saves;
-        assert!(["BEEF", "BEBF", "BEEP", "BEBP"].iter().all(|c| group(c) == "ie2"));
-        assert!(["YEEF", "YEEP", "YEEI"].iter().all(|c| group(c) == "ie1"));
+        assert!(["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEBS", "BEEI", "BEBI"].iter().all(|c| group(c) == "ie2"));
+        assert!(["YEEF", "YEEP", "YEEI", "YEES"].iter().all(|c| group(c) == "ie1"));
         assert_eq!(group("YEEJ"), "ie1jp");
     }
 
@@ -1072,30 +1086,51 @@ mod tests {
                 ("BEBF", "FR", "ie2fr", "ie2blizzard"),
                 ("BEEP", "EU", "ie2en", "ie2firestorm-en"),
                 ("BEBP", "EU", "ie2en", "ie2blizzard-en"),
+                ("BEES", "ES", "ie2es", "ie2firestorm-es"),
+                ("BEBS", "ES", "ie2es", "ie2blizzard-es"),
+                ("BEEI", "IT", "ie2it", "ie2firestorm-it"),
+                ("BEBI", "IT", "ie2it", "ie2blizzard-it"),
                 ("YEEF", "FR", "ie1", "ie1"),
                 ("YEEP", "EU", "ie1en", "ie1en"),
                 ("YEEI", "IT", "ie1it", "ie1it"),
+                ("YEES", "ES", "ie1es", "ie1es"),
                 ("YEEJ", "JP", "ie1jp", "ie1jp"),
                 ("AXGP", "EU", "ie3_eur", "ie3ogre"),
+                ("AXGZ", "EU", "ie3_eur", "ie3ogre-esit"),
                 ("AXBP", "EU", "ie3_eur", "ie3bomb"),
+                ("AXBZ", "EU", "ie3_eur", "ie3bomb-esit"),
                 ("AXSP", "EU", "ie3_eur", "ie3spark"),
+                ("AXSZ", "EU", "ie3_eur", "ie3spark-esit"),
             ]
         );
         for v in BUILTIN {
             assert_eq!(region_of_code(v.code), v.region, "{}", v.code);
-            // Each DS code has exactly one recognised dump; editors cover European IE2 and IE1.
+            // Each DS code has exactly one recognised dump; editors cover all 12 European DS cartridges.
             if !v.is_3ds() {
                 assert_eq!(KNOWN.iter().filter(|k| k.code == v.code).count(), 1, "{}", v.code);
             }
-            assert_eq!(v.editor, matches!(v.code, "BEEF" | "BEBF" | "BEEP" | "BEBP" | "YEEF" | "YEEP" | "YEEI"), "{}", v.code);
+            assert_eq!(
+                v.editor,
+                matches!(
+                    v.code,
+                    "BEEF" | "BEBF" | "BEEP" | "BEBP" | "BEES" | "BEBS" | "BEEI" | "BEBI" | "YEEF" | "YEEP" | "YEEI" | "YEES"
+                ),
+                "{}",
+                v.code
+            );
         }
         // One canonical dump per engine game (the others need code_variants.tsv).
-        for c in ["ie2fr", "ie2en", "ie1", "ie1en", "ie1it", "ie1jp", "ie3_eur"] {
+        for c in ["ie2fr", "ie2en", "ie2es", "ie2it", "ie1", "ie1en", "ie1it", "ie1es", "ie1jp", "ie3_eur"] {
             assert_eq!(BUILTIN.iter().filter(|v| v.config == c && v.canonical).count(), 1, "{c}");
         }
         assert_eq!(same_config(version_of("BEBP").unwrap()).map(|v| v.code).collect::<Vec<_>>(), ["BEEP", "BEBP"]);
-        assert_eq!(same_config(version_of("AXGP").unwrap()).map(|v| v.code).collect::<Vec<_>>(), ["AXGP", "AXBP", "AXSP"]);
-        assert!(version_of("AXGP").unwrap().is_3ds() && !version_of("BEEF").unwrap().is_3ds());
+        assert_eq!(same_config(version_of("BEBS").unwrap()).map(|v| v.code).collect::<Vec<_>>(), ["BEES", "BEBS"]);
+        assert_eq!(same_config(version_of("BEBI").unwrap()).map(|v| v.code).collect::<Vec<_>>(), ["BEEI", "BEBI"]);
+        assert_eq!(
+            same_config(version_of("AXGP").unwrap()).map(|v| v.code).collect::<Vec<_>>(),
+            ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"]
+        );
+        assert!(version_of("AXGP").unwrap().is_3ds() && version_of("AXGZ").unwrap().is_3ds() && !version_of("BEEF").unwrap().is_3ds());
         assert_eq!(KNOWN.iter().find(|k| k.code == "YEEJ").map(|k| k.size), Some(134_217_728));
     }
 
@@ -1115,20 +1150,19 @@ mod tests {
         let _ = std::fs::remove_file(&p);
     }
 
-    /// The Japanese cartridge is recognised, not supported, until a kit lists its dump as supported.
+    /// All 19 built-in versions are supported; a kit's dumps.json can still mark a dump unsupported or supported.
     #[test]
-    fn japanese_not_supported() {
-        assert!(!supported(version_of("YEEJ").unwrap()));
-        assert!(["BEEF", "BEBF", "BEEP", "BEBP", "YEEF", "YEEP", "YEEI"].iter().all(|c| supported(version_of(c).unwrap())));
+    fn all_builtin_supported_and_kit_overrides() {
+        assert!(BUILTIN.iter().all(supported));
         let d = std::env::temp_dir().join(format!("ie-kit-jp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("games/ie1jp")).unwrap();
         std::fs::write(d.join("game.txt"), "game=ie2fr\nstem=ie2\ngames=ie1jp\n").unwrap();
         std::fs::write(d.join("games/ie1jp/game.txt"), "game=ie1jp\nstem=ie1jp\nversions=YEEJ:ie1jp\n").unwrap();
-        std::fs::write(d.join("games/ie1jp/dumps.json"), r#"{"short_name": "ie1jp", "dumps": [{"variant": "retail", "region": "JPN", "game_code": "YEEJ", "stem": "ie1jp", "sha1": "e74f1ccb2e948dea1f094a89df6247ce4fd631da", "size": 134217728}]}"#).unwrap();
+        std::fs::write(d.join("games/ie1jp/dumps.json"), r#"{"short_name": "ie1jp", "dumps": [{"variant": "retail", "region": "JPN", "game_code": "YEEJ", "stem": "ie1jp", "sha1": "e74f1ccb2e948dea1f094a89df6247ce4fd631da", "size": 134217728, "supported": false}]}"#).unwrap();
         let (v, k) = merge_kit(&d);
         assert!(matches_versions(BUILTIN, &v));
-        assert!(k.iter().find(|x| x.code == "YEEJ").unwrap().supported);
+        assert!(!k.iter().find(|x| x.code == "YEEJ").unwrap().supported);
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -1141,12 +1175,12 @@ mod tests {
         std::fs::create_dir_all(d.join("games/ie2fr")).unwrap();
         std::fs::write(d.join("game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard,BEEP:ie2fs_en\ngames=ie2fr,ie2en\n").unwrap();
         std::fs::write(d.join("games/ie2fr/game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard\n").unwrap();
-        std::fs::write(d.join("games/ie2en/game.txt"), "game=ie2en\nstem=ie2en\nversions=BEEP:ie2fs_en,BEBP:ie2bz_en,BEES:ie2fs_es\n").unwrap();
+        std::fs::write(d.join("games/ie2en/game.txt"), "game=ie2en\nstem=ie2en\nversions=BEEP:ie2fs_en,BEBP:ie2bz_en,BEED:ie2fs_de\n").unwrap();
         // The engine's format (config/ie2en/dumps.json): its short_name is the engine game's.
         let dumps = r#"{"short_name": "ie2en", "canonical": "retail", "title": "Inazuma Eleven 2: Firestorm", "dumps": [
             {"variant": "retail", "region": "EUR", "languages": ["en"], "game_code": "BEEP", "stem": "ie2fs_en", "sha1": "e4fc850fb5e574d5cce7b33ea333a4851eaea061", "size": 268435456},
             {"variant": "blizzard", "region": "EUR", "languages": ["en"], "game_code": "BEBP", "stem": "ie2bz_en", "sha1": "18f2efd017f9e17779dbbb2c6834fd5e46b7459c", "size": 268435456},
-            {"variant": "retail", "region": "ESP", "languages": ["es"], "game_code": "BEES", "stem": "ie2fs_es", "title": "Inazuma Eleven 2: Tormenta de Fuego", "sha1": "00112233445566778899aabbccddeeff00112233", "size": 268435456}
+            {"variant": "retail", "region": "DEU", "languages": ["de"], "game_code": "BEED", "stem": "ie2fs_de", "title": "Inazuma Eleven 2: Feuersturm", "sha1": "00112233445566778899aabbccddeeff00112233", "size": 268435456}
         ]}"#;
         std::fs::write(d.join("games/ie2en/dumps.json"), dumps).unwrap();
         let (v, k) = merge_kit(&d);
@@ -1157,12 +1191,12 @@ mod tests {
         assert_eq!((get("BEEP").stem.as_str(), get("BEEP").old_stem.as_str(), get("BEEP").config.as_str()), ("ie2fs_en", "ie2firestorm-en", "ie2en"));
         assert_eq!((get("BEBP").stem.as_str(), get("BEBP").canonical), ("ie2bz_en", false));
         // A region the launcher does not know: added, with its title and dump.
-        let es = get("BEES");
+        let de = get("BEED");
         assert_eq!(
-            (es.stem.as_str(), es.region.as_str(), es.game.as_str(), es.config.as_str(), es.title.as_str(), es.saves.as_str(), es.editor),
-            ("ie2fs_es", "ES", "ie2", "ie2en", "Inazuma Eleven 2: Tormenta de Fuego", "ie2", false)
+            (de.stem.as_str(), de.region.as_str(), de.game.as_str(), de.config.as_str(), de.title.as_str(), de.saves.as_str(), de.editor),
+            ("ie2fs_de", "DE", "ie2", "ie2en", "Inazuma Eleven 2: Feuersturm", "ie2", false)
         );
-        assert!(k.iter().any(|x| x.code == "BEES" && x.supported));
+        assert!(k.iter().any(|x| x.code == "BEED" && x.supported));
         assert_eq!(k.len(), KNOWN.len() + 1);
         assert_eq!((region_name("EUR-FR"), region_name("JPN"), region_name("XYZ")), (Some("FR"), Some("JP"), None));
         // The engine's own names and dumps change nothing either.
@@ -1184,16 +1218,16 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ie-kit-cache-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let kit_std = d.join("std");
-        let kit_es = d.join("es");
+        let kit_de = d.join("de");
         std::fs::create_dir_all(kit_std.join("games/ie2fr")).unwrap();
         std::fs::write(kit_std.join("game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard\ngames=ie2fr\n").unwrap();
         std::fs::write(kit_std.join("games/ie2fr/game.txt"), "game=ie2fr\nstem=ie2\nversions=BEEF:ie2firestorm,BEBF:ie2blizzard\n").unwrap();
         std::fs::write(kit_std.join("games/ie2fr/dumps.json"), r#"{"short_name":"ie2fr","dumps":[{"variant":"retail","region":"FRA","languages":["fr"],"game_code":"BEEF","stem":"ie2firestorm","sha1":"233487cc3526194a40cc0f83e6b69b771c48eb31","size":268435456}]}"#).unwrap();
 
-        std::fs::create_dir_all(kit_es.join("games/ie2es")).unwrap();
-        std::fs::write(kit_es.join("game.txt"), "game=ie2fr\nstem=ie2\ngames=ie2es\n").unwrap();
-        std::fs::write(kit_es.join("games/ie2es/game.txt"), "game=ie2es\nstem=ie2es\nversions=BEES:ie2fs_es\n").unwrap();
-        std::fs::write(kit_es.join("games/ie2es/dumps.json"), r#"{"short_name":"ie2es","dumps":[{"variant":"retail","region":"ESP","languages":["es"],"game_code":"BEES","stem":"ie2fs_es","title":"IE2 ES","sha1":"1111222233334444555566667777888899990000","size":268435456}]}"#).unwrap();
+        std::fs::create_dir_all(kit_de.join("games/ie2de")).unwrap();
+        std::fs::write(kit_de.join("game.txt"), "game=ie2fr\nstem=ie2\ngames=ie2de\n").unwrap();
+        std::fs::write(kit_de.join("games/ie2de/game.txt"), "game=ie2de\nstem=ie2de\nversions=BEED:ie2fs_de\n").unwrap();
+        std::fs::write(kit_de.join("games/ie2de/dumps.json"), r#"{"short_name":"ie2de","dumps":[{"variant":"retail","region":"DEU","languages":["de"],"game_code":"BEED","stem":"ie2fs_de","title":"IE2 DE","sha1":"1111222233334444555566667777888899990000","size":268435456}]}"#).unwrap();
 
         let reg = KitRegistry::new();
         // Repeated opens of a built-in kit never intern a single string or snapshot.
@@ -1204,15 +1238,15 @@ mod tests {
         assert_eq!(reg.versions(), BUILTIN);
 
         // Loading a custom kit interns once; repeating or alternating between kits does not grow.
-        reg.load_kit(&kit_es);
+        reg.load_kit(&kit_de);
         let after_first = reg.stats();
         assert_eq!(after_first.2, 1);
-        assert!(reg.versions().iter().any(|v| v.code == "BEES"));
+        assert!(reg.versions().iter().any(|v| v.code == "BEED"));
         for _ in 0..20 {
-            reg.load_kit(&kit_es);
+            reg.load_kit(&kit_de);
             reg.load_kit(&kit_std);
             assert_eq!(reg.versions(), BUILTIN);
-            reg.load_kit(&kit_es);
+            reg.load_kit(&kit_de);
         }
         assert_eq!(reg.stats(), after_first, "repeated kit loads must not allocate additional static entries");
         std::fs::remove_dir_all(&d).unwrap();
@@ -1276,8 +1310,8 @@ mod tests {
         // IE1 is its own game: its own files, executable, and no IE2 version beside it.
         let ie1 = version_of(IE1_CODE).unwrap();
         assert_eq!((file(ie1).as_str(), ie1.game), ("ie1.nds", "ie1"));
-        assert_eq!(same_game(ie1).map(|v| v.code).collect::<Vec<_>>(), ["YEEF", "YEEP", "YEEI", "YEEJ"]);
-        assert_eq!(same_game(&BUILTIN[1]).map(|v| v.code).collect::<Vec<_>>(), ["BEEF", "BEBF", "BEEP", "BEBP"]);
+        assert_eq!(same_game(ie1).map(|v| v.code).collect::<Vec<_>>(), ["YEEF", "YEEP", "YEEI", "YEES", "YEEJ"]);
+        assert_eq!(same_game(&BUILTIN[1]).map(|v| v.code).collect::<Vec<_>>(), ["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEBS", "BEEI", "BEBI"]);
         assert_eq!(same_config(&BUILTIN[1]).map(|v| v.code).collect::<Vec<_>>(), ["BEEF", "BEBF"]);
     }
 

@@ -641,13 +641,15 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
 
         let ogre = crate::cartridge::version_of("AXGP").unwrap();
+        let ogre_esit = crate::cartridge::version_of("AXGZ").unwrap();
         let bomb = crate::cartridge::version_of("AXBP").unwrap();
         let spark = crate::cartridge::version_of("AXSP").unwrap();
         let ie2 = crate::cartridge::version_of("BEEF").unwrap();
 
-        // Partial 3DS sibling without by_position must keep its comments/keys and never be
+        // Partial 3DS siblings without by_position must keep their comments/keys and never be
         // overwritten with DS defaults when controls propagate from ie3ogre.ini.
         std::fs::write(ini_of(&root, bomb), "; Bomb Blast\n[video]\nhud_size = 95\n\n[keyboard]\nB = J\n").unwrap();
+        std::fs::write(ini_of(&root, ogre_esit), "; Ogre ES/IT\n[game]\nlanguage = es\n").unwrap();
         std::fs::write(ini_of(&root, ie2), "[ui]\nlanguage = fr\n").unwrap();
 
         let after = write_for(
@@ -681,7 +683,7 @@ mod tests {
         assert_eq!(after["ui.language"], "en");
         assert_eq!(after["ui.button_icons"], "nintendo");
 
-        // Existing IE3 sibling receives [keyboard], [gamepad] and button_icons, preserving its
+        // Existing IE3 siblings (AXBP and AXGZ) receive [keyboard], [gamepad] and button_icons, preserving their
         // own comments and settings without injecting DS-only actions.
         let bomb_raw = std::fs::read_to_string(ini_of(&root, bomb)).unwrap();
         assert!(bomb_raw.starts_with("; Bomb Blast\n"));
@@ -694,6 +696,12 @@ mod tests {
         assert_eq!(ini_get(&bomb_raw, "gamepad", "A").as_deref(), Some("south"));
         assert_eq!(ini_get(&bomb_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
 
+        let esit_raw = std::fs::read_to_string(ini_of(&root, ogre_esit)).unwrap();
+        assert_eq!(ini_get(&esit_raw, "game", "language").as_deref(), Some("es"));
+        assert_eq!(ini_get(&esit_raw, "keyboard", "A").as_deref(), Some("Space"));
+        assert_eq!(ini_get(&esit_raw, "gamepad", "A").as_deref(), Some("south"));
+        assert_eq!(ini_get(&esit_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
+
         // Non-existent sibling ie3spark.ini is not created.
         assert!(!ini_of(&root, spark).exists());
 
@@ -702,6 +710,23 @@ mod tests {
         assert_eq!(ini_get(&ie2_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
         assert_eq!(ini_get(&ie2_raw, "keyboard", "A"), None);
         assert_eq!(ini_get(&ie2_raw, "gamepad", "A"), None);
+
+        // New DS regional siblings (IE2 ES/IT and IE1 ES/JP) share controls within their own game only.
+        let ie2_es = crate::cartridge::version_of("BEES").unwrap();
+        let ie2_it = crate::cartridge::version_of("BEBI").unwrap();
+        let ie1_es = crate::cartridge::version_of("YEES").unwrap();
+        let ie1_jp = crate::cartridge::version_of("YEEJ").unwrap();
+        for v in [ie2_es, ie2_it, ie1_es, ie1_jp] {
+            std::fs::write(ini_of(&root, v), "[ui]\nlanguage = en\n").unwrap();
+        }
+        write_for(&root, ie2_es, &one("keyboard.A", "K")).unwrap();
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2_it)).unwrap(), "keyboard", "A").as_deref(), Some("K"));
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2)).unwrap(), "keyboard", "A").as_deref(), Some("K"));
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie1_es)).unwrap(), "keyboard", "A"), None);
+
+        write_for(&root, ie1_es, &one("gamepad.B", "east")).unwrap();
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie1_jp)).unwrap(), "gamepad", "B").as_deref(), Some("east"));
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2_es)).unwrap(), "gamepad", "B"), None);
 
         let _ = std::fs::remove_dir_all(&root);
     }

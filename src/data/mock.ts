@@ -66,13 +66,21 @@ export const games: Game[] = [
   { id: "BEBF", nameKey: "games.ice", game: "ie2", platform: "nds", region: "FR", languages: ["fr"], stem: "ie2blizzard", editor: true, art: "a05", ready: true, icon: "/art/icon-BEBF.png" },
   { id: "BEEP", nameKey: "games.fireEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2firestorm-en", editor: true, art: "a18", ready: true, icon: "/art/icon-BEEP.png" },
   { id: "BEBP", nameKey: "games.iceEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2blizzard-en", editor: true, art: "a05", ready: false, icon: "/art/icon-BEBP.png" },
+  { id: "BEES", nameKey: "games.fireEs", game: "ie2", platform: "nds", region: "ES", languages: ["es"], stem: "ie2firestorm-es", editor: true, art: "a18", ready: false, icon: "/art/icon-BEES.png" },
+  { id: "BEBS", nameKey: "games.iceEs", game: "ie2", platform: "nds", region: "ES", languages: ["es"], stem: "ie2blizzard-es", editor: true, art: "a05", ready: false, icon: "/art/icon-BEBS.png" },
+  { id: "BEEI", nameKey: "games.fireIt", game: "ie2", platform: "nds", region: "IT", languages: ["it"], stem: "ie2firestorm-it", editor: true, art: "a18", ready: false, icon: "/art/icon-BEEI.png" },
+  { id: "BEBI", nameKey: "games.iceIt", game: "ie2", platform: "nds", region: "IT", languages: ["it"], stem: "ie2blizzard-it", editor: true, art: "a05", ready: false, icon: "/art/icon-BEBI.png" },
   { id: "YEEF", nameKey: "games.ie1", game: "ie1", platform: "nds", region: "FR", languages: ["fr"], stem: "ie1", editor: true, art: "a12", ready: true, icon: "/art/icon-YEEF.png" },
   { id: "YEEP", nameKey: "games.ie1Eu", game: "ie1", platform: "nds", region: "EU", languages: ["en"], stem: "ie1en", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEP.png" },
   { id: "YEEI", nameKey: "games.ie1It", game: "ie1", platform: "nds", region: "IT", languages: ["it"], stem: "ie1it", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEI.png" },
-  { id: "YEEJ", nameKey: "games.ie1Jp", game: "ie1", platform: "nds", region: "JP", languages: ["ja"], stem: "ie1jp", editor: false, playable: false, supported: false, art: "a12", ready: false, icon: "/art/icon-YEEJ.png" },
+  { id: "YEES", nameKey: "games.ie1Es", game: "ie1", platform: "nds", region: "ES", languages: ["es"], stem: "ie1es", editor: true, art: "a12", ready: false, icon: "/art/icon-YEES.png" },
+  { id: "YEEJ", nameKey: "games.ie1Jp", game: "ie1", platform: "nds", region: "JP", languages: ["ja"], stem: "ie1jp", editor: false, art: "a12", ready: false, icon: "/art/icon-YEEJ.png" },
   { id: "AXGP", nameKey: "games.ogre", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "fr", "de"], stem: "ie3ogre", editor: false, playable: true, art: "a25", ready: false },
+  { id: "AXGZ", nameKey: "games.ogre", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "es", "it"], stem: "ie3ogre-esit", editor: false, playable: true, art: "a25", ready: false },
   { id: "AXBP", nameKey: "games.bomb", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "fr", "de"], stem: "ie3bomb", editor: false, playable: true, art: "a12", ready: false },
+  { id: "AXBZ", nameKey: "games.bomb", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "es", "it"], stem: "ie3bomb-esit", editor: false, playable: true, art: "a12", ready: false },
   { id: "AXSP", nameKey: "games.spark", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "fr", "de"], stem: "ie3spark", editor: false, playable: true, art: "a02", ready: false },
+  { id: "AXSZ", nameKey: "games.spark", game: "ie3", platform: "3ds", region: "EU", languages: ["en", "es", "it"], stem: "ie3spark-esit", editor: false, playable: true, art: "a02", ready: false },
 ];
 
 export const version = { current: "0.2.0", available: "0.3.0" };

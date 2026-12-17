@@ -327,10 +327,11 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     let exe_shown = exe.clone();
     let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
     let game_dir = d.game();
+    let mod_dir = prepare_3ds::module_dir(&d, v);
     let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
     let config_path = game::ini_of(&data_dir, v);
     let spawn = move || {
-        let mut cmd = prepare_3ds::launch_command(&exe, &dump, &data_dir, &shots_dir, &config_path, &game_dir, &game_dir, diagnostic);
+        let mut cmd = prepare_3ds::launch_command(&exe, &dump, &data_dir, &shots_dir, &config_path, &mod_dir, &game_dir, diagnostic);
         configure_restart_env(&mut cmd, on_play);
         if let Some((file, _)) = &log {
             if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {

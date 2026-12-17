@@ -22,7 +22,7 @@ import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type Repor
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
 import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
-import { family, families, is3ds, ownedRegions, regionInUse, rememberRegion, sideOf, switchTo, type AddFor } from "./lib/cartridges";
+import { family, families, is3ds, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
 import { searchableSettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
@@ -414,15 +414,15 @@ export default function App() {
       // name, full title, region (EU, Europe) or code; no list of every region.
       ...families(games).flatMap((f): SearchItem[] => {
         const region = regionInUse(games, f);
-        const shown = games.filter((v) => (v.game ?? "ie2") === f && v.region === region && v.supported !== false);
+        const shown = games.filter((v) => (v.game ?? "ie2") === f && regionKey(v) === region && v.supported !== false);
         const name = t(`games.family.${f}`, { defaultValue: f });
         return [
           ...shown.map((v): SearchItem => ({ id: `game:${v.id}`, group: g("games"), label: versionLabel(v),
             hint: [t(v.nameKey.replace("games.", "games.full."), { defaultValue: v.title ?? "" }), t(`regions.${v.region}`, { defaultValue: v.region }), v.id, t(v.ready ? "games.ready" : "games.toAdd")].filter(Boolean).join(" · "),
             icon: "cart", run: () => (v.ready ? pickGame(v.id) : addCartridge({ family: f, side: sideOf(v), from: v.id })) })),
-          ...ownedRegions(games, f).filter((r) => r.region !== region).map((r): SearchItem => ({ id: `region:${f}:${r.region}`, group: g("games"),
+          ...ownedRegions(games, f).filter((r) => r.key !== region).map((r): SearchItem => ({ id: `region:${f}:${r.key}`, group: g("games"),
             label: t("cartridges.switchTo", { game: name, region: [r.region, cartridgeLanguages(r.languages)].filter(Boolean).join(" · ") }),
-            hint: t(`regions.${r.region}`, { defaultValue: r.region }), icon: "globe", run: () => pickRegion(f, r.region) })),
+            hint: t(`regions.${r.region}`, { defaultValue: r.region }), icon: "globe", run: () => pickRegion(f, r.key) })),
         ];
       }),
       // One way to add a cartridge, the dialog of the game menu (any game, any region).

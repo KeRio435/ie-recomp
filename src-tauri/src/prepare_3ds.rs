@@ -109,24 +109,31 @@ impl Sdk3ds {
     }
 }
 
-/// Compiled 3DS game module (`<local>/game/ie3_eur.{dll,so,dylib}`).
-pub fn module_path(paths: &Paths, v: &Version) -> PathBuf {
-    paths.game().join(format!("{}{DLL_EXT}", v.config))
+/// Per-version directory holding the compiled 3DS game module (`<local>/game/3ds-<stem>/`),
+/// passed to `clockwork` via `--module-dir` and `IE3_MODULE_DIR` so every edition and language
+/// variant keeps its own `ie3_eur.{dll,so,dylib}` without overwriting sibling editions.
+pub fn module_dir(paths: &Paths, v: &Version) -> PathBuf {
+    paths.game().join(format!("3ds-{}", v.stem))
 }
 
-/// Runtime executable copied beside the module (`<local>/game/clockwork(.exe)`).
+/// Compiled 3DS game module (`<local>/game/3ds-<stem>/ie3_eur.{dll,so,dylib}`).
+pub fn module_path(paths: &Paths, v: &Version) -> PathBuf {
+    module_dir(paths, v).join(format!("{}{DLL_EXT}", v.config))
+}
+
+/// Runtime executable copied into `<local>/game/clockwork(.exe)`.
 pub fn clockwork_exe(paths: &Paths) -> PathBuf {
     paths.game().join(format!("clockwork{EXE}"))
 }
 
-/// Build stamp recording the 3DS kit and compiler version (`<local>/game-ie3_eur.version`).
+/// Build stamp recording the 3DS kit and compiler version (`<local>/game-<stem>.version`).
 pub fn stamp_file(paths: &Paths, v: &Version) -> PathBuf {
-    paths.local.join(format!("game-{}.version", v.config))
+    paths.local.join(format!("game-{}.version", v.stem))
 }
 
-/// Extracted code + CRO/CRS/CRR modules (`<local>/modules-ie3_eur`).
+/// Extracted code + CRO/CRS/CRR modules (`<local>/modules-<stem>`).
 pub fn modules_dir(paths: &Paths, v: &Version) -> PathBuf {
-    paths.local.join(format!("modules-{}", v.config))
+    paths.local.join(format!("modules-{}", v.stem))
 }
 
 /// Builds the `clockwork` launch command for a 3DS title: passes explicit CLI flags
@@ -440,7 +447,7 @@ fn build(paths: &Paths, sdk: &Sdk3ds, version: &Version, dump_path: &Path, repor
     std::fs::create_dir_all(&gen).map_err(|e| fail("fs.createFailed").with("path", gen.display()).detail(e))?;
     std::fs::create_dir_all(&obj).map_err(|e| fail("fs.createFailed").with("path", obj.display()).detail(e))?;
 
-    // 1. Extract code + CRO/CRS/CRR modules via ctrx --code-only -> <local>/modules-ie3_eur
+    // 1. Extract code + CRO/CRS/CRR modules via ctrx --code-only -> <local>/modules-<stem>
     let modules = modules_dir(paths, version);
     let _ = std::fs::remove_dir_all(&modules);
     std::fs::create_dir_all(&modules).map_err(|e| fail("fs.createFailed").with("path", modules.display()).detail(e))?;
@@ -453,7 +460,7 @@ fn build(paths: &Paths, sdk: &Sdk3ds, version: &Version, dump_path: &Path, repor
             String::from(fail("prepare.extractFailed"))
         }
     })?;
-    let _ = std::fs::write(modules.join("ok"), format!("{} {}\n", sdk.version, version.config));
+    let _ = std::fs::write(modules.join("ok"), format!("{} {}\n", sdk.version, version.stem));
 
     // 2. Emit generated C via recomp emit -> <local>/build-3ds/gen
     prepare::go_on(cancel)?;
@@ -496,15 +503,16 @@ fn build(paths: &Paths, sdk: &Sdk3ds, version: &Version, dump_path: &Path, repor
     }
     prepare::compile_jobs(paths, &jobs, report, cancel)?;
 
-    // 4. Link shared module ie3_eur.{dll,so,dylib}
+    // 4. Link shared module <local>/game/3ds-<stem>/ie3_eur.{dll,so,dylib}
     prepare::go_on(cancel)?;
     prepare::step(report, "link", -1.0);
     let rsp_path = work.join("objects.rsp");
     let rsp: String = objects.iter().map(|o| format!("\"{}\"\n", prepare::s(o).replace('\\', "/"))).collect();
     std::fs::write(&rsp_path, rsp).map_err(|e| fail("fs.writeFailed").with("path", rsp_path.display()).detail(e))?;
 
+    let mod_dir = module_dir(paths, version);
     let target = module_path(paths, version);
-    std::fs::create_dir_all(paths.game()).map_err(|e| fail("fs.createFailed").with("path", paths.game().display()).detail(e))?;
+    std::fs::create_dir_all(&mod_dir).map_err(|e| fail("fs.createFailed").with("path", mod_dir.display()).detail(e))?;
     let staged = work.join(target.file_name().unwrap());
     let mut link = vec![prepare::s(&tc.cc)];
     if cfg!(target_os = "macos") {
@@ -589,11 +597,35 @@ mod tests {
         assert_eq!(readiness_of(&paths, Some(&sdk), ogre), Readiness::NeedsBuild);
 
         // Built module + clockwork + matching stamp: Ready.
-        std::fs::create_dir_all(paths.game()).unwrap();
+        std::fs::create_dir_all(module_dir(&paths, ogre)).unwrap();
         std::fs::write(module_path(&paths, ogre), b"mod").unwrap();
         std::fs::write(clockwork_exe(&paths), b"exe").unwrap();
         std::fs::write(stamp_file(&paths, ogre), format!("{}\n", stamp(&paths, &sdk))).unwrap();
         assert_eq!(readiness_of(&paths, Some(&sdk), ogre), Readiness::Ready);
+
+        // Building AXGP must never mark sibling editions (AXGZ, AXBP, AXBZ, AXSP, AXSZ) as Ready.
+        for code in ["AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"] {
+            let sibling = cartridge::version_of(code).unwrap();
+            assert!(sdk.supports(sibling), "{code}");
+            assert_ne!(module_dir(&paths, sibling), module_dir(&paths, ogre), "{code}");
+            assert_ne!(module_path(&paths, sibling), module_path(&paths, ogre), "{code}");
+            assert_ne!(stamp_file(&paths, sibling), stamp_file(&paths, ogre), "{code}");
+            assert_ne!(modules_dir(&paths, sibling), modules_dir(&paths, ogre), "{code}");
+            let sib_dump = root.join(format!("{code}.3ds"));
+            std::fs::write(&sib_dump, b"placeholder").unwrap();
+            cartridge_3ds::save_dump_path(&paths.data, sibling, &sib_dump).unwrap();
+            assert_eq!(readiness_of(&paths, Some(&sdk), sibling), Readiness::NeedsBuild, "{code}");
+        }
+
+        // All 6 European 3DS editions have unique module dirs, module paths, stamps, and extracted dirs.
+        let all_3ds: Vec<_> = ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"]
+            .into_iter()
+            .map(|c| cartridge::version_of(c).unwrap())
+            .collect();
+        let mod_dirs: std::collections::HashSet<_> = all_3ds.iter().map(|v| module_dir(&paths, v)).collect();
+        let stamps: std::collections::HashSet<_> = all_3ds.iter().map(|v| stamp_file(&paths, v)).collect();
+        let extracted: std::collections::HashSet<_> = all_3ds.iter().map(|v| modules_dir(&paths, v)).collect();
+        assert_eq!((mod_dirs.len(), stamps.len(), extracted.len()), (6, 6, 6));
 
         // Kit bump triggers NeedsBuild.
         std::fs::write(kit_dir.join("version.txt"), "0.2.0\n").unwrap();
@@ -887,7 +919,7 @@ mod tests {
             let p = PathBuf::from(m);
             if p.is_file() { p.parent().unwrap().to_path_buf() } else { p }
         } else {
-            paths.game()
+            module_dir(&paths, ogre)
         };
         assert!(
             module_dir.join(format!("{}{DLL_EXT}", ogre.config)).is_file(),
