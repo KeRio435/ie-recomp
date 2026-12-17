@@ -128,7 +128,13 @@ pub(crate) fn from_save_text(raw: &[u8], code: &str) -> String {
 
 pub fn read(data: &[u8]) -> Summary {
     let mut s = Summary { empty: true, ..Default::default() };
-    if data.len() < SAVE_SIZE || (&data[4..13] != b"INAZUMA2_" && &data[4..14] != b"INAZUMA_11") {
+    if data.len() < SAVE_SIZE {
+        return s;
+    }
+    let valid_magic = &data[4..13] == b"INAZUMA2_"
+        || &data[4..14] == b"INAZUMA_11"
+        || &data[4..19] == b"INAZUMA_ELEVEN\0";
+    if !valid_magic {
         return s;
     }
     s.valid = true;
@@ -883,10 +889,14 @@ mod tests {
         // and cleanly skip unmapped slot 0xB0.
         assert_eq!(from_save_text(&[0x82, 0x6C, 0xBA, 0xB0, 0x82, 0x6B], "BEEP"), "MéL");
 
-        // Japanese saves (YEEJ) keep pure Shift-JIS: kanji, full-width kana, and half-width katakana.
+        // Japanese saves (YEEJ) use "INAZUMA_ELEVEN\0" and keep pure Shift-JIS: kanji, full-width kana,
+        // and half-width katakana. "INAZUMA_ELEVEN3" (IE3 DS) must remain rejected.
         let jp_kanji = [0x89, 0x7E, 0x93, 0xB0]; // 円堂 (trail byte 0xB0 must stay part of 2-byte SJIS)
         let jp_half_kana = [0xB2, 0xC5, 0xBD, 0xDE, 0xCF]; // ｲﾅｽﾞﾏ (0xA1..0xDF stays half-width kana)
-        let jp = read(&make_named_save(b"INAZUMA_11", b"YEEJ", &jp_kanji, &jp_half_kana));
+        let jp = read(&make_named_save(b"INAZUMA_ELEVEN\0", b"YEEJ", &jp_kanji, &jp_half_kana));
+        assert!(jp.valid && !jp.empty);
         assert_eq!((jp.player.as_str(), jp.team.as_str()), ("円堂", "ｲﾅｽﾞﾏ"));
+        let ie3_ds = read(&make_named_save(b"INAZUMA_ELEVEN3", b"BOEJ", &jp_kanji, &jp_half_kana));
+        assert!(!ie3_ds.valid && ie3_ds.empty);
     }
 }
