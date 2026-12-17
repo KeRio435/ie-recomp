@@ -64,7 +64,7 @@ const SETTINGS: &[Setting] = &[
     Setting { section: "video", key: "filter", kind: Kind::Choice(&["nearest", "linear", "sharp", "lcd"]), default: "nearest" },
     Setting { section: "video", key: "interpolate_3d", kind: BOOL, default: "false" },
     Setting { section: "video", key: "smooth_textures", kind: BOOL, default: "false" },
-    Setting { section: "video", key: "api", kind: Kind::Choice(&["auto", "d3d11", "d3d12", "vulkan", "opengl"]), default: "auto" },
+    Setting { section: "video", key: "api", kind: Kind::Choice(&["auto", "d3d11", "d3d12", "vulkan", "metal", "opengl"]), default: "auto" },
     Setting { section: "video", key: "post_aa", kind: Kind::Choice(&["off", "fxaa", "smaa"]), default: "off" },
     Setting { section: "video", key: "upscaler", kind: Kind::Choice(&["off", "fsr1"]), default: "off" },
     // Sound and speed ([audio] and [game]): set in the pause menu, and on a game catalog's page
@@ -145,8 +145,21 @@ const ACTIONS: &[Action] = &[
     Action { key: "CIRCLE_RIGHT", keyboard: "D", gamepad: "", old_keyboard: "D" },
 ];
 
+/// Actions supported by the Nintendo 3DS engine (`ie_config.cpp`, `kDefaultBindings`).
+pub const ACTIONS_3DS: &[&str] = &[
+    "A", "B", "X", "Y", "L", "R", "ZL", "ZR", "START", "SELECT",
+    "UP", "DOWN", "LEFT", "RIGHT",
+    "CIRCLE_UP", "CIRCLE_DOWN", "CIRCLE_LEFT", "CIRCLE_RIGHT",
+    "menu", "fullscreen", "screenshot", "swap_screens",
+    "fast_forward", "fast_forward_toggle",
+];
+
 fn action(key: &str) -> Option<&'static Action> {
     ACTIONS.iter().find(|a| a.key == key)
+}
+
+fn action_for(key: &str, is_3ds: bool) -> Option<&'static Action> {
+    action(key).filter(|a| !is_3ds || ACTIONS_3DS.contains(&a.key))
 }
 
 /// The SDL scancode names a key may have (`SDL_GetScancodeName`): the keys of a PC keyboard.
@@ -317,7 +330,7 @@ pub fn write_text_for(text: &str, changes: &BTreeMap<String, String>, is_3ds: bo
                 }
                 continue;
             }
-            action(key).ok_or_else(|| String::from(fail("settings.unknown").with("id", id)))?;
+            action_for(key, is_3ds).ok_or_else(|| String::from(fail("settings.unknown").with("id", id)))?;
             let v = binding_value(section, value).ok_or_else(bad)?;
             out = ini_set(&out, section, key, &v);
             keys_written |= section == "keyboard";
@@ -534,7 +547,10 @@ mod tests {
         assert_eq!(read_text(&out)["video.resolution_3d"], "auto");
         assert!(write_text("", &one("video.resolution_3d", "automatic")).is_err());
         assert_eq!(read_text("")["video.resolution_3d"], "2");
-        assert!(write_text("", &one("video.api", "metal")).is_err());
+        let out = write_text("", &one("video.api", "Metal")).unwrap();
+        assert_eq!(read_text(&out)["video.api"], "metal");
+        assert_eq!(read_text("[video]\napi = metal\n")["video.api"], "metal");
+        assert!(write_text("", &one("video.api", "mantle")).is_err());
         assert_eq!(read_text("[video]\nwide_layout = false\n")["video.layout"], "stacked");
         assert_eq!(read_text("[video]\nwide_layout = true\n")["video.layout"], "hybrid");
     }
@@ -596,46 +612,78 @@ mod tests {
 
     #[test]
     fn ie3_settings_and_controls() {
+        assert_eq!(ACTIONS_3DS.len(), 24);
+        assert!(ACTIONS_3DS.contains(&"fast_forward"));
+        assert!(ACTIONS_3DS.contains(&"fast_forward_toggle"));
+        assert!(!ACTIONS_3DS.contains(&"rewind"));
+        assert!(!ACTIONS_3DS.contains(&"save_state"));
+
         let got = read_text_for("", true);
         assert_eq!(got["game.language"], "auto");
+        assert_eq!(got["game.fast_forward_speed"], "4");
         assert_eq!(got["video.hud_size"], "80");
         assert_eq!(got["video.camera_zoom"], "90");
         assert_eq!(got["video.pip"], "true");
+        assert_eq!(got["video.second_window"], "false");
+        assert_eq!(got["video.api"], "auto");
         assert_eq!(got["audio.mono"], "false");
         assert_eq!(got["audio.latency"], "1");
         assert_eq!(got["keyboard.UP"], "Up");
         assert_eq!(got["keyboard.CIRCLE_UP"], "W");
         assert_eq!(got["keyboard.ZL"], "1");
         assert_eq!(got["keyboard.ZR"], "3");
+        assert_eq!(got["keyboard.fast_forward"], "Tab");
+        assert_eq!(got["keyboard.fast_forward_toggle"], "F2");
         assert_eq!(got["gamepad.ZL"], "lefttrigger");
         assert_eq!(got["gamepad.ZR"], "righttrigger");
+        assert_eq!(got["gamepad.fast_forward"], "righttrigger");
+        assert_eq!(got["gamepad.fast_forward_toggle"], "");
         assert_eq!(got["gamepad.swap_screens"], "rightstick");
 
-        let out = write_text("", &BTreeMap::from([
+        let out = write_text_for("", &BTreeMap::from([
             ("game.language".into(), "fr".into()),
+            ("game.fast_forward_speed".into(), "6".into()),
             ("video.hud_size".into(), "100".into()),
             ("video.camera_zoom".into(), "75".into()),
             ("video.pip".into(), "false".into()),
+            ("video.second_window".into(), "true".into()),
+            ("video.api".into(), "metal".into()),
             ("audio.mono".into(), "true".into()),
             ("audio.latency".into(), "2".into()),
             ("keyboard.ZL".into(), "Q".into()),
             ("keyboard.CIRCLE_UP".into(), "I".into()),
+            ("keyboard.fast_forward".into(), "G".into()),
+            ("keyboard.fast_forward_toggle".into(), "F3".into()),
             ("gamepad.ZR".into(), "rightshoulder".into()),
-        ])).unwrap();
+            ("gamepad.fast_forward".into(), "leftstick".into()),
+            ("gamepad.fast_forward_toggle".into(), "back".into()),
+        ]), true).unwrap();
         let after = read_text_for(&out, true);
         assert_eq!(after["game.language"], "fr");
+        assert_eq!(after["game.fast_forward_speed"], "6");
         assert_eq!(after["video.hud_size"], "100");
         assert_eq!(after["video.camera_zoom"], "75");
         assert_eq!(after["video.pip"], "false");
+        assert_eq!(after["video.second_window"], "true");
+        assert_eq!(after["video.api"], "metal");
         assert_eq!(after["audio.mono"], "true");
         assert_eq!(after["audio.latency"], "2");
         assert_eq!(after["keyboard.ZL"], "Q");
         assert_eq!(after["keyboard.CIRCLE_UP"], "I");
+        assert_eq!(after["keyboard.fast_forward"], "G");
+        assert_eq!(after["keyboard.fast_forward_toggle"], "F3");
         assert_eq!(after["gamepad.ZR"], "rightshoulder");
-        assert!(write_text("", &one("game.language", "pt")).is_err());
-        assert!(write_text("", &one("video.hud_size", "49")).is_err());
-        assert!(write_text("", &one("video.camera_zoom", "121")).is_err());
-        assert!(write_text("", &one("audio.latency", "3")).is_err());
+        assert_eq!(after["gamepad.fast_forward"], "leftstick");
+        assert_eq!(after["gamepad.fast_forward_toggle"], "back");
+        assert!(write_text_for("", &one("game.language", "pt"), true).is_err());
+        assert!(write_text_for("", &one("video.hud_size", "49"), true).is_err());
+        assert!(write_text_for("", &one("video.camera_zoom", "121"), true).is_err());
+        assert!(write_text_for("", &one("audio.latency", "3"), true).is_err());
+        assert!(write_text_for("", &one("video.api", "directx"), true).is_err());
+        // DS-only actions are refused on 3DS so they are never written or propagated to IE3 INI files.
+        for ds_only in ["keyboard.rewind", "gamepad.rewind", "keyboard.save_state", "keyboard.load_state", "keyboard.turbo", "gamepad.touch"] {
+            assert!(write_text_for("", &one(ds_only, ""), true).is_err(), "3DS must reject DS-only action {ds_only}");
+        }
     }
 
     #[test]
@@ -647,13 +695,17 @@ mod tests {
         let ogre = crate::cartridge::version_of("AXGP").unwrap();
         let ogre_esit = crate::cartridge::version_of("AXGZ").unwrap();
         let bomb = crate::cartridge::version_of("AXBP").unwrap();
+        let bomb_esit = crate::cartridge::version_of("AXBZ").unwrap();
         let spark = crate::cartridge::version_of("AXSP").unwrap();
+        let spark_esit = crate::cartridge::version_of("AXSZ").unwrap();
         let ie2 = crate::cartridge::version_of("BEEF").unwrap();
 
         // Partial 3DS siblings without by_position must keep their comments/keys and never be
         // overwritten with DS defaults when controls propagate from ie3ogre.ini.
         std::fs::write(ini_of(&root, bomb), "; Bomb Blast\n[video]\nhud_size = 95\n\n[keyboard]\nB = J\n").unwrap();
         std::fs::write(ini_of(&root, ogre_esit), "; Ogre ES/IT\n[game]\nlanguage = es\n").unwrap();
+        std::fs::write(ini_of(&root, bomb_esit), "; Bomb ES/IT\n[game]\nlanguage = it\n").unwrap();
+        std::fs::write(ini_of(&root, spark_esit), "; Spark ES/IT\n[game]\nlanguage = es\n").unwrap();
         std::fs::write(ini_of(&root, ie2), "[ui]\nlanguage = fr\n").unwrap();
 
         let after = write_for(
@@ -664,9 +716,13 @@ mod tests {
                 ("video.fps_cap".into(), "30".into()),
                 ("video.second_window".into(), "true".into()),
                 ("video.resolution_3d".into(), "auto".into()),
+                ("video.api".into(), "metal".into()),
                 ("ui.button_icons".into(), "nintendo".into()),
                 ("keyboard.A".into(), "Space".into()),
                 ("gamepad.A".into(), "south".into()),
+                ("keyboard.fast_forward".into(), "G".into()),
+                ("keyboard.fast_forward_toggle".into(), "F3".into()),
+                ("gamepad.fast_forward".into(), "leftstick".into()),
             ]),
         )
         .unwrap();
@@ -680,31 +736,52 @@ mod tests {
         assert_eq!(after["video.smooth_textures"], "false");
         assert_eq!(after["video.post_aa"], "off");
         assert_eq!(after["video.upscaler"], "off");
-        assert_eq!(after["video.api"], "auto");
+        assert_eq!(after["video.api"], "metal");
         assert_eq!(after["audio.volume"], "35");
         assert_eq!(after["game.fast_forward_speed"], "4");
         assert_eq!(after["game.rewind_seconds"], "30");
         assert_eq!(after["ui.language"], "en");
         assert_eq!(after["ui.button_icons"], "nintendo");
+        assert_eq!(after["keyboard.fast_forward"], "G");
+        assert_eq!(after["keyboard.fast_forward_toggle"], "F3");
+        assert_eq!(after["gamepad.fast_forward"], "leftstick");
 
-        // Existing IE3 siblings (AXBP and AXGZ) receive [keyboard], [gamepad] and button_icons, preserving their
-        // own comments and settings without injecting DS-only actions.
+        // Existing IE3 siblings receive [keyboard], [gamepad] (including fast_forward and
+        // fast_forward_toggle) and button_icons, preserving their own comments and settings
+        // without injecting untouched keys or DS-only actions.
         let bomb_raw = std::fs::read_to_string(ini_of(&root, bomb)).unwrap();
         assert!(bomb_raw.starts_with("; Bomb Blast\n"));
         assert_eq!(ini_get(&bomb_raw, "video", "hud_size").as_deref(), Some("95"));
         assert_eq!(ini_get(&bomb_raw, "keyboard", "A").as_deref(), Some("Space"));
         assert_eq!(ini_get(&bomb_raw, "keyboard", "B").as_deref(), Some("J"));
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "fast_forward").as_deref(), Some("G"));
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "fast_forward_toggle").as_deref(), Some("F3"));
         assert_eq!(ini_get(&bomb_raw, "keyboard", "by_position").as_deref(), Some("true"));
         assert_eq!(ini_get(&bomb_raw, "keyboard", "UP"), None, "must not inject DS UP = W, Up");
-        assert_eq!(ini_get(&bomb_raw, "keyboard", "fast_forward"), None, "must not inject DS actions");
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "rewind"), None, "must not inject DS-only rewind");
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "save_state"), None, "must not inject DS-only save_state");
         assert_eq!(ini_get(&bomb_raw, "gamepad", "A").as_deref(), Some("south"));
+        assert_eq!(ini_get(&bomb_raw, "gamepad", "fast_forward").as_deref(), Some("leftstick"));
         assert_eq!(ini_get(&bomb_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
 
-        let esit_raw = std::fs::read_to_string(ini_of(&root, ogre_esit)).unwrap();
-        assert_eq!(ini_get(&esit_raw, "game", "language").as_deref(), Some("es"));
-        assert_eq!(ini_get(&esit_raw, "keyboard", "A").as_deref(), Some("Space"));
-        assert_eq!(ini_get(&esit_raw, "gamepad", "A").as_deref(), Some("south"));
-        assert_eq!(ini_get(&esit_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
+        for (sibling, expected_lang) in [(ogre_esit, "es"), (bomb_esit, "it"), (spark_esit, "es")] {
+            let raw = std::fs::read_to_string(ini_of(&root, sibling)).unwrap();
+            assert_eq!(ini_get(&raw, "game", "language").as_deref(), Some(expected_lang));
+            assert_eq!(ini_get(&raw, "keyboard", "A").as_deref(), Some("Space"));
+            assert_eq!(ini_get(&raw, "keyboard", "fast_forward").as_deref(), Some("G"));
+            assert_eq!(ini_get(&raw, "keyboard", "fast_forward_toggle").as_deref(), Some("F3"));
+            assert_eq!(ini_get(&raw, "gamepad", "A").as_deref(), Some("south"));
+            assert_eq!(ini_get(&raw, "gamepad", "fast_forward").as_deref(), Some("leftstick"));
+            assert_eq!(ini_get(&raw, "ui", "button_icons").as_deref(), Some("nintendo"));
+            assert_eq!(ini_get(&raw, "keyboard", "rewind"), None);
+            assert_eq!(ini_get(&raw, "keyboard", "save_state"), None);
+        }
+
+        // Attempting to write DS-only actions on 3DS fails and does not inject them into siblings.
+        assert!(write_for(&root, ogre, &one("keyboard.rewind", "R")).is_err());
+        assert!(write_for(&root, ogre, &one("keyboard.save_state", "F5")).is_err());
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, bomb)).unwrap(), "keyboard", "rewind"), None);
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, bomb)).unwrap(), "keyboard", "save_state"), None);
 
         // Non-existent sibling ie3spark.ini is not created.
         assert!(!ini_of(&root, spark).exists());
@@ -713,7 +790,9 @@ mod tests {
         let ie2_raw = std::fs::read_to_string(ini_of(&root, ie2)).unwrap();
         assert_eq!(ini_get(&ie2_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
         assert_eq!(ini_get(&ie2_raw, "keyboard", "A"), None);
+        assert_eq!(ini_get(&ie2_raw, "keyboard", "fast_forward"), None);
         assert_eq!(ini_get(&ie2_raw, "gamepad", "A"), None);
+        assert_eq!(ini_get(&ie2_raw, "gamepad", "fast_forward"), None);
 
         // New DS regional siblings (IE2 ES/IT and IE1 ES/JP) share controls within their own game only.
         let ie2_es = crate::cartridge::version_of("BEES").unwrap();

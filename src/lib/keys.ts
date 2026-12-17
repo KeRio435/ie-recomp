@@ -17,7 +17,7 @@ export const shortcuts = [
   "state_slot_prev", "state_slot_next", "screenshot", "fullscreen", "pause", "swap_screens", "debug_dump",
 ] as const;
 /** Shortcuts supported by the 3DS engine (ie_config.cpp). */
-export const shortcuts3ds = ["menu", "fullscreen", "screenshot", "swap_screens"] as const;
+export const shortcuts3ds = ["menu", "fast_forward", "fast_forward_toggle", "fullscreen", "screenshot", "swap_screens"] as const;
 /** The stylus at the controller's cursor (the right stick moves it): held down, or a short tap. */
 export const stylus = ["touch", "touch_tap"] as const;
 export type Action = (typeof dsButtons)[number] | (typeof buttons3ds)[number] | (typeof shortcuts)[number] | (typeof stylus)[number];
@@ -55,6 +55,47 @@ export const defaults3ds: Record<Device, Record<Action, string>> = {
 export const items = (value: string | undefined) => (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 export const join = (list: string[]) => list.join(", ");
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+export interface BindResult {
+  next: Record<Action, string>;
+  changed: Action[];
+  conflict?: { action: Action; swappedWith: string | null };
+}
+
+/** Applies a captured input to `action` (replacing slot `index`, or appending when `index < 0`),
+ *  moving or swapping any conflicting action in `activeActions` without introducing duplicates
+ *  when two defaults initially share a trigger (such as 3DS ZR and fast_forward on righttrigger). */
+export function applyBinding(
+  bindings: Record<Action, string>,
+  activeActions: readonly Action[],
+  action: Action,
+  index: number,
+  input: string,
+): BindResult {
+  const next = { ...bindings };
+  const own = items(next[action]);
+  let replaced = "";
+  if (index >= 0 && index < own.length) { replaced = own[index]; own[index] = input; } else own.push(input);
+  if (same(replaced, input)) replaced = "";
+  next[action] = join(own.filter((v, i) => own.findIndex((w) => same(v, w)) === i));
+  const changed: Action[] = [action];
+  let give = replaced && !activeActions.some((b) => b !== action && items(next[b]).some((w) => same(w, replaced))) ? replaced : "";
+  let conflict: { action: Action; swappedWith: string | null } | undefined;
+  for (const a of activeActions) {
+    if (a === action || !items(next[a]).some((v) => same(v, input))) continue;
+    const rest: string[] = [];
+    let gave = false;
+    for (const v of items(next[a])) {
+      if (!same(v, input)) rest.push(v);
+      else if (give && !rest.some((w) => same(w, give))) { rest.push(give); gave = true; }
+    }
+    next[a] = join(rest);
+    changed.push(a);
+    if (!conflict || gave) conflict = { action: a, swappedWith: gave ? give : null };
+    if (gave) give = "";
+  }
+  return { next, changed, conflict };
+}
 
 // --- keyboard ---------------------------------------------------------------------------------
 

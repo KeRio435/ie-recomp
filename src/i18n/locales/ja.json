@@ -641,19 +641,20 @@
     },
     "renderer": {
       "name": "レンダラー",
-      "desc": "グラフィックカードでの画像の表示方法。自動は可能なら Direct3D 12 か Vulkan を選びます。ゲーム起動時に使われます。",
+      "desc": "グラフィックカードでの画像の表示方法。自動は可能なら Direct3D 12、Vulkan、Metal のいずれかを選びます。ゲーム起動時に使われます。",
       "choices": {
         "auto": "自動",
         "d3d11": "Direct3D 11",
         "d3d12": "Direct3D 12",
         "vulkan": "Vulkan",
+        "metal": "Metal",
         "opengl": "OpenGL"
       }
     },
     "antialiasing": {
       "name": "輪郭のなめらかさ（アンチエイリアス）",
       "desc": "ギザギザの輪郭を消します。SMAA はよりくっきり、FXAA は GPU への負荷が軽めです。",
-      "needs": "Direct3D 12 か Vulkan が必要です。レンダラーで選び、ゲームを再起動してください。"
+      "needs": "Direct3D 12、Vulkan、または Metal が必要です。レンダラーで選び、ゲームを再起動してください。"
     },
     "upscaler": {
       "name": "アップスケーリング（FSR 1）",

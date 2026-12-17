@@ -658,19 +658,20 @@
     },
     "renderer": {
       "name": "Moteur de rendu",
-      "desc": "Comment le jeu affiche son image par ta carte graphique ; Auto choisit Direct3D 12 ou Vulkan quand c’est possible. Pris en compte au lancement du jeu.",
+      "desc": "Comment le jeu affiche son image par ta carte graphique ; Auto choisit Direct3D 12, Vulkan ou Metal quand c’est possible. Pris en compte au lancement du jeu.",
       "choices": {
         "auto": "Auto",
         "d3d11": "Direct3D 11",
         "d3d12": "Direct3D 12",
         "vulkan": "Vulkan",
+        "metal": "Metal",
         "opengl": "OpenGL"
       }
     },
     "antialiasing": {
       "name": "Lissage des contours (anticrénelage)",
       "desc": "Supprime les bords en escalier. SMAA est plus net, FXAA est plus léger pour la carte graphique.",
-      "needs": "Il faut Direct3D 12 ou Vulkan : choisis-en un dans Moteur de rendu, puis relance le jeu."
+      "needs": "Il faut Direct3D 12, Vulkan ou Metal : choisis-en un dans Moteur de rendu, puis relance le jeu."
     },
     "upscaler": {
       "name": "Mise à l’échelle (FSR 1)",
