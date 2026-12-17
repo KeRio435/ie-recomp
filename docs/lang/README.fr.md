@@ -259,7 +259,7 @@ Le jeu DS est **recompilé statiquement** : chacune de ses fonctions est traduit
 
 ## Langues
 
-Le launcher est en **anglais**, en **français**, en **italien** et en **japonais** : au premier lancement, il prend la langue de ton système, et Paramètres › Langue la change (ainsi que celle du menu pause du jeu). Le texte du jeu lui-même reste dans la langue de ta cartouche ; les mods de traduction le changent. Les corrections de locuteurs natifs sont les bienvenues, et tout le monde peut [ajouter une langue](../adding-a-language.md) (en anglais) sans programmer.
+Le launcher est en **anglais**, en **français**, en **italien** et en **japonais** : il démarre en anglais par défaut, et Paramètres › Langue la change (ainsi que celle du menu pause du jeu). Le texte du jeu lui-même reste dans la langue de ta cartouche ; les mods de traduction le changent. Les corrections de locuteurs natifs sont les bienvenues, et tout le monde peut [ajouter une langue](../adding-a-language.md) (en anglais) sans programmer.
 
 ## Compiler depuis les sources
 
@@ -307,26 +307,9 @@ Pour désinstaller (installateur) : Paramètres de Windows, Applications, « Ina
 
 ## Soutenir IE Recomp
 
-**IE Recomp est gratuit et fait sur du temps libre.** Un don aide à le faire vivre et à amener d'autres jeux de la série sur PC.
+**IE Recomp est gratuit et fait sur du temps libre.** Aucun don n'est jamais demandé, et un éventuel soutien volontaire à l'avenir ne donne aucun avantage en jeu ni aucune obligation : il sert simplement à soutenir le projet, le développement des jeux ou l'hébergement des serveurs.
 
-<!-- Remplacer chaque #soutenir-ie-recomp ci-dessous par ta page :
-     GitHub Sponsors : https://github.com/sponsors/PSEUDO
-     Buy Me a Coffee : https://buymeacoffee.com/PSEUDO
-     Ko-fi :           https://ko-fi.com/PSEUDO
-     PayPal :          https://paypal.me/PSEUDO
-     Patreon :         https://patreon.com/PSEUDO
-     Stripe :          ton lien de paiement Stripe -->
-<p align="center">
-  <a href="#soutenir-ie-recomp"><img src="../../assets/badges/sponsor-sur-github-ea4aaa.svg" alt="Sponsor sur GitHub" height="40"></a>
-  <a href="#soutenir-ie-recomp"><img src="../../assets/badges/buy-me-a-coffee-ffdd00.svg" alt="Buy me a coffee" height="40"></a>
-  <a href="#soutenir-ie-recomp"><img src="../../assets/badges/ko-fi-ff5e5b.svg" alt="Ko-fi" height="40"></a>
-  <br>
-  <a href="#soutenir-ie-recomp"><img src="../../assets/badges/paypal-003087.svg" alt="PayPal" height="40"></a>
-  <a href="#soutenir-ie-recomp"><img src="../../assets/badges/patreon-000000.svg" alt="Patreon" height="40"></a>
-  <a href="#soutenir-ie-recomp"><img src="../../assets/badges/stripe-635bff.svg" alt="Faire un don avec Stripe" height="40"></a>
-</p>
-
-Pas d'argent ? Une ⭐ sur ce dépôt, un bug signalé ou une traduction aident tout autant. Viens discuter sur **[Discord](https://discord.gg/wWQhqh8KJU)**.
+Une ⭐ sur ce dépôt, un bug signalé ou une traduction aident tout autant. Viens discuter sur **[Discord](https://discord.gg/wWQhqh8KJU)**.
 
 ## Crédits
 
@@ -341,6 +324,6 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## Licence
 
-Le code du launcher est sous [licence MIT](../../LICENSE). *Inazuma Eleven* appartient à LEVEL-5 Inc. : les images, icônes et musiques du jeu affichées par le launcher sont lues dans la propre cartouche du joueur, les fonds de feu et de glace de `src/assets/backgrounds/` montrent les personnages et le logo de LEVEL-5, et les captures avant/après de `docs/media/` montrent le jeu de LEVEL-5. Rien de tout cela n'est couvert par cette licence.
+Le code source et les ressources livrées avec le launcher sont sous [licence MIT](../../LICENSE). *Inazuma Eleven* appartient à LEVEL-5 Inc. : les images, icônes et musiques du jeu affichées par le launcher sont lues au lancement dans la propre cartouche du joueur, et les captures avant/après de documentation dans `docs/media/` montrent le jeu de LEVEL-5 (non livrées dans l'application et non couvertes par cette licence).
 
 <sub>*Inazuma Eleven* est une série de LEVEL-5. IE Recomp est un projet de fans non officiel, sans lien avec LEVEL-5 ni Nintendo. Il ne fournit aucune donnée du jeu : il faut ta propre cartouche.</sub>

@@ -260,7 +260,7 @@ The DS game is **statically recompiled**: each of its functions is translated on
 
 ## Languages
 
-The launcher is in **English**, **French**, **Italian** and **Japanese**: at first start it takes your system's language, and Settings › Language changes it (and the game's pause menu). The game's own text stays in your cartridge's language; translation mods change it. Corrections from native speakers are welcome, and anyone can [add a language](docs/adding-a-language.md) without programming.
+The launcher is in **English**, **French**, **Italian** and **Japanese**: it starts in English by default, and Settings › Language changes it (and the game's pause menu). The game's own text stays in your cartridge's language; translation mods change it. Corrections from native speakers are welcome, and anyone can [add a language](docs/adding-a-language.md) without programming.
 
 ## Building from source
 
@@ -308,26 +308,9 @@ To uninstall (installer): Windows Settings, Apps, "Inazuma Eleven Recomp", Unins
 
 ## Support IE Recomp
 
-**IE Recomp is free and made in spare time.** A donation helps keep it going and bring more of the series to PC.
+**IE Recomp is free and made in spare time.** No donation is ever required, and any future voluntary support comes with no in-game perks or requirement — it simply helps support the project, game development, or server hosting.
 
-<!-- Replace each #support-ie-recomp below with your page:
-     GitHub Sponsors: https://github.com/sponsors/USERNAME
-     Buy Me a Coffee: https://buymeacoffee.com/USERNAME
-     Ko-fi:           https://ko-fi.com/USERNAME
-     PayPal:          https://paypal.me/USERNAME
-     Patreon:         https://patreon.com/USERNAME
-     Stripe:          your Stripe payment link -->
-<p align="center">
-  <a href="#support-ie-recomp"><img src="assets/badges/sponsor-on-github-ea4aaa.svg" alt="Sponsor on GitHub" height="40"></a>
-  <a href="#support-ie-recomp"><img src="assets/badges/buy-me-a-coffee-ffdd00.svg" alt="Buy me a coffee" height="40"></a>
-  <a href="#support-ie-recomp"><img src="assets/badges/ko-fi-ff5e5b.svg" alt="Ko-fi" height="40"></a>
-  <br>
-  <a href="#support-ie-recomp"><img src="assets/badges/paypal-003087.svg" alt="PayPal" height="40"></a>
-  <a href="#support-ie-recomp"><img src="assets/badges/patreon-000000.svg" alt="Patreon" height="40"></a>
-  <a href="#support-ie-recomp"><img src="assets/badges/stripe-635bff.svg" alt="Donate with Stripe" height="40"></a>
-</p>
-
-No money? A ⭐ on this repository, a bug report or a translation helps just as much. Come and talk on **[Discord](https://discord.gg/wWQhqh8KJU)**.
+A ⭐ on this repository, a bug report, or a translation helps just as much. Come and talk on **[Discord](https://discord.gg/wWQhqh8KJU)**.
 
 ## Credits
 
@@ -346,6 +329,6 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## License
 
-The launcher's code is under the [MIT License](LICENSE). *Inazuma Eleven* belongs to LEVEL-5 Inc.: the game's pictures, icons and music shown by the launcher are read from the player's own cartridge, the fire and ice backgrounds in `src/assets/backgrounds/` show LEVEL-5's characters and logo, and the before and after screenshots in `docs/media/` show LEVEL-5's game. None of these are covered by this licence.
+The launcher's source code and shipped assets are under the [MIT License](LICENSE). *Inazuma Eleven* belongs to LEVEL-5 Inc.: the game's pictures, icons and music shown by the launcher are read at runtime from the player's own cartridge, and the before and after documentation screenshots in `docs/media/` show LEVEL-5's game (not shipped in the application and not covered by this licence).
 
 <sub>*Inazuma Eleven* is a series by LEVEL-5. IE Recomp is an unofficial fan project, not affiliated with LEVEL-5 or Nintendo. It provides no game data: you need your own cartridge.</sub>

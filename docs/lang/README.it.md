@@ -261,7 +261,7 @@ Il gioco DS è **ricompilato staticamente**: ognuna delle sue funzioni è tradot
 
 ## Lingue
 
-Il launcher è in **inglese**, **francese**, **italiano** e **giapponese**: al primo avvio prende la lingua del tuo sistema, e Impostazioni › Lingua la cambia (anche nel menu di pausa del gioco). Il testo del gioco resta nella lingua della tua cartuccia; le mod di traduzione lo cambiano. Le correzioni di chi parla queste lingue sono benvenute, e chiunque può [aggiungere una lingua](../adding-a-language.md) (in inglese) senza programmare.
+Il launcher è in **inglese**, **francese**, **italiano** e **giapponese**: si avvia in inglese per impostazione predefinita, e Impostazioni › Lingua la cambia (anche nel menu di pausa del gioco). Il testo del gioco resta nella lingua della tua cartuccia; le mod di traduzione lo cambiano. Le correzioni di chi parla queste lingue sono benvenute, e chiunque può [aggiungere una lingua](../adding-a-language.md) (in inglese) senza programmare.
 
 ## Compilare dai sorgenti
 
@@ -309,9 +309,9 @@ Per disinstallare (programma di installazione): Impostazioni di Windows, App, «
 
 ## Sostieni IE Recomp
 
-**IE Recomp è gratuito e fatto nel tempo libero.** Una donazione aiuta a farlo andare avanti e a portare altri giochi della serie su PC. I link sono nella [versione inglese](../../README.md#support-ie-recomp).
+**IE Recomp è gratuito e fatto nel tempo libero.** Non è mai richiesta alcuna donazione, e qualsiasi eventuale sostegno volontario futuro non offre vantaggi in gioco né comporta obblighi: serve solo ad aiutare il progetto, lo sviluppo dei giochi o l’hosting dei server.
 
-Niente soldi? Una ⭐ su questo repository, la segnalazione di un bug o una traduzione aiutano altrettanto. Vieni a parlarne su **[Discord](https://discord.gg/wWQhqh8KJU)**.
+Una ⭐ su questo repository, la segnalazione di un bug o una traduzione aiutano altrettanto. Vieni a parlarne su **[Discord](https://discord.gg/wWQhqh8KJU)**.
 
 ## Riconoscimenti
 
@@ -326,6 +326,6 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## Licenza
 
-Il codice del launcher è sotto [licenza MIT](../../LICENSE). *Inazuma Eleven* appartiene a LEVEL-5 Inc.: le immagini, le icone e le musiche del gioco mostrate dal launcher sono lette dalla cartuccia del giocatore, gli sfondi di fuoco e ghiaccio in `src/assets/backgrounds/` mostrano personaggi e logo di LEVEL-5, e gli screenshot prima/dopo in `docs/media/` mostrano il gioco di LEVEL-5. Nessuno di questi è coperto da questa licenza.
+Il codice sorgente e le risorse distribuite con il launcher sono sotto [licenza MIT](../../LICENSE). *Inazuma Eleven* appartiene a LEVEL-5 Inc.: le immagini, le icone e le musiche del gioco mostrate dal launcher sono lette a tempo di esecuzione dalla cartuccia del giocatore, e gli screenshot prima/dopo della documentazione in `docs/media/` mostrano il gioco di LEVEL-5 (non distribuiti nell’applicazione e non coperti da questa licenza).
 
 <sub>*Inazuma Eleven* è una serie di LEVEL-5. IE Recomp è un progetto di fan non ufficiale, non affiliato a LEVEL-5 né a Nintendo. Non fornisce alcun dato del gioco: ti serve la tua cartuccia.</sub>
