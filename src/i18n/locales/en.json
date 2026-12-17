@@ -327,7 +327,40 @@
         "desc": "The save's play time"
       }
     },
-    "ie3Note": "Inazuma Eleven 3 achievements will be added in a future update."
+    "ie3": {
+      "first_launch": {
+        "name": "First Kickoff",
+        "desc": "Boot Inazuma Eleven 3 natively on PC."
+      },
+      "kickoff_story": {
+        "name": "The Adventure Begins",
+        "desc": "Enter Inazuma Eleven 3 gameplay."
+      },
+      "first_save": {
+        "name": "First Save",
+        "desc": "Save your adventure for the first time."
+      },
+      "widescreen_match": {
+        "name": "Wide Pitch",
+        "desc": "Play a 3D scene in Widescreen."
+      },
+      "second_window_pro": {
+        "name": "Dual-Screen Pro",
+        "desc": "Open the bottom screen in Second window mode."
+      },
+      "speed_runner": {
+        "name": "Full Speed",
+        "desc": "Use fast-forward during gameplay."
+      },
+      "photographer": {
+        "name": "Match Photographer",
+        "desc": "Capture an in-game PNG screenshot with F12."
+      },
+      "benchmarker": {
+        "name": "3D Benchmarker",
+        "desc": "Complete the built-in 3D performance benchmark."
+      }
+    }
   },
   "gallery": {
     "title": "Gallery",

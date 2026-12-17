@@ -172,6 +172,9 @@ pub struct SaveFile {
     pub summary: Summary,
     /// Permanent origin marks (decision 0011: modified / imported, in `<name>-<n>.marks.json`).
     pub marks: Marks,
+    /// Unlocked achievement identifiers read from a 3DS edition's `achievements.json` (absent for DS).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlocked_achievements: Vec<String>,
 }
 
 /// Permanent origin marks of a save (decision 0011): once marked `modified` (save editor or
@@ -276,17 +279,53 @@ fn folder_modified(dir: &Path) -> Option<u64> {
     latest
 }
 
+const MAX_ACHIEVEMENTS_BYTES: u64 = 256 * 1024;
+
+#[derive(serde::Deserialize)]
+struct AchievementsStateEntry {
+    id: String,
+    #[serde(default)]
+    unlocked: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct AchievementsStateFile {
+    #[serde(default)]
+    achievements: Vec<AchievementsStateEntry>,
+}
+
+/// Reads unlocked achievement IDs from a 3DS edition's `saves/<stem>/achievements.json`.
+/// Missing, symlinked, oversized, or malformed files return an empty list without failing.
+fn read_3ds_achievements(folder: &Path) -> Vec<String> {
+    let path = folder.join("achievements.json");
+    let Ok(meta) = std::fs::symlink_metadata(&path) else { return Vec::new() };
+    if !meta.file_type().is_file() || meta.len() > MAX_ACHIEVEMENTS_BYTES {
+        return Vec::new();
+    }
+    let Ok(text) = std::fs::read_to_string(&path) else { return Vec::new() };
+    let Ok(parsed) = serde_json::from_str::<AchievementsStateFile>(&text) else { return Vec::new() };
+    let mut unlocked = Vec::new();
+    for entry in parsed.achievements {
+        if entry.unlocked && !entry.id.is_empty() && !unlocked.contains(&entry.id) {
+            unlocked.push(entry.id);
+        }
+    }
+    unlocked
+}
+
 /// The saves of a version (its game code): those of every version with the same save layout
 /// (`Version::saves`), or a single summary entry when a 3DS version's save folder has files.
 pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
     if let Some(v) = crate::cartridge::version_of(code).filter(|v| v.is_3ds()) {
         let folder = dir.join(v.stem);
         let Some(modified) = folder_modified(&folder) else { return Vec::new() };
+        let unlocked_achievements = read_3ds_achievements(&folder);
         return vec![SaveFile {
             id: v.stem.to_string(),
             modified,
             label: read_label(&folder),
             marks: read_marks(&folder),
+            unlocked_achievements,
             summary: Summary {
                 valid: true,
                 empty: false,
@@ -331,6 +370,7 @@ pub fn list(dir: &Path) -> Vec<SaveFile> {
                 label: read_label(&e.path()),
                 summary,
                 marks: read_marks(&e.path()),
+                unlocked_achievements: Vec::new(),
             })
         })
         .collect();
@@ -786,6 +826,43 @@ mod tests {
         assert!(got[0].summary.valid && !got[0].summary.empty);
         assert!(list_for(&dir, "AXBP").is_empty());
         assert!(list_deleted(&dir, "AXGP").is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn folder_3ds_achievements_json() {
+        let dir = std::env::temp_dir().join(format!("ie-saves-3ds-ach-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let folder = dir.join("ie3ogre");
+        std::fs::create_dir_all(&folder).unwrap();
+
+        // Valid state file matching ie-recomp-engine-3ds format (even before an in-game save exists).
+        let json = r#"{
+  "version": 1,
+  "achievements": [
+    {"id": "first_launch", "unlocked": true, "unlocked_at": "2026-12-17 12:00:00"},
+    {"id": "kickoff_story", "unlocked": false, "unlocked_at": null},
+    {"id": "photographer", "unlocked": true, "unlocked_at": "2026-12-17 12:05:00"},
+    {"id": "first_launch", "unlocked": true, "unlocked_at": "2026-12-17 12:00:00"}
+  ]
+}"#;
+        std::fs::write(folder.join("achievements.json"), json).unwrap();
+        let got = list_for(&dir, "AXGP");
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].unlocked_achievements, vec!["first_launch".to_string(), "photographer".to_string()]);
+
+        // Corrupt JSON gracefully falls back to an empty list.
+        std::fs::write(folder.join("achievements.json"), b"{not valid json").unwrap();
+        let got = list_for(&dir, "AXGP");
+        assert_eq!(got.len(), 1);
+        assert!(got[0].unlocked_achievements.is_empty());
+
+        // Oversized file (> MAX_ACHIEVEMENTS_BYTES) is skipped safely.
+        let f = std::fs::File::create(folder.join("achievements.json")).unwrap();
+        f.set_len(MAX_ACHIEVEMENTS_BYTES + 1).unwrap();
+        drop(f);
+        assert!(read_3ds_achievements(&folder).is_empty());
+
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
