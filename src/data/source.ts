@@ -706,6 +706,7 @@ export {
   normalizeServerLang,
   onlineCharacterMe,
   onlineCreateCharacter,
+  onlineLiveMatches,
   onlineQueueJoin,
   onlineQueueLeave,
   onlineQueueStatus,

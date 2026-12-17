@@ -142,7 +142,7 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
             api_err("online.errors.badName", "That name is not allowed; choose another name")
         }
         (StatusCode::BAD_REQUEST, Some("unsupported_cartridge")) => {
-            api_err("online.errors.unsupportedCartridge", "Online mode supports European Inazuma Eleven cartridges (FR, EN, IT)")
+            api_err("online.errors.unsupportedCartridge", "Online mode supports European Inazuma Eleven cartridges (FR, EN, IT, ES)")
         }
         (StatusCode::BAD_REQUEST, Some("bad_birth_year")) => {
             api_err("account.errors.badBirthYear", "Enter a valid birth year")
@@ -1826,6 +1826,90 @@ struct WireOnlineTicket {
     estimated_wait_secs: Option<u64>,
 }
 
+/// Public, privacy-safe summary of one participant in a live PvP match (`GET /v1/online/matches/live`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineLiveMatchPlayer {
+    pub character_id: String,
+    pub name: String,
+    pub cartridge: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineLiveMatchPlayer {
+    #[serde(default)]
+    character_id: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    cartridge: String,
+}
+
+/// Public, privacy-safe summary of one active live PvP match (`GET /v1/online/matches/live`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineLiveMatch {
+    pub match_id: String,
+    pub mode: String,
+    pub rated: bool,
+    pub phase: String,
+    pub home: OnlineLiveMatchPlayer,
+    pub away: OnlineLiveMatchPlayer,
+    pub score_home: u8,
+    pub score_away: u8,
+    pub tick: u32,
+    pub spectator_count: usize,
+    pub max_spectators: usize,
+    pub spectatable: bool,
+    pub started_at_ms: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineLiveMatch {
+    match_id: String,
+    #[serde(default)]
+    mode: String,
+    #[serde(default)]
+    rated: bool,
+    #[serde(default)]
+    phase: String,
+    home: WireOnlineLiveMatchPlayer,
+    away: WireOnlineLiveMatchPlayer,
+    #[serde(default)]
+    score_home: u8,
+    #[serde(default)]
+    score_away: u8,
+    #[serde(default)]
+    tick: u32,
+    #[serde(default)]
+    spectator_count: usize,
+    #[serde(default)]
+    max_spectators: usize,
+    #[serde(default)]
+    spectatable: bool,
+    #[serde(default)]
+    started_at_ms: i64,
+}
+
+/// Response payload from `GET /v1/online/matches/live`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineLiveMatches {
+    pub active_count: usize,
+    pub total_spectators: usize,
+    pub matches: Vec<OnlineLiveMatch>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineLiveMatches {
+    #[serde(default)]
+    active_count: usize,
+    #[serde(default)]
+    total_spectators: usize,
+    #[serde(default)]
+    matches: Vec<WireOnlineLiveMatch>,
+}
+
 /// Public IE1 online server status (`GET /v1/online/status`).
 pub fn online_status(base_url: &str) -> Result<OnlineServerStatus, String> {
     online_status_with_lang(base_url, "en")
@@ -1855,6 +1939,60 @@ pub fn online_status_with_lang(base_url: &str, lang: &str) -> Result<OnlineServe
         max_players: w.max_players,
         queue_len: w.queue_len,
         reserved_slots: w.reserved_slots,
+    })
+}
+
+/// Public read-only summary of active live PvP matches (`GET /v1/online/matches/live`).
+pub fn online_live_matches(base_url: &str) -> Result<OnlineLiveMatches, String> {
+    online_live_matches_with_lang(base_url, "en")
+}
+
+/// Public read-only summary of active live PvP matches (`GET /v1/online/matches/live`) with an
+/// explicit `Accept-Language` header.
+pub fn online_live_matches_with_lang(base_url: &str, lang: &str) -> Result<OnlineLiveMatches, String> {
+    let client = http_client_for_lang(lang)?;
+    let url = format!("{}/v1/online/matches/live", base_url.trim_end_matches('/'));
+    let resp = client.get(&url).send().map_err(|e| {
+        api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
+    })?;
+    let status = resp.status();
+    let retry = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(String::from);
+    let body = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        return Err(map_http_error(status, retry.as_deref(), &body));
+    }
+    let w: WireOnlineLiveMatches = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable live matches response"))?;
+    Ok(OnlineLiveMatches {
+        active_count: w.active_count,
+        total_spectators: w.total_spectators,
+        matches: w
+            .matches
+            .into_iter()
+            .map(|m| OnlineLiveMatch {
+                match_id: m.match_id,
+                mode: m.mode,
+                rated: m.rated,
+                phase: m.phase,
+                home: OnlineLiveMatchPlayer {
+                    character_id: m.home.character_id,
+                    name: m.home.name,
+                    cartridge: m.home.cartridge,
+                },
+                away: OnlineLiveMatchPlayer {
+                    character_id: m.away.character_id,
+                    name: m.away.name,
+                    cartridge: m.away.cartridge,
+                },
+                score_home: m.score_home,
+                score_away: m.score_away,
+                tick: m.tick,
+                spectator_count: m.spectator_count,
+                max_spectators: m.max_spectators,
+                spectatable: m.spectatable,
+                started_at_ms: m.started_at_ms,
+            })
+            .collect(),
     })
 }
 
@@ -1889,7 +2027,7 @@ pub fn online_character_me(data_dir: &Path, base_url: &str) -> Result<Option<Onl
     }))
 }
 
-/// Creates a fresh IE1 online character (`POST /v1/online/characters`). Supports `YEEF`, `YEEP`, `YEEI` only.
+/// Creates a fresh IE1 online character (`POST /v1/online/characters`). Supports `YEEF`, `YEEP`, `YEEI`, `YEES` only.
 pub fn online_create_character(
     data_dir: &Path,
     base_url: &str,
@@ -1898,10 +2036,10 @@ pub fn online_create_character(
     team_name: &str,
 ) -> Result<OnlineCharacter, String> {
     let code = cartridge.trim().to_ascii_uppercase();
-    if !matches!(code.as_str(), "YEEF" | "YEEP" | "YEEI") {
+    if !matches!(code.as_str(), "YEEF" | "YEEP" | "YEEI" | "YEES") {
         return Err(api_err(
             "online.errors.unsupportedCartridge",
-            "Online mode supports European Inazuma Eleven cartridges (YEEF, YEEP, YEEI)",
+            "Online mode supports European Inazuma Eleven cartridges (YEEF, YEEP, YEEI, YEES)",
         ));
     }
     let url = format!("{}/v1/online/characters", base_url.trim_end_matches('/'));
@@ -2430,14 +2568,14 @@ mod tests {
     #[test]
     fn online_ie1_status_character_queue_and_ticket_flow() {
         let dir = tmp_dir("online-ie1");
-        let (base_url, server_join) = spawn_mock(7, move |req| match (req.method.as_str(), req.target.as_str()) {
+        let (base_url, server_join) = spawn_mock(8, move |req| match (req.method.as_str(), req.target.as_str()) {
             ("GET", "/v1/online/status") => MockResp::json(
                 "200 OK",
                 serde_json::json!({
                     "enabled": true,
                     "protocol_version": 1,
                     "games": ["ie1"],
-                    "cartridges": ["YEEF", "YEEP", "YEEI"],
+                    "cartridges": ["YEEF", "YEEP", "YEEI", "YEES"],
                     "online_players": 12,
                     "max_players": 100,
                     "queue_len": 0,
@@ -2447,13 +2585,14 @@ mod tests {
             ("GET", "/v1/online/characters/me") => MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" })),
             ("POST", "/v1/online/characters") => {
                 let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
-                assert_eq!(b["cartridge"], "YEEF");
+                let cart = b["cartridge"].as_str().unwrap();
+                assert!(matches!(cart, "YEEF" | "YEEP" | "YEEI" | "YEES"));
                 MockResp::json(
                     "201 Created",
                     serde_json::json!({
-                        "id": "char-1",
+                        "id": if cart == "YEES" { "char-es" } else { "char-1" },
                         "game": "ie1",
-                        "cartridge": "YEEF",
+                        "cartridge": cart,
                         "name": b["name"],
                         "team_name": b["team_name"],
                         "map_id": 0,
@@ -2511,16 +2650,22 @@ mod tests {
 
         let st = online_status(&base_url).unwrap();
         assert!(st.enabled && st.online_players == 12 && st.max_players == 100);
-        assert_eq!(st.cartridges, vec!["YEEF", "YEEP", "YEEI"]);
+        assert_eq!(st.cartridges, vec!["YEEF", "YEEP", "YEEI", "YEES"]);
 
-        // Unsupported cartridge (e.g. IE2 or JP IE1) is rejected client-side before any HTTP call.
+        // Unsupported cartridges (JP IE1, IE2, 3DS) are rejected client-side before any HTTP call.
         assert!(online_create_character(&dir, &base_url, "YEEJ", "Endou", "Raimon").is_err());
         assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon").is_err());
+        assert!(online_create_character(&dir, &base_url, "BEES", "Mark", "Raimon").is_err());
 
         assert!(online_character_me(&dir, &base_url).unwrap().is_none());
         let ch = online_create_character(&dir, &base_url, "YEEF", "Mark", "Raimon").unwrap();
         assert_eq!(ch.id, "char-1");
         assert_eq!(ch.cartridge, "YEEF");
+
+        // Spanish IE1 cartridge (YEES) is accepted and normalized to uppercase.
+        let ch_es = online_create_character(&dir, &base_url, "yees", "Mark", "Raimon").unwrap();
+        assert_eq!(ch_es.id, "char-es");
+        assert_eq!(ch_es.cartridge, "YEES");
 
         let q1 = online_queue_join(&dir, &base_url).unwrap();
         assert_eq!(q1.status, "queued");
@@ -2537,6 +2682,98 @@ mod tests {
         online_queue_leave(&dir, &base_url).unwrap();
         server_join.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_live_matches_fetches_public_summary_and_maps_errors() {
+        let seen_langs = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let langs_ref = seen_langs.clone();
+        let calls = Arc::new(StdMutex::new(0usize));
+        let calls_ref = calls.clone();
+        let (base_url, server_join) = spawn_mock(3, move |req| {
+            assert_eq!(req.method, "GET");
+            assert_eq!(req.target, "/v1/online/matches/live");
+            langs_ref
+                .lock()
+                .unwrap()
+                .push(req.headers.get("accept-language").cloned().unwrap_or_default());
+            let mut n = calls_ref.lock().unwrap();
+            *n += 1;
+            match *n {
+                1 => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "active_count": 1,
+                        "total_spectators": 3,
+                        "matches": [
+                            {
+                                "match_id": "match-1",
+                                "mode": "ranked",
+                                "rated": true,
+                                "phase": "first_half",
+                                "home": {
+                                    "character_id": "char-fr",
+                                    "name": "Mark",
+                                    "cartridge": "YEEF"
+                                },
+                                "away": {
+                                    "character_id": "char-es",
+                                    "name": "Axel",
+                                    "cartridge": "YEES"
+                                },
+                                "score_home": 2,
+                                "score_away": 1,
+                                "tick": 240,
+                                "spectator_count": 3,
+                                "max_spectators": 20,
+                                "spectatable": true,
+                                "started_at_ms": 1765929600000_i64
+                            }
+                        ]
+                    }),
+                ),
+                2 => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "active_count": 0,
+                        "total_spectators": 0,
+                        "matches": []
+                    }),
+                ),
+                _ => MockResp::json(
+                    "503 Service Unavailable",
+                    serde_json::json!({ "error": "online_disabled" }),
+                ),
+            }
+        });
+
+        let live = online_live_matches_with_lang(&base_url, "es-ES").unwrap();
+        assert_eq!(live.active_count, 1);
+        assert_eq!(live.total_spectators, 3);
+        assert_eq!(live.matches.len(), 1);
+        let m = &live.matches[0];
+        assert_eq!(m.match_id, "match-1");
+        assert_eq!(m.mode, "ranked");
+        assert!(m.rated);
+        assert_eq!(m.phase, "first_half");
+        assert_eq!(m.home.name, "Mark");
+        assert_eq!(m.home.cartridge, "YEEF");
+        assert_eq!(m.away.name, "Axel");
+        assert_eq!(m.away.cartridge, "YEES");
+        assert_eq!((m.score_home, m.score_away, m.tick), (2, 1, 240));
+        assert_eq!((m.spectator_count, m.max_spectators, m.spectatable), (3, 20, true));
+        assert_eq!(m.started_at_ms, 1765929600000);
+
+        let empty = online_live_matches(&base_url).unwrap();
+        assert_eq!(empty.active_count, 0);
+        assert_eq!(empty.total_spectators, 0);
+        assert!(empty.matches.is_empty());
+
+        let err = online_live_matches(&base_url).unwrap_err();
+        assert!(err.contains("online.errors.disabled"));
+
+        server_join.join().unwrap();
+        assert_eq!(*seen_langs.lock().unwrap(), vec!["es", "en", "en"]);
     }
 
     #[test]

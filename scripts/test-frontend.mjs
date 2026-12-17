@@ -1712,6 +1712,29 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
       if (cmd === "online_submit_report") {
         return { id: "rep-1", targetAccountId: args.targetId, category: args.category, status: "open", createdAt: "2026-12-16T20:10:00Z" };
       }
+      if (cmd === "online_live_matches") {
+        return {
+          activeCount: 1,
+          totalSpectators: 2,
+          matches: [
+            {
+              matchId: "m-1",
+              mode: "friendly",
+              rated: false,
+              phase: "first_half",
+              home: { characterId: "c-fr", name: "Mark", cartridge: "YEEF" },
+              away: { characterId: "c-es", name: "Axel", cartridge: "YEES" },
+              scoreHome: 1,
+              scoreAway: 0,
+              tick: 120,
+              spectatorCount: 2,
+              maxSpectators: 20,
+              spectatable: true,
+              startedAtMs: 1765929600000,
+            },
+          ],
+        };
+      }
       return null;
     });
 
@@ -1723,6 +1746,10 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     await cloud.accountAppealSanction("s-1", "  My appeal explanation  ");
     await cloud.accountOpenLegal("privacy", "es-ES");
     await cloud.onlineSubmitReport("chat", "acc-target", "Abusive message", { channel: "room" });
+    const live = await cloud.onlineLiveMatches();
+    assert.equal(live.activeCount, 1);
+    assert.equal(live.totalSpectators, 2);
+    assert.equal(live.matches[0].away.cartridge, "YEES");
 
     assert.deepEqual(
       harness.invokeCalls.map((c) => [c.cmd, c.args]),
@@ -1733,6 +1760,7 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
         ["account_appeal_sanction", { sanctionId: "s-1", reason: "My appeal explanation" }],
         ["account_open_legal", { docKind: "privacy", lang: "es" }],
         ["online_submit_report", { category: "chat", targetId: "acc-target", reason: "Abusive message", context: { channel: "room" } }],
+        ["online_live_matches", undefined],
       ],
     );
 
@@ -1742,6 +1770,29 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
     assert.match(accountCloudSrc, /export function AccountSettingsSection[\s\S]*?if\s*\(!status\?\.configured\)\s*return null;/);
     assert.match(settingsSrc, /accountSt\?\.configured/);
+  });
+
+  test("isOnlineIe1Game includes YEES and cloudGroupForGame covers all 13 DS and 6 3DS codes", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+    const mk = (id, game, platform = "nds") => ({ id, game, platform, nameKey: "games.ie1", region: "EU", art: "a12", ready: true });
+
+    for (const id of ["YEEF", "YEEP", "YEEI", "YEES"]) {
+      assert.equal(cloud.isOnlineIe1Game(mk(id, "ie1")), true, `online IE1 must allow ${id}`);
+      assert.equal(cloud.cloudGroupForGame(mk(id, "ie1")), "ie1-eu", `cloud group for ${id}`);
+    }
+    assert.equal(cloud.isOnlineIe1Game(mk("YEEJ", "ie1")), false, "YEEJ must stay excluded from EU online");
+    assert.equal(cloud.cloudGroupForGame(mk("YEEJ", "ie1")), null, "YEEJ must stay excluded from EU cloud");
+
+    for (const id of ["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEBS", "BEEI", "BEBI"]) {
+      assert.equal(cloud.isOnlineIe1Game(mk(id, "ie2")), false, `IE2 ${id} is not IE1 online`);
+      assert.equal(cloud.cloudGroupForGame(mk(id, "ie2")), "ie2-eu", `cloud group for ${id}`);
+    }
+    assert.equal(cloud.cloudGroupForGame(mk("BEEJ", "ie2")), null);
+
+    for (const id of ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"]) {
+      assert.equal(cloud.isOnlineIe1Game(mk(id, "ie3", "3ds")), false);
+      assert.equal(cloud.cloudGroupForGame(mk(id, "ie3", "3ds")), null, `3DS ${id} excluded from DS cloud`);
+    }
   });
 });
 

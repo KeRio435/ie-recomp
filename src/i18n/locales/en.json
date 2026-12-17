@@ -1618,7 +1618,7 @@
     "title": "Inazuma Eleven — Multiplayer",
     "openButton": "Online mode",
     "separateTitle": "Solo vs Online (separate saves)",
-    "separateDesc": "Online multiplayer starts a fresh server-managed adventure for European Inazuma Eleven cartridges (FR, EN, IT mixed together). Solo saves and modified or imported saves are never imported into online mode.",
+    "separateDesc": "Online multiplayer starts a fresh server-managed adventure for European Inazuma Eleven cartridges (FR, EN, IT, ES mixed together). Solo saves and modified or imported saves are never imported into online mode.",
     "capacity": "Players online",
     "queueLength": "Waiting queue",
     "cartridges": "Supported cartridges",
@@ -1649,7 +1649,7 @@
       "nameTaken": "That online character name is already taken.",
       "characterExists": "You already have an online character for Inazuma Eleven.",
       "badName": "That name is not allowed by the server filter. Choose another name.",
-      "unsupportedCartridge": "Online mode supports European Inazuma Eleven cartridges (FR, EN, IT) only."
+      "unsupportedCartridge": "Online mode supports European Inazuma Eleven cartridges (FR, EN, IT, ES) only."
     }
   }
 }

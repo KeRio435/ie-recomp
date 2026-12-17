@@ -1618,7 +1618,7 @@
     "title": "Inazuma Eleven — Multijugador",
     "openButton": "Modo en línea",
     "separateTitle": "Solitario y En línea (partidas separadas)",
-    "separateDesc": "El multijugador en línea empieza una aventura nueva gestionada por el servidor para los cartuchos europeos de Inazuma Eleven (FR, EN, IT mezclados). Las partidas en solitario y las partidas modificadas o importadas nunca se importan al modo en línea.",
+    "separateDesc": "El multijugador en línea empieza una aventura nueva gestionada por el servidor para los cartuchos europeos de Inazuma Eleven (FR, EN, IT, ES mezclados). Las partidas en solitario y las partidas modificadas o importadas nunca se importan al modo en línea.",
     "capacity": "Jugadores en línea",
     "queueLength": "Lista de espera",
     "cartridges": "Cartuchos compatibles",
@@ -1649,7 +1649,7 @@
       "nameTaken": "Ese nombre de personaje en línea ya está en uso.",
       "characterExists": "Ya tienes un personaje en línea para Inazuma Eleven.",
       "badName": "El filtro del servidor no permite ese nombre. Elige otro nombre.",
-      "unsupportedCartridge": "El modo en línea solo admite cartuchos europeos de Inazuma Eleven (FR, EN, IT)."
+      "unsupportedCartridge": "El modo en línea solo admite cartuchos europeos de Inazuma Eleven (FR, EN, IT, ES)."
     }
   }
 }

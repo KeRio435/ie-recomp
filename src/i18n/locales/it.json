@@ -1618,7 +1618,7 @@
     "title": "Inazuma Eleven — Multigiocatore",
     "openButton": "Modalità online",
     "separateTitle": "Singolo e Online separati",
-    "separateDesc": "Il multigiocatore avvia una nuova avventura gestita dal server per le cartucce europee di Inazuma Eleven (FR, EN, IT insieme). I salvataggi in singolo, modificati o importati non entrano mai online.",
+    "separateDesc": "Il multigiocatore avvia una nuova avventura gestita dal server per le cartucce europee di Inazuma Eleven (FR, EN, IT, ES insieme). I salvataggi in singolo, modificati o importati non entrano mai online.",
     "capacity": "Giocatori online",
     "queueLength": "Coda d’attesa",
     "cartridges": "Cartucce supportate",
@@ -1649,7 +1649,7 @@
       "nameTaken": "Questo nome personaggio online è già in uso.",
       "characterExists": "Hai già un personaggio online per Inazuma Eleven.",
       "badName": "Questo nome non è consentito dal filtro del server. Scegline un altro.",
-      "unsupportedCartridge": "La modalità online supporta solo le cartucce europee di Inazuma Eleven (FR, EN, IT)."
+      "unsupportedCartridge": "La modalità online supporta solo le cartucce europee di Inazuma Eleven (FR, EN, IT, ES)."
     }
   }
 }
