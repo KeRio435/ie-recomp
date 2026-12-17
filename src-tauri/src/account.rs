@@ -102,6 +102,9 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::FORBIDDEN, Some("too_young")) => {
             api_err("account.errors.tooYoung", "You must be at least 13 years old to use online services")
         }
+        (StatusCode::FORBIDDEN, Some("blocked")) => {
+            api_err("online.errors.blocked", "This action is blocked between these accounts")
+        }
         (StatusCode::UNAUTHORIZED, Some("password_required")) => {
             api_err("account.errors.passwordRequired", "Enter your account password to confirm")
         }
@@ -126,6 +129,24 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::CONFLICT, Some("character_already_exists")) => {
             api_err("online.errors.characterExists", "You already have an online character for Inazuma Eleven")
         }
+        (StatusCode::CONFLICT, Some("friend_limit")) => {
+            api_err("online.errors.friendLimit", "You have reached the maximum number of friends (100)")
+        }
+        (StatusCode::CONFLICT, Some("friendship_already_exists")) => {
+            api_err("online.errors.friendshipExists", "A friendship or pending request already exists with this player")
+        }
+        (StatusCode::CONFLICT, Some("already_in_club")) => {
+            api_err("online.errors.alreadyInClub", "You are already a member of a club")
+        }
+        (StatusCode::CONFLICT, Some("club_name_taken")) => {
+            api_err("online.errors.clubNameTaken", "That club name is already taken")
+        }
+        (StatusCode::CONFLICT, Some("club_tag_taken")) => {
+            api_err("online.errors.clubTagTaken", "That club tag is already taken")
+        }
+        (StatusCode::CONFLICT, Some("club_full")) => {
+            api_err("online.errors.clubFull", "This club is already full (50 members)")
+        }
         (StatusCode::CONFLICT, Some("age_already_declared")) => {
             api_err("account.errors.ageAlreadyDeclared", "Your birth year is already set on this account")
         }
@@ -140,6 +161,18 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         }
         (StatusCode::BAD_REQUEST, Some("bad_character_name" | "bad_team_name")) => {
             api_err("online.errors.badName", "That name is not allowed; choose another name")
+        }
+        (StatusCode::BAD_REQUEST, Some("missing_target")) => {
+            api_err("online.errors.missingTarget", "Enter a player name first")
+        }
+        (StatusCode::BAD_REQUEST, Some("cannot_friend_self")) => {
+            api_err("online.errors.cannotFriendSelf", "You cannot add yourself as a friend")
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_club_name")) => {
+            api_err("online.errors.badClubName", "Club name must be 3 to 20 allowed characters")
+        }
+        (StatusCode::BAD_REQUEST, Some("bad_club_tag")) => {
+            api_err("online.errors.badClubTag", "Club tag must be 2 to 5 letters or digits")
         }
         (StatusCode::BAD_REQUEST, Some("unsupported_cartridge")) => {
             api_err("online.errors.unsupportedCartridge", "Online mode supports European Inazuma Eleven cartridges (FR, EN, IT, ES)")
@@ -2245,6 +2278,587 @@ pub fn online_my_matches(data_dir: &Path, base_url: &str) -> Result<OnlineMyMatc
     parse_online_my_matches(status, retry, &body)
 }
 
+// ---------- IE1 Online Social & Co-op History (5.2 friends, clubs, trades; 5.4 co-op milestones) ----------
+
+/// One accepted friend returned by `GET /v1/online/friends`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineFriend {
+    pub id: String,
+    pub character_id: String,
+    pub name: String,
+    pub cartridge: String,
+    pub online: bool,
+    pub map_id: Option<u32>,
+    pub channel_id: Option<u16>,
+    pub since: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineFriend {
+    id: String,
+    character_id: String,
+    name: String,
+    #[serde(default)]
+    cartridge: String,
+    #[serde(default)]
+    online: bool,
+    #[serde(default)]
+    map_id: Option<u32>,
+    #[serde(default)]
+    channel_id: Option<u16>,
+    #[serde(default)]
+    since: String,
+}
+
+/// One pending incoming or outgoing friend request returned by `GET /v1/online/friends`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineFriendRequest {
+    pub id: String,
+    pub character_id: String,
+    pub name: String,
+    pub cartridge: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineFriendRequest {
+    id: String,
+    character_id: String,
+    name: String,
+    #[serde(default)]
+    cartridge: String,
+    #[serde(default)]
+    created_at: String,
+}
+
+/// Complete friends list and pending requests (`GET /v1/online/friends`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineFriends {
+    pub friends: Vec<OnlineFriend>,
+    pub incoming_requests: Vec<OnlineFriendRequest>,
+    pub outgoing_requests: Vec<OnlineFriendRequest>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineFriends {
+    friends: Vec<WireOnlineFriend>,
+    #[serde(default)]
+    incoming_requests: Vec<WireOnlineFriendRequest>,
+    #[serde(default)]
+    outgoing_requests: Vec<WireOnlineFriendRequest>,
+}
+
+/// Receipt returned by `POST /v1/online/friends/requests`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineFriendRequestReceipt {
+    pub id: String,
+    pub status: String,
+    pub target_character_id: String,
+    pub target_name: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineFriendRequestReceipt {
+    id: String,
+    #[serde(default)]
+    status: String,
+    target_character_id: String,
+    #[serde(default)]
+    target_name: String,
+}
+
+/// Result returned by `POST /v1/online/friends/{id}/accept`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineFriendAcceptResult {
+    pub id: String,
+    pub status: String,
+    pub friend_character_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineFriendAcceptResult {
+    id: String,
+    #[serde(default)]
+    status: String,
+    friend_character_id: String,
+}
+
+/// One member inside a player club (`GET /v1/online/clubs/me` or `POST /v1/online/clubs`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineClubMember {
+    pub character_id: String,
+    pub name: String,
+    pub cartridge: String,
+    pub role: String,
+    pub online: bool,
+    pub joined_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineClubMember {
+    character_id: String,
+    name: String,
+    #[serde(default)]
+    cartridge: String,
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    online: bool,
+    #[serde(default)]
+    joined_at: Option<String>,
+}
+
+/// Current player club details and roster (`GET /v1/online/clubs/me` and `POST /v1/online/clubs`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineClub {
+    pub id: String,
+    pub name: String,
+    pub tag: String,
+    pub leader_character_id: String,
+    pub my_role: String,
+    pub created_at: Option<String>,
+    pub members: Vec<OnlineClubMember>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineClub {
+    id: String,
+    name: String,
+    tag: String,
+    leader_character_id: String,
+    #[serde(default, alias = "role")]
+    my_role: String,
+    #[serde(default)]
+    created_at: Option<String>,
+    #[serde(default)]
+    members: Vec<WireOnlineClubMember>,
+}
+
+impl From<WireOnlineClub> for OnlineClub {
+    fn from(w: WireOnlineClub) -> Self {
+        Self {
+            id: w.id,
+            name: w.name,
+            tag: w.tag,
+            leader_character_id: w.leader_character_id,
+            my_role: if w.my_role.is_empty() { "member".into() } else { w.my_role },
+            created_at: w.created_at,
+            members: w
+                .members
+                .into_iter()
+                .map(|m| OnlineClubMember {
+                    character_id: m.character_id,
+                    name: m.name,
+                    cartridge: m.cartridge,
+                    role: if m.role.is_empty() { "member".into() } else { m.role },
+                    online: m.online,
+                    joined_at: m.joined_at,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Membership confirmation returned by `POST /v1/online/clubs/join/{club_id}`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineClubMembership {
+    pub club_id: String,
+    pub name: String,
+    pub tag: String,
+    pub role: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineClubMembership {
+    club_id: String,
+    name: String,
+    tag: String,
+    #[serde(default)]
+    role: String,
+}
+
+/// Leave or disband receipt returned by `POST /v1/online/clubs/leave`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineClubLeaveResult {
+    pub status: String,
+    pub club_id: String,
+    pub new_leader_character_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineClubLeaveResult {
+    status: String,
+    club_id: String,
+    #[serde(default)]
+    new_leader_character_id: Option<String>,
+}
+
+/// One completed trade receipt returned by `GET /v1/online/trades/me`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineTradeReceipt {
+    pub id: String,
+    pub partner_character_id: String,
+    pub partner_name: String,
+    pub partner_cartridge: String,
+    pub given: serde_json::Value,
+    pub received: serde_json::Value,
+    pub completed_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineTradeReceipt {
+    id: String,
+    partner_character_id: String,
+    partner_name: String,
+    #[serde(default)]
+    partner_cartridge: String,
+    #[serde(default)]
+    given: serde_json::Value,
+    #[serde(default)]
+    received: serde_json::Value,
+    #[serde(default)]
+    completed_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineMyTrades {
+    trades: Vec<WireOnlineTradeReceipt>,
+}
+
+/// One recorded co-op story milestone returned by `GET /v1/online/coop/milestones/me` (roadmap 5.4).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineCoopMilestone {
+    pub id: String,
+    pub party_id: String,
+    pub chapter: i16,
+    pub milestone_id: i32,
+    pub leader_character_id: String,
+    pub participant_count: i32,
+    pub recorded_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineCoopMilestone {
+    id: String,
+    party_id: String,
+    chapter: i16,
+    milestone_id: i32,
+    leader_character_id: String,
+    participant_count: i32,
+    #[serde(default)]
+    recorded_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineMyCoopMilestones {
+    milestones: Vec<WireOnlineCoopMilestone>,
+}
+
+/// Lists accepted friends and pending incoming/outgoing requests (`GET /v1/online/friends`).
+pub fn online_friends(data_dir: &Path, base_url: &str) -> Result<OnlineFriends, String> {
+    let url = format!("{}/v1/online/friends", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineFriends = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable friends response"))?;
+    Ok(OnlineFriends {
+        friends: w
+            .friends
+            .into_iter()
+            .map(|f| OnlineFriend {
+                id: f.id,
+                character_id: f.character_id,
+                name: f.name,
+                cartridge: f.cartridge,
+                online: f.online,
+                map_id: f.map_id,
+                channel_id: f.channel_id,
+                since: f.since,
+            })
+            .collect(),
+        incoming_requests: w
+            .incoming_requests
+            .into_iter()
+            .map(|r| OnlineFriendRequest {
+                id: r.id,
+                character_id: r.character_id,
+                name: r.name,
+                cartridge: r.cartridge,
+                created_at: r.created_at,
+            })
+            .collect(),
+        outgoing_requests: w
+            .outgoing_requests
+            .into_iter()
+            .map(|r| OnlineFriendRequest {
+                id: r.id,
+                character_id: r.character_id,
+                name: r.name,
+                cartridge: r.cartridge,
+                created_at: r.created_at,
+            })
+            .collect(),
+    })
+}
+
+/// Sends a friend request by character name or character ID (`POST /v1/online/friends/requests`).
+pub fn online_send_friend_request(
+    data_dir: &Path,
+    base_url: &str,
+    target_name: Option<&str>,
+    target_character_id: Option<&str>,
+) -> Result<OnlineFriendRequestReceipt, String> {
+    let payload = if let Some(raw_id) = target_character_id.map(str::trim).filter(|s| !s.is_empty()) {
+        if !valid_path_id(raw_id) {
+            return Err(api_err("online.errors.badId", "Invalid online identifier"));
+        }
+        serde_json::json!({ "target_character_id": raw_id })
+    } else if let Some(raw_name) = target_name.map(str::trim).filter(|s| !s.is_empty()) {
+        if raw_name.chars().count() > 64 || raw_name.chars().any(|c| c.is_control()) {
+            return Err(api_err("online.errors.badName", "That name is not allowed; choose another name"));
+        }
+        serde_json::json!({ "target_name": raw_name })
+    } else {
+        return Err(api_err("online.errors.missingTarget", "Enter a player name first"));
+    };
+
+    let url = format!("{}/v1/online/friends/requests", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if status == StatusCode::NOT_FOUND {
+        return Err(api_err("online.errors.playerNotFound", "No online player matches that name"));
+    }
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineFriendRequestReceipt = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable friend request response"))?;
+    Ok(OnlineFriendRequestReceipt {
+        id: w.id,
+        status: w.status,
+        target_character_id: w.target_character_id,
+        target_name: w.target_name,
+    })
+}
+
+/// Accepts an incoming friend request (`POST /v1/online/friends/{id}/accept`).
+pub fn online_accept_friend_request(
+    data_dir: &Path,
+    base_url: &str,
+    friendship_id: &str,
+) -> Result<OnlineFriendAcceptResult, String> {
+    let id = friendship_id.trim();
+    if !valid_path_id(id) {
+        return Err(api_err("online.errors.badId", "Invalid online identifier"));
+    }
+    let url = format!("{}/v1/online/friends/{id}/accept", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if status == StatusCode::NOT_FOUND {
+        return Err(api_err("online.errors.friendNotFound", "That friend request no longer exists"));
+    }
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineFriendAcceptResult = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable accept friend response"))?;
+    Ok(OnlineFriendAcceptResult {
+        id: w.id,
+        status: w.status,
+        friend_character_id: w.friend_character_id,
+    })
+}
+
+/// Removes an accepted friend or cancels/declines a pending request (`DELETE /v1/online/friends/{id}`).
+pub fn online_remove_friend(data_dir: &Path, base_url: &str, id: &str) -> Result<(), String> {
+    let clean = id.trim();
+    if !valid_path_id(clean) {
+        return Err(api_err("online.errors.badId", "Invalid online identifier"));
+    }
+    let url = format!("{}/v1/online/friends/{clean}", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.delete(&url))?;
+    if status == StatusCode::NOT_FOUND {
+        return Err(api_err("online.errors.friendNotFound", "That friend or request no longer exists"));
+    }
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &String::from_utf8_lossy(&bytes)));
+    }
+    Ok(())
+}
+
+/// Fetches the signed-in character's current club and member roster (`GET /v1/online/clubs/me`);
+/// returns `Ok(None)` when the character is not in any club (`404` or `null`).
+pub fn online_my_club(data_dir: &Path, base_url: &str) -> Result<Option<OnlineClub>, String> {
+    let url = format!("{}/v1/online/clubs/me", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    if status == StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    if body.trim() == "null" {
+        return Ok(None);
+    }
+    let w: WireOnlineClub = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable club response"))?;
+    Ok(Some(w.into()))
+}
+
+/// Creates a new player club (`POST /v1/online/clubs`).
+pub fn online_create_club(
+    data_dir: &Path,
+    base_url: &str,
+    name: &str,
+    tag: &str,
+) -> Result<OnlineClub, String> {
+    let trimmed_name = name.trim();
+    let name_len = trimmed_name.chars().count();
+    if name_len < 3 || name_len > 20 || trimmed_name.chars().any(|c| c.is_control()) {
+        return Err(api_err("online.errors.badClubName", "Club name must be 3 to 20 allowed characters"));
+    }
+    let upper_tag = tag.trim().to_ascii_uppercase();
+    if upper_tag.len() < 2 || upper_tag.len() > 5 || !upper_tag.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err(api_err("online.errors.badClubTag", "Club tag must be 2 to 5 letters or digits"));
+    }
+    let url = format!("{}/v1/online/clubs", base_url.trim_end_matches('/'));
+    let payload = serde_json::json!({
+        "name": trimmed_name,
+        "tag": upper_tag,
+    });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineClub = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable create club response"))?;
+    Ok(w.into())
+}
+
+/// Joins an existing club by its identifier (`POST /v1/online/clubs/join/{club_id}`).
+pub fn online_join_club(
+    data_dir: &Path,
+    base_url: &str,
+    club_id: &str,
+) -> Result<OnlineClubMembership, String> {
+    let id = club_id.trim();
+    if !valid_path_id(id) {
+        return Err(api_err("online.errors.badId", "Invalid online identifier"));
+    }
+    let url = format!("{}/v1/online/clubs/join/{id}", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if status == StatusCode::NOT_FOUND {
+        return Err(api_err("online.errors.clubNotFound", "No club matches that identifier"));
+    }
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineClubMembership = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable join club response"))?;
+    Ok(OnlineClubMembership {
+        club_id: w.club_id,
+        name: w.name,
+        tag: w.tag,
+        role: if w.role.is_empty() { "member".into() } else { w.role },
+    })
+}
+
+/// Leaves the current club (`POST /v1/online/clubs/leave`), transferring leadership or disbanding if empty.
+pub fn online_leave_club(data_dir: &Path, base_url: &str) -> Result<OnlineClubLeaveResult, String> {
+    let url = format!("{}/v1/online/clubs/leave", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if status == StatusCode::NOT_FOUND {
+        return Err(api_err("online.errors.notInClub", "You are not currently in a club"));
+    }
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineClubLeaveResult = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable leave club response"))?;
+    Ok(OnlineClubLeaveResult {
+        status: w.status,
+        club_id: w.club_id,
+        new_leader_character_id: w.new_leader_character_id,
+    })
+}
+
+/// Fetches the recent 20 completed trade receipts for the signed-in character (`GET /v1/online/trades/me`).
+pub fn online_my_trades(data_dir: &Path, base_url: &str) -> Result<Vec<OnlineTradeReceipt>, String> {
+    let url = format!("{}/v1/online/trades/me", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineMyTrades = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable trade history response"))?;
+    Ok(w.trades
+        .into_iter()
+        .map(|tr| OnlineTradeReceipt {
+            id: tr.id,
+            partner_character_id: tr.partner_character_id,
+            partner_name: tr.partner_name,
+            partner_cartridge: tr.partner_cartridge,
+            given: tr.given,
+            received: tr.received,
+            completed_at: tr.completed_at,
+        })
+        .collect())
+}
+
+/// Fetches the recent 20 co-op story milestones where the signed-in character participated
+/// (`GET /v1/online/coop/milestones/me`, roadmap 5.4).
+pub fn online_my_coop_milestones(data_dir: &Path, base_url: &str) -> Result<Vec<OnlineCoopMilestone>, String> {
+    let url = format!("{}/v1/online/coop/milestones/me", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlineMyCoopMilestones = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable co-op milestones response"))?;
+    Ok(w.milestones
+        .into_iter()
+        .map(|m| OnlineCoopMilestone {
+            id: m.id,
+            party_id: m.party_id,
+            chapter: m.chapter,
+            milestone_id: m.milestone_id,
+            leader_character_id: m.leader_character_id,
+            participant_count: m.participant_count,
+            recorded_at: m.recorded_at,
+        })
+        .collect())
+}
+
 /// Fetches the signed-in player's IE1 online character (`GET /v1/online/characters/me`); `None` if not created yet.
 pub fn online_character_me(data_dir: &Path, base_url: &str) -> Result<Option<OnlineCharacter>, String> {
     let url = format!("{}/v1/online/characters/me", base_url.trim_end_matches('/'));
@@ -3838,6 +4452,528 @@ mod tests {
 
         server_join.join().unwrap();
         assert_eq!(*seen_langs.lock().unwrap(), vec!["it", "it"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_friends_flow_validation_and_error_mapping() {
+        let dir = tmp_dir("online-friends");
+        std::fs::write(dir.join("ie1.ini"), "[ui]\nlanguage = es\n").unwrap();
+        let seen_langs = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let langs_ref = seen_langs.clone();
+        let req_calls = Arc::new(StdMutex::new(0usize));
+        let req_ref = req_calls.clone();
+
+        let (base_url, server_join) = spawn_mock(12, move |req| {
+            assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_valid"));
+            langs_ref
+                .lock()
+                .unwrap()
+                .push(req.headers.get("accept-language").cloned().unwrap_or_default());
+            match (req.method.as_str(), req.target.as_str()) {
+                ("GET", "/v1/online/friends") => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "friends": [
+                            {
+                                "id": "fr-1",
+                                "character_id": "char-es",
+                                "name": "Axel",
+                                "cartridge": "YEES",
+                                "online": true,
+                                "map_id": 12,
+                                "channel_id": 2,
+                                "since": "2026-12-16T10:00:00Z"
+                            },
+                            {
+                                "id": "fr-2",
+                                "character_id": "char-it",
+                                "name": "Jude",
+                                "cartridge": "YEEI",
+                                "online": false,
+                                "map_id": null,
+                                "channel_id": null,
+                                "since": "2026-12-15T09:00:00Z"
+                            }
+                        ],
+                        "incoming_requests": [
+                            {
+                                "id": "fr-in-1",
+                                "character_id": "char-en",
+                                "name": "Nathan",
+                                "cartridge": "YEEP",
+                                "created_at": "2026-12-17T08:00:00Z"
+                            }
+                        ],
+                        "outgoing_requests": [
+                            {
+                                "id": "fr-out-1",
+                                "character_id": "char-fr",
+                                "name": "Kevin",
+                                "cartridge": "YEEF",
+                                "created_at": "2026-12-17T08:05:00Z"
+                            }
+                        ]
+                    }),
+                ),
+                ("POST", "/v1/online/friends/requests") => {
+                    let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                    let mut n = req_ref.lock().unwrap();
+                    *n += 1;
+                    match *n {
+                        1 => {
+                            assert_eq!(b["target_name"], "Byron");
+                            assert!(b.get("target_character_id").is_none());
+                            MockResp::json(
+                                "201 Created",
+                                serde_json::json!({
+                                    "id": "fr-new-1",
+                                    "status": "pending",
+                                    "target_character_id": "char-byron",
+                                    "target_name": "Byron"
+                                }),
+                            )
+                        }
+                        2 => {
+                            assert_eq!(b["target_character_id"], "char-uuid-9");
+                            MockResp::json(
+                                "201 Created",
+                                serde_json::json!({
+                                    "id": "fr-new-2",
+                                    "status": "pending",
+                                    "target_character_id": "char-uuid-9",
+                                    "target_name": "Shawn"
+                                }),
+                            )
+                        }
+                        3 => MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" })),
+                        4 => MockResp::json("400 Bad Request", serde_json::json!({ "error": "cannot_friend_self" })),
+                        5 => MockResp::json("403 Forbidden", serde_json::json!({ "error": "blocked" })),
+                        6 => MockResp::json("409 Conflict", serde_json::json!({ "error": "friend_limit" })),
+                        _ => MockResp::json("409 Conflict", serde_json::json!({ "error": "friendship_already_exists" })),
+                    }
+                }
+                ("POST", "/v1/online/friends/fr-in-1/accept") => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "id": "fr-in-1",
+                        "status": "accepted",
+                        "friend_character_id": "char-en"
+                    }),
+                ),
+                ("POST", "/v1/online/friends/fr-missing/accept") => {
+                    MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" }))
+                }
+                ("DELETE", "/v1/online/friends/fr-1") => MockResp::empty("204 No Content"),
+                ("DELETE", "/v1/online/friends/fr-gone") => {
+                    MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" }))
+                }
+                _ => MockResp::empty("404 Not Found"),
+            }
+        });
+
+        save_valid_session(&dir, &base_url);
+
+        // Client-side validation rejects empty targets and path-traversal IDs before any HTTP call.
+        assert!(online_send_friend_request(&dir, &base_url, None, None).unwrap_err().contains("online.errors.missingTarget"));
+        assert!(online_send_friend_request(&dir, &base_url, Some("   "), None).unwrap_err().contains("online.errors.missingTarget"));
+        assert!(online_send_friend_request(&dir, &base_url, None, Some("../evil")).unwrap_err().contains("online.errors.badId"));
+        assert!(online_send_friend_request(&dir, &base_url, Some("bad\x07name"), None).unwrap_err().contains("online.errors.badName"));
+        for bad_id in ["", "   ", "../evil", "a/b", "id?x=1", "a..b", "id#frag"] {
+            assert!(online_accept_friend_request(&dir, &base_url, bad_id).unwrap_err().contains("online.errors.badId"));
+            assert!(online_remove_friend(&dir, &base_url, bad_id).unwrap_err().contains("online.errors.badId"));
+        }
+
+        let list = online_friends(&dir, &base_url).unwrap();
+        assert_eq!(list.friends.len(), 2);
+        assert!(list.friends[0].online);
+        assert_eq!((list.friends[0].map_id, list.friends[0].channel_id), (Some(12), Some(2)));
+        assert!(!list.friends[1].online);
+        assert_eq!((list.friends[1].map_id, list.friends[1].channel_id), (None, None));
+        assert_eq!(list.incoming_requests.len(), 1);
+        assert_eq!(list.outgoing_requests.len(), 1);
+        let ser = serde_json::to_value(&list).unwrap();
+        assert_eq!(ser["friends"][0]["characterId"], "char-es");
+        assert_eq!(ser["friends"][0]["mapId"], 12);
+        assert_eq!(ser["friends"][0]["channelId"], 2);
+        assert_eq!(ser["incomingRequests"][0]["createdAt"], "2026-12-17T08:00:00Z");
+        assert_eq!(ser["outgoingRequests"][0]["characterId"], "char-fr");
+
+        let sent_name = online_send_friend_request(&dir, &base_url, Some("  Byron  "), None).unwrap();
+        assert_eq!(sent_name.id, "fr-new-1");
+        assert_eq!(sent_name.target_name, "Byron");
+        assert_eq!(serde_json::to_value(&sent_name).unwrap()["targetCharacterId"], "char-byron");
+
+        let sent_id = online_send_friend_request(&dir, &base_url, None, Some("  char-uuid-9  ")).unwrap();
+        assert_eq!(sent_id.target_character_id, "char-uuid-9");
+
+        assert!(online_send_friend_request(&dir, &base_url, Some("Ghost"), None).unwrap_err().contains("online.errors.playerNotFound"));
+        assert!(online_send_friend_request(&dir, &base_url, Some("Self"), None).unwrap_err().contains("online.errors.cannotFriendSelf"));
+        assert!(online_send_friend_request(&dir, &base_url, Some("Blocked"), None).unwrap_err().contains("online.errors.blocked"));
+        assert!(online_send_friend_request(&dir, &base_url, Some("Cap"), None).unwrap_err().contains("online.errors.friendLimit"));
+        assert!(online_send_friend_request(&dir, &base_url, Some("Dup"), None).unwrap_err().contains("online.errors.friendshipExists"));
+
+        let accepted = online_accept_friend_request(&dir, &base_url, " fr-in-1 ").unwrap();
+        assert_eq!(accepted.status, "accepted");
+        assert_eq!(accepted.friend_character_id, "char-en");
+        assert_eq!(serde_json::to_value(&accepted).unwrap()["friendCharacterId"], "char-en");
+        assert!(online_accept_friend_request(&dir, &base_url, "fr-missing").unwrap_err().contains("online.errors.friendNotFound"));
+
+        online_remove_friend(&dir, &base_url, "fr-1").unwrap();
+        assert!(online_remove_friend(&dir, &base_url, "fr-gone").unwrap_err().contains("online.errors.friendNotFound"));
+
+        server_join.join().unwrap();
+        let langs = seen_langs.lock().unwrap();
+        assert_eq!(langs.len(), 12);
+        assert!(langs.iter().all(|l| l == "es"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_clubs_flow_validation_and_error_mapping() {
+        let dir = tmp_dir("online-clubs");
+        std::fs::write(dir.join("ie1.ini"), "[ui]\nlanguage = de\n").unwrap();
+        let seen_langs = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let langs_ref = seen_langs.clone();
+        let me_calls = Arc::new(StdMutex::new(0usize));
+        let me_ref = me_calls.clone();
+        let create_calls = Arc::new(StdMutex::new(0usize));
+        let create_ref = create_calls.clone();
+        let leave_calls = Arc::new(StdMutex::new(0usize));
+        let leave_ref = leave_calls.clone();
+
+        let (base_url, server_join) = spawn_mock(14, move |req| {
+            assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_valid"));
+            langs_ref
+                .lock()
+                .unwrap()
+                .push(req.headers.get("accept-language").cloned().unwrap_or_default());
+            match (req.method.as_str(), req.target.as_str()) {
+                ("GET", "/v1/online/clubs/me") => {
+                    let mut n = me_ref.lock().unwrap();
+                    *n += 1;
+                    match *n {
+                        1 => MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" })),
+                        2 => MockResp::text("200 OK", "null"),
+                        _ => MockResp::json(
+                            "200 OK",
+                            serde_json::json!({
+                                "id": "club-1",
+                                "name": "Raimon Eleven",
+                                "tag": "RMN",
+                                "leader_character_id": "char-fr",
+                                "my_role": "leader",
+                                "created_at": "2026-12-16T12:00:00Z",
+                                "members": [
+                                    {
+                                        "character_id": "char-fr",
+                                        "name": "Mark",
+                                        "cartridge": "YEEF",
+                                        "role": "leader",
+                                        "online": true,
+                                        "joined_at": "2026-12-16T12:00:00Z"
+                                    },
+                                    {
+                                        "character_id": "char-es",
+                                        "name": "Axel",
+                                        "cartridge": "YEES",
+                                        "role": "officer",
+                                        "online": false,
+                                        "joined_at": "2026-12-16T13:00:00Z"
+                                    }
+                                ]
+                            }),
+                        ),
+                    }
+                }
+                ("POST", "/v1/online/clubs") => {
+                    let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                    let mut n = create_ref.lock().unwrap();
+                    *n += 1;
+                    match *n {
+                        1 => {
+                            assert_eq!(b["name"], "Raimon Eleven");
+                            assert_eq!(b["tag"], "RMN");
+                            MockResp::json(
+                                "201 Created",
+                                serde_json::json!({
+                                    "id": "club-1",
+                                    "name": "Raimon Eleven",
+                                    "tag": "RMN",
+                                    "leader_character_id": "char-fr",
+                                    "role": "leader",
+                                    "members": [
+                                        {
+                                            "character_id": "char-fr",
+                                            "name": "Mark",
+                                            "role": "leader"
+                                        }
+                                    ]
+                                }),
+                            )
+                        }
+                        2 => MockResp::json("409 Conflict", serde_json::json!({ "error": "already_in_club" })),
+                        3 => MockResp::json("409 Conflict", serde_json::json!({ "error": "club_name_taken" })),
+                        _ => MockResp::json("409 Conflict", serde_json::json!({ "error": "club_tag_taken" })),
+                    }
+                }
+                ("POST", "/v1/online/clubs/join/club-42") => MockResp::json(
+                    "200 OK",
+                    serde_json::json!({
+                        "club_id": "club-42",
+                        "name": "Royal Academy",
+                        "tag": "RYL",
+                        "role": "member"
+                    }),
+                ),
+                ("POST", "/v1/online/clubs/join/club-missing") => {
+                    MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" }))
+                }
+                ("POST", "/v1/online/clubs/join/club-full") => {
+                    MockResp::json("409 Conflict", serde_json::json!({ "error": "club_full" }))
+                }
+                ("POST", "/v1/online/clubs/join/club-blocked") => {
+                    MockResp::json("403 Forbidden", serde_json::json!({ "error": "blocked" }))
+                }
+                ("POST", "/v1/online/clubs/leave") => {
+                    let mut n = leave_ref.lock().unwrap();
+                    *n += 1;
+                    match *n {
+                        1 => MockResp::json(
+                            "200 OK",
+                            serde_json::json!({
+                                "status": "left",
+                                "club_id": "club-1",
+                                "new_leader_character_id": "char-es"
+                            }),
+                        ),
+                        2 => MockResp::json(
+                            "200 OK",
+                            serde_json::json!({
+                                "status": "disbanded",
+                                "club_id": "club-1"
+                            }),
+                        ),
+                        _ => MockResp::json("404 Not Found", serde_json::json!({ "error": "not_found" })),
+                    }
+                }
+                _ => MockResp::empty("404 Not Found"),
+            }
+        });
+
+        save_valid_session(&dir, &base_url);
+
+        // Client-side validation rejects invalid names, tags, and path-traversal club IDs before HTTP.
+        assert!(online_create_club(&dir, &base_url, "ab", "RMN").unwrap_err().contains("online.errors.badClubName"));
+        assert!(online_create_club(&dir, &base_url, &"x".repeat(21), "RMN").unwrap_err().contains("online.errors.badClubName"));
+        assert!(online_create_club(&dir, &base_url, "Raimon", "A").unwrap_err().contains("online.errors.badClubTag"));
+        assert!(online_create_club(&dir, &base_url, "Raimon", "ABCDEF").unwrap_err().contains("online.errors.badClubTag"));
+        assert!(online_create_club(&dir, &base_url, "Raimon", "RM!").unwrap_err().contains("online.errors.badClubTag"));
+        for bad_id in ["", "   ", "../admin", "club/1", "club?x=1", "club..1"] {
+            assert!(online_join_club(&dir, &base_url, bad_id).unwrap_err().contains("online.errors.badId"));
+        }
+
+        // GET /v1/online/clubs/me -> 404 or null yields Ok(None); 200 yields Some(OnlineClub).
+        assert!(online_my_club(&dir, &base_url).unwrap().is_none());
+        assert!(online_my_club(&dir, &base_url).unwrap().is_none());
+        let club = online_my_club(&dir, &base_url).unwrap().unwrap();
+        assert_eq!(club.id, "club-1");
+        assert_eq!(club.tag, "RMN");
+        assert_eq!(club.my_role, "leader");
+        assert_eq!(club.members.len(), 2);
+        assert!(club.members[0].online);
+        let ser_club = serde_json::to_value(&club).unwrap();
+        assert_eq!(ser_club["leaderCharacterId"], "char-fr");
+        assert_eq!(ser_club["myRole"], "leader");
+        assert_eq!(ser_club["createdAt"], "2026-12-16T12:00:00Z");
+        assert_eq!(ser_club["members"][0]["characterId"], "char-fr");
+
+        // POST /v1/online/clubs normalizes tag to uppercase and accepts `role` alias.
+        let created = online_create_club(&dir, &base_url, "  Raimon Eleven  ", " rmn ").unwrap();
+        assert_eq!(created.id, "club-1");
+        assert_eq!(created.my_role, "leader");
+        assert_eq!(created.members.len(), 1);
+        assert!(online_create_club(&dir, &base_url, "Raimon", "RMN").unwrap_err().contains("online.errors.alreadyInClub"));
+        assert!(online_create_club(&dir, &base_url, "Raimon", "RMN").unwrap_err().contains("online.errors.clubNameTaken"));
+        assert!(online_create_club(&dir, &base_url, "Raimon", "RMN").unwrap_err().contains("online.errors.clubTagTaken"));
+
+        // POST /v1/online/clubs/join/{club_id}
+        let joined = online_join_club(&dir, &base_url, " club-42 ").unwrap();
+        assert_eq!(joined.club_id, "club-42");
+        assert_eq!(joined.tag, "RYL");
+        assert_eq!(serde_json::to_value(&joined).unwrap()["clubId"], "club-42");
+        assert!(online_join_club(&dir, &base_url, "club-missing").unwrap_err().contains("online.errors.clubNotFound"));
+        assert!(online_join_club(&dir, &base_url, "club-full").unwrap_err().contains("online.errors.clubFull"));
+        assert!(online_join_club(&dir, &base_url, "club-blocked").unwrap_err().contains("online.errors.blocked"));
+
+        // POST /v1/online/clubs/leave
+        let left = online_leave_club(&dir, &base_url).unwrap();
+        assert_eq!(left.status, "left");
+        assert_eq!(left.new_leader_character_id.as_deref(), Some("char-es"));
+        assert_eq!(serde_json::to_value(&left).unwrap()["newLeaderCharacterId"], "char-es");
+        let disbanded = online_leave_club(&dir, &base_url).unwrap();
+        assert_eq!(disbanded.status, "disbanded");
+        assert_eq!(disbanded.new_leader_character_id, None);
+        assert!(online_leave_club(&dir, &base_url).unwrap_err().contains("online.errors.notInClub"));
+
+        server_join.join().unwrap();
+        let langs = seen_langs.lock().unwrap();
+        assert_eq!(langs.len(), 14);
+        assert!(langs.iter().all(|l| l == "de"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_trades_and_coop_milestones_with_refresh_and_errors() {
+        let dir = tmp_dir("online-trades-coop");
+        std::fs::write(dir.join("ie1.ini"), "[ui]\nlanguage = fr\n").unwrap();
+        let seen_langs = Arc::new(StdMutex::new(Vec::<String>::new()));
+        let langs_ref = seen_langs.clone();
+        let trade_calls = Arc::new(StdMutex::new(0usize));
+        let trade_ref = trade_calls.clone();
+        let coop_calls = Arc::new(StdMutex::new(0usize));
+        let coop_ref = coop_calls.clone();
+
+        let (base_url, server_join) = spawn_mock(10, move |req| {
+            langs_ref
+                .lock()
+                .unwrap()
+                .push(req.headers.get("accept-language").cloned().unwrap_or_default());
+            match (req.method.as_str(), req.target.as_str()) {
+                ("POST", "/oauth/token") => {
+                    let form = parse_query(&String::from_utf8_lossy(&req.body));
+                    assert_eq!(form.get("grant_type").map(String::as_str), Some("refresh_token"));
+                    assert_eq!(form.get("refresh_token").map(String::as_str), Some("ier_stale_social"));
+                    MockResp::json(
+                        "200 OK",
+                        serde_json::json!({
+                            "access_token": "iea_fresh_social",
+                            "token_type": "Bearer",
+                            "expires_in": 900,
+                            "refresh_token": "ier_fresh_social",
+                            "device_id": "dev-1"
+                        }),
+                    )
+                }
+                ("GET", "/v1/online/trades/me") => {
+                    assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_fresh_social"));
+                    let mut n = trade_ref.lock().unwrap();
+                    *n += 1;
+                    match *n {
+                        1 => MockResp::json(
+                            "200 OK",
+                            serde_json::json!({
+                                "trades": [
+                                    {
+                                        "id": "tr-1",
+                                        "partner_character_id": "char-es",
+                                        "partner_name": "Axel",
+                                        "partner_cartridge": "YEES",
+                                        "given": [{ "kind": 1, "item_id": 42, "qty": 2 }],
+                                        "received": [{ "kind": 2, "item_id": 7, "qty": 1 }],
+                                        "completed_at": "2026-12-17T08:10:00Z"
+                                    }
+                                ]
+                            }),
+                        ),
+                        2 => MockResp::json("200 OK", serde_json::json!({ "trades": [] })),
+                        3 => MockResp::json("429 Too Many Requests", serde_json::json!({ "error": "rate_limited" }))
+                            .with_retry_after("25"),
+                        4 => MockResp::json("200 OK", serde_json::json!({})),
+                        _ => MockResp::json("503 Service Unavailable", serde_json::json!({ "error": "online_disabled" })),
+                    }
+                }
+                ("GET", "/v1/online/coop/milestones/me") => {
+                    assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_fresh_social"));
+                    let mut n = coop_ref.lock().unwrap();
+                    *n += 1;
+                    match *n {
+                        1 => MockResp::json(
+                            "200 OK",
+                            serde_json::json!({
+                                "milestones": [
+                                    {
+                                        "id": "ms-1",
+                                        "party_id": "party-9",
+                                        "chapter": 3,
+                                        "milestone_id": 102,
+                                        "leader_character_id": "char-fr",
+                                        "participant_count": 3,
+                                        "recorded_at": "2026-12-17T08:15:00Z"
+                                    }
+                                ]
+                            }),
+                        ),
+                        2 => MockResp::json("200 OK", serde_json::json!({ "milestones": [] })),
+                        3 => MockResp::text("200 OK", "{bad-json"),
+                        _ => MockResp::json("503 Service Unavailable", serde_json::json!({ "error": "online_disabled" })),
+                    }
+                }
+                _ => MockResp::empty("404 Not Found"),
+            }
+        });
+
+        // Expired token triggers automatic refresh rotation on the first call.
+        save_session(
+            &dir,
+            &StoredSession {
+                server_url: base_url.clone(),
+                access_token: "iea_expired_social".into(),
+                refresh_token: "ier_stale_social".into(),
+                expires_at: 1,
+                device_id: "dev-1".into(),
+                cached_profile: None,
+            },
+        )
+        .unwrap();
+
+        let trades = online_my_trades(&dir, &base_url).unwrap();
+        assert_eq!(trades.len(), 1);
+        assert_eq!(trades[0].id, "tr-1");
+        assert_eq!(trades[0].partner_name, "Axel");
+        assert_eq!(trades[0].partner_cartridge, "YEES");
+        assert_eq!(trades[0].given[0]["qty"], 2);
+        assert_eq!(trades[0].received[0]["item_id"], 7);
+        let ser_tr = serde_json::to_value(&trades[0]).unwrap();
+        assert_eq!(ser_tr["partnerCharacterId"], "char-es");
+        assert_eq!(ser_tr["partnerName"], "Axel");
+        assert_eq!(ser_tr["partnerCartridge"], "YEES");
+        assert_eq!(ser_tr["completedAt"], "2026-12-17T08:10:00Z");
+
+        let rotated = load_session(&dir, &base_url).unwrap();
+        assert_eq!(rotated.access_token, "iea_fresh_social");
+        assert_eq!(rotated.refresh_token, "ier_fresh_social");
+
+        assert!(online_my_trades(&dir, &base_url).unwrap().is_empty());
+        let rate_err = online_my_trades(&dir, &base_url).unwrap_err();
+        assert!(rate_err.contains("account.errors.rateLimited") && rate_err.contains("25"));
+        assert!(online_my_trades(&dir, &base_url).unwrap_err().contains("account.errors.badResponse"));
+        assert!(online_my_trades(&dir, &base_url).unwrap_err().contains("online.errors.disabled"));
+
+        let coop = online_my_coop_milestones(&dir, &base_url).unwrap();
+        assert_eq!(coop.len(), 1);
+        assert_eq!(coop[0].id, "ms-1");
+        assert_eq!(coop[0].party_id, "party-9");
+        assert_eq!(coop[0].chapter, 3);
+        assert_eq!(coop[0].milestone_id, 102);
+        assert_eq!(coop[0].leader_character_id, "char-fr");
+        assert_eq!(coop[0].participant_count, 3);
+        assert_eq!(coop[0].recorded_at, "2026-12-17T08:15:00Z");
+        let ser_ms = serde_json::to_value(&coop[0]).unwrap();
+        assert_eq!(ser_ms["partyId"], "party-9");
+        assert_eq!(ser_ms["milestoneId"], 102);
+        assert_eq!(ser_ms["leaderCharacterId"], "char-fr");
+        assert_eq!(ser_ms["participantCount"], 3);
+        assert_eq!(ser_ms["recordedAt"], "2026-12-17T08:15:00Z");
+
+        assert!(online_my_coop_milestones(&dir, &base_url).unwrap().is_empty());
+        assert!(online_my_coop_milestones(&dir, &base_url).unwrap_err().contains("account.errors.badResponse"));
+        assert!(online_my_coop_milestones(&dir, &base_url).unwrap_err().contains("online.errors.disabled"));
+
+        server_join.join().unwrap();
+        let langs = seen_langs.lock().unwrap();
+        assert_eq!(langs.len(), 10);
+        assert!(langs.iter().all(|l| l == "fr"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

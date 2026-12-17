@@ -2099,3 +2099,244 @@ describe("Online PvP Hub (5.3 leaderboard, live matches, personal history)", () 
     }
   });
 });
+
+// ---------- 16. Roadmap 5.2 / 5.4 Online Social & Co-op Hub (Friends, Clubs, Trades, Co-op Milestones) ----------
+
+describe("Online Social & Co-op Hub (5.2 friends, clubs, trades; 5.4 co-op milestones)", () => {
+  test("isValidOnlineId, sortOnlineFriends, validateClubName, validateClubTag, clubRoleTone, and summarizeTradeOffer handle edge cases", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+
+    // Path-ID validation mirrors Rust valid_path_id.
+    assert.equal(cloud.isValidOnlineId("550e8400-e29b-41d4-a716-446655440000"), true);
+    assert.equal(cloud.isValidOnlineId("  club_42  "), true);
+    for (const bad of ["", "   ", "../evil", "a/b", "id?x=1", "a..b", "id#frag", "has space", "x".repeat(65)]) {
+      assert.equal(cloud.isValidOnlineId(bad), false, `expected invalid ID: ${JSON.stringify(bad)}`);
+    }
+
+    // Online friends sort online-first, then case-insensitive alphabetically without mutating input.
+    const rawFriends = [
+      { id: "1", characterId: "c-3", name: "jude", cartridge: "YEEI", online: false, mapId: null, channelId: null, since: "" },
+      { id: "2", characterId: "c-2", name: "Shawn", cartridge: "YEEP", online: true, mapId: 5, channelId: 1, since: "" },
+      { id: "3", characterId: "c-1", name: "axel", cartridge: "YEES", online: true, mapId: 2, channelId: 1, since: "" },
+      { id: "4", characterId: "c-4", name: "Byron", cartridge: "YEEF", online: false, mapId: null, channelId: null, since: "" },
+    ];
+    const sorted = cloud.sortOnlineFriends(rawFriends);
+    assert.deepEqual(sorted.map((f) => f.name), ["axel", "Shawn", "Byron", "jude"]);
+    assert.equal(rawFriends[0].name, "jude", "sortOnlineFriends must not mutate input");
+
+    // Club name and tag validation.
+    assert.deepEqual(cloud.validateClubName("  Raimon Eleven  "), { ok: true, name: "Raimon Eleven" });
+    assert.deepEqual(cloud.validateClubName("ab"), { ok: false, code: "online.errors.badClubName" });
+    assert.deepEqual(cloud.validateClubName("x".repeat(21)), { ok: false, code: "online.errors.badClubName" });
+    assert.deepEqual(cloud.validateClubName("Bad\u0007Name"), { ok: false, code: "online.errors.badClubName" });
+
+    assert.deepEqual(cloud.validateClubTag(" rmn "), { ok: true, tag: "RMN" });
+    assert.deepEqual(cloud.validateClubTag("ie11"), { ok: true, tag: "IE11" });
+    assert.deepEqual(cloud.validateClubTag("A"), { ok: false, code: "online.errors.badClubTag" });
+    assert.deepEqual(cloud.validateClubTag("ABCDEF"), { ok: false, code: "online.errors.badClubTag" });
+    assert.deepEqual(cloud.validateClubTag("RM!"), { ok: false, code: "online.errors.badClubTag" });
+
+    assert.equal(cloud.clubRoleTone("leader"), "warn");
+    assert.equal(cloud.clubRoleTone("officer"), "ok");
+    assert.equal(cloud.clubRoleTone("member"), "");
+    assert.equal(cloud.clubRoleTone("other"), "");
+
+    assert.deepEqual(cloud.summarizeTradeOffer([]), { items: 0, totalQty: 0 });
+    assert.deepEqual(cloud.summarizeTradeOffer(null), { items: 0, totalQty: 0 });
+    assert.deepEqual(cloud.summarizeTradeOffer("invalid"), { items: 0, totalQty: 0 });
+    assert.deepEqual(
+      cloud.summarizeTradeOffer([
+        { kind: 1, item_id: 42, qty: 2 },
+        { kind: 2, item_id: 7, qty: 3 },
+        { kind: 1, item_id: 9 },
+      ]),
+      { items: 3, totalQty: 6 },
+    );
+
+    // Re-exports in source.ts stay in sync with lib/cloud.ts.
+    for (const sym of [
+      "isValidOnlineId",
+      "sortOnlineFriends",
+      "validateClubName",
+      "validateClubTag",
+      "clubRoleTone",
+      "summarizeTradeOffer",
+      "onlineFriends",
+      "onlineSendFriendRequest",
+      "onlineAcceptFriendRequest",
+      "onlineRemoveFriend",
+      "onlineMyClub",
+      "onlineCreateClub",
+      "onlineJoinClub",
+      "onlineLeaveClub",
+      "onlineMyTrades",
+      "onlineMyCoopMilestones",
+    ]) {
+      assert.equal(source[sym], cloud[sym], `source.ts must re-export ${sym}`);
+    }
+  });
+
+  test("social & co-op IPC helpers validate inputs client-side, send exact payloads, and map errors", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+    harness.resetInvoke(async (cmd, args) => {
+      if (cmd === "online_friends") {
+        return {
+          friends: [{ id: "fr-1", characterId: "char-es", name: "Axel", cartridge: "YEES", online: true, mapId: 12, channelId: 2, since: "2026-12-17T08:00:00Z" }],
+          incomingRequests: [{ id: "fr-in-1", characterId: "char-en", name: "Nathan", cartridge: "YEEP", createdAt: "2026-12-17T08:01:00Z" }],
+          outgoingRequests: [],
+        };
+      }
+      if (cmd === "online_send_friend_request") {
+        return { id: "fr-new", status: "pending", targetCharacterId: args?.targetCharacterId ?? "char-byron", targetName: args?.targetName ?? "Byron" };
+      }
+      if (cmd === "online_accept_friend_request") {
+        return { id: args?.friendshipId, status: "accepted", friendCharacterId: "char-en" };
+      }
+      if (cmd === "online_remove_friend") return null;
+      if (cmd === "online_my_club") {
+        return {
+          id: "club-1",
+          name: "Raimon Eleven",
+          tag: "RMN",
+          leaderCharacterId: "char-fr",
+          myRole: "leader",
+          createdAt: "2026-12-16T12:00:00Z",
+          members: [{ characterId: "char-fr", name: "Mark", cartridge: "YEEF", role: "leader", online: true, joinedAt: "2026-12-16T12:00:00Z" }],
+        };
+      }
+      if (cmd === "online_create_club") {
+        return { id: "club-1", name: args?.name, tag: args?.tag, leaderCharacterId: "char-fr", myRole: "leader", createdAt: null, members: [] };
+      }
+      if (cmd === "online_join_club") {
+        return { clubId: args?.clubId, name: "Royal Academy", tag: "RYL", role: "member" };
+      }
+      if (cmd === "online_leave_club") {
+        return { status: "disbanded", clubId: "club-1", newLeaderCharacterId: null };
+      }
+      if (cmd === "online_my_trades") {
+        return [{ id: "tr-1", partnerCharacterId: "char-es", partnerName: "Axel", partnerCartridge: "YEES", given: [{ kind: 1, item_id: 42, qty: 2 }], received: [{ kind: 2, item_id: 7, qty: 1 }], completedAt: "2026-12-17T08:10:00Z" }];
+      }
+      if (cmd === "online_my_coop_milestones") {
+        return [{ id: "ms-1", partyId: "party-1", chapter: 3, milestoneId: 102, leaderCharacterId: "char-fr", participantCount: 3, recordedAt: "2026-12-17T08:15:00Z" }];
+      }
+      return null;
+    });
+
+    // Client-side validation rejects invalid inputs BEFORE invoke().
+    await assert.rejects(() => cloud.onlineSendFriendRequest({ targetName: "   " }), /online\.errors\.missingTarget/);
+    await assert.rejects(() => cloud.onlineSendFriendRequest({ targetCharacterId: "../bad" }), /online\.errors\.badId/);
+    await assert.rejects(() => cloud.onlineAcceptFriendRequest("../evil"), /online\.errors\.badId/);
+    await assert.rejects(() => cloud.onlineRemoveFriend("a/b"), /online\.errors\.badId/);
+    await assert.rejects(() => cloud.onlineCreateClub("ab", "RMN"), /online\.errors\.badClubName/);
+    await assert.rejects(() => cloud.onlineCreateClub("Raimon", "A!"), /online\.errors\.badClubTag/);
+    await assert.rejects(() => cloud.onlineJoinClub("club?x=1"), /online\.errors\.badId/);
+    assert.equal(harness.invokeCalls.length, 0, "invalid inputs must never call invoke()");
+
+    // Verify cloudErrorText translates new online.errors.* codes cleanly.
+    const translated = cloud.cloudErrorText(
+      new Error(JSON.stringify({ code: "online.errors.clubTagTaken", params: {}, message: "fallback" })),
+      t,
+    );
+    assert.equal(translated, lookupEn("online.errors.clubTagTaken"));
+
+    const fr = await cloud.onlineFriends();
+    assert.equal(fr.friends[0].name, "Axel");
+    const reqSent = await cloud.onlineSendFriendRequest({ targetName: "  Byron  " });
+    assert.equal(reqSent.targetName, "Byron");
+    const acc = await cloud.onlineAcceptFriendRequest(" fr-in-1 ");
+    assert.equal(acc.status, "accepted");
+    await cloud.onlineRemoveFriend(" fr-1 ");
+
+    const club = await cloud.onlineMyClub();
+    assert.equal(club?.tag, "RMN");
+    const created = await cloud.onlineCreateClub("  Raimon Eleven  ", " rmn ");
+    assert.equal(created.tag, "RMN");
+    const joined = await cloud.onlineJoinClub(" club-42 ");
+    assert.equal(joined.clubId, "club-42");
+    const left = await cloud.onlineLeaveClub();
+    assert.equal(left.status, "disbanded");
+
+    const trades = await cloud.onlineMyTrades();
+    assert.equal(trades.length, 1);
+    assert.deepEqual(cloud.summarizeTradeOffer(trades[0].given), { items: 1, totalQty: 2 });
+
+    const coop = await cloud.onlineMyCoopMilestones();
+    assert.equal(coop.length, 1);
+    assert.equal(coop[0].chapter, 3);
+    assert.equal(coop[0].participantCount, 3);
+
+    assert.deepEqual(
+      harness.invokeCalls.map((c) => [c.cmd, c.args]),
+      [
+        ["online_friends", undefined],
+        ["online_send_friend_request", { targetName: "Byron", targetCharacterId: null }],
+        ["online_accept_friend_request", { friendshipId: "fr-in-1" }],
+        ["online_remove_friend", { id: "fr-1" }],
+        ["online_my_club", undefined],
+        ["online_create_club", { name: "Raimon Eleven", tag: "RMN" }],
+        ["online_join_club", { clubId: "club-42" }],
+        ["online_leave_club", undefined],
+        ["online_my_trades", undefined],
+        ["online_my_coop_milestones", undefined],
+      ],
+    );
+  });
+
+  test("OnlineIe1Modal gates Social & Co-op hub behind status.configured & character, leaks zero private fields, and covers all 6 locales", () => {
+    const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    const modalIdx = accountCloudSrc.indexOf("function OnlineIe1Modal");
+    assert.ok(modalIdx > 0, "OnlineIe1Modal must exist in AccountCloud.tsx");
+    const badgeIdx = accountCloudSrc.indexOf("export function AccountBadge", modalIdx);
+    const modalSrc = accountCloudSrc.slice(modalIdx, badgeIdx);
+
+    assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return;/);
+    assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return null;/);
+    assert.match(modalSrc, /const hasCharacter = Boolean\(status\.signedIn && character\);/);
+    assert.match(modalSrc, /activeTab === "social" && hasCharacter && character/);
+    for (const fn of [
+      "onlineFriends()",
+      "onlineSendFriendRequest(",
+      "onlineAcceptFriendRequest(",
+      "onlineRemoveFriend(",
+      "onlineMyClub()",
+      "onlineCreateClub(",
+      "onlineJoinClub(",
+      "onlineLeaveClub()",
+      "onlineMyTrades()",
+      "onlineMyCoopMilestones()",
+    ]) {
+      assert.ok(modalSrc.includes(fn), `OnlineIe1Modal must wire ${fn}`);
+    }
+    assert.ok(!modalSrc.includes("profile?.email"), "OnlineIe1Modal must never render player emails");
+    assert.ok(!modalSrc.includes("profile?.id"), "OnlineIe1Modal must never render account IDs");
+    assert.ok(!modalSrc.includes("accountId"), "OnlineIe1Modal must never render account IDs");
+
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      assert.ok(cat.online?.tabs?.overview && cat.online?.tabs?.pvp && cat.online?.tabs?.social, `${loc}.json missing online.tabs`);
+      for (const role of ["leader", "officer", "member"]) {
+        assert.equal(typeof cat.online?.social?.roles?.[role], "string", `${loc}.json missing online.social.roles.${role}`);
+      }
+      for (const errCode of [
+        "badId",
+        "missingTarget",
+        "playerNotFound",
+        "cannotFriendSelf",
+        "blocked",
+        "friendLimit",
+        "friendshipExists",
+        "friendNotFound",
+        "badClubName",
+        "badClubTag",
+        "alreadyInClub",
+        "clubNameTaken",
+        "clubTagTaken",
+        "clubFull",
+        "clubNotFound",
+        "notInClub",
+      ]) {
+        assert.equal(typeof cat.online?.errors?.[errCode], "string", `${loc}.json missing online.errors.${errCode}`);
+      }
+    }
+  });
+});
