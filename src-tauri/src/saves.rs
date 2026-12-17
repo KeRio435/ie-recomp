@@ -46,10 +46,20 @@ fn u32le(d: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([d[at], d[at + 1], d[at + 2], d[at + 3]])
 }
 
-/// The game's names are in Shift-JIS; full-width letters and digits become ASCII.
-pub(crate) fn from_sjis(raw: &[u8]) -> String {
-    let len = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
-    let (text, _, _) = encoding_rs::SHIFT_JIS.decode(&raw[..len]);
+/// European IE1/IE2 1-byte letters (`0xA1`–`0xDF`, matching `config/ie2fr/charset.tsv` and
+/// `NTR_CHARSET_HIGH`). Slot `0xB0` has no glyph in `FONT12` (`None`).
+const EU_CHARSET_HIGH: [Option<char>; 63] = [
+    Some('Ù'), Some('Ú'), Some('Û'), Some('Ü'), Some('¿'), Some('Í'), Some('Ï'), Some('Ð'), // A1..A8
+    Some('Ñ'), Some('Ò'), Some('Ó'), Some('Ô'), Some('Õ'), Some('Ö'), Some('Ø'), None,      // A9..B0
+    Some('à'), Some('á'), Some('â'), Some('ã'), Some('ä'), Some('œ'), Some('æ'), Some('ç'), // B1..B8
+    Some('è'), Some('é'), Some('ê'), Some('ë'), Some('ì'), Some('í'), Some('î'), Some('ï'), // B9..C0
+    Some('ð'), Some('ñ'), Some('ò'), Some('ó'), Some('ô'), Some('õ'), Some('ö'), Some('„'), // C1..C8
+    Some('ù'), Some('ú'), Some('û'), Some('ü'), Some('ý'), Some('€'), Some('ÿ'), Some('À'), // C9..D0
+    Some('Á'), Some('Â'), Some('Ã'), Some('Ä'), Some('Œ'), Some('Æ'), Some('Ç'), Some('È'), // D1..D8
+    Some('É'), Some('Ê'), Some('Ë'), Some('Ì'), Some('Î'), Some('Ý'), Some('¡'),            // D9..DF
+];
+
+fn normalize_fullwidth(text: &str) -> String {
     text.chars()
         .map(|c| match c {
             '\u{FF01}'..='\u{FF5E}' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
@@ -59,6 +69,61 @@ pub(crate) fn from_sjis(raw: &[u8]) -> String {
         .collect::<String>()
         .trim()
         .to_string()
+}
+
+/// Returns true for European DS game codes (`YEEF`/`YEEP`/`YEEI`/`YEES`/`YEED`,
+/// `BEEF`/`BEBF`/`BEEP`/`BEBP`/`BEES`/`BEBS`/`BEEI`/`BEBI`/`BEED`/`BEBD`, etc.),
+/// where bytes `0xA1`–`0xDF` encode Latin accented letters instead of half-width katakana.
+pub(crate) fn is_european_code(code: &str) -> bool {
+    matches!(
+        code.as_bytes().get(3),
+        Some(b'F' | b'P' | b'I' | b'S' | b'D' | b'H' | b'X' | b'Y' | b'Z')
+    )
+}
+
+/// Pure Shift-JIS decoding (used for Japanese saves); full-width letters and digits become ASCII.
+pub(crate) fn from_sjis(raw: &[u8]) -> String {
+    let len = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
+    let (text, _, _) = encoding_rs::SHIFT_JIS.decode(&raw[..len]);
+    normalize_fullwidth(&text)
+}
+
+/// Decodes a European DS save string: ASCII, 1-byte `0xA1`–`0xDF` European letters
+/// (`EU_CHARSET_HIGH`), and 2-byte Shift-JIS sequences (e.g. full-width ASCII letters).
+fn from_eu_text(raw: &[u8]) -> String {
+    let bytes = &raw[..raw.iter().position(|&b| b == 0).unwrap_or(raw.len())];
+    let mut out = String::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b < 0x80 {
+            out.push(b as char);
+            i += 1;
+        } else if (0xA1..=0xDF).contains(&b) {
+            if let Some(ch) = EU_CHARSET_HIGH[(b - 0xA1) as usize] {
+                out.push(ch);
+            }
+            i += 1;
+        } else if matches!(b, 0x81..=0x9F | 0xE0..=0xFC) && i + 1 < bytes.len() {
+            let (chunk, _, _) = encoding_rs::SHIFT_JIS.decode(&bytes[i..i + 2]);
+            out.push_str(&chunk);
+            i += 2;
+        } else {
+            let (chunk, _, _) = encoding_rs::SHIFT_JIS.decode(&bytes[i..i + 1]);
+            out.push_str(&chunk);
+            i += 1;
+        }
+    }
+    normalize_fullwidth(&out)
+}
+
+/// Decodes a player or team name from a save file according to its cartridge game code.
+pub(crate) fn from_save_text(raw: &[u8], code: &str) -> String {
+    if is_european_code(code) {
+        from_eu_text(raw)
+    } else {
+        from_sjis(raw)
+    }
 }
 
 pub fn read(data: &[u8]) -> Summary {
@@ -82,8 +147,8 @@ pub fn read(data: &[u8]) -> Summary {
     s.finished = data[0x54] > 10;
     s.level = data[0x55];
     s.members = data[0x57];
-    s.player = from_sjis(&data[0x5C..0x5C + 24]);
-    s.team = from_sjis(&data[0x74..0x74 + 16]);
+    s.player = from_save_text(&data[0x5C..0x5C + 24], &s.code);
+    s.team = from_save_text(&data[0x74..0x74 + 16], &s.code);
     s
 }
 
@@ -770,5 +835,58 @@ mod tests {
             assert!(export(&dir, "mark.v1.sav", &out_link).is_err());
         }
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn european_and_japanese_save_name_decoding() {
+        fn make_named_save(magic: &[u8], code: &[u8; 4], player: &[u8], team: &[u8]) -> Vec<u8> {
+            let mut d = vec![0xFFu8; SAVE_SIZE];
+            d[4..0x40].fill(0);
+            d[4..4 + magic.len()].copy_from_slice(magic);
+            d[0x14..0x18].copy_from_slice(code);
+            let h = crc32fast::hash(&d[4..0x40]);
+            d[0..4].copy_from_slice(&h.to_le_bytes());
+            d[0x40..0xC0].fill(0);
+            d[0x50..0x54].copy_from_slice(&3600u32.to_le_bytes());
+            d[0x54..0x58].copy_from_slice(&[3, 12, 0, 14]);
+            d[0x5C..0x5C + player.len()].copy_from_slice(player);
+            d[0x74..0x74 + team.len()].copy_from_slice(team);
+            let c = crc32fast::hash(&d[0x44..0xC0]);
+            d[0x40..0x44].copy_from_slice(&c.to_le_bytes());
+            d
+        }
+
+        // Spanish: ñ (0xC2), ¡ (0xDF), ¿ (0xA5), á (0xB2), é (0xBA), í (0xBE), ó (0xC4), ú (0xCA)
+        let es1 = read(&make_named_save(b"INAZUMA_11_EU", b"YEES", b"Pe\xC2a", b"\xDFGol!"));
+        assert_eq!((es1.player.as_str(), es1.team.as_str()), ("Peña", "¡Gol!"));
+        let es2 = read(&make_named_save(b"INAZUMA2_12_EU", b"BEES", b"I\xC2aki", b"\xA5Qu\xBA?"));
+        assert_eq!((es2.player.as_str(), es2.team.as_str()), ("Iñaki", "¿Qué?"));
+        assert_eq!(from_save_text(b"\xA9\xD1\xB2\xBA\xBE\xC4\xCA\xCC", "BEBS"), "ÑÁáéíóúü");
+
+        // French: É (0xD9), œ (0xB6), ç (0xB8), è (0xB9), À (0xD0), Œ (0xD5)
+        let fr = read(&make_named_save(b"INAZUMA2_12_EU", b"BEEF", b"\xD9clair", b"C\xB6ur"));
+        assert_eq!((fr.player.as_str(), fr.team.as_str()), ("Éclair", "Cœur"));
+        assert_eq!(from_save_text(b"Gar\xB8on \xD5il", "YEEF"), "Garçon Œil");
+
+        // Italian: à (0xB1), ò (0xC3), ì (0xBD), ù (0xC9), è (0xB9)
+        let it = read(&make_named_save(b"INAZUMA_11_EU", b"YEEI", b"Citt\xB1", b"Per\xC3"));
+        assert_eq!((it.player.as_str(), it.team.as_str()), ("Città", "Però"));
+        assert_eq!(from_save_text(b"Cos\xBD pi\xC9", "BEEI"), "Così più");
+
+        // German: ü (0xCC), ö (0xC7), ä (0xB5), Ü (0xA4), Ö (0xAE), Ä (0xD4), „ (0xC8)
+        // (Note: DS FONT12 European table 0xA1..0xDF maps 0xDF to '¡' and leaves 0xB0 empty.)
+        let de = read(&make_named_save(b"INAZUMA2_12_EU", b"BEED", b"M\xCCller", b"Gr\xC7sse"));
+        assert_eq!((de.player.as_str(), de.team.as_str()), ("Müller", "Grösse"));
+        assert_eq!(from_save_text(b"J\xB5ger \xA4\xAE\xD4", "YEED"), "Jäger ÜÖÄ");
+
+        // European saves still decode 2-byte Shift-JIS (e.g. full-width ASCII) alongside 1-byte letters,
+        // and cleanly skip unmapped slot 0xB0.
+        assert_eq!(from_save_text(&[0x82, 0x6C, 0xBA, 0xB0, 0x82, 0x6B], "BEEP"), "MéL");
+
+        // Japanese saves (YEEJ) keep pure Shift-JIS: kanji, full-width kana, and half-width katakana.
+        let jp_kanji = [0x89, 0x7E, 0x93, 0xB0]; // 円堂 (trail byte 0xB0 must stay part of 2-byte SJIS)
+        let jp_half_kana = [0xB2, 0xC5, 0xBD, 0xDE, 0xCF]; // ｲﾅｽﾞﾏ (0xA1..0xDF stays half-width kana)
+        let jp = read(&make_named_save(b"INAZUMA_11", b"YEEJ", &jp_kanji, &jp_half_kana));
+        assert_eq!((jp.player.as_str(), jp.team.as_str()), ("円堂", "ｲﾅｽﾞﾏ"));
     }
 }
