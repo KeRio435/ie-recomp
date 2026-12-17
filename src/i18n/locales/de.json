@@ -1618,7 +1618,7 @@
     "title": "Inazuma Eleven — Mehrspieler",
     "openButton": "Online-Modus",
     "separateTitle": "Solo vs. Online (getrennte Spielstände)",
-    "separateDesc": "Der Online-Mehrspieler startet ein neues, vom Server verwaltetes Abenteuer für europäische Module von Inazuma Eleven (FR, EN, IT gemischt). Solo-Spielstände sowie bearbeitete oder importierte Spielstände werden niemals in den Online-Modus übernommen.",
+    "separateDesc": "Der Online-Mehrspieler startet ein neues, vom Server verwaltetes Abenteuer für europäische Module von Inazuma Eleven (FR, EN, IT, ES gemischt). Solo-Spielstände sowie bearbeitete oder importierte Spielstände werden niemals in den Online-Modus übernommen.",
     "capacity": "Spieler online",
     "queueLength": "Warteschlange",
     "cartridges": "Unterstützte Module",
@@ -1649,7 +1649,7 @@
       "nameTaken": "Dieser Online-Charaktername ist bereits vergeben.",
       "characterExists": "Du hast bereits einen Online-Charakter für Inazuma Eleven.",
       "badName": "Dieser Name ist vom Serverfilter nicht erlaubt. Wähle einen anderen Namen.",
-      "unsupportedCartridge": "Der Online-Modus unterstützt nur europäische Module von Inazuma Eleven (FR, EN, IT)."
+      "unsupportedCartridge": "Der Online-Modus unterstützt nur europäische Module von Inazuma Eleven (FR, EN, IT, ES)."
     }
   }
 }

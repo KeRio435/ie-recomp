@@ -42,8 +42,16 @@ pub fn group_for_version(v: &cartridge::Version) -> Option<&'static str> {
     }
 }
 
-/// Cloud save group for a save's 4-letter game code (`BEEF`, `BEBF`, `YEEF`, `YEEP`, `YEEI`…).
+/// Cloud save group for a save's 4-letter game code (`BEEF`, `BEBF`, `BEEP`, `BEBP`,
+/// `BEES`, `BEBS`, `BEEI`, `BEBI`, `YEEF`, `YEEP`, `YEEI`, `YEES`…).
+/// Matches `ie-recomp-server`'s `ie-save::group_of`: European IE2 -> `ie2-eu`,
+/// European IE1 -> `ie1-eu`; Japanese (`YEEJ`, `BEEJ`, `BEBJ`), 3DS (`AX*`), and
+/// malformed codes return `None`.
 pub fn group_for_save_code(code: &str) -> Option<&'static str> {
+    let bytes = code.as_bytes();
+    if bytes.len() != 4 || !bytes.iter().all(|b| b.is_ascii_uppercase()) {
+        return None;
+    }
     cartridge::version_of_save(code).and_then(group_for_version)
 }
 
@@ -2109,15 +2117,33 @@ mod tests {
 
     #[test]
     fn group_mapping_excludes_jp_and_3ds() {
-        assert_eq!(group_for_save_code("BEEF"), Some("ie2-eu"));
-        assert_eq!(group_for_save_code("BEBF"), Some("ie2-eu"));
-        assert_eq!(group_for_save_code("BEEP"), Some("ie2-eu"));
-        assert_eq!(group_for_save_code("BEBP"), Some("ie2-eu"));
-        assert_eq!(group_for_save_code("YEEF"), Some("ie1-eu"));
-        assert_eq!(group_for_save_code("YEEP"), Some("ie1-eu"));
-        assert_eq!(group_for_save_code("YEEI"), Some("ie1-eu"));
+        // All 8 European IE2 DS retail codes map to ie2-eu.
+        for code in ["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEBS", "BEEI", "BEBI"] {
+            assert_eq!(group_for_save_code(code), Some("ie2-eu"), "save code {code}");
+            assert_eq!(group_for_version(cartridge::version_of(code).unwrap()), Some("ie2-eu"), "version {code}");
+        }
+        // All 4 European IE1 DS retail codes map to ie1-eu.
+        for code in ["YEEF", "YEEP", "YEEI", "YEES"] {
+            assert_eq!(group_for_save_code(code), Some("ie1-eu"), "save code {code}");
+            assert_eq!(group_for_version(cartridge::version_of(code).unwrap()), Some("ie1-eu"), "version {code}");
+        }
+        // Other European DS region codes (e.g. German) match ie-save::group_of fallback.
+        assert_eq!(group_for_save_code("BEED"), Some("ie2-eu"));
+        assert_eq!(group_for_save_code("BEBD"), Some("ie2-eu"));
+        assert_eq!(group_for_save_code("YEED"), Some("ie1-eu"));
+
+        // Japanese DS (13th DS code YEEJ plus JP IE2 codes) and malformed codes are excluded.
         assert_eq!(group_for_save_code("YEEJ"), None);
-        assert_eq!(group_for_version(cartridge::version_of("AXGP").unwrap()), None);
+        assert_eq!(group_for_version(cartridge::version_of("YEEJ").unwrap()), None);
+        for bad in ["BEEJ", "BEBJ", "", "BEE", "BEE1", "beef", "BEEFX", "XXXX"] {
+            assert_eq!(group_for_save_code(bad), None, "rejected code {bad}");
+        }
+
+        // All 6 European Nintendo 3DS IE3 editions are excluded from DS solo cloud groups.
+        for code in ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"] {
+            assert_eq!(group_for_save_code(code), None, "3DS save code {code}");
+            assert_eq!(group_for_version(cartridge::version_of(code).unwrap()), None, "3DS version {code}");
+        }
     }
 
     #[test]

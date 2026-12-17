@@ -83,7 +83,7 @@ export interface Shot {
 }
 
 /** A version of a game (Rust `versions`, cartridge.rs): its id is the game code (BEEF, BEBF, BEEP,
- *  BEBP; YEEF, YEEP, YEEI for IE1; YEEJ, recognised but not supported yet; AXGP, AXBP, AXSP for IE3 3DS). */
+ *  BEBP, BEES, BEBS, BEEI, BEBI for IE2; YEEF, YEEP, YEEI, YEES, YEEJ for IE1; AXGP, AXGZ, AXBP, AXBZ, AXSP, AXSZ for IE3 3DS). */
 export interface Game {
   id: string;
   /** Its name in the interface (`games.<id>`); a version the launcher does not know yet (added by

@@ -62,7 +62,7 @@ const mockIe1: SaveView = {
   marks: { modified: false, imported: false },
 };
 
-/** "?ie1" or "?game=YEEF|YEEP|YEEI" in the address shows an Inazuma Eleven 1 save (screenshots). */
+/** "?ie1" or "?game=YEEF|YEEP|YEEI|YEES" in the address shows an Inazuma Eleven 1 save (screenshots). */
 const query = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
 const mockCode = query.get("game")?.toUpperCase();
 const mockIsIe1 = query.has("ie1") || mockCode === "IE1" || (mockCode?.startsWith("YEE") ?? false);
@@ -70,7 +70,7 @@ const mockIsIe1 = query.has("ie1") || mockCode === "IE1" || (mockCode?.startsWit
 export async function readSave(id: string): Promise<SaveView> {
   if (!inTauri) {
     if (mockIsIe1) {
-      const checked = !mockCode || mockCode === "IE1" || ["YEEF", "YEEP", "YEEI"].includes(mockCode);
+      const checked = !mockCode || mockCode === "IE1" || ["YEEF", "YEEP", "YEEI", "YEES"].includes(mockCode);
       const view = structuredClone(mockIe1);
       if (mockCode && mockCode.length === 4 && view.summary) view.summary.code = mockCode;
       if (!checked) { view.editable = false; view.checked = false; }

@@ -286,9 +286,37 @@ export interface OnlineTicketResult {
   estimatedWaitSecs: number | null;
 }
 
-/** Returns the solo cloud save group for a game version, or null when unsupported (IE3 3DS, JP IE1). */
+export interface OnlineLiveMatchPlayer {
+  characterId: string;
+  name: string;
+  cartridge: string;
+}
+
+export interface OnlineLiveMatch {
+  matchId: string;
+  mode: string;
+  rated: boolean;
+  phase: string;
+  home: OnlineLiveMatchPlayer;
+  away: OnlineLiveMatchPlayer;
+  scoreHome: number;
+  scoreAway: number;
+  tick: number;
+  spectatorCount: number;
+  maxSpectators: number;
+  spectatable: boolean;
+  startedAtMs: number;
+}
+
+export interface OnlineLiveMatches {
+  activeCount: number;
+  totalSpectators: number;
+  matches: OnlineLiveMatch[];
+}
+
+/** Returns the solo cloud save group for a game version, or null when unsupported (IE3 3DS, JP DS). */
 export function cloudGroupForGame(game: Game): CloudGroup | null {
-  if (game.platform === "3ds" || game.id === "YEEJ") return null;
+  if (game.platform === "3ds" || game.id === "YEEJ" || game.id.endsWith("J")) return null;
   const fam = game.game ?? "ie2";
   if (fam === "ie2") return "ie2-eu";
   if (fam === "ie1") return "ie1-eu";
@@ -297,7 +325,10 @@ export function cloudGroupForGame(game: Game): CloudGroup | null {
 
 /** Returns true if the game is a European IE1 cartridge supported by IE1 Online multiplayer. */
 export function isOnlineIe1Game(game: Game): boolean {
-  return game.game === "ie1" && (game.id === "YEEF" || game.id === "YEEP" || game.id === "YEEI");
+  return (
+    game.game === "ie1"
+    && (game.id === "YEEF" || game.id === "YEEP" || game.id === "YEEI" || game.id === "YEES")
+  );
 }
 
 export const SERVER_LANGS = ["en", "fr", "it", "ja", "es", "de"] as const;
@@ -589,6 +620,11 @@ export async function cloudSyncAll(group?: CloudGroup | null): Promise<SyncAllRe
 export async function onlineStatus(): Promise<OnlineServerStatus> {
   if (!inTauri) throw new Error("Online status is only available in the desktop launcher");
   return invoke<OnlineServerStatus>("online_status");
+}
+
+export async function onlineLiveMatches(): Promise<OnlineLiveMatches> {
+  if (!inTauri) return { activeCount: 0, totalSpectators: 0, matches: [] };
+  return invoke<OnlineLiveMatches>("online_live_matches");
 }
 
 export async function onlineCharacterMe(): Promise<OnlineCharacter | null> {
