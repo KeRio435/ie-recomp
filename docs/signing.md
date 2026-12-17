@@ -82,11 +82,10 @@ service for free. Their conditions (<https://signpath.org/terms>, read in Decemb
   `src-tauri/tauri.conf.json` and `Cargo.toml` into the `.exe`: name the SignPath project the same
   way, or mention it in the application.
 - Multi-factor authentication (2FA) on GitHub and on SignPath for everyone in the team.
-- Points to check before applying: the launcher ships the fire and ice backgrounds of
-  `src/assets/backgrounds/` (LEVEL-5's characters and logo, not under the MIT licence, see the
-  README's « License »), and the game kit is downloaded separately, not built into the signed files.
-  SignPath may ask about the backgrounds: mention it transparently in the application, or be ready
-  to replace/remove them from the signed build.
+- All shipped launcher source code and assets are under the MIT licence (the non-MIT fire and ice
+  backgrounds previously in `src/assets/backgrounds/` were removed; the launcher reads game art
+  from the player's own cartridge at runtime or optional local `backgrounds/<stem>.*` files), and
+  the game kit is downloaded separately, not built into the signed files.
 
 ### Scope across IE Recomp repositories
 

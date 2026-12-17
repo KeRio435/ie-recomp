@@ -323,7 +323,10 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
         </div>
         {failed || offline
           ? <div className="report-off"><p>{failed ? t("report.failedText", { error: failed }) : t("report.offline")}</p></div>
-          : <p className="hint">{t("report.privacy")}</p>}
+          : <>
+              <div className="report-notice"><p>{t("report.publicNotice")}</p></div>
+              <p className="hint">{t("report.privacy")}</p>
+            </>}
       </div>
       <div className="ft">
         {!offline && <Sk size="sm" on={!failed} icon="bug" disabled={busy} onClick={send}>{busy ? t("report.sending") : t(failed ? "report.retry" : "report.send")}</Sk>}

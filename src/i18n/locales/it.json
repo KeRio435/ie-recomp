@@ -794,6 +794,7 @@
     "failedText": "{{error}}. Salva la segnalazione e pubblica il .zip nel forum dei bug su Discord.",
     "offline": "Questa versione non può inviare segnalazioni. Salvala in .zip e pubblicala nel forum dei bug su Discord.",
     "savedZip": "Segnalazione salvata",
+    "publicNotice": "Le segnalazioni inviate sono pubblicate pubblicamente in #bugs su Discord. I percorsi del profilo utente nei registri vengono oscurati automaticamente: evita di includere dati personali nella descrizione o negli screenshot.",
     "privacy": "Inviati: il contenuto di questo modulo, le immagini, il registro e un numero casuale che limita lo spam. Nient'altro sul tuo computer."
   },
   "news": {

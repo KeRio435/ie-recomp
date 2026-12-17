@@ -117,10 +117,10 @@ Thank you for your translation!
 
 German and Spanish are the next candidates: *Inazuma Eleven* cartridges exist in both (`BEED`, `BEES`, `YEED`, `YEES`…), and the launcher already names their regions ("Germany", "Spain"). They have no catalog yet. To add one:
 
-1. **The launcher's text**: `de.json` or `es.json` as above. It shows in the Language menu with its percentage at once, and is offered by itself at first start once it is a full language (step 4).
+1. **The launcher's text**: `de.json` or `es.json` as above. It shows in the Language menu with its percentage at once, and becomes a full language once complete and checked (step 4).
 2. **The release notes**: `src/i18n/notes/de.md` (or `es.md`), with at least the section of the current version (`npm test` checks every file of that folder has it). Older versions may stay in English.
 3. **The docs**: `docs/lang/README.de.md`, `docs/player-guide.de.md` and `docs/faq.de.md`, linked from the language line at the top of `README.md` and of the other translations.
-4. **A full language**: add its code to `fullLanguages` in `src/i18n/index.ts` (the launcher then starts in it when it is the system's language) and its name to the Languages section of the READMEs.
+4. **A full language**: add its code to `fullLanguages` in `src/i18n/index.ts` (so `npm test` enforces 100 % key coverage) and its name to the Languages section of the READMEs.
 5. **Its cartridges**: a German or Spanish cartridge is a new region of the game (`cartridge::BUILTIN`, or the kit's `dumps.json`), with the engine's game config; the launcher's side is described in [development.md](development.md#player-file-names).
 
 The game's pause menu has its own languages, in the engine (English, French, Italian and Japanese from the game kit that adds the last two; `gameLanguages` in `src/i18n/index.ts` and `ui.language` in `src-tauri/src/game_settings.rs` list those the launcher writes). A new language goes there too once the engine has it; an engine without it shows its menu in English.
@@ -128,7 +128,7 @@ The game's pause menu has its own languages, in the engine (English, French, Ita
 ## For developers
 
 - Library: [i18next](https://www.i18next.com) with [react-i18next](https://react.i18next.com); configuration in `src/i18n/index.ts`.
-- Reference and fallback language: English (`fallbackLng: "en"`). At first start the launcher takes the first of the system's languages (`navigator.languages`) that is a full language (`fullLanguages`, `systemLanguage`), else English; the player's choice is kept in `localStorage`.
+- Reference and default language: English (`fallbackLng: "en"`). At first start (when no saved choice exists in `localStorage`), the launcher defaults strictly to `"en"`; the player's choice is kept in `localStorage`.
 - The files in `locales/` are loaded automatically (`import.meta.glob`): nothing to declare in the code.
 - A new sentence: add the key to `en.json` **and** every full language (`fr.json`, `it.json`, `ja.json`), then use `t("section.key")` in the component. The keys (and the names of the `{{ }}`) are in English, grouped by screen (`home.*`, `saves.*`…), and do not depend on the text.
 - Errors from the Rust side: `src-tauri/src/error.rs` lists each code with its English text (`fail("mods.notAMod")`); the interface shows `errors.<code>` through `errorText` (`src/lib/errors.ts`). A new code goes in `error.rs`, `en.json` and the full languages' files (a Rust test checks that `error.rs` and `en.json` agree).

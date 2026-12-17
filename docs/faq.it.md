@@ -17,7 +17,7 @@ Nella tua cartuccia: IE Recomp non fornisce alcun dato del gioco e non scarica m
 Giocabili dall’inizio alla fine: *Inazuma Eleven 2* francese (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) e *Inazuma Eleven* francese (`YEEF`), storia e post-partita. Giocabili e testate (lo stesso programma, verificato con un salvataggio: caricamento, giro sulla mappa, menu, salvataggio): *Inazuma Eleven 2: Firestorm* e *Blizzard* europee (`BEEP`, `BEBP`) e *Inazuma Eleven* europea e italiana (`YEEP`, `YEEI`). L’*Inazuma Eleven* giapponese (`YEEJ`) è riconosciuto ma non ancora supportato. Il launcher controlla il file e ti dice di quale gioco e regione si tratta. Lo stato di ogni versione: [Stato del progetto](lang/README.it.md#stato-del-progetto). *Inazuma Eleven 3* (3DS) è iniziato; gli altri giochi arriveranno più avanti.
 
 ### In quali lingue è il launcher?
-Inglese, francese, italiano e giapponese: al primo avvio prende la lingua del tuo sistema se è una di queste, altrimenti l’inglese (Impostazioni › Lingua la cambia). Le traduzioni italiana e giapponese accolgono volentieri le correzioni di chi parla queste lingue.
+Inglese, francese, italiano e giapponese: al primo avvio si apre in inglese, e Impostazioni › Lingua la cambia. Le traduzioni italiana e giapponese accolgono volentieri le correzioni di chi parla queste lingue.
 
 ### Posso tenere il salvataggio del DS o di un emulatore?
 Sì: importa il tuo `.sav` nella scheda Salvataggi (o nella home). Il launcher fa una copia di sicurezza dei salvataggi prima di ogni partita.
@@ -33,6 +33,9 @@ Abbassa prima la risoluzione 3D (menu di pausa del gioco, Schermo): ×2 è il va
 
 ### Funziona su Linux o macOS?
 Sì, entrambi testati. Linux: AppImage o tar.xz nella pagina delle versioni, con il compilatore C++ del sistema (testato su Fedora): vedi [Su Linux](player-guide.it.md#su-linux). macOS: il .dmg nella pagina delle versioni (macOS 11 o successivo), testato su Apple silicon; anche i Mac Intel dovrebbero funzionare: vedi [Su Mac](player-guide.it.md#su-mac). Android: nessuna versione pubblica per ora.
+
+### Ci sarà una versione per iOS (iPhone / iPad)?
+Non sull’App Store: le regole di Apple impediscono la ricompilazione statica senza distribuire il codice del gioco (cosa che IE Recomp non fa mai). Una versione iOS sarà presa in considerazione solo tramite sideloading, dopo Android e *Inazuma Eleven 3* (3DS).
 
 ### Come segnalo un bug?
 [Apri un ticket](https://github.com/NassCT/ie-recomp/issues/new) o chiedi su [Discord](https://discord.gg/wWQhqh8KJU). Vedi [Contribuire](../CONTRIBUTING.md#report-a-bug) (in inglese) per cosa includere.

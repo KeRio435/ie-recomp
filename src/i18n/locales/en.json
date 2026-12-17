@@ -794,6 +794,7 @@
     "failedText": "{{error}}. Save the report and post the .zip in the bug forum on Discord.",
     "offline": "This version cannot send reports. Save it as a .zip and post it in the bug forum on Discord.",
     "savedZip": "Report saved",
+    "publicNotice": "Submitted reports are published publicly in #bugs on Discord. User profile paths in logs are automatically redacted — avoid including personal information in your description or screenshots.",
     "privacy": "Sent: what is in this form, the pictures, the log and a random number that limits spam. Nothing else about your computer."
   },
   "news": {

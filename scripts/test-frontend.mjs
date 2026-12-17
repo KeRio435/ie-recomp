@@ -1197,5 +1197,40 @@ describe("src/lib/virtualList.ts & Editor/SaveEditor virtualization", () => {
     cartridges.rememberRegion({ ...fire, id: "BEEP", region: "EU" });
     assert.equal(harness.setItemCalls.length, 2);
   });
+
+  test("launcher defaults strictly to English, ships no non-MIT backgrounds, shows public bug notice, and pins third-party CI actions", () => {
+    // Default launcher language is strictly "en" without system-language sniffing.
+    const i18nSrc = readFileSync(join(srcDir, "i18n", "index.ts"), "utf8");
+    assert.ok(!i18nSrc.includes("systemLanguage"), "src/i18n/index.ts must not use systemLanguage");
+    assert.ok(!i18nSrc.includes("navigator.language"), "src/i18n/index.ts must not sniff navigator.language(s)");
+    assert.match(i18nSrc, /const\s+start\s*=\s*saved\s*&&\s*resources\[saved\]\s*\?\s*saved\s*:\s*"en"/);
+
+    // No bundled fire.webp / ice.webp official backgrounds remain.
+    assert.equal(existsSync(join(srcDir, "assets", "backgrounds", "fire.webp")), false);
+    assert.equal(existsSync(join(srcDir, "assets", "backgrounds", "ice.webp")), false);
+    const artSrc = readFileSync(join(srcDir, "lib", "art.tsx"), "utf8");
+    const mockSrc = readFileSync(join(srcDir, "data", "mock.ts"), "utf8");
+    assert.ok(!artSrc.includes("fire.webp") && !artSrc.includes("ice.webp") && !artSrc.includes("versionBackgrounds"));
+    assert.ok(!mockSrc.includes("fire.webp") && !mockSrc.includes("ice.webp"));
+
+    // BugReport form renders the public #bugs visibility notice across all 4 locales.
+    const dialogsSrc = readFileSync(join(srcDir, "components", "Dialogs.tsx"), "utf8");
+    assert.ok(dialogsSrc.includes('t("report.publicNotice")'));
+    for (const loc of ["en", "fr", "it", "ja"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      assert.equal(typeof cat.report?.publicNotice, "string", `${loc}.json missing report.publicNotice`);
+      assert.ok(cat.report.publicNotice.includes("#bugs"), `${loc}.json report.publicNotice must mention #bugs`);
+    }
+
+    // Third-party GitHub Actions in ci.yml and version.yml are pinned by 40-char commit SHA.
+    for (const wf of ["ci.yml", "version.yml"]) {
+      const yml = readFileSync(join(root, ".github", "workflows", wf), "utf8");
+      assert.ok(!yml.includes("dtolnay/rust-toolchain@stable"), `${wf} must pin dtolnay/rust-toolchain by SHA`);
+      assert.ok(!yml.includes("Swatinem/rust-cache@v2"), `${wf} must pin Swatinem/rust-cache by SHA`);
+      assert.ok(yml.includes("dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1"));
+      assert.ok(yml.includes("Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0"));
+    }
+  });
 });
+
 

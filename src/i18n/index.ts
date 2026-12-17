@@ -34,23 +34,12 @@ export function languages(): Language[] {
 }
 
 /** The languages of the project: those of the supported cartridges, complete and checked by
- *  `npm run check-i18n`. A community catalog (es.json…) is offered in the menu but never picked
- *  by itself. */
+ *  `npm run check-i18n`. */
 export const fullLanguages = ["en", "fr", "it", "ja"];
 
-/** The first of the system's languages (`navigator.languages`, "it-IT" → "it") that is a full
- *  language of the project, else English. */
-export function systemLanguage(wanted: readonly string[] = navigator.languages ?? [navigator.language]): string {
-  for (const tag of wanted) {
-    const code = tag.toLowerCase().split(/[-_]/)[0];
-    if (fullLanguages.includes(code) && resources[code]) return code;
-  }
-  return "en";
-}
-
-// The chosen language; at first launch, the system's.
+// The chosen language; defaults strictly to English at first launch (Settings › Language changes it).
 const saved = localStorage.getItem("language");
-const start = saved && resources[saved] ? saved : systemLanguage();
+const start = saved && resources[saved] ? saved : "en";
 document.documentElement.lang = start;
 i18n.use(initReactI18next).init({
   resources: Object.fromEntries(Object.entries(resources).map(([c, r]) => [c, { translation: r }])),

@@ -64,8 +64,8 @@ export const games: Game[] = [
   // ?game=<code> shows another one as the version played (BEEP, YEEI...).
   { id: "BEEF", nameKey: "games.fire", game: "ie2", platform: "nds", region: "FR", languages: ["fr"], stem: "ie2firestorm", editor: true, art: "a18", ready: true, current: true, icon: "/art/icon-BEEF.png" },
   { id: "BEBF", nameKey: "games.ice", game: "ie2", platform: "nds", region: "FR", languages: ["fr"], stem: "ie2blizzard", editor: true, art: "a05", ready: true, icon: "/art/icon-BEBF.png" },
-  { id: "BEEP", nameKey: "games.fireEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2firestorm-en", editor: false, art: "a18", ready: true, icon: "/art/icon-BEEP.png" },
-  { id: "BEBP", nameKey: "games.iceEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2blizzard-en", editor: false, art: "a05", ready: false, icon: "/art/icon-BEBP.png" },
+  { id: "BEEP", nameKey: "games.fireEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2firestorm-en", editor: true, art: "a18", ready: true, icon: "/art/icon-BEEP.png" },
+  { id: "BEBP", nameKey: "games.iceEu", game: "ie2", platform: "nds", region: "EU", languages: ["en"], stem: "ie2blizzard-en", editor: true, art: "a05", ready: false, icon: "/art/icon-BEBP.png" },
   { id: "YEEF", nameKey: "games.ie1", game: "ie1", platform: "nds", region: "FR", languages: ["fr"], stem: "ie1", editor: true, art: "a12", ready: true, icon: "/art/icon-YEEF.png" },
   { id: "YEEP", nameKey: "games.ie1Eu", game: "ie1", platform: "nds", region: "EU", languages: ["en"], stem: "ie1en", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEP.png" },
   { id: "YEEI", nameKey: "games.ie1It", game: "ie1", platform: "nds", region: "IT", languages: ["it"], stem: "ie1it", editor: true, art: "a12", ready: false, icon: "/art/icon-YEEI.png" },
@@ -146,18 +146,12 @@ export const logs: { name: string; game: string; started: string; modified: numb
   text: logHeader(game as string, code as string, title as string, started as string, diag as boolean) + gameOutput(diag as boolean),
 }));
 
-/** The bug report filled in (`?bug=filled`), with two pictures of the launcher's backgrounds. */
+/** The bug report filled in (`?bug=filled`) for browser preview without bundled artwork. */
 export async function mockReportDraft() {
-  const [{ default: fire }, { default: ice }] = await Promise.all([import("../assets/backgrounds/fire.webp"), import("../assets/backgrounds/ice.webp")]);
-  const read = async (url: string, name: string) => {
-    const blob = await (await fetch(url)).blob();
-    const data = await new Promise<string>((resolve) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, "")); r.readAsDataURL(blob); });
-    return { name, data };
-  };
   return {
     title: "The game freezes after the second half kick-off",
     description: "Chapter 4, match against Shuriken. After the half-time scene the field shows but nothing moves; the music goes on. It happens every time with this save.",
     discordUser: "mark_evans",
-    shots: [await read(fire, "freeze.webp"), await read(ice, "half-time.webp")],
+    shots: [] as { name: string; data: string }[],
   };
 }
