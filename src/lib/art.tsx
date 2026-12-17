@@ -5,8 +5,6 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./backend";
 import { cssUrl } from "./format";
-import fireBackground from "../assets/backgrounds/fire.webp";
-import iceBackground from "../assets/backgrounds/ice.webp";
 
 export { cssUrl };
 
@@ -112,12 +110,9 @@ export function Art({ id, className = "", children, ...rest }: { id: ArtId; clas
   return <i className={`art ${className}`} style={style} {...rest}>{children}</i>;
 }
 
-/** The launcher's own background for each version (artwork made for the project). */
-const versionBackgrounds: Record<string, string> = { BEEF: fireBackground, BEBF: iceBackground, BEEP: fireBackground, BEBP: iceBackground };
-
-/** The home page's background: the picture the player chose for the version, otherwise the
- *  launcher's own for that version, otherwise the still. */
-export function Backdrop({ className, version, neutral = false }: { className: string; version?: string;
+/** The home page's background: the picture the player chose for the version
+ *  (`backgrounds/<stem>.*`), otherwise the cartridge-extracted still (or clean CSS gradient). */
+export function Backdrop({ className, neutral = false }: { className: string;
   /** No cartridge given yet: a plain gradient, no version's picture. */
   neutral?: boolean }) {
   const [, refresh] = useState(0);
@@ -127,8 +122,6 @@ export function Backdrop({ className, version, neutral = false }: { className: s
     return () => { mounted.delete(cb); };
   }, []);
   if (neutral) return <i className={`art art-neutral ${className}`} />;
-  const own = version ? versionBackgrounds[version] : undefined;
-  if (!background && own) return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(own), backgroundColor: "#0a1430" }} />;
   if (!background) return <Art id="a05" className={className} />;
   return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(convertFileSrc(background)), backgroundColor: "#0a1430" }} />;
 }
