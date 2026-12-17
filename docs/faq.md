@@ -1,6 +1,6 @@
 # FAQ
 
-<sub><b>English</b> · <a href="faq.fr.md">Français</a> · <a href="faq.it.md">Italiano</a> · <a href="faq.ja.md">日本語</a></sub>
+<sub><b>English</b> · <a href="faq.fr.md">Français</a> · <a href="faq.it.md">Italiano</a> · <a href="faq.ja.md">日本語</a> · <a href="faq.es.md">Español</a> · <a href="faq.de.md">Deutsch</a></sub>
 
 ### Is it an emulator?
 No. The game's code is translated once into code for your PC (static recompilation), then built on your computer. Only the parts of the DS the game talks to (screens, sound, touch screen, saves) are rebuilt in the engine.
@@ -15,7 +15,7 @@ From your own cartridge: IE Recomp provides no game data and never downloads the
 Playable from start to finish: the French *Inazuma Eleven 2* (*Tempête de Feu* `BEEF`, *Tempête de Glace* `BEBF`) and the French *Inazuma Eleven* (`YEEF`), story and post-game. Playable and tested (the same program, checked with a save: loading, walking around, menus, saving): the European *Inazuma Eleven 2: Firestorm* and *Blizzard* (`BEEP`, `BEBP`) and the European and Italian *Inazuma Eleven* (`YEEP`, `YEEI`). The Japanese *Inazuma Eleven* (`YEEJ`) is recognised but not supported yet. The launcher checks the file and tells you which game and region it is. Progress of each version: the README's [Status](../README.md#status). *Inazuma Eleven 3* (3DS) is started; other games come later.
 
 ### In which languages is the launcher?
-English, French, Italian and Japanese: at first start it opens in English, and Settings › Language changes it. The Italian and Japanese translations welcome corrections from native speakers.
+English, French, Italian, Japanese, Spanish and German: at first start it opens in English, and Settings › Language changes it. The Italian, Japanese, Spanish and German translations welcome corrections from native speakers.
 
 ### Can I keep my save from the DS or an emulator?
 Yes: import your `.sav` in the Saves tab (or on the home screen). The launcher keeps a backup of your saves before each game.

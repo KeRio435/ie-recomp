@@ -4,7 +4,7 @@
 </p>
 <p align="center">
   <img src="../../assets/badges/game-languages.svg" alt="カートリッジの言語：フランス語、英語、イタリア語">
-  <img src="../../assets/badges/interface-languages.svg" alt="インターフェースの言語：英語、フランス語、イタリア語、日本語">
+  <img src="../../assets/badges/interface-languages.svg" alt="インターフェースの言語：英語、フランス語、イタリア語、日本語、スペイン語、ドイツ語">
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
   <a href="https://github.com/NassCT/ie-recomp-engine">エンジンのソースコード</a>
 </p>
 
-<p align="center"><sub><a href="../../README.md">English</a> · <a href="README.fr.md">Français</a> · <a href="README.it.md">Italiano</a> · <b>日本語</b></sub></p>
+<p align="center"><sub><a href="../../README.md">English</a> · <a href="README.fr.md">Français</a> · <a href="README.it.md">Italiano</a> · <b>日本語</b> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a></sub></p>
 
 > 新しい翻訳のため、見直しを歓迎します。日本語ネイティブの方からの修正（Issue または Pull Request）をお待ちしています。内容に迷ったときは[英語版](../../README.md)が基準です。
 
@@ -47,7 +47,7 @@
   <br><sub><b>左:</b> DS（×1、本体と同じ2画面）。<b>右:</b> 同じ瞬間の IE Recomp: 3D ×4、SMAA、HD テキスト、16:9 のワイド配置とワイドスクリーン 3D。</sub>
 </p>
 
-**無料、アカウント不要、ゲームファイルのダウンロードなし。** 自分のカートリッジをランチャーに渡すと、数分で PC 用のゲームを構築します。その後はゲームの拠点として、セーブ、MOD、エディター、実績、スクリーンショット、操作設定、音楽を、日本語、英語、フランス語、イタリア語で使えます。
+**無料、アカウント不要、ゲームファイルのダウンロードなし。** 自分のカートリッジをランチャーに渡すと、数分で PC 用のゲームを構築します。その後はゲームの拠点として、セーブ、MOD、エディター、実績、スクリーンショット、操作設定、音楽を、日本語、英語、フランス語、イタリア語、スペイン語、ドイツ語で使えます。
 
 - **よりくっきりした画面**: DS の最大 ×10 の解像度の 3D、なめらかなテクスチャ、SMAA、FXAA、AMD FSR 1、HD テキスト。
 - **画面に合わせた配置**: もう一方の画面を隅に置く 16:9 のワイドや 21:9 のウルトラワイド、ハイブリッド、上下、左右、1画面。ワイドスクリーン 3D（実験的）。
@@ -261,7 +261,7 @@ DS のゲームは**静的再コンパイル**されます。各関数が ARM �
 
 ## 言語
 
-ランチャーは**英語**、**フランス語**、**イタリア語**、**日本語**に対応しています。初回起動時は英語で起動し、設定 › 言語で変更できます（ゲームのポーズメニューも変わります）。ゲーム本編のテキストはカートリッジの言語のままで、翻訳 MOD で変更できます。ネイティブスピーカーの方からの修正を歓迎します。プログラミングの知識がなくても、誰でも[言語を追加](../adding-a-language.md)（英語）できます。
+ランチャーは**英語**、**フランス語**、**イタリア語**、**日本語**、**スペイン語**、**ドイツ語**に対応しています。初回起動時は英語で起動し、設定 › 言語で変更できます（ゲームのポーズメニューも変わります）。ゲーム本編のテキストはカートリッジの言語のままで、翻訳 MOD で変更できます。ネイティブスピーカーの方からの修正を歓迎します。プログラミングの知識がなくても、誰でも[言語を追加](../adding-a-language.md)（英語）できます。
 
 ## ソースからビルド
 
@@ -288,7 +288,7 @@ npm run tauri build                # the full application (and its installer on 
 
 ## ヘルプ
 
-[プレイヤーガイド](../player-guide.ja.md)（[English](../player-guide.md)、[français](../player-guide.fr.md)、[italiano](../player-guide.it.md)） · [FAQ](../faq.ja.md)（[English](../faq.md)、[français](../faq.fr.md)、[italiano](../faq.it.md)） · [操作](../player-guide.ja.md#操作) · [Linux 版](../player-guide.ja.md#linux-版) · [Mac 版](../player-guide.ja.md#mac-版) · [困ったときは](../player-guide.ja.md#困ったときは) · [開発](../development.md) · [バグを報告](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
+[プレイヤーガイド](../player-guide.ja.md)（[English](../player-guide.md)、[français](../player-guide.fr.md)、[italiano](../player-guide.it.md)、[español](../player-guide.es.md)、[Deutsch](../player-guide.de.md)） · [FAQ](../faq.ja.md)（[English](../faq.md)、[français](../faq.fr.md)、[italiano](../faq.it.md)、[español](../faq.es.md)、[Deutsch](../faq.de.md)） · [操作](../player-guide.ja.md#操作) · [Linux 版](../player-guide.ja.md#linux-版) · [Mac 版](../player-guide.ja.md#mac-版) · [困ったときは](../player-guide.ja.md#困ったときは) · [開発](../development.md) · [バグを報告](https://github.com/NassCT/ie-recomp/issues/new) · [Discord](https://discord.gg/wWQhqh8KJU)
 
 <details>
 <summary><b>ファイルの保存場所</b></summary>

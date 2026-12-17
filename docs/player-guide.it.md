@@ -1,6 +1,6 @@
 # Guida del giocatore
 
-Come giocare a **Inazuma Eleven Recomp** una volta installato (installazione: vedi il [README](lang/README.it.md#come-giocare)). Anche in [inglese](player-guide.md), [francese](player-guide.fr.md) e [giapponese](player-guide.ja.md).
+Come giocare a **Inazuma Eleven Recomp** una volta installato (installazione: vedi il [README](lang/README.it.md#come-giocare)). Anche in [inglese](player-guide.md), [francese](player-guide.fr.md), [giapponese](player-guide.ja.md), [spagnolo](player-guide.es.md) e [tedesco](player-guide.de.md).
 
 > Traduzione nuova, da rileggere: le correzioni di chi parla italiano sono benvenute. In caso di dubbio fa fede la [versione inglese](player-guide.md).
 
