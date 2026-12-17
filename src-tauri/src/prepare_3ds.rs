@@ -308,6 +308,14 @@ fn copy_runtime(paths: &Paths, sdk: &Sdk3ds) -> Result<(), String> {
             }
         }
     }
+    // Copy the 3DS achievements catalog (achievements/achievements.json) next to clockwork.
+    let ach_src = sdk.dir.join("achievements").join("achievements.json");
+    if ach_src.is_file() {
+        let ach_dir = game.join("achievements");
+        if std::fs::create_dir_all(&ach_dir).is_ok() {
+            let _ = std::fs::copy(&ach_src, ach_dir.join("achievements.json"));
+        }
+    }
     Ok(())
 }
 
@@ -721,8 +729,10 @@ mod tests {
         std::fs::create_dir_all(kit.join("bin")).unwrap();
         std::fs::create_dir_all(kit.join("sdk")).unwrap();
         std::fs::create_dir_all(kit.join("lib")).unwrap();
+        std::fs::create_dir_all(kit.join("achievements")).unwrap();
         std::fs::write(kit.join("version.txt"), "0.1.0\n").unwrap();
         std::fs::write(kit.join("lib/libSDL3.so.0"), b"sdl3").unwrap();
+        std::fs::write(kit.join("achievements/achievements.json"), br#"{"version":1,"achievements":[]}"#).unwrap();
 
         let write_script = |path: PathBuf, body: &str| {
             std::fs::write(&path, body).unwrap();
@@ -788,6 +798,7 @@ mod tests {
         assert!(module_path(&paths, ogre).is_file());
         assert!(clockwork_exe(&paths).is_file());
         assert!(paths.game().join("libSDL3.so.0").is_file());
+        assert!(paths.game().join("achievements/achievements.json").is_file());
         assert!(stamp_file(&paths, ogre).is_file());
         assert!(!paths.local.join("build-3ds").exists());
         assert_eq!(cartridge_3ds::resolve_dump(&paths, ogre).unwrap(), std::fs::canonicalize(&dump).unwrap());
