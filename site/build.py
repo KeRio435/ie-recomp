@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the IE Recomp website (static pages in EN, FR, ES, IT, DE for search engines and new players).
+"""Builds the IE Recomp website (static pages in EN, FR, ES, IT, DE, JA for search engines and new players).
 
     python3 site/build.py --out _site --url https://example.org/ [--version 0.1.32]
 
@@ -8,7 +8,7 @@ Environment (all optional, set as repository variables in the Pages workflow):
   BING_SITE_VERIFICATION    content of Bing Webmaster Tools' <meta name="msvalidate.01">
   INDEXNOW_KEY              IndexNow key (8 to 128 letters, digits or dashes): written as <key>.txt
 
-The pages are written from one table of texts per language (TEXTS), so all five languages stay
+The pages are written from one table of texts per language (TEXTS), so all six languages stay
 the same page; robots.txt and llms.txt get the site address and the version; sitemap.xml lists
 every page with its alternate-language cross-links (hreflang) and today's date.
 """
@@ -243,6 +243,48 @@ TEXTS = {
             ("Wird es eine iOS-Version geben?", "Nicht im App Store: Apples Regeln verhindern statische Neukompilierung, ohne Spielcode mitzuliefern. Eine iOS-Version kommt nur per Sideloading infrage, erst nach Android und Inazuma Eleven 3 (3DS)."),
         ],
         "footer": "IE Recomp, ein inoffizielles Fanprojekt von NassCT und Mitwirkenden. Inazuma Eleven ist eine Marke von LEVEL-5. Nicht verbunden mit LEVEL-5 oder Nintendo.",
+    },
+    "ja": {
+        "path": "ja/",
+        "locale": "ja_JP",
+        "label": "日本語",
+        "short": "JA",
+        "lang_label": "言語",
+        "title": "Inazuma Eleven Recomp：イナズマイレブン2をPCで（IE Recomp）",
+        "description": "イナズマイレブン2 ファイア・ブリザードをPC（Windows・Linux・macOS）でネイティブ実行：HD 3D、ワイドスクリーン、60 fps、MOD対応。自分のDSカートリッジから無料で遊べます。",
+        "nav": ["ダウンロード", "使い方", "よくある質問", "Discord"],
+        "h1": "イナズマイレブン2とイナズマイレブンを、PCでネイティブに",
+        "lead": "IE Recompは、あなた自身のカートリッジからニンテンドーDS作品をWindows・Linux・macOS向けに再構築します。4K相当のくっきりした3D、ワイドスクリーン、60 fps、コントローラー、MOD、クイックセーブに対応。無料・オープンソースの非公式プロジェクトです。",
+        "download": "ランチャーをダウンロード",
+        "source": "GitHubのソースコード",
+        "caption": "IE Recompで動作するイナズマイレブン2：3D ×4、ワイドスクリーン 16:9、HDテキスト。",
+        "features_h": "主な特徴",
+        "features": [
+            ("HD画質とワイドスクリーン", "最大×10（4K相当）の3D解像度、16:9・21:9ワイドスクリーン、アンチエイリアシングやアップスケーリング（SMAA・FXAA・FSR 1）、くっきりしたHDテキスト。"),
+            ("快適なプレイ", "60 fpsの3D描画、早送り、巻き戻し、クイックセーブ、キーボード操作、振動対応のコントローラー。"),
+            ("MODとエディター", "HDテクスチャパックや翻訳MODに対応し、選手・必殺技・ショップ・試合を編集できるエディターを内蔵。"),
+            ("本格的なランチャー", "自動バックアップ付きセーブデータ、実績、ギャラリー、音楽プレイヤー、アップデート機能、Discord Rich Presence。"),
+        ],
+        "games_h": "対応ゲーム",
+        "games": "<b>イナズマイレブン2 脅威の侵略者 ファイア・ブリザード</b>（フランス版「Tempête de Feu / Tempête de Glace」および欧州英語版「Firestorm / Blizzard」カートリッジ）と<b>イナズマイレブン</b>（フランス版・欧州英語版・イタリア版カートリッジ）：フランス版はエンディングからクリア後までプレイ済み、欧州英語版とイタリア版も同じプログラムで動作しテスト済みです。インターフェースは英語・フランス語・イタリア語・日本語に対応しています。",
+        "how_h": "使い方",
+        "how": [
+            "Windows 10/11・Linux・macOS向けのランチャーをダウンロードします。",
+            "自分のイナズマイレブンのカートリッジから吸い出した.ndsファイルを指定します。",
+            "ランチャーがPC向けにゲームを一度だけ構築します（数分程度）。完了したらすぐに遊べます。",
+        ],
+        "legal": "IE Recompにはゲームデータが一切含まれておらず、ダウンロードすることもありません。ご自身のカートリッジが必要です。本プロジェクトはファンによる非公式プロジェクトであり、株式会社レベルファイブ（LEVEL-5）および任天堂とは一切関係ありません。",
+        "faq_h": "よくある質問",
+        "faq": [
+            ("イナズマイレブン2をPCで遊べますか？", "はい。IE Recompは、自分のDSカートリッジからイナズマイレブン2 ファイア・ブリザード（Firestorm / Blizzard）をWindows・Linux・macOS上でネイティブに実行します。"),
+            ("エミュレーターですか？", "いいえ、静的再コンパイルです。DSのコードをネイティブC++に変換してPC向けにビルドするため、HD画質・ワイドスクリーン・60 fpsを実現できます。"),
+            ("ゲーム本体やROMは含まれていますか？", "いいえ。IE Recompにゲームファイルは一切含まれていません。自分のカートリッジからデータを吸い出し、ランチャーがそれをもとにゲームを構築します。"),
+            ("「イナズマイレブン RE」と同じものですか？", "いいえ。「イナズマイレブン RE」はレベルファイブによる公式リメイク作品です。IE Recompは原作DS版の非公式ファン移植プロジェクトです。"),
+            ("無料ですか？", "はい。完全無料のオープンソース（MITライセンス）で、広告もアカウント登録も不要です。"),
+            ("LinuxやMacでも動きますか？", "はい、どちらもテスト済みです。LinuxはAppImageまたはtar.xzで、システムのC++コンパイラーを使用します（Fedoraでテスト済み）。macOSはmacOS 11以降向けの.dmgを提供し、Appleシリコンでテスト済みです（Intel Macでも動作する見込み）。プレイヤーガイドにそれぞれの手順があります。"),
+            ("iOS版は出ますか？", "App Storeには出ません。Appleの規約により、ゲームコードを配布せずに静的再コンパイルを行うアプリは認められないためです。iOS版は、Android版とイナズマイレブン3（3DS）の後で、サイドローディングでのみ検討します。"),
+        ],
+        "footer": "IE RecompはNassCTおよび貢献者による非公式ファンプロジェクトです。イナズマイレブンは株式会社レベルファイブの商標です。レベルファイブおよび任天堂とは関係ありません。",
     },
 }
 

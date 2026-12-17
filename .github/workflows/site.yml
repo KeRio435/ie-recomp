@@ -75,7 +75,7 @@ jobs:
           URL: ${{ vars.SITE_URL }}
           KEY: ${{ vars.INDEXNOW_KEY }}
         run: |
-          body=$(python3 -c 'import json,os,urllib.parse; u=os.environ["URL"].rstrip("/")+"/"; host=urllib.parse.urlsplit(u).hostname or ""; print(json.dumps({"host": host, "key": os.environ["KEY"], "keyLocation": u+os.environ["KEY"]+".txt", "urlList": [u, u+"fr/", u+"es/", u+"it/", u+"de/", u+"llms.txt"]}))' )
+          body=$(python3 -c 'import json,os,urllib.parse; u=os.environ["URL"].rstrip("/")+"/"; host=urllib.parse.urlsplit(u).hostname or ""; print(json.dumps({"host": host, "key": os.environ["KEY"], "keyLocation": u+os.environ["KEY"]+".txt", "urlList": [u, u+"fr/", u+"es/", u+"it/", u+"de/", u+"ja/", u+"llms.txt"]}))' )
           code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json; charset=utf-8' \
             -d "$body" https://api.indexnow.org/indexnow)
           echo "IndexNow: HTTP $code (200 or 202: received)"

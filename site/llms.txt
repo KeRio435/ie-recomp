@@ -23,4 +23,4 @@ Key facts:
 - [RecompLauncher page](https://recomplauncher.com/game/ie-recomp)
 - [Decomp Buddy page](https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-ds)
 - [Discord server](https://discord.gg/wWQhqh8KJU)
-- [Website, English]({{SITE_URL}}) · [Français]({{SITE_URL}}fr/) · [Español]({{SITE_URL}}es/) · [Italiano]({{SITE_URL}}it/) · [Deutsch]({{SITE_URL}}de/)
+- [Website, English]({{SITE_URL}}) · [Français]({{SITE_URL}}fr/) · [Español]({{SITE_URL}}es/) · [Italiano]({{SITE_URL}}it/) · [Deutsch]({{SITE_URL}}de/) · [日本語]({{SITE_URL}}ja/)
