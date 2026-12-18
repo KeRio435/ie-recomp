@@ -1900,3 +1900,17 @@ h3 {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* On a phone the kicker wraps: keep the bolt inline with the first line instead of in its own column. */
+@media (max-width: 600px) {
+  .hero-kicker {
+    display: block;
+    text-align: center;
+    line-height: 1.7;
+  }
+  .hero-kicker svg {
+    display: inline-block;
+    vertical-align: -3px;
+    margin-right: 6px;
+  }
+}

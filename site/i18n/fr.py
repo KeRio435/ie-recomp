@@ -132,7 +132,7 @@ DATA = {
         "features_sub": "Chaque amélioration tourne directement dans le moteur C++ natif avec des réglages dédiés par jeu.",
         "features": [
             ("widescreen", "cyan", "Écran large (Auto · 16:9 · 21:9)", "Le mode Auto détecte le format de ton écran (dont le 16:10 sur Steam Deck) et élargit la caméra 3D avec un petit écran déplaçable."),
-            ("monitor", "cyan", "Résolution 3D jusqu'à ×10 (4K)", "De la DS d'origine (256 × 192) jusqu'à 2560 × 1920 ou Auto, avec SMAA, FXAA, AMD FSR 1, lissage des textures et texte HD en option."),
+            ("monitor", "cyan", "Résolution 3D jusqu'à ×10 (presque 4K)", "De la DS d'origine (256 × 192) jusqu'à 2560 × 1920 ou Auto, avec SMAA, FXAA, AMD FSR 1, lissage des textures et texte HD en option."),
             ("bolt", "amber", "Modes 60 FPS et 30 FPS", "Fluidité 3D à 60 fps, accélération ×4, retour en arrière de 30 s, sauvegardes rapides et futur mode 30 fps pour la génération d'images."),
             ("gamepad", "cyan", "Manette et seconde fenêtre", "Prise en charge complète de la manette avec vibrations, curseur tactile au stick droit, icônes dynamiques et future seconde fenêtre."),
             ("sliders", "amber", "Éditeurs de sauvegarde et de mods", "Modifie tes sauvegardes avec copies de sécurité automatiques (points, objets, niveaux et les 6 emplacements de techniques par joueur), ou personnalise joueurs, équipes et boutiques en mods partageables."),
