@@ -101,7 +101,7 @@ pub(crate) fn from_sjis(raw: &[u8]) -> String {
 
 /// Decodes a European IE save string: ASCII (`0x7B` maps to `'ß'`), 1-byte `0xA1`–`0xDF` European
 /// letters (`EU_CHARSET_HIGH`), and 2-byte Shift-JIS sequences (e.g. full-width letters/punctuation).
-fn from_eu_text(raw: &[u8]) -> String {
+pub(crate) fn from_eu_text(raw: &[u8]) -> String {
     let bytes = &raw[..raw.iter().position(|&b| b == 0).unwrap_or(raw.len())];
     let mut out = String::new();
     let mut i = 0;
@@ -129,6 +129,39 @@ fn from_eu_text(raw: &[u8]) -> String {
         }
     }
     normalize_fullwidth(&out)
+}
+
+/// Encodes a European IE3 save string into at most `max_bytes` bytes (excluding the NUL terminator):
+/// `'ß'` -> `0x7B`, printable ASCII (except `'{'`) -> direct byte, `'{'` -> Shift-JIS `0x81 0x6F`,
+/// `EU_CHARSET_HIGH` -> `0xA1`–`0xDF`, and remaining supported characters -> 2-byte Shift-JIS.
+/// Returns `None` if any character is a control character, not encodable, or exceeds `max_bytes`.
+pub(crate) fn encode_eu_text(s: &str, max_bytes: usize) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len().min(max_bytes));
+    for ch in s.chars() {
+        if ch.is_control() {
+            return None;
+        }
+        if ch == 'ß' {
+            out.push(0x7B);
+        } else if ch == '{' {
+            out.extend_from_slice(&[0x81, 0x6F]);
+        } else if (ch as u32) >= 0x20 && (ch as u32) <= 0x7E {
+            out.push(ch as u8);
+        } else if let Some(idx) = EU_CHARSET_HIGH.iter().position(|&c| c == Some(ch)) {
+            out.push(0xA1 + idx as u8);
+        } else {
+            let mut buf = [0u8; 4];
+            let (enc, _, bad) = encoding_rs::SHIFT_JIS.encode(ch.encode_utf8(&mut buf));
+            if bad || enc.len() != 2 || !matches!(enc[0], 0x81..=0x9F | 0xE0..=0xFC) || enc[1] == 0 {
+                return None;
+            }
+            out.extend_from_slice(&enc);
+        }
+        if out.len() > max_bytes {
+            return None;
+        }
+    }
+    Some(out)
 }
 
 /// Decodes a player or team name from a save file according to its cartridge game code.
@@ -497,7 +530,7 @@ fn read_3ds_achievements(folder: &Path) -> Vec<String> {
 
 /// Finds an IE3 3DS save file (`ina3{O,B,S}_save.dat`) in `<folder>/save/` (preferred) or `<folder>/`.
 /// Never follows symlinks.
-fn find_ie3_save_file(folder: &Path, code: &str) -> Option<std::path::PathBuf> {
+pub(crate) fn find_ie3_save_file(folder: &Path, code: &str) -> Option<std::path::PathBuf> {
     let mut names: Vec<&str> = Vec::with_capacity(3);
     if let Some(preferred) = ie3_save_filename(code) {
         names.push(preferred);
@@ -516,6 +549,22 @@ fn find_ie3_save_file(folder: &Path, code: &str) -> Option<std::path::PathBuf> {
         }
     }
     None
+}
+
+/// Removes stale 3DS console `save_secure_value_*.bin` files in `<saves>/<stem>/` (and `save/`)
+/// so the 3DS engine immediately accepts an imported or edited save without secure-value rejection.
+pub(crate) fn strip_ie3_secure_values(folder: &Path) {
+    for dir in [folder.to_path_buf(), folder.join("save")] {
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with("save_secure_value_")
+                    && entry.file_type().is_ok_and(|ft| ft.is_file())
+                {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
 }
 
 /// Merges story and battle achievements provably earned by a verified IE3 3DS save into `unlocked`,
@@ -818,15 +867,7 @@ pub fn import_for(dir: &Path, from: &Path, expected_code: Option<&str>) -> Resul
         let save_dir = folder.join("save");
         std::fs::create_dir_all(&save_dir).map_err(|e| fail("saves.copyFailed").detail(e))?;
         // Remove console secure values so the 3DS engine loads the imported save without rejection.
-        if let Ok(entries) = std::fs::read_dir(&folder) {
-            for entry in entries.flatten() {
-                if entry.file_name().to_string_lossy().starts_with("save_secure_value_")
-                    && entry.file_type().is_ok_and(|ft| ft.is_file())
-                {
-                    let _ = std::fs::remove_file(entry.path());
-                }
-            }
-        }
+        strip_ie3_secure_values(&folder);
         std::fs::write(save_dir.join(filename), &data[..SAVE_SIZE])
             .map_err(|e| fail("saves.copyFailed").detail(e))?;
         mark_imported(&folder)?;

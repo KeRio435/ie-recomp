@@ -429,6 +429,55 @@ describe("SaveEditor 6-technique state, diff, filtering, and serialization", () 
     }
   });
 
+  test("buildSaveEdit serializes IE3 names, training bonuses and owned items (1..99) without a cartridge", () => {
+    const stats = { fpBonus: 10, tpBonus: 12, kick: 1, body: 2, guard: 3, control: 4, speed: 5, guts: 6, stamina: 7 };
+    const view = {
+      ...makeView("ie2"),
+      game: "ie3",
+      named: false,
+      techniques: [],
+      catalog: [],
+      items: [{ id: 3, count: 4, name: "", kind: "", locked: false }],
+      summary: { code: "AXGP", player: "Mark", team: "Raimon", chapter: 3, finished: false, members: 3, playFrames: 0, location: "Gate" },
+      players: [{ uid: 1, name: "", level: 3, xp: 45, place: 1, editable: false, techniques: [422, 0, 0, 0, 0, 0], ie3Stats: stats }],
+    };
+    const draft = {
+      ...makeDraft(view),
+      playerName: "Mark",
+      teamName: "Raimon",
+      stats: saveEditData.initialStatsDraft(view.players),
+    };
+    assert.deepEqual(draft.stats[1], { fpBonus: "10", tpBonus: "12", kick: "1", body: "2", guard: "3", control: "4", speed: "5", guts: "6", stamina: "7" });
+    assert.equal(saveEditData.buildSaveEdit(view, draft).hasChanges, false);
+
+    draft.playerName = "  Groß Éric ";
+    draft.teamName = "Raimon Test";
+    draft.items = { 3: "42" };
+    draft.stats = { 1: { ...draft.stats[1], fpBonus: "999", stamina: "255" } };
+    draft.levels = { 1: "10" };
+    const changed = saveEditData.buildSaveEdit(view, draft);
+    assert.equal(changed.valid, true);
+    assert.equal(changed.edit.playerName, "Groß Éric");
+    assert.equal(changed.edit.teamName, "Raimon Test");
+    assert.deepEqual(changed.edit.items, [[3, 42]]);
+    assert.deepEqual(changed.edit.ie3Stats, [[1, { ...stats, fpBonus: 999, stamina: 255 }]]);
+    assert.deepEqual(changed.edit.levels, [], "levels need the cartridge");
+
+    for (const bad of [
+      { items: { 3: "0" } },
+      { items: { 3: "100" } },
+      { playerName: "   " },
+      { playerName: "A".repeat(24) },
+      { teamName: "B".repeat(23) },
+      { stats: { 1: { ...draft.stats[1], fpBonus: "1000" } } },
+      { stats: { 1: { ...draft.stats[1], kick: "256" } } },
+    ]) {
+      assert.equal(saveEditData.buildSaveEdit(view, { ...draft, ...bad }).valid, false, JSON.stringify(bad));
+    }
+    // Items not owned are never added on IE3.
+    assert.deepEqual(saveEditData.buildSaveEdit(view, { ...draft, items: { 3: "4", 9: "5" } }).edit.items, []);
+  });
+
   test("buildSaveEdit rejects unknown technique IDs and ignores technique edits without cartridge or when read-only", () => {
     const view = makeView("ie2");
     const draft = makeDraft(view);

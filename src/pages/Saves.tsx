@@ -182,6 +182,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
             <div className="actions">
               <Act compact label={t(running ? "home.playing" : "saves.play")} busy={running} onClick={onPlay} />
               <Sk size="lg" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
+              {game.game === "ie3" && <SaveEditButton save={save} running={running} />}
               <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => onBackups(save.id)} />
               <Sk size="lg" icon="folder" className="icon-only" title={t("saves.openFolder")} onClick={() => void openFolder("saves")} />
             </div>

@@ -1208,7 +1208,31 @@
     "restore": "Vorherige Version wiederherstellen",
     "restored": "Vorherige Version wiederhergestellt",
     "safety": "Vor jeder Änderung kopiert der Launcher den Spielstand in den Sicherungsordner und markiert ihn dauerhaft als Bearbeitet. Es werden nur sicher geprüfte Felder angezeigt.",
-    "region": "Spielstände dieses Moduls lassen sich noch nicht bearbeiten: Ihr Aufbau wurde für diese Region noch nicht geprüft. Sie lassen sich normal spielen."
+    "region": "Spielstände dieses Moduls lassen sich noch nicht bearbeiten: Ihr Aufbau wurde für diese Region noch nicht geprüft. Sie lassen sich normal spielen.",
+    "ie3": {
+      "location": "Ort",
+      "noCartridge": "Dein IE3-Dump wurde nicht gefunden: Spieler werden mit ihrer Nummer angezeigt, Level und Spezialtechniken sind schreibgeschützt. Punkte, Namen, Items und Training lassen sich trotzdem ändern.",
+      "playerName": "Spielername",
+      "playerNameHint": "Wird im Fortsetzen-Bildschirm und im Spiel angezeigt. Bis zu {{max}} Zeichen.",
+      "teamName": "Teamname",
+      "teamNameHint": "Bis zu {{max}} Zeichen.",
+      "moneyHint": "Die Währung der Läden, die du in Spielen verdienst.",
+      "friendshipHint": "Die zweite Währung, mit der du Spieler anwirbst.",
+      "itemsHint": "Von 1 bis {{max}} für jedes vorhandene Item. Items werden weder hinzugefügt noch entfernt: Story-Items und Schlüssel lassen sich noch nicht unterscheiden.",
+      "statsTitle": "Trainingsboni",
+      "statsHint": "Punkte, die das Training zu den Grundwerten des Spielers addiert. FP und TP: 0 bis 999; die anderen Werte: 0 bis 255.",
+      "stats": {
+        "fpBonus": "FP",
+        "tpBonus": "TP",
+        "kick": "Schuss",
+        "body": "Körper",
+        "guard": "Abwehr",
+        "control": "Kontrolle",
+        "speed": "Tempo",
+        "guts": "Mut",
+        "stamina": "Ausdauer"
+      }
+    }
   },
   "errors": {
     "fs": {

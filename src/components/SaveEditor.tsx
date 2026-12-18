@@ -1,6 +1,8 @@
-// The save editor (roadmap 2.3.d, 3.1, 4.1): confirmed fields of IE2 (`docs/modding/IE2-SAVE.md`)
-// and European IE1 (`docs/modding/IE1-SAVE.md`: points, items, player levels, 6 learnt special
-// techniques, plus IE1 in-game system settings). Opened from the Saves page; a safety copy is made
+// The save editor (roadmap 2.3.d, 3.1, 4.1, 7.1): confirmed fields of IE2 (`docs/modding/IE2-SAVE.md`),
+// European IE1 (`docs/modding/IE1-SAVE.md`: points, items, player levels, 6 learnt special
+// techniques, plus IE1 in-game system settings) and European IE3 on 3DS (`docs/IE3-SAVE.md` of the
+// 3DS engine: points, names, owned items, levels, techniques, training bonuses). Opened from the
+// Saves page; a safety copy is made
 // before each change, the save is permanently marked as modified (decision 0011), and the previous
 // copy can be restored from here.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -16,6 +18,9 @@ import { useModalClose } from "../lib/nav";
 import { foldQuery } from "../lib/virtualList";
 import { restoreBackup } from "../data/source";
 import {
+  IE3_PLAYER_NAME_MAX,
+  IE3_STAT_KEYS,
+  IE3_TEAM_NAME_MAX,
   ITEM_MAX,
   LEVEL_MAX,
   MONEY_MAX,
@@ -25,12 +30,16 @@ import {
   countLearnedTechniques,
   filterTechniques,
   inRange,
+  ie3StatMax,
+  initialStatsDraft,
   initialTechniqueDraft,
+  nameOk,
   normalizeTechniqueSlots,
   readSave,
   setTechniqueSlot,
   techniqueSlotsEqual,
   writeSave,
+  type Ie3StatKey,
   type SaveView,
   type TechniqueEntry,
   type TechniqueKind,
@@ -80,6 +89,9 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   // IE1 verified system settings (0x9CA sound output, 0x9CB B button; 0 or 1).
   const [sound, setSound] = useState<number | null>(null);
   const [bButton, setBButton] = useState<number | null>(null);
+  // IE3 (3DS): names and trained bonuses, as text.
+  const [playerName, setPlayerName] = useState(""), [teamName, setTeamName] = useState("");
+  const [stats, setStats] = useState<Record<number, Record<Ie3StatKey, string>>>({});
   const [busy, setBusy] = useState(false);
   const [copy, setCopy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -90,7 +102,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   useModalClose(onClose);
   useModalClose(() => setExpandedUid(null), expandedUid !== null);
 
-  const load = () => readSave(save.id).then((v) => {
+  const load = () => readSave(save.id, i18n.language).then((v) => {
     setView(v); setError(null);
     setMoney(String(v.money)); setFriendship(String(v.friendship));
     setItems(Object.fromEntries(v.items.map((i) => [i.id, String(i.count)])));
@@ -99,6 +111,8 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     setExpandedUid((prev) => (prev !== null && v.players.some((p) => p.uid === prev) ? prev : null));
     setSound(v.ie1Settings ? v.ie1Settings.sound : null);
     setBButton(v.ie1Settings ? v.ie1Settings.bButton : null);
+    setPlayerName(v.summary?.player ?? ""); setTeamName(v.summary?.team ?? "");
+    setStats(initialStatsDraft(v.players));
   }).catch((e) => setError(errorText(e, t)));
   useEffect(() => { void load(); }, [save.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -115,15 +129,19 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const itemName = (id: number) => viewItemsById.get(id)?.name || names.get(id) || t("saveEdit.itemN", { id });
 
   // The changes, validation state, and dirty flag across money, items, levels, techniques, and IE1 settings.
+  const ie3 = view?.game === "ie3";
   const { edit, valid, hasChanges: changed } = useMemo(
-    () => buildSaveEdit(view, { money, friendship, items, levels, techniques, sound, bButton }),
-    [view, money, friendship, items, levels, techniques, sound, bButton],
+    () => buildSaveEdit(view, {
+      money, friendship, items, levels, techniques, sound, bButton,
+      ...(view?.game === "ie3" ? { playerName, teamName, stats } : {}),
+    }),
+    [view, money, friendship, items, levels, techniques, sound, bButton, playerName, teamName, stats],
   );
 
   const apply = () => {
     setBusy(true);
     setError(null);
-    writeSave(save.id, edit)
+    writeSave(save.id, edit, i18n.language)
       .then((c) => { setCopy(c); setDone(t("saveEdit.saved")); window.dispatchEvent(new Event(SAVES_CHANGED)); return load(); })
       .catch((e) => setError(errorText(e, t)))
       .finally(() => setBusy(false));
@@ -153,6 +171,14 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
         onChange={(e) => { setDone(null); set(e.target.value.trim()); }} />
     );
   };
+  const textField = (v: string, set: (s: string) => void, max: number, label: string) => {
+    const ok = nameOk(v, max);
+    return (
+      <input className={`field${ok ? "" : " bad"}`} value={v} maxLength={max} disabled={locked} aria-label={label} aria-invalid={!ok}
+        onChange={(e) => { setDone(null); set(e.target.value); }} />
+    );
+  };
+  const setStat = (uid: number, k: Ie3StatKey, v: string) => setStats((prev) => (prev[uid] ? { ...prev, [uid]: { ...prev[uid], [k]: v } } : prev));
   const tabs: Tab[] = view?.game === "ie1" ? ["money", "items", "team", "system"] : ["money", "items", "team"];
   const activeTab: Tab = tabs.includes(tab) ? tab : "money";
   const selectTab = (next: Tab) => {
@@ -229,6 +255,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
       <div><small>{t("saves.level")}</small><b>{view.teamLevel}</b></div>
       <div><small>{t("saves.members")}</small><b>{view.summary.members}</b></div>
       <div><small>{t("saves.time")}</small><b>{playTime(t, Math.round(view.summary.playFrames / 3600))}</b></div>
+      {view.summary.location && <div className="se-wide"><small>{t("saveEdit.ie3.location")}</small><b>{view.summary.location}</b></div>}
     </div>
   );
 
@@ -239,16 +266,21 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
         {running && <p className="se-note warn"><Icon name="info" /> {t("saveEdit.closeGame")}</p>}
         {view?.checked === false && <p className="se-note"><Icon name="lock" /> {t("saveEdit.region")}</p>}
         {view?.marks?.modified && <p className="se-note"><Icon name="info" /> {t("saveEdit.markedModified")}</p>}
-        {view && view.checked !== false && !view.named && <p className="se-note"><Icon name="info" /> {t("saveEdit.noCartridge")}</p>}
+        {view && view.checked !== false && !view.named && <p className="se-note"><Icon name="info" /> {t(ie3 ? "saveEdit.ie3.noCartridge" : "saveEdit.noCartridge")}</p>}
         {error && <p className="se-note warn"><Icon name="info" /> {error}</p>}
         {view?.game === "ie1" && view.checked === false && summaryCard}
         {view && (view.game === "ie2" || view.checked !== false) && <>
           <div ref={tabsRef} className="se-tabs" role="tablist" onKeyDown={onTabsKeyDown}>
             {tabs.map((k) => <Sk key={k} size="sm" on={activeTab === k} onClick={() => selectTab(k)}>{t(`saveEdit.tabs.${k}`)}</Sk>)}
           </div>
+          {activeTab === "money" && ie3 && summaryCard}
           {activeTab === "money" && <div className="se-money">
-            <label><b>{t("saveEdit.money")}</b><small>{t("saveEdit.moneyHint")}</small>{field(money, setMoney, MONEY_MAX, 0, t("saveEdit.money"))}</label>
-            <label><b>{t("saveEdit.friendship")}</b><small>{t("saveEdit.friendshipHint")}</small>{field(friendship, setFriendship, MONEY_MAX, 0, t("saveEdit.friendship"))}</label>
+            {ie3 && <>
+              <label><b>{t("saveEdit.ie3.playerName")}</b><small>{t("saveEdit.ie3.playerNameHint", { max: IE3_PLAYER_NAME_MAX })}</small>{textField(playerName, setPlayerName, IE3_PLAYER_NAME_MAX, t("saveEdit.ie3.playerName"))}</label>
+              <label><b>{t("saveEdit.ie3.teamName")}</b><small>{t("saveEdit.ie3.teamNameHint", { max: IE3_TEAM_NAME_MAX })}</small>{textField(teamName, setTeamName, IE3_TEAM_NAME_MAX, t("saveEdit.ie3.teamName"))}</label>
+            </>}
+            <label><b>{t("saveEdit.money")}</b><small>{t(ie3 ? "saveEdit.ie3.moneyHint" : "saveEdit.moneyHint")}</small>{field(money, setMoney, MONEY_MAX, 0, t("saveEdit.money"))}</label>
+            <label><b>{t("saveEdit.friendship")}</b><small>{t(ie3 ? "saveEdit.ie3.friendshipHint" : "saveEdit.friendshipHint")}</small>{field(friendship, setFriendship, MONEY_MAX, 0, t("saveEdit.friendship"))}</label>
             <p className="hint">{t("saveEdit.moneyMax", { max: MONEY_MAX.toLocaleString(i18n.language) })}</p>
           </div>}
           {activeTab === "items" && <div className="se-items">
@@ -268,7 +300,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
                   <div className="brow">
                     <div className="tx"><b>{itemName(id)}</b><small>{it?.kind ? t(`editor.itemKinds.${it.kind}`, { defaultValue: it.kind }) : ""}{it?.locked ? ` · ${t("saveEdit.lockedItem")}` : ""}</small></div>
                     {it?.locked ? <span className="se-count"><Icon name="lock" /> {it.count}</span>
-                      : view.named ? field(items[id], (v) => setItems((prev) => ({ ...prev, [id]: v })), ITEM_MAX, 0, itemName(id))
+                      : view.named || ie3 ? field(items[id], (v) => setItems((prev) => ({ ...prev, [id]: v })), ITEM_MAX, ie3 ? 1 : 0, itemName(id))
                         : <span className="se-count">{it?.count ?? items[id]}</span>}
                   </div>
                 );
@@ -281,7 +313,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
               </select>
               <Sk size="sm" disabled={locked || !adding} onClick={add}>{t("saveEdit.addItem")}</Sk>
             </div>}
-            <p className="hint">{t("saveEdit.itemsHint", { max: ITEM_MAX })}</p>
+            <p className="hint">{t(ie3 ? "saveEdit.ie3.itemsHint" : "saveEdit.itemsHint", { max: ITEM_MAX })}</p>
           </div>}
           {activeTab === "team" && <div className={`se-team${expandedPlayer ? " expanded" : ""}`}>
             <div className="se-team-split">
@@ -346,6 +378,20 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
                       </button>
                     </div>
                   </div>
+                  {expandedPlayer.ie3Stats && stats[expandedPlayer.uid] && (
+                    <div className="se-stats" role="group" aria-label={t("saveEdit.ie3.statsTitle")}>
+                      <b className="se-stats-title">{t("saveEdit.ie3.statsTitle")}</b>
+                      <div className="se-stats-grid">
+                        {IE3_STAT_KEYS.map((k) => (
+                          <label key={k} className={`se-stat${String(expandedPlayer.ie3Stats![k]) !== stats[expandedPlayer.uid][k] ? " dirty" : ""}`}>
+                            <small>{t(`saveEdit.ie3.stats.${k}`)}</small>
+                            {field(stats[expandedPlayer.uid][k], (v) => setStat(expandedPlayer.uid, k, v), ie3StatMax(k), 0, t(`saveEdit.ie3.stats.${k}`))}
+                          </label>
+                        ))}
+                      </div>
+                      <p className="hint">{t("saveEdit.ie3.statsHint")}</p>
+                    </div>
+                  )}
                   <div className="se-tech-slots">
                     {expandedSlots.map((tid, i) => {
                       const info = tid > 0 ? techById.get(tid) : undefined;

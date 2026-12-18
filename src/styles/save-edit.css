@@ -269,3 +269,16 @@
   .modal.confirm.save-edit .se-tech-hint { margin-top: 0; }
   .modal.confirm.save-edit .ft { flex: none; padding: 8px 20px 12px; }
 }
+
+/* ---------- IE3 (3DS): summary location and trained bonuses ---------- */
+.save-edit .se-summary .se-wide { grid-column: 1 / -1; }
+.save-edit .se-money .field:not(.num) { grid-column: 2; grid-row: 1 / span 2; width: 100%; height: 40px; }
+.save-edit .se-stats { display: grid; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 4px;
+  background: rgba(10, 22, 54, .55); border: 1px solid rgba(120, 190, 255, .18); }
+.save-edit .se-stats-title { font-family: KS; font-weight: 400; font-size: 14px; color: #fff; }
+.save-edit .se-stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px 8px; }
+.save-edit .se-stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.save-edit .se-stat small { font-size: 11px; color: #9fb4dc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save-edit .se-stat .field.num { width: 100%; height: 30px; }
+.save-edit .se-stat.dirty small { color: var(--yellow); }
+.save-edit .se-stats .hint { margin: 0; }

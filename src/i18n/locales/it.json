@@ -1208,7 +1208,31 @@
     "restore": "Ripristina la versione precedente",
     "restored": "Versione precedente ripristinata",
     "safety": "Prima di ogni modifica, il launcher copia il salvataggio nella cartella backups e lo contrassegna per sempre come Modificato. Sono mostrati solo i campi conosciuti con certezza.",
-    "region": "I salvataggi di questa cartuccia non si possono ancora modificare: il loro formato non è ancora stato verificato per questa regione. Si giocano normalmente."
+    "region": "I salvataggi di questa cartuccia non si possono ancora modificare: il loro formato non è ancora stato verificato per questa regione. Si giocano normalmente.",
+    "ie3": {
+      "location": "Luogo",
+      "noCartridge": "Il dump di IE3 non è stato trovato: i giocatori appaiono con il loro numero e livelli e tecniche restano in sola lettura. Puoi comunque cambiare punti, nomi, oggetti e allenamento.",
+      "playerName": "Nome del giocatore",
+      "playerNameHint": "Mostrato nella schermata Continua e nel gioco. Fino a {{max}} caratteri.",
+      "teamName": "Nome della squadra",
+      "teamNameHint": "Fino a {{max}} caratteri.",
+      "moneyHint": "La valuta dei negozi, guadagnata nelle partite.",
+      "friendshipHint": "La seconda valuta, usata per reclutare giocatori.",
+      "itemsHint": "Da 1 a {{max}} per ogni oggetto posseduto. Nessun oggetto viene aggiunto o tolto: oggetti della storia e chiavi non sono ancora riconosciuti.",
+      "statsTitle": "Bonus di allenamento",
+      "statsHint": "Punti aggiunti dall'allenamento alle statistiche di base del giocatore. PF e PT: da 0 a 999; le altre: da 0 a 255.",
+      "stats": {
+        "fpBonus": "PF",
+        "tpBonus": "PT",
+        "kick": "Tiro",
+        "body": "Fisico",
+        "guard": "Difesa",
+        "control": "Controllo",
+        "speed": "Velocità",
+        "guts": "Grinta",
+        "stamina": "Resistenza"
+      }
+    }
   },
   "errors": {
     "fs": {
