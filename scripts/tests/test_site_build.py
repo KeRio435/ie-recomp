@@ -163,7 +163,39 @@ def _flatten_strings(obj: object) -> list[str]:
     return out
 
 
+EXPECTED_CARTRIDGE_CODES = (
+    "YEEF", "YEEP", "YEEI", "YEES", "YEEJ",
+    "BEEF", "BEBF", "BEEP", "BEBP", "BEEI", "BEBI", "BEES", "BEBS",
+    "AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ",
+)
+EXPECTED_SCENE_IDS = ("ds-field", "ds-match", "ie3-field")
+MAX_SITE_MEDIA_BYTES = 250 * 1024
+
+
 class SiteBuildTests(unittest.TestCase):
+    def test_site_media_assets_exist_under_250kb_and_aligned(self) -> None:
+        media_dir = ROOT / "site" / "media"
+        self.assertTrue(media_dir.is_dir(), "site/media directory must exist")
+        actual = sorted(p.name for p in media_dir.iterdir() if p.is_file())
+        self.assertEqual(actual, sorted(site_build.SITE_MEDIA_FILES))
+        self.assertEqual(len(actual), 6)
+        try:
+            from PIL import Image  # type: ignore
+        except ImportError:
+            Image = None
+        for fname in site_build.SITE_MEDIA_FILES:
+            path = media_dir / fname
+            self.assertTrue(path.is_file(), f"missing site/media/{fname}")
+            size = path.stat().st_size
+            self.assertGreater(size, 0, f"{fname} must not be empty")
+            self.assertLess(size, MAX_SITE_MEDIA_BYTES, f"{fname} ({size} B) exceeds 250 KB limit")
+            head = path.read_bytes()[:12]
+            self.assertEqual(head[:4], b"RIFF", f"{fname} must be a RIFF WebP file")
+            self.assertEqual(head[8:12], b"WEBP", f"{fname} must be a WebP image")
+            if Image is not None:
+                with Image.open(path) as im:
+                    self.assertEqual(im.size, (1280, 720), f"{fname} must be 1280x720 for aligned before/after sliding")
+
     def test_texts_cover_all_six_languages_and_eight_pages_with_parity(self) -> None:
         self.assertEqual(tuple(site_build.TEXTS.keys()), EXPECTED_LANGS)
         self.assertEqual(tuple(slug for _, slug in site_build.PAGES), EXPECTED_SLUGS)
@@ -176,17 +208,58 @@ class SiteBuildTests(unittest.TestCase):
             self.assertLessEqual(len(t["meta"]["home"]["title"]), 60, f"{lang}: home title <= 60 chars")
             self.assertEqual(len(t["home"]["features"]), len(en["home"]["features"]), f"{lang}: features count")
             self.assertEqual(len(t["home"]["games_preview"]), len(en["home"]["games_preview"]), f"{lang}: preview count")
+
+            # 3-scene real before/after comparison slider parity
+            scenes = t["home"]["compare"]["scenes"]
+            self.assertEqual(tuple(s["id"] for s in scenes), EXPECTED_SCENE_IDS, f"{lang}: compare scenes")
+            for idx, sc in enumerate(scenes):
+                en_sc = en["home"]["compare"]["scenes"][idx]
+                self.assertEqual(sc["badge_kind"], en_sc["badge_kind"], f"{lang}: scene {idx} badge_kind")
+                self.assertEqual(sc["before_img"], en_sc["before_img"], f"{lang}: scene {idx} before_img")
+                self.assertEqual(sc["after_img"], en_sc["after_img"], f"{lang}: scene {idx} after_img")
+                self.assertIn(sc["before_img"], site_build.SITE_MEDIA_FILES)
+                self.assertIn(sc["after_img"], site_build.SITE_MEDIA_FILES)
+                for field in ("badge", "tab", "before_alt", "after_alt", "before_label", "after_label", "caption"):
+                    self.assertTrue(sc.get(field, "").strip(), f"{lang}: scene {idx} missing {field}")
+
+            # Games cards + exact 19 verified cartridges (5 IE1 + 8 IE2 + 6 IE3 3DS EU Preview)
             self.assertEqual(len(t["games"]["cards"]), len(en["games"]["cards"]), f"{lang}: games cards count")
+            seen_codes: list[str] = []
             for idx, card in enumerate(t["games"]["cards"]):
                 self.assertEqual(
                     len(card["editions"]),
                     len(en["games"]["cards"][idx]["editions"]),
                     f"{lang}: game {idx} editions count",
                 )
+                for ed in card["editions"]:
+                    seen_codes.append(ed["code"])
+                    if ed["code"] == "YEEJ" or card["platform_key"] == "3ds":
+                        self.assertEqual(ed["kind"], "dev", f"{lang}: {ed['code']} must remain Preview/dev")
+            self.assertEqual(tuple(seen_codes), EXPECTED_CARTRIDGE_CODES, f"{lang}: 19 verified cartridges mismatch")
+
+            # Games real engine capture gallery parity
+            gcards = t["games"]["gallery_cards"]
+            self.assertEqual(len(gcards), 3, f"{lang}: games gallery cards count")
+            for idx, cap in enumerate(gcards):
+                self.assertEqual(cap["img"], en["games"]["gallery_cards"][idx]["img"])
+                self.assertIn(cap["img"], site_build.SITE_MEDIA_FILES)
+                for field in ("alt", "badge", "badge_kind", "title", "caption"):
+                    self.assertTrue(cap.get(field, "").strip(), f"{lang}: gallery card {idx} missing {field}")
+
             self.assertEqual(len(t["download"]["platforms"]), len(en["download"]["platforms"]), f"{lang}: platforms count")
             self.assertEqual(len(t["guide"]["steps"]), len(en["guide"]["steps"]), f"{lang}: guide steps count")
             self.assertEqual(len(t["faq"]["groups"]), len(en["faq"]["groups"]), f"{lang}: faq groups count")
             self.assertEqual(len(site_build.all_faq_pairs(t)), len(site_build.all_faq_pairs(en)), f"{lang}: faq total count")
+
+            # FAQ covers all 19 verified cartridges and the 6-technique save editor
+            faq_ids = {item.get("id") for grp in t["faq"]["groups"] for item in grp["items"]}
+            self.assertIn("supported-cartridges", faq_ids, f"{lang}: missing supported-cartridges FAQ")
+            self.assertIn("save-editor", faq_ids, f"{lang}: missing save-editor FAQ")
+            faq_corpus = "\n".join(_flatten_strings(t["faq"]))
+            for code in EXPECTED_CARTRIDGE_CODES:
+                self.assertIn(code, faq_corpus, f"{lang}: FAQ must mention cartridge {code}")
+            self.assertIn("6", faq_corpus, f"{lang}: FAQ must mention 6-technique save editor")
+
             self.assertEqual(len(t["legal"]["sections"]), len(en["legal"]["sections"]), f"{lang}: legal sections count")
 
     def test_japanese_copy_follows_glossary_and_has_native_text(self) -> None:
@@ -223,10 +296,15 @@ class SiteBuildTests(unittest.TestCase):
             )
             self.assertIn(f"site: {EXPECTED_PAGE_COUNT} pages", res.stdout)
 
-            # Verify favicon.svg is valid XML/SVG and zero Level-5 promo assets copied.
+            # Verify favicon.svg is valid XML/SVG, all 6 real captures are copied (<250 KB), and zero Level-5 promo assets copied.
             fav_svg = (out / "favicon.svg").read_text(encoding="utf-8")
             self.assertEqual(ET.fromstring(fav_svg).tag, "{http://www.w3.org/2000/svg}svg")
             self.assertFalse((out / "media" / "launcher-home.webp").exists())
+            self.assertFalse((out / "media" / "compare-field-ds.png").exists())
+            for fname in site_build.SITE_MEDIA_FILES:
+                built_media = out / "media" / fname
+                self.assertTrue(built_media.is_file(), f"missing built media/{fname}")
+                self.assertLess(built_media.stat().st_size, MAX_SITE_MEDIA_BYTES)
 
             out_resolved = out.resolve()
             built_count = 0
@@ -302,6 +380,9 @@ class SiteBuildTests(unittest.TestCase):
 
                     for img in p.imgs:
                         src = img.get("src", "")
+                        self.assertIn("alt", img, f"{rel}: img {src} missing alt attribute")
+                        if src and not src.endswith("logo.png"):
+                            self.assertTrue(img.get("alt", "").strip(), f"{rel}: content img {src} must have non-empty alt text")
                         if src and not src.startswith(("http://", "https://")):
                             target = (html_path.parent / src).resolve()
                             self.assertTrue(target.is_relative_to(out_resolved), f"{rel}: escaping img {src}")
@@ -318,7 +399,7 @@ class SiteBuildTests(unittest.TestCase):
                     self.assertEqual(graph["WebPage"]["inLanguage"], lang)
                     if page_key in ("home", "faq"):
                         self.assertEqual(graph["FAQPage"]["inLanguage"], lang)
-                        self.assertEqual(len(graph["FAQPage"]["mainEntity"]), 12)
+                        self.assertEqual(len(graph["FAQPage"]["mainEntity"]), 14)
                     if page_key in ("home", "download", "games"):
                         self.assertIn(("SoftwareApplication", "VideoGame"), graph)
 
