@@ -1,26 +1,25 @@
 # IE Recomp
 
-> IE Recomp (also written ie-recomp or "Inazuma Eleven Recomp") is an unofficial, free and open-source native PC port of the Nintendo DS games Inazuma Eleven and Inazuma Eleven 2 (Firestorm / Blizzard, French: Tempête de Feu / Tempête de Glace) by LEVEL-5. It is made by NassCT and contributors and is not affiliated with LEVEL-5 or Nintendo. It contains no game data: a launcher for Windows, Linux and macOS rebuilds the game from the player's own cartridge dump (.nds).
+> IE Recomp (also written ie-recomp or "Inazuma Eleven Recomp") is an unofficial, free and open-source (MIT) native PC static recompilation project for LEVEL-5's Nintendo DS games Inazuma Eleven and Inazuma Eleven 2 (Firestorm / Blizzard), with Nintendo 3DS support for European Inazuma Eleven 3 in active development. Made by NassCT and contributors; not affiliated with LEVEL-5 Inc. or Nintendo Co., Ltd. Contains zero game data, zero official artwork and zero cryptographic keys: each player supplies their own cartridge dump locally.
 
-Current version: {{VERSION}}.
+Current published launcher version: {{VERSION}}.
 
 Key facts:
-- Games: Inazuma Eleven 2 Firestorm and Blizzard (French and European English cartridges) and Inazuma Eleven 1 (French, English, Italian). The French versions are played to the end credits and the post-game; the European and Italian ones run the same program and are tested.
-- Platforms: Windows 10/11; Linux, tested (AppImage, tar.xz); macOS 11 or later, tested on Apple silicon (universal .dmg). No public Android version.
-- It is a static recompilation of the DS code to native C++, not an emulator.
-- Features: 3D resolution up to ×10, widescreen 16:9 and 21:9, 60 fps 3D, HD text, HD texture packs, anti-aliasing (SMAA, FXAA, FSR 1), savestates, rewind, fast-forward, controller support, mods, a save and data editor, Discord Rich Presence, achievements.
-- Interface languages: English, French, Italian, Japanese.
-- Not the same as Inazuma Eleven Re, LEVEL-5's official remake of the first game.
+- Supported DS games: Inazuma Eleven (FR story & post-game complete; EU-EN and IT tested; ES and JP Preview next release) and Inazuma Eleven 2 Firestorm & Blizzard (FR story & post-game complete; EU-EN tested; IT and ES next release).
+- In development (not released yet): Inazuma Eleven 3 (Nintendo 3DS Europe — Team Ogre Attacks!, Bomb Blast, Lightning Bolt; 6 editions via ie-recomp-engine-3ds, MIT), optional encrypted cloud saves, IE1 online multiplayer, and a unified Android launcher app.
+- Desktop platforms: Windows 10/11 (64-bit), Linux & Steam Deck (AppImage / tar.xz, system g++), macOS 11+ (universal .dmg, Apple Silicon tested, Apple Command Line Tools).
+- iOS / iPadOS: not on the App Store and deferred after Android v1 and IE3 (3DS); future target is a Mac-compiled sideloaded .ipa only.
+- Static recompilation (not an emulator): ARM code translated to native C++ for HD 3D up to ×10 (near 4K), Auto / 16:9 / 16:10 / 21:9 widescreen, 60 fps 3D, SMAA / FXAA / AMD FSR 1, HD text, controller with rumble, quick saves, rewind, built-in Save & Mod Editors, achievements, and Discord Rich Presence.
+- 6 full languages everywhere: English (en), Français (fr), Español (es), Italiano (it), Deutsch (de), 日本語 (ja).
+- Not the same as Inazuma Eleven Re, LEVEL-5's official remake.
 
 ## Links
-- [Download (latest release)](https://github.com/NassCT/ie-recomp/releases/latest): launcher for Windows 10/11, Linux (AppImage) and macOS (.dmg)
-- [Launcher source and README](https://github.com/NassCT/ie-recomp)
-- [Engine source (recompiler and runtime, MIT)](https://github.com/NassCT/ie-recomp-engine)
-- [Player guide](https://github.com/NassCT/ie-recomp/blob/main/docs/player-guide.md)
-- [FAQ](https://github.com/NassCT/ie-recomp/blob/main/docs/faq.md)
-- [Playing on Linux](https://github.com/NassCT/ie-recomp/blob/main/docs/player-guide.md#on-linux)
-- [Playing on a Mac](https://github.com/NassCT/ie-recomp/blob/main/docs/player-guide.md#on-a-mac)
-- [RecompLauncher page](https://recomplauncher.com/game/ie-recomp)
-- [Decomp Buddy page](https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-ds)
-- [Discord server](https://discord.gg/wWQhqh8KJU)
-- [Website, English]({{SITE_URL}}) · [Français]({{SITE_URL}}fr/) · [Español]({{SITE_URL}}es/) · [Italiano]({{SITE_URL}}it/) · [Deutsch]({{SITE_URL}}de/) · [日本語]({{SITE_URL}}ja/)
+- [Download (official GitHub Releases)](https://github.com/NassCT/ie-recomp/releases/latest)
+- [Launcher repository (MIT)](https://github.com/NassCT/ie-recomp)
+- [DS Engine repository (MIT)](https://github.com/NassCT/ie-recomp-engine)
+- [3DS Engine repository (MIT)](https://github.com/NassCT/ie-recomp-engine-3ds)
+- [Decomp Buddy](https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-ds)
+- [RecompLauncher](https://recomplauncher.com/game/ie-recomp)
+- [Discord community](https://discord.gg/wWQhqh8KJU)
+- [Website — English]({{SITE_URL}}) · [Français]({{SITE_URL}}fr/) · [Español]({{SITE_URL}}es/) · [Italiano]({{SITE_URL}}it/) · [Deutsch]({{SITE_URL}}de/) · [日本語]({{SITE_URL}}ja/)
+- [Supported Games]({{SITE_URL}}games/) · [Download]({{SITE_URL}}download/) · [Guide]({{SITE_URL}}guide/) · [Mods]({{SITE_URL}}mods/) · [FAQ]({{SITE_URL}}faq/) · [Discord]({{SITE_URL}}discord/) · [Legal]({{SITE_URL}}legal/)
