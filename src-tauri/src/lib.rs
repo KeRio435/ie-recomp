@@ -393,7 +393,7 @@ fn finish_play(
 /// Imports a save chosen by the player; returns its name in saves/.
 #[tauri::command]
 async fn import_save(path: String) -> Result<String, String> {
-    blocking(move || saves::import(&root().join("saves"), std::path::Path::new(&path))).await
+    blocking(move || saves::import_for(&root().join("saves"), std::path::Path::new(&path), Some(game::version().code))).await
 }
 
 /// Copies a save under a new name; returns that name.

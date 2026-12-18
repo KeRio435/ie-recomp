@@ -126,20 +126,81 @@ pub(crate) fn from_save_text(raw: &[u8], code: &str) -> String {
     }
 }
 
+const SAVE_VERSION: u32 = 0x1915_0A04;
+const SUMMARY_OFFSET: usize = 0x40;
+const SUMMARY_SIZE: usize = 0x80;
+/// Japanese IE1 (2008, YEEJ, magic `INAZUMA_ELEVEN\0`) stores three 0x5540-byte save slots at
+/// 0x0040, 0x5580, and 0xAAC0 (`0x40 + 3 * 0x5540 == 0x10000`) with active flags at `0x24..0x27`.
+const YEEJ_SLOTS: usize = 3;
+const YEEJ_SLOT_STRIDE: usize = 0x5540;
+const YEEJ_SAVE_COUNT: usize = 0x54;
+const YEEJ_TEAM_LEN: usize = 32;
+const EU_TEAM_LEN: usize = 16;
+
+fn populate_summary(s: &mut Summary, block: &[u8], team_len: usize) {
+    s.empty = false;
+    s.unknown = false;
+    s.play_frames = u32le(block, 0x10);
+    s.chapter = block[0x14].min(10);
+    s.finished = block[0x14] > 10;
+    s.level = block[0x15];
+    s.members = block[0x17];
+    s.player = from_save_text(&block[0x1C..0x1C + 24], &s.code);
+    s.team = from_save_text(&block[0x34..0x34 + team_len], &s.code);
+}
+
 pub fn read(data: &[u8]) -> Summary {
     let mut s = Summary { empty: true, ..Default::default() };
     if data.len() < SAVE_SIZE {
         return s;
     }
-    let valid_magic = &data[4..13] == b"INAZUMA2_"
-        || &data[4..14] == b"INAZUMA_11"
-        || &data[4..19] == b"INAZUMA_ELEVEN\0";
-    if !valid_magic {
+    let is_yeej = &data[4..19] == b"INAZUMA_ELEVEN\0";
+    let is_ie1_eu = &data[4..14] == b"INAZUMA_11";
+    let is_ie2 = &data[4..13] == b"INAZUMA2_";
+    if !(is_ie2 || is_ie1_eu || is_yeej) {
         return s;
     }
     s.valid = true;
     s.code = String::from_utf8_lossy(&data[0x14..0x18]).into_owned();
-    let block = &data[0x40..0xC0];
+    let has_real_header = u32le(data, 0x18) == SAVE_VERSION && u32le(data, 0x1C) == SUMMARY_OFFSET as u32;
+
+    if is_yeej {
+        let any_flag = data[0x24..0x24 + YEEJ_SLOTS].iter().any(|&f| f != 0);
+        if has_real_header && !any_flag {
+            return s; // formatted header with all three slots empty or deleted
+        }
+        let mut best: Option<((u32, u32), &[u8])> = None;
+        let mut saw_bad = false;
+        for slot in 0..YEEJ_SLOTS {
+            if (has_real_header || any_flag) && data[0x24 + slot] == 0 {
+                continue;
+            }
+            let off = SUMMARY_OFFSET + slot * YEEJ_SLOT_STRIDE;
+            let block = &data[off..off + SUMMARY_SIZE];
+            if block.iter().all(|&b| b == 0xFF) {
+                continue;
+            }
+            if u32le(block, 0) != crc32fast::hash(&block[4..]) {
+                saw_bad = true;
+                continue;
+            }
+            let rank = (u32le(block, YEEJ_SAVE_COUNT), u32le(block, 0x10));
+            if best.is_none_or(|(prev, _)| rank > prev) {
+                best = Some((rank, block));
+            }
+        }
+        if let Some((_, block)) = best {
+            populate_summary(&mut s, block, YEEJ_TEAM_LEN);
+        } else if saw_bad {
+            s.unknown = true;
+        }
+        return s;
+    }
+
+    if has_real_header && data[0x24] == 0 {
+        return s; // never saved or deleted in-game
+    }
+    let block = &data[SUMMARY_OFFSET..SUMMARY_OFFSET + SUMMARY_SIZE];
     if block.iter().all(|&b| b == 0xFF) {
         return s; // never saved
     }
@@ -147,14 +208,7 @@ pub fn read(data: &[u8]) -> Summary {
         s.unknown = true;
         return s;
     }
-    s.empty = false;
-    s.play_frames = u32le(data, 0x50);
-    s.chapter = data[0x54].min(10);
-    s.finished = data[0x54] > 10;
-    s.level = data[0x55];
-    s.members = data[0x57];
-    s.player = from_save_text(&data[0x5C..0x5C + 24], &s.code);
-    s.team = from_save_text(&data[0x74..0x74 + 16], &s.code);
+    populate_summary(&mut s, block, EU_TEAM_LEN);
     s
 }
 
@@ -450,19 +504,45 @@ fn copy_in(dir: &Path, from: &Path, base: &str) -> Result<String, String> {
     let name = free_name(dir, base);
     let to = dir.join(&name);
     std::fs::copy(from, &to).map_err(|e| fail("saves.copyFailed").detail(e))?;
-    let ach = achievements_of(from);
-    if ach.is_file() {
-        let _ = std::fs::copy(&ach, achievements_of(&to));
-    }
-    let marks = read_marks(from);
-    if !marks.is_empty() {
-        let _ = write_marks(&to, marks);
-    }
+    copy_sidecars(from, &to);
     Ok(name)
 }
 
-/// Imports a save chosen by the player and permanently marks it as imported (decision 0011); refuses any other file.
-pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
+/// Writes normalized save bytes (and copies adjacent achievements/marks) under a new free name.
+fn write_in(dir: &Path, from: &Path, bytes: &[u8], base: &str) -> Result<String, String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let name = free_name(dir, base);
+    let to = dir.join(&name);
+    std::fs::write(&to, bytes).map_err(|e| fail("saves.copyFailed").detail(e))?;
+    copy_sidecars(from, &to);
+    Ok(name)
+}
+
+fn copy_sidecars(from: &Path, to: &Path) {
+    let ach = achievements_of(from);
+    if ach.is_file() {
+        let _ = std::fs::copy(&ach, achievements_of(to));
+    }
+    let marks = read_marks(from);
+    if !marks.is_empty() {
+        let _ = write_marks(to, marks);
+    }
+}
+
+/// Returns true when trailing bytes past the 64 KiB DS EEPROM chip image are safe to strip
+/// (flashcard 0x00/0xFF padding or DeSmuME's `.dsv` savedata footer).
+fn has_strippable_trailer(data: &[u8]) -> bool {
+    if data.len() <= SAVE_SIZE {
+        return false;
+    }
+    let tail = &data[SAVE_SIZE..];
+    tail.iter().all(|&b| b == 0xFF || b == 0x00) || tail.starts_with(b"|<--Snip")
+}
+
+/// Imports a save chosen by the player and permanently marks it as imported (decision 0011).
+/// Refuses non-saves, empty/never-saved chips, damaged checksums, and (when `expected_code` is
+/// given) saves belonging to a different game or save layout (e.g. EU IE1 vs JP IE1, or IE1 vs IE2).
+pub fn import_for(dir: &Path, from: &Path, expected_code: Option<&str>) -> Result<String, String> {
     let meta = std::fs::metadata(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
     if !meta.is_file() || meta.len() > MAX_IMPORT_BYTES {
         return Err(fail("saves.notIe2").into());
@@ -472,14 +552,40 @@ pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
     if !s.valid {
         return Err(fail("saves.notIe2").into());
     }
-    let stem = from.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
-    if crate::cartridge::version_of_save(&s.code).is_none() {
+    let Some(imported_v) = crate::cartridge::version_of_save(&s.code) else {
         return Err(fail("saves.notIe2").into());
+    };
+    if s.unknown {
+        return Err(fail("saves.corrupt").into());
     }
+    if s.empty {
+        return Err(fail("saves.empty").into());
+    }
+    if let Some(expected) = expected_code {
+        if let Some(cur_v) = crate::cartridge::version_of_save(expected) {
+            if imported_v.saves != cur_v.saves {
+                return Err(fail("saves.otherGame")
+                    .with("game", imported_v.title)
+                    .with("region", imported_v.region)
+                    .with("code", &s.code)
+                    .into());
+            }
+        }
+    }
+    let stem = from.file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
     let base = Some(file_name_for(&s.player)).filter(|b| !b.is_empty()).unwrap_or_else(|| file_name_for(base_of(&stem)));
-    let name = copy_in(dir, from, &base)?;
+    let name = if has_strippable_trailer(&data) {
+        write_in(dir, from, &data[..SAVE_SIZE], &base)?
+    } else {
+        copy_in(dir, from, &base)?
+    };
     mark_imported(&dir.join(&name))?;
     Ok(name)
+}
+
+/// Imports a save of any supported game and permanently marks it as imported (decision 0011).
+pub fn import(dir: &Path, from: &Path) -> Result<String, String> {
+    import_for(dir, from, None)
 }
 
 /// A copy of the save, under the first free number ("mark-1" → "mark-2").
@@ -975,5 +1081,194 @@ mod tests {
         assert_eq!((jp.player.as_str(), jp.team.as_str()), ("円堂", "ｲﾅｽﾞﾏ"));
         let ie3_ds = read(&make_named_save(b"INAZUMA_ELEVEN3", b"BOEJ", &jp_kanji, &jp_half_kana));
         assert!(!ie3_ds.valid && ie3_ds.empty);
+    }
+
+    /// Builds a realistic Japanese IE1 (`YEEJ`, `INAZUMA_ELEVEN\0\0`) 3-slot EEPROM image with
+    /// active flags at `0x24..0x27` and slot summaries at `0x0040`, `0x5580`, and `0xAAC0`.
+    fn make_yeej_save(slots: [(bool, Option<(u32, u32, u8, &[u8], &[u8], bool)>); 3]) -> Vec<u8> {
+        let mut d = vec![0xFFu8; SAVE_SIZE];
+        d[4..0x40].fill(0);
+        d[4..0x14].copy_from_slice(b"INAZUMA_ELEVEN\0\0");
+        d[0x14..0x18].copy_from_slice(b"YEEJ");
+        d[0x18..0x1C].copy_from_slice(&SAVE_VERSION.to_le_bytes());
+        d[0x1C..0x20].copy_from_slice(&(SUMMARY_OFFSET as u32).to_le_bytes());
+        for (i, (flag, data)) in slots.into_iter().enumerate() {
+            d[0x24 + i] = u8::from(flag);
+            if let Some((save_count, frames, chapter, player, team, good_crc)) = data {
+                let off = SUMMARY_OFFSET + i * YEEJ_SLOT_STRIDE;
+                d[off..off + SUMMARY_SIZE].fill(0);
+                d[off + 0x08..off + 0x0C].copy_from_slice(&SAVE_VERSION.to_le_bytes());
+                d[off + 0x10..off + 0x14].copy_from_slice(&frames.to_le_bytes());
+                d[off + 0x14..off + 0x18].copy_from_slice(&[chapter, 9, 1, 11]);
+                d[off + 0x1C..off + 0x1C + player.len()].copy_from_slice(player);
+                d[off + 0x34..off + 0x34 + team.len()].copy_from_slice(team);
+                d[off + YEEJ_SAVE_COUNT..off + YEEJ_SAVE_COUNT + 4].copy_from_slice(&save_count.to_le_bytes());
+                let crc = crc32fast::hash(&d[off + 4..off + SUMMARY_SIZE]) ^ u32::from(!good_crc);
+                d[off..off + 4].copy_from_slice(&crc.to_le_bytes());
+            }
+        }
+        let hcrc = crc32fast::hash(&d[4..0x40]);
+        d[0..4].copy_from_slice(&hcrc.to_le_bytes());
+        d
+    }
+
+    #[test]
+    fn yeej_three_slot_layout_and_long_area_names() {
+        // Shift-JIS "円堂" and 20-byte (> 16 B) area name "サークル棟エリア２Ｆ".
+        let endo = [0x89, 0x7E, 0x93, 0xB0];
+        let area_20 = [
+            0x83, 0x54, 0x81, 0x5B, 0x83, 0x4E, 0x83, 0x8B, 0x93, 0x8F, // サークル棟
+            0x83, 0x47, 0x83, 0x8A, 0x83, 0x41, 0x82, 0x51, 0x82, 0x65, // エリア２Ｆ
+        ];
+        let area_short = [0x89, 0xCD, 0x90, 0xEC, 0x95, 0x7E]; // 河川敷
+
+        // 1. Slot 2 only (Slot 1 is 0xFF): must be readable and non-empty.
+        let slot2 = make_yeej_save([
+            (false, None),
+            (true, Some((1, 7200, 2, &endo, &area_20, true))),
+            (false, None),
+        ]);
+        let s2 = read(&slot2);
+        assert!(s2.valid && !s2.empty && !s2.unknown);
+        assert_eq!((s2.code.as_str(), s2.chapter, s2.play_frames), ("YEEJ", 2, 7200));
+        assert_eq!((s2.player.as_str(), s2.team.as_str()), ("円堂", "サークル棟エリア2F"));
+
+        // 2. Slot 3 only: also detected cleanly.
+        let slot3 = make_yeej_save([
+            (false, None),
+            (false, None),
+            (true, Some((3, 14_400, 4, &endo, &area_short, true))),
+        ]);
+        let s3 = read(&slot3);
+        assert!(s3.valid && !s3.empty && !s3.unknown);
+        assert_eq!((s3.chapter, s3.team.as_str()), (4, "河川敷"));
+
+        // 3. Slot 1 deleted in-game (flag cleared to 0 while stale bytes remain), Slot 2 active:
+        //    must ignore deleted Slot 1 and show Slot 2.
+        let deleted_slot1 = make_yeej_save([
+            (false, Some((99, 999_999, 10, b"OLD", &area_short, true))),
+            (true, Some((2, 3600, 1, &endo, &area_20, true))),
+            (false, None),
+        ]);
+        let sd = read(&deleted_slot1);
+        assert!(sd.valid && !sd.empty && !sd.unknown);
+        assert_eq!((sd.chapter, sd.player.as_str()), (1, "円堂"));
+
+        // 4. Multiple active slots: picks the one with the highest (save_count, play_frames).
+        let multi = make_yeej_save([
+            (true, Some((2, 50_000, 3, b"FIRST", &area_short, true))),
+            (true, Some((5, 10_000, 6, &endo, &area_20, true))),
+            (true, Some((5, 25_000, 7, b"NEWEST", &area_short, true))),
+        ]);
+        let sm = read(&multi);
+        assert!(sm.valid && !sm.empty && !sm.unknown);
+        assert_eq!((sm.chapter, sm.player.as_str(), sm.play_frames), (7, "NEWEST", 25_000));
+
+        // 5. All 3 flags cleared in a real header: empty even if stale slot bytes remain.
+        let all_deleted = make_yeej_save([
+            (false, Some((1, 3600, 1, &endo, &area_short, true))),
+            (false, None),
+            (false, None),
+        ]);
+        let sa = read(&all_deleted);
+        assert!(sa.valid && sa.empty && !sa.unknown);
+
+        // 6. Active slot with bad CRC32: flagged as unknown (damaged), not valid data.
+        let bad_slot = make_yeej_save([
+            (false, None),
+            (true, Some((1, 3600, 1, &endo, &area_short, false))),
+            (false, None),
+        ]);
+        let sb = read(&bad_slot);
+        assert!(sb.valid && sb.empty && sb.unknown);
+    }
+
+    #[test]
+    fn ie1_all_regions_and_import_for_guards_and_trailer_normalization() {
+        let root = std::env::temp_dir().join(format!("ie1-import-guards-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let make_ie1_eu = |code: &[u8; 4], active: bool, good_crc: bool| -> Vec<u8> {
+            let mut d = vec![0xFFu8; SAVE_SIZE];
+            d[4..0x40].fill(0);
+            d[4..0x14].copy_from_slice(b"INAZUMA_11_EU\0\0\0");
+            d[0x14..0x18].copy_from_slice(code);
+            d[0x18..0x1C].copy_from_slice(&SAVE_VERSION.to_le_bytes());
+            d[0x1C..0x20].copy_from_slice(&(SUMMARY_OFFSET as u32).to_le_bytes());
+            d[0x24] = u8::from(active);
+            let hcrc = crc32fast::hash(&d[4..0x40]);
+            d[0..4].copy_from_slice(&hcrc.to_le_bytes());
+            if active {
+                d[0x40..0xC0].fill(0);
+                d[0x50..0x54].copy_from_slice(&6937u32.to_le_bytes());
+                d[0x54..0x58].copy_from_slice(&[1, 1, 1, 1]);
+                d[0x5C..0x60].copy_from_slice(b"Mark");
+                d[0x74..0x7A].copy_from_slice(b"Raimon");
+                let scrc = crc32fast::hash(&d[0x44..0xC0]) ^ u32::from(!good_crc);
+                d[0x40..0x44].copy_from_slice(&scrc.to_le_bytes());
+            }
+            d
+        };
+
+        // All 4 European IE1 versions share the `ie1` save group; YEEJ stays in `ie1jp`.
+        for code in [b"YEEF", b"YEEP", b"YEEI", b"YEES"] {
+            let raw = make_ie1_eu(code, true, true);
+            let src = root.join(format!("{}.sav", std::str::from_utf8(code).unwrap()));
+            std::fs::write(&src, &raw).unwrap();
+            let id = import_for(&dir, &src, Some("YEEF")).unwrap();
+            assert!(list_for(&dir, "YEEF").iter().any(|s| s.id == id));
+            assert!(list_for(&dir, "YEEJ").iter().all(|s| s.id != id));
+            assert!(list_for(&dir, "BEEF").iter().all(|s| s.id != id));
+        }
+
+        // Cross-game / cross-layout imports are rejected cleanly instead of imported-and-hidden.
+        let yeef_src = root.join("YEEF.sav");
+        assert_eq!(code_of(&import_for(&dir, &yeef_src, Some("YEEJ")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+        assert_eq!(code_of(&import_for(&dir, &yeef_src, Some("BEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+
+        // YEEJ Slot 2 save imports cleanly when on YEEJ and appears in list_for("YEEJ"),
+        // while being rejected when on YEEF or BEEF.
+        let yeej_slot2 = make_yeej_save([
+            (false, None),
+            (true, Some((1, 6964, 1, &[0x82, 0xA0], &[0x83, 0x54, 0x81, 0x5B], true))),
+            (false, None),
+        ]);
+        let yeej_src = root.join("yeej_slot2.sav");
+        std::fs::write(&yeej_src, &yeej_slot2).unwrap();
+        assert_eq!(code_of(&import_for(&dir, &yeej_src, Some("YEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+        assert_eq!(code_of(&import_for(&dir, &yeej_src, Some("BEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+        let jp_id = import_for(&dir, &yeej_src, Some("YEEJ")).unwrap();
+        assert_eq!(list_for(&dir, "YEEJ").len(), 1);
+        assert_eq!(list_for(&dir, "YEEJ")[0].id, jp_id);
+
+        // Blank (never-saved) and damaged-checksum saves are rejected on import.
+        let blank_src = root.join("blank.sav");
+        std::fs::write(&blank_src, make_ie1_eu(b"YEEF", false, true)).unwrap();
+        assert_eq!(code_of(&import_for(&dir, &blank_src, Some("YEEF")).unwrap_err()).as_deref(), Some("saves.empty"));
+        assert_eq!(code_of(&import(&dir, &blank_src).unwrap_err()).as_deref(), Some("saves.empty"));
+
+        let corrupt_src = root.join("corrupt.sav");
+        std::fs::write(&corrupt_src, make_ie1_eu(b"YEEF", true, false)).unwrap();
+        assert_eq!(code_of(&import_for(&dir, &corrupt_src, Some("YEEF")).unwrap_err()).as_deref(), Some("saves.corrupt"));
+        assert_eq!(code_of(&import(&dir, &corrupt_src).unwrap_err()).as_deref(), Some("saves.corrupt"));
+
+        // 512 KiB flashcard-padded .sav and DeSmuME .dsv-tailed .sav are normalized to 64 KiB on import.
+        let mut padded = make_ie1_eu(b"YEEP", true, true);
+        padded.resize(512 * 1024, 0xFF);
+        let padded_src = root.join("flashcard.sav");
+        std::fs::write(&padded_src, &padded).unwrap();
+        let pad_id = import_for(&dir, &padded_src, Some("YEEP")).unwrap();
+        assert_eq!(std::fs::metadata(dir.join(&pad_id)).unwrap().len(), SAVE_SIZE as u64);
+
+        let mut dsv = make_ie1_eu(b"YEEI", true, true);
+        dsv.extend_from_slice(b"|<--Snip above here to create a raw sav by excluding this DeSmuME savedata footer:00000001\0");
+        let dsv_src = root.join("desmume.sav");
+        std::fs::write(&dsv_src, &dsv).unwrap();
+        let dsv_id = import_for(&dir, &dsv_src, Some("YEEI")).unwrap();
+        assert_eq!(std::fs::metadata(dir.join(&dsv_id)).unwrap().len(), SAVE_SIZE as u64);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

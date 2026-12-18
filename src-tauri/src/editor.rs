@@ -1820,4 +1820,86 @@ mod tests {
         let mut at = 0;
         assert_eq!(varint_read(&[0u8; 16], &mut at), None);
     }
+
+    /// Editing both a player's name (unitbase.dat) and special techniques (unitstat.dat) on
+    /// European English IE2 (BEEP/BEBP) produces valid BPS patches in `mods/editor-ie2en/` for
+    /// `data_iz/logic/en/` targeting both `BEEP, BEBP`.
+    #[test]
+    fn ie2_english_player_name_and_techniques_mod() {
+        for code in [*b"BEEP", *b"BEBP"] {
+            let mut game = tables();
+            game.code = code;
+            let dir = std::env::temp_dir().join(format!("ie-editor-en-tech-{}-{}", std::str::from_utf8(&code).unwrap(), std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+
+            let mut p = game.player(1);
+            p.name = "Mark Test".into();
+            p.short = "MarkT".into();
+            p.techniques = [[1, 1], [1, 12], [0, 0], [0, 0]];
+            let n = write_mod(&game, &dir, Edits { players: vec![p.clone()], ..Default::default() }).unwrap();
+            assert_eq!(n, 1);
+
+            let ini = std::fs::read_to_string(dir.join("mod.ini")).unwrap();
+            assert!(ini.contains("game = BEEP, BEBP\n"), "{ini}");
+
+            let files = dir.join("files/data_iz/logic/en");
+            let unit_bps = std::fs::read(files.join("unitbase.dat.bps")).unwrap();
+            let stat_bps = std::fs::read(files.join("unitstat.dat.bps")).unwrap();
+            let patched_unit = bps_apply(&unit_bps, &game.unit).unwrap();
+            let patched_stat = bps_apply(&stat_bps, &game.stat).unwrap();
+            let patched = Tables { unit: patched_unit, stat: patched_stat, ..game.clone() };
+            let got = patched.player(1);
+            assert_eq!(got.name, "Mark Test");
+            assert_eq!(got.short, "MarkT");
+            assert_eq!(got.techniques, [[1, 1], [1, 12], [0, 0], [0, 0]]);
+
+            // Reloading edits through data_of preserves both name and techniques.
+            let reloaded = data_of(&game, &read_edits(&dir)).unwrap();
+            let rp = reloaded.players.iter().find(|x| x.id == 1).unwrap();
+            assert_eq!(rp.name, "Mark Test");
+            assert_eq!(rp.techniques, [[1, 1], [1, 12], [0, 0], [0, 0]]);
+
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// Real English IE2 cartridge (`BEEP` or `BEBP`) check:
+    ///   IE_TEST_ROM=…/Firestorm.nds cargo test --lib editor::tests::real_cartridge_ie2_en -- --ignored
+    #[test]
+    #[ignore]
+    fn real_cartridge_ie2_en() {
+        let Some(mut nds) = std::env::var("IE_TEST_ROM").ok().and_then(|p| NdsFile::open(Path::new(&p)).ok()) else {
+            eprintln!("IE_TEST_ROM not given or not there: skipped");
+            return;
+        };
+        let t = Tables::from_nds(&mut nds).unwrap();
+        assert!(matches!(&t.code, b"BEEP" | b"BEBP"), "expected BEEP or BEBP, got {:?}", std::str::from_utf8(&t.code));
+        assert_eq!((t.logic_dir(), t.mod_id(), t.mod_games()), ("data_iz/logic/en", "editor-ie2en", "BEEP, BEBP".into()));
+        let mark = t.player(1);
+        assert_eq!((mark.name.as_str(), mark.position.as_str(), mark.element.as_str()), ("Mark Evans", "GK", "earth"));
+        let god = t.techniques().into_iter().find(|x| x.name == "God Hand").unwrap();
+        assert_eq!(god.id, 162);
+        assert_eq!(mark.techniques[0], [162, 1]);
+        // Round-trip every record unchanged.
+        let mut copy = t.clone();
+        for p in t.players() {
+            copy.set_player(&p).unwrap();
+        }
+        assert!(copy.unit == t.unit && copy.stat == t.stat && copy.usearch == t.usearch);
+        // Edit both Mark's name and techniques, write BPS patches, and verify round-trip.
+        let dir = std::env::temp_dir().join(format!("ie-editor-real-en-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut edited = mark.clone();
+        edited.name = "TestMark".into();
+        edited.short = "TestM".into();
+        edited.techniques = [[143, 1], [265, 1], [422, 1], [162, 1]];
+        assert_eq!(write_mod(&t, &dir, Edits { players: vec![edited], ..Default::default() }).unwrap(), 1);
+        let files = dir.join("files/data_iz/logic/en");
+        let patched_unit = bps_apply(&std::fs::read(files.join("unitbase.dat.bps")).unwrap(), &t.unit).unwrap();
+        let patched_stat = bps_apply(&std::fs::read(files.join("unitstat.dat.bps")).unwrap(), &t.stat).unwrap();
+        let patched = Tables { unit: patched_unit, stat: patched_stat, ..t.clone() };
+        assert_eq!(patched.player(1).name, "TestMark");
+        assert_eq!(patched.player(1).techniques, [[143, 1], [265, 1], [422, 1], [162, 1]]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

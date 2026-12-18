@@ -1017,7 +1017,7 @@
     "kind": "Typ",
     "moves": "Spezialtechniken",
     "learnt": "Erlernt auf Level",
-    "learntNote": "Level 100: wird nicht durch Stufenaufstieg erlernt (Handbuch oder Ereignis).",
+    "learntNote": "Level 100: wird nicht durch Stufenaufstieg erlernt (Handbuch oder Ereignis). Bestehende Spielstände behalten bereits erlernte Techniken: Änderungen gelten für neue Spielstände, neue Spieler und künftige Stufenaufstiege.",
     "nameNote": "Techniknamen sind Text: Sie ändern sich über Übersetzungen, nicht hier.",
     "positions": {
       "GK": "Torwart",
@@ -1197,7 +1197,10 @@
     },
     "saves": {
       "notASave": "„{{id}}“ ist kein Spielstand aus dem Ordner saves/",
-      "notIe2": "Diese Datei ist kein Spielstand von Inazuma Eleven 2",
+      "notIe2": "Diese Datei ist kein erkannter Spielstand von Inazuma Eleven",
+      "empty": "Diese Spielstanddatei ist leer (noch kein Spiel gespeichert)",
+      "corrupt": "Diese Spielstanddatei ist beschädigt (ungültige Prüfsumme)",
+      "otherGame": "Dieser Spielstand gehört zu {{game}} ({{region}}, {{code}}): wechsle zuerst zu dieser Version, um ihn zu importieren",
       "copyFailed": "Der Spielstand konnte nicht kopiert werden: {{detail}}",
       "exportFailed": "Konnte nicht nach {{path}} kopiert werden: {{detail}}",
       "deleteFailed": "{{id}} konnte nicht gelöscht werden: {{detail}}",

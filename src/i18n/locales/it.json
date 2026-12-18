@@ -1017,7 +1017,7 @@
     "kind": "Tipo",
     "moves": "Tecniche speciali",
     "learnt": "Imparata al livello",
-    "learntNote": "Livello 100: non si impara con il livello (un manuale o un evento).",
+    "learntNote": "Livello 100: non si impara con il livello (un manuale o un evento). I salvataggi esistenti mantengono le tecniche già apprese: le modifiche valgono per nuove partite, nuove reclute e livelli futuri.",
     "nameNote": "I nomi delle tecniche sono testo: cambiano con le traduzioni, non qui.",
     "positions": {
       "GK": "Portiere",
@@ -1197,7 +1197,10 @@
     },
     "saves": {
       "notASave": "“{{id}}” non è un salvataggio della cartella saves/",
-      "notIe2": "Questo file non è un salvataggio di Inazuma Eleven 2",
+      "notIe2": "Questo file non è un salvataggio riconosciuto di Inazuma Eleven",
+      "empty": "Questo file di salvataggio è vuoto (nessuna partita salvata)",
+      "corrupt": "Questo file di salvataggio è danneggiato (checksum non valido)",
+      "otherGame": "Questo salvataggio è per {{game}} ({{region}}, {{code}}): passa a quella versione prima di importarlo",
       "copyFailed": "Impossibile copiare il salvataggio: {{detail}}",
       "exportFailed": "Impossibile copiare in {{path}}: {{detail}}",
       "deleteFailed": "Impossibile eliminare {{id}}: {{detail}}",
