@@ -674,7 +674,7 @@ fn play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Ver
     }
     // The settings of the catalog's page (catalog.rs): to this version's file, and back after.
     let ini = game::ini_of(root, v);
-    if let Err(e) = crate::catalog::settings_to_game(root, &ini) {
+    if let Err(e) = crate::catalog::settings_to_game_for(root, &ini, v.is_3ds()) {
         eprintln!("[settings] {e}");
     }
     let exe = prepare::exe_of(paths, sdk, v);
@@ -704,7 +704,7 @@ fn play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Ver
     }
     match status {
         Ok(s) => {
-            if let Err(e) = crate::catalog::settings_from_game(root, &ini) {
+            if let Err(e) = crate::catalog::settings_from_game_for(root, &ini, v.is_3ds()) {
                 eprintln!("[settings] {e}");
             }
             s.code().unwrap_or(EXIT_FAILED)

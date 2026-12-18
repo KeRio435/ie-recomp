@@ -342,6 +342,9 @@ pub fn write_text_for(text: &str, changes: &BTreeMap<String, String>, is_3ds: bo
             continue;
         }
         let s = setting.ok_or_else(|| String::from(fail("settings.unknown").with("id", id)))?;
+        if is_3ds && id == "game.rewind_seconds" {
+            return Err(fail("settings.unknown").with("id", id).into());
+        }
         let value = value.trim().to_lowercase();
         if !accepts(s, &value) || (is_3ds && id == "video.api" && value == "d3d12") {
             return Err(fail("settings.badValue").with("id", id).with("value", &value).into());
@@ -701,7 +704,9 @@ mod tests {
         let after_legacy = read_text_for(&edited_legacy, true);
         assert_eq!(after_legacy["video.fullscreen"], "false");
         assert_eq!(after_legacy["video.api"], "auto");
-        // DS-only actions are refused on 3DS so they are never written or propagated to IE3 INI files.
+        // DS-only settings and actions are refused on 3DS so they are never written or propagated to IE3 INI files.
+        assert!(write_text_for("", &one("game.rewind_seconds", "30"), true).is_err(), "3DS must reject DS-only game.rewind_seconds");
+        assert!(write_text_for("", &one("game.rewind_seconds", "30"), false).is_ok());
         for ds_only in ["keyboard.rewind", "gamepad.rewind", "keyboard.save_state", "keyboard.load_state", "keyboard.turbo", "gamepad.touch"] {
             assert!(write_text_for("", &one(ds_only, ""), true).is_err(), "3DS must reject DS-only action {ds_only}");
         }
@@ -760,12 +765,17 @@ mod tests {
         assert_eq!(after["video.api"], "metal");
         assert_eq!(after["audio.volume"], "35");
         assert_eq!(after["game.fast_forward_speed"], "4");
+        // Kept in read_text_for's schema map for cross-platform compatibility, never written to 3DS INIs.
         assert_eq!(after["game.rewind_seconds"], "30");
         assert_eq!(after["ui.language"], "en");
         assert_eq!(after["ui.button_icons"], "nintendo");
         assert_eq!(after["keyboard.fast_forward"], "G");
         assert_eq!(after["keyboard.fast_forward_toggle"], "F3");
         assert_eq!(after["gamepad.fast_forward"], "leftstick");
+
+        let ogre_raw = std::fs::read_to_string(ini_of(&root, ogre)).unwrap();
+        assert_eq!(ini_get(&ogre_raw, "game", "rewind_seconds"), None, "3DS INI must omit DS-only rewind_seconds");
+        assert!(write_for(&root, ogre, &one("game.rewind_seconds", "30")).is_err());
 
         // Existing IE3 siblings receive [keyboard], [gamepad] (including fast_forward and
         // fast_forward_toggle) and button_icons, preserving their own comments and settings
