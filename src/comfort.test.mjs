@@ -118,6 +118,7 @@ const achievementsPage = await import("./pages/Achievements.tsx");
 const achievementsData = await import("./data/achievements.ts");
 const modsPage = await import("./pages/Mods.tsx");
 const settingsPage = await import("./pages/Settings.tsx");
+const saveEditData = await import("./data/saveEdit.ts");
 
 // ---------- 1. Gallery lightbox navigation, zoom, pan & focus return ----------
 
@@ -317,3 +318,149 @@ describe("Dialogs, SaveEditor, and MusicMenu focus trap and compact layout guard
     assert.ok(!existsSync(join(root, "src", "styles", "comfort.css.bak")));
   });
 });
+
+// ---------- 6. SaveEditor 6-technique state, diff, filtering, serialization & UI guards ----------
+
+describe("SaveEditor 6-technique state, diff, filtering, and serialization", () => {
+  const sampleCatalog = [
+    [143, "Tornade de Feu", "shoot"],
+    [146, "Main Céleste", "catch"],
+    [162, "Main Magique", "catch"],
+    [180, "Dribble Rafale", "dribble"],
+    [215, "Muraille Géante", "block"],
+    [265, "Blizzard Éternel", "shoot"],
+    [310, "Économies", "skill"],
+    [400, "ゴッドハンド", "catch"],
+  ];
+
+  const makeView = (game = "ie2") => ({
+    game,
+    editable: true,
+    checked: true,
+    money: 5000,
+    friendship: 600,
+    teamLevel: 24,
+    named: true,
+    items: [{ id: 1, count: 5, name: "Eau minérale", kind: "drink", locked: false }],
+    catalog: [[1, "Eau minérale", "drink"]],
+    techniques: sampleCatalog,
+    players: [
+      { uid: 1, name: "Mark Evans", level: 24, xp: 2520, place: 1, editable: true, techniques: [146, 162, 0, 0, 0, 0] },
+      { uid: 10, name: "Axel Blaze", level: 23, xp: 2300, place: 2, editable: true, techniques: [143, 0, 0, 0, 0, 0] },
+    ],
+    ie1Settings: game === "ie1" ? { sound: 0, bButton: 0 } : undefined,
+  });
+
+  const makeDraft = (view) => ({
+    money: String(view.money),
+    friendship: String(view.friendship),
+    items: Object.fromEntries(view.items.map((i) => [i.id, String(i.count)])),
+    levels: Object.fromEntries(view.players.map((p) => [p.uid, String(p.level)])),
+    techniques: saveEditData.initialTechniqueDraft(view.players),
+    sound: view.ie1Settings ? view.ie1Settings.sound : null,
+    bButton: view.ie1Settings ? view.ie1Settings.bButton : null,
+  });
+
+  test("normalizeTechniqueSlots, setTechniqueSlot, techniqueSlotsEqual, and countLearnedTechniques handle boundaries cleanly", () => {
+    assert.deepEqual(saveEditData.normalizeTechniqueSlots(undefined), [0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(saveEditData.normalizeTechniqueSlots([146, -1, 70000, 162]), [146, 0, 0, 162, 0, 0]);
+    assert.deepEqual(saveEditData.normalizeTechniqueSlots([1, 2, 3, 4, 5, 6, 7]), [1, 2, 3, 4, 5, 6]);
+
+    const updated = saveEditData.setTechniqueSlot([146, 162, 0, 0, 0, 0], 2, 265);
+    assert.deepEqual(updated, [146, 162, 265, 0, 0, 0]);
+    assert.equal(saveEditData.countLearnedTechniques(updated), 3);
+
+    const cleared = saveEditData.setTechniqueSlot(updated, 1, 0);
+    assert.deepEqual(cleared, [146, 0, 265, 0, 0, 0]);
+    assert.equal(saveEditData.countLearnedTechniques(cleared), 2);
+    assert.equal(saveEditData.techniqueSlotsEqual(updated, cleared), false);
+    assert.deepEqual(saveEditData.setTechniqueSlot(cleared, 9, 143), cleared);
+  });
+
+  test("diffPlayerTechniques and buildSaveEdit track dirty state and serialize minimal IE2 and IE1 payloads", () => {
+    for (const game of ["ie2", "ie1"]) {
+      const view = makeView(game);
+      const draft = makeDraft(view);
+
+      // No edits yet -> clean state.
+      const initial = saveEditData.buildSaveEdit(view, draft);
+      assert.equal(initial.valid, true);
+      assert.equal(initial.hasChanges, false);
+      assert.deepEqual(initial.edit.techniques, []);
+
+      // Edit Mark's slot 3 to Blizzard Éternel (265) and clear slot 2 -> dirty + exact 6-slot tuple.
+      draft.techniques[1] = saveEditData.setTechniqueSlot(
+        saveEditData.setTechniqueSlot(draft.techniques[1], 2, 265),
+        1,
+        0,
+      );
+      const changed = saveEditData.buildSaveEdit(view, draft);
+      assert.equal(changed.valid, true);
+      assert.equal(changed.hasChanges, true);
+      assert.deepEqual(changed.edit.techniques, [[1, [146, 0, 265, 0, 0, 0]]]);
+      assert.deepEqual(changed.edit.levels, []);
+
+      // Reverting Mark back to original slots clears dirty state.
+      draft.techniques[1] = [146, 162, 0, 0, 0, 0];
+      const reverted = saveEditData.buildSaveEdit(view, draft);
+      assert.equal(reverted.valid, true);
+      assert.equal(reverted.hasChanges, false);
+      assert.deepEqual(reverted.edit.techniques, []);
+    }
+  });
+
+  test("buildSaveEdit rejects unknown technique IDs and ignores technique edits without cartridge or when read-only", () => {
+    const view = makeView("ie2");
+    const draft = makeDraft(view);
+    draft.techniques[1] = [146, 9999, 0, 0, 0, 0];
+    const invalid = saveEditData.buildSaveEdit(view, draft);
+    assert.equal(invalid.valid, false);
+    assert.equal(invalid.hasChanges, true);
+
+    const unnamedView = { ...view, named: false, techniques: [] };
+    const unnamed = saveEditData.buildSaveEdit(unnamedView, draft);
+    assert.equal(unnamed.valid, true);
+    assert.equal(unnamed.hasChanges, false);
+    assert.deepEqual(unnamed.edit.techniques, []);
+
+    const readOnlyView = { ...view, editable: false };
+    const readOnly = saveEditData.buildSaveEdit(readOnlyView, draft);
+    assert.equal(readOnly.hasChanges, false);
+  });
+
+  test("filterTechniques supports kind filters, accent/case folding, numeric IDs, and Japanese names", () => {
+    assert.equal(saveEditData.filterTechniques(sampleCatalog, "", "all").length, sampleCatalog.length);
+    assert.deepEqual(
+      saveEditData.filterTechniques(sampleCatalog, "", "catch").map(([id]) => id),
+      [146, 162, 400],
+    );
+    assert.deepEqual(
+      saveEditData.filterTechniques(sampleCatalog, "main celeste", "all").map(([id]) => id),
+      [146],
+    );
+    assert.deepEqual(
+      saveEditData.filterTechniques(sampleCatalog, "economies", "skill").map(([id]) => id),
+      [310],
+    );
+    assert.deepEqual(
+      saveEditData.filterTechniques(sampleCatalog, "#265", "all").map(([id]) => id),
+      [265],
+    );
+    assert.deepEqual(
+      saveEditData.filterTechniques(sampleCatalog, "ゴッド", "all").map(([id]) => id),
+      [400],
+    );
+    assert.deepEqual(saveEditData.filterTechniques(sampleCatalog, "Tornade", "catch"), []);
+  });
+
+  test("SaveEditor.tsx and save-edit.css wire technique panel, nested Escape close, picker search, and compact guards", () => {
+    const src = readFileSync(join(srcDir, "components", "SaveEditor.tsx"), "utf8");
+    const css = readFileSync(join(srcDir, "styles", "save-edit.css"), "utf8");
+    assert.ok(src.includes("useModalClose(() => setExpandedUid(null), expandedUid !== null)"), "Esc must collapse technique panel before closing dialog");
+    assert.ok(src.includes("buildSaveEdit("), "SaveEditor must use buildSaveEdit for unified dirty/validation tracking");
+    assert.ok(src.includes("se-tech-panel") && src.includes("se-tech-slots") && src.includes("se-tech-picker"), "SaveEditor must render 6 slots and searchable picker");
+    assert.ok(css.includes(".modal.confirm.save-edit.has-tech"), "save-edit.css must widen dialog cleanly when editing techniques");
+    assert.ok(css.includes("@media (max-width: 860px)") && css.includes("@media (max-height: 660px)"), "save-edit.css must guard narrow and compact viewports");
+  });
+});
+

@@ -1,19 +1,41 @@
 // The save editor (roadmap 2.3.d, 3.1, 4.1): confirmed fields of IE2 (`docs/modding/IE2-SAVE.md`)
-// and European IE1 (`docs/modding/IE1-SAVE.md`: points, items, player levels, plus IE1 in-game
-// system settings). Opened from the Saves page; a safety copy is made before each change, the save
-// is permanently marked as modified (decision 0011), and the previous copy can be restored from here.
+// and European IE1 (`docs/modding/IE1-SAVE.md`: points, items, player levels, 6 learnt special
+// techniques, plus IE1 in-game system settings). Opened from the Saves page; a safety copy is made
+// before each change, the save is permanently marked as modified (decision 0011), and the previous
+// copy can be restored from here.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
 import { useDialogFocus } from "./Dialogs";
 import { VirtualList } from "./VirtualList";
-import { Icon } from "../icons/Icon";
+import { Icon, LineIcon } from "../icons/Icon";
 import { errorText } from "../lib/errors";
 import { playTime } from "../lib/format";
 import { useModalClose } from "../lib/nav";
+import { foldQuery } from "../lib/virtualList";
 import { restoreBackup } from "../data/source";
-import { ITEM_MAX, LEVEL_MAX, MONEY_MAX, readSave, writeSave, type SaveEdit, type SaveView } from "../data/saveEdit";
+import {
+  ITEM_MAX,
+  LEVEL_MAX,
+  MONEY_MAX,
+  TECHNIQUE_KINDS,
+  TECHNIQUE_SLOTS,
+  buildSaveEdit,
+  countLearnedTechniques,
+  filterTechniques,
+  inRange,
+  initialTechniqueDraft,
+  normalizeTechniqueSlots,
+  readSave,
+  setTechniqueSlot,
+  techniqueSlotsEqual,
+  writeSave,
+  type SaveView,
+  type TechniqueEntry,
+  type TechniqueKind,
+  type TechniqueSlots,
+} from "../data/saveEdit";
 import type { Save } from "../data/types";
 import "../styles/save-edit.css";
 
@@ -21,6 +43,7 @@ import "../styles/save-edit.css";
 export const SAVES_CHANGED = "ie-saves-changed";
 
 type Tab = "money" | "items" | "team" | "system";
+type TechFilter = "all" | TechniqueKind;
 
 /** The button of the Saves page and its window. */
 export function SaveEditButton({ save, running, unchecked }: { save: Save; running: boolean; unchecked?: boolean }) {
@@ -38,8 +61,6 @@ export function SaveEditButton({ save, running, unchecked }: { save: Save; runni
   );
 }
 
-const inRange = (v: string, max: number, min = 0) => /^\d+$/.test(v) && +v >= min && +v <= max;
-
 export function SaveEditor({ save, running, onClose }: { save: Save; running: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const titleId = useId();
@@ -50,6 +71,11 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const [money, setMoney] = useState(""), [friendship, setFriendship] = useState("");
   const [items, setItems] = useState<Record<number, string>>({});
   const [levels, setLevels] = useState<Record<number, string>>({});
+  const [techniques, setTechniques] = useState<Record<number, TechniqueSlots>>({});
+  const [expandedUid, setExpandedUid] = useState<number | null>(null);
+  const [activeSlot, setActiveSlot] = useState(0);
+  const [techQuery, setTechQuery] = useState("");
+  const [techKind, setTechKind] = useState<TechFilter>("all");
   const [adding, setAdding] = useState("");
   // IE1 verified system settings (0x9CA sound output, 0x9CB B button; 0 or 1).
   const [sound, setSound] = useState<number | null>(null);
@@ -57,17 +83,20 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const [busy, setBusy] = useState(false);
   const [copy, setCopy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  // Focus in the dialog: Tab stays inside, Esc / B closes it and returns focus to the opener.
+  // Focus in the dialog: Tab stays inside, Esc / B collapses the technique panel first, then closes the dialog.
   const box = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   useDialogFocus(box, true);
   useModalClose(onClose);
+  useModalClose(() => setExpandedUid(null), expandedUid !== null);
 
   const load = () => readSave(save.id).then((v) => {
     setView(v); setError(null);
     setMoney(String(v.money)); setFriendship(String(v.friendship));
     setItems(Object.fromEntries(v.items.map((i) => [i.id, String(i.count)])));
     setLevels(Object.fromEntries(v.players.map((p) => [p.uid, String(p.level)])));
+    setTechniques(initialTechniqueDraft(v.players));
+    setExpandedUid((prev) => (prev !== null && v.players.some((p) => p.uid === prev) ? prev : null));
     setSound(v.ie1Settings ? v.ie1Settings.sound : null);
     setBButton(v.ie1Settings ? v.ie1Settings.bButton : null);
   }).catch((e) => setError(errorText(e, t)));
@@ -76,40 +105,20 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const names = useMemo(() => new Map((view?.catalog ?? []).map(([id, name]) => [id, name])), [view]);
   const viewItemsById = useMemo(() => new Map((view?.items ?? []).map((i) => [i.id, i])), [view]);
   const viewPlayersByUid = useMemo(() => new Map((view?.players ?? []).map((p) => [p.uid, p])), [view]);
+  const techCatalog = useMemo(() => view?.techniques ?? [], [view]);
+  const techById = useMemo(
+    () => new Map(techCatalog.map(([id, name, kind]) => [id, { name, kind }])),
+    [techCatalog],
+  );
   const sortedItemIds = useMemo(() => Object.keys(items).map(Number).sort((a, b) => a - b), [items]);
   const sortedPlayers = useMemo(() => [...(view?.players ?? [])].sort((a, b) => (a.place || 999) - (b.place || 999)), [view]);
   const itemName = (id: number) => viewItemsById.get(id)?.name || names.get(id) || t("saveEdit.itemN", { id });
 
-  // The changes, and whether every editable field is valid.
-  const edit: SaveEdit = { items: [], levels: [] };
-  let valid = true;
-  if (view?.editable) {
-    if (!inRange(money, MONEY_MAX) || !inRange(friendship, MONEY_MAX)) valid = false;
-    else {
-      if (+money !== view.money) edit.money = +money;
-      if (+friendship !== view.friendship) edit.friendship = +friendship;
-    }
-    if (view.named) {
-      for (const [id, v] of Object.entries(items)) {
-        const existing = viewItemsById.get(+id);
-        if (existing?.locked) continue;
-        if (!inRange(v, ITEM_MAX)) { valid = false; continue; }
-        if (+v !== (existing?.count ?? 0)) edit.items.push([+id, +v]);
-      }
-      for (const [uid, v] of Object.entries(levels)) {
-        const existing = viewPlayersByUid.get(+uid);
-        if (!existing?.editable) continue;
-        if (!inRange(v, LEVEL_MAX, 1)) { valid = false; continue; }
-        if (+v !== existing.level) edit.levels.push([+uid, +v]);
-      }
-    }
-    if (view.game === "ie1" && view.ie1Settings) {
-      if (sound !== null && sound !== view.ie1Settings.sound) edit.sound = sound;
-      if (bButton !== null && bButton !== view.ie1Settings.bButton) edit.bButton = bButton;
-    }
-  }
-  const changed = edit.money !== undefined || edit.friendship !== undefined || edit.items.length > 0 || edit.levels.length > 0
-    || edit.sound !== undefined || edit.bButton !== undefined;
+  // The changes, validation state, and dirty flag across money, items, levels, techniques, and IE1 settings.
+  const { edit, valid, hasChanges: changed } = useMemo(
+    () => buildSaveEdit(view, { money, friendship, items, levels, techniques, sound, bButton }),
+    [view, money, friendship, items, levels, techniques, sound, bButton],
+  );
 
   const apply = () => {
     setBusy(true);
@@ -136,6 +145,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   };
 
   const locked = running || !view?.editable;
+  const canEditTechs = !locked && !!view?.named && techCatalog.length > 0;
   const field = (v: string, set: (s: string) => void, max: number, min = 0, label?: string) => {
     const ok = inRange(v, max, min);
     return (
@@ -145,6 +155,54 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   };
   const tabs: Tab[] = view?.game === "ie1" ? ["money", "items", "team", "system"] : ["money", "items", "team"];
   const activeTab: Tab = tabs.includes(tab) ? tab : "money";
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    if (next !== "team") setExpandedUid(null);
+  };
+  const expandedPlayer = activeTab === "team" && expandedUid !== null ? viewPlayersByUid.get(expandedUid) ?? null : null;
+  const expandedOrigSlots = useMemo(
+    () => normalizeTechniqueSlots(expandedPlayer?.techniques),
+    [expandedPlayer],
+  );
+  const expandedSlots = useMemo(
+    () => (expandedPlayer ? normalizeTechniqueSlots(techniques[expandedPlayer.uid] ?? expandedPlayer.techniques) : normalizeTechniqueSlots()),
+    [expandedPlayer, techniques],
+  );
+  const expandedTechDirty = expandedPlayer !== null && !techniqueSlotsEqual(expandedOrigSlots, expandedSlots);
+
+  const togglePlayerTechs = (uid: number) => {
+    setExpandedUid((prev) => {
+      if (prev === uid) return null;
+      setActiveSlot(0);
+      setTechQuery("");
+      setTechKind("all");
+      return uid;
+    });
+  };
+  const updatePlayerSlot = (uid: number, slotIndex: number, techniqueId: number) => {
+    setDone(null);
+    setTechniques((prev) => ({
+      ...prev,
+      [uid]: setTechniqueSlot(prev[uid] ?? viewPlayersByUid.get(uid)?.techniques, slotIndex, techniqueId),
+    }));
+  };
+  const resetExpandedTechs = () => {
+    if (!expandedPlayer) return;
+    setDone(null);
+    setTechniques((prev) => ({
+      ...prev,
+      [expandedPlayer.uid]: normalizeTechniqueSlots(expandedPlayer.techniques),
+    }));
+  };
+
+  const noneLabel = t("saveEdit.techNone");
+  const pickerEntries = useMemo<TechniqueEntry[]>(() => {
+    const filtered = filterTechniques(techCatalog, techQuery, techKind);
+    const trimmed = foldQuery(techQuery.trim()).replace(/^#/, "");
+    const showNone = techKind === "all" && (!trimmed || trimmed === "0" || foldQuery(noneLabel).includes(trimmed));
+    return showNone ? [[0, noneLabel, ""], ...filtered] : filtered;
+  }, [techCatalog, techQuery, techKind, noneLabel]);
+
   const canApply = view != null && view.checked !== false && view.editable;
   const onDialogKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -160,7 +218,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     const nextIdx = e.key === "Home" ? 0
       : e.key === "End" ? tabs.length - 1
       : (cur + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    setTab(tabs[nextIdx]);
+    selectTab(tabs[nextIdx]);
     tabsRef.current?.querySelectorAll<HTMLButtonElement>("button")[nextIdx]?.focus();
   };
   const summaryCard = view?.summary && (
@@ -175,7 +233,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   );
 
   return (
-    <div ref={box} tabIndex={-1} className="vp modal confirm save-edit" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown}>
+    <div ref={box} tabIndex={-1} className={`vp modal confirm save-edit${expandedPlayer ? " has-tech" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown}>
       <div className="hd"><h2 id={titleId}>{t("saveEdit.title")}</h2><span>{save.name || save.player} · {t("saves.chapterOf", { chapter: save.chapter })}</span></div>
       <div className="bd">
         {running && <p className="se-note warn"><Icon name="info" /> {t("saveEdit.closeGame")}</p>}
@@ -186,7 +244,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
         {view?.game === "ie1" && view.checked === false && summaryCard}
         {view && (view.game === "ie2" || view.checked !== false) && <>
           <div ref={tabsRef} className="se-tabs" role="tablist" onKeyDown={onTabsKeyDown}>
-            {tabs.map((k) => <Sk key={k} size="sm" on={activeTab === k} onClick={() => setTab(k)}>{t(`saveEdit.tabs.${k}`)}</Sk>)}
+            {tabs.map((k) => <Sk key={k} size="sm" on={activeTab === k} onClick={() => selectTab(k)}>{t(`saveEdit.tabs.${k}`)}</Sk>)}
           </div>
           {activeTab === "money" && <div className="se-money">
             <label><b>{t("saveEdit.money")}</b><small>{t("saveEdit.moneyHint")}</small>{field(money, setMoney, MONEY_MAX, 0, t("saveEdit.money"))}</label>
@@ -225,27 +283,201 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
             </div>}
             <p className="hint">{t("saveEdit.itemsHint", { max: ITEM_MAX })}</p>
           </div>}
-          {activeTab === "team" && <div className="se-team">
-            <VirtualList
-              items={sortedPlayers}
-              itemHeight={50}
-              gap={5}
-              overscan={8}
-              fallbackHeight={300}
-              className="se-list"
-              innerClassName="se-list-inner"
-              resetKey={`${save.id}:team`}
-              getKey={(p, i) => `${p.uid}-${p.place}-${i}`}
-              renderItem={(p) => (
-                <div className={`brow${p.place ? "" : " off"}`}>
-                  <span className="se-place">{p.place || "–"}</span>
-                  <div className="tx"><b>{p.name || t("saveEdit.playerN", { uid: p.uid })}</b><small>{t("saveEdit.xp", { xp: p.xp.toLocaleString(i18n.language) })}{p.place ? "" : ` · ${t("saveEdit.notInTeam")}`}</small></div>
-                  <small className="se-lv">{t("saveEdit.level")}</small>
-                  {p.editable && view.named ? field(levels[p.uid], (v) => setLevels((prev) => ({ ...prev, [p.uid]: v })), LEVEL_MAX, 1, p.name)
-                    : <span className="se-count">{p.level}</span>}
+          {activeTab === "team" && <div className={`se-team${expandedPlayer ? " expanded" : ""}`}>
+            <div className="se-team-split">
+              <VirtualList
+                items={sortedPlayers}
+                itemHeight={50}
+                gap={5}
+                overscan={8}
+                fallbackHeight={300}
+                className="se-list se-team-list"
+                innerClassName="se-list-inner"
+                resetKey={`${save.id}:team`}
+                getKey={(p, i) => `${p.uid}-${p.place}-${i}`}
+                renderItem={(p) => {
+                  const pSlots = normalizeTechniqueSlots(techniques[p.uid] ?? p.techniques);
+                  const learned = countLearnedTechniques(pSlots);
+                  const isExpanded = expandedUid === p.uid;
+                  const isTechDirty = !techniqueSlotsEqual(p.techniques, pSlots);
+                  const playerLabel = p.name || t("saveEdit.playerN", { uid: p.uid });
+                  const techLabel = t("saveEdit.editTechniques", { count: learned, max: TECHNIQUE_SLOTS });
+                  return (
+                    <div className={`brow${p.place ? "" : " off"}${isExpanded ? " se-row-active" : ""}`}>
+                      <span className="se-place">{p.place || "–"}</span>
+                      <div className="tx"><b>{playerLabel}</b><small>{t("saveEdit.xp", { xp: p.xp.toLocaleString(i18n.language) })}{p.place ? "" : ` · ${t("saveEdit.notInTeam")}`}</small></div>
+                      <button
+                        type="button"
+                        className={`se-tech-btn${isExpanded ? " on" : ""}${isTechDirty ? " dirty" : ""}`}
+                        aria-expanded={isExpanded}
+                        aria-label={`${playerLabel} · ${techLabel}`}
+                        title={techLabel}
+                        onClick={() => togglePlayerTechs(p.uid)}
+                      >
+                        <Icon name="bolt" />
+                        <span>{learned}/{TECHNIQUE_SLOTS}</span>
+                      </button>
+                      <small className="se-lv">{t("saveEdit.level")}</small>
+                      {p.editable && view.named ? field(levels[p.uid], (v) => setLevels((prev) => ({ ...prev, [p.uid]: v })), LEVEL_MAX, 1, playerLabel)
+                        : <span className="se-count">{p.level}</span>}
+                    </div>
+                  );
+                }}
+              />
+              {expandedPlayer && (
+                <div className="se-tech-panel" aria-label={t("saveEdit.techniquesTitle")}>
+                  <div className="se-tech-hd">
+                    <div className="se-tech-title">
+                      <b>{expandedPlayer.name || t("saveEdit.playerN", { uid: expandedPlayer.uid })}</b>
+                      <small>{t("saveEdit.techniquesTitle")} · {countLearnedTechniques(expandedSlots)}/{TECHNIQUE_SLOTS}</small>
+                    </div>
+                    <div className="se-tech-hd-acts">
+                      {expandedTechDirty && canEditTechs && (
+                        <Sk size="sm" onClick={resetExpandedTechs}>{t("saveEdit.techReset")}</Sk>
+                      )}
+                      <button
+                        type="button"
+                        className="se-tech-close"
+                        title={t("app.close")}
+                        aria-label={t("app.close")}
+                        onClick={() => setExpandedUid(null)}
+                      >
+                        <LineIcon name="x" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="se-tech-slots">
+                    {expandedSlots.map((tid, i) => {
+                      const info = tid > 0 ? techById.get(tid) : undefined;
+                      const slotDirty = tid !== expandedOrigSlots[i];
+                      const slotTitle = tid === 0
+                        ? t("saveEdit.techEmpty")
+                        : (info?.name || t("saveEdit.techUnknown", { id: tid }));
+                      return (
+                        <div
+                          key={i}
+                          className={`se-slot${activeSlot === i ? " active" : ""}${tid === 0 ? " empty" : ""}${slotDirty ? " dirty" : ""}`}
+                        >
+                          <button
+                            type="button"
+                            className="se-slot-btn"
+                            aria-pressed={activeSlot === i}
+                            aria-label={`${t("saveEdit.techSlot", { n: i + 1 })}: ${slotTitle}`}
+                            onClick={() => setActiveSlot(i)}
+                          >
+                            <span className="se-slot-n">{i + 1}</span>
+                            <span className="se-slot-tx">
+                              <span className="se-slot-name">{slotTitle}</span>
+                              {info?.kind && (
+                                <span className={`se-kind kind-${info.kind}`}>
+                                  {t(`editor.kinds.${info.kind}`, { defaultValue: info.kind })}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                          {canEditTechs && tid !== 0 && (
+                            <button
+                              type="button"
+                              className="se-slot-clear"
+                              title={t("saveEdit.techClear", { n: i + 1 })}
+                              aria-label={t("saveEdit.techClear", { n: i + 1 })}
+                              onClick={() => updatePlayerSlot(expandedPlayer.uid, i, 0)}
+                            >
+                              <LineIcon name="x" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {canEditTechs && (
+                    <div className="se-tech-picker">
+                      <div className="se-picker-bar">
+                        <span className="se-picker-slot">{t("saveEdit.techPicking", { n: activeSlot + 1 })}</span>
+                        <label className="se-tech-search">
+                          <LineIcon name="search" />
+                          <input
+                            type="text"
+                            value={techQuery}
+                            placeholder={t("saveEdit.techSearch")}
+                            aria-label={t("saveEdit.techSearch")}
+                            onChange={(e) => setTechQuery(e.target.value)}
+                          />
+                          {techQuery && (
+                            <button
+                              type="button"
+                              className="se-search-clear"
+                              aria-label={t("app.close")}
+                              onClick={() => setTechQuery("")}
+                            >
+                              <LineIcon name="x" />
+                            </button>
+                          )}
+                        </label>
+                      </div>
+                      <div className="se-kind-filters" role="group" aria-label={t("saveEdit.techniquesTitle")}>
+                        <button
+                          type="button"
+                          className={`se-kf${techKind === "all" ? " on" : ""}`}
+                          aria-pressed={techKind === "all"}
+                          onClick={() => setTechKind("all")}
+                        >
+                          {t("saveEdit.techAllKinds")}
+                        </button>
+                        {TECHNIQUE_KINDS.map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            className={`se-kf kind-${k}${techKind === k ? " on" : ""}`}
+                            aria-pressed={techKind === k}
+                            onClick={() => setTechKind(k)}
+                          >
+                            {t(`editor.kinds.${k}`)}
+                          </button>
+                        ))}
+                      </div>
+                      <VirtualList
+                        items={pickerEntries}
+                        itemHeight={34}
+                        gap={4}
+                        overscan={8}
+                        fallbackHeight={180}
+                        className="se-tech-list"
+                        innerClassName="se-tech-list-inner"
+                        resetKey={`${expandedPlayer.uid}:${techKind}:${techQuery}`}
+                        getKey={([id]) => id}
+                        empty={<div className="se-tech-empty">{t("saveEdit.techNoMatch")}</div>}
+                        renderItem={([id, name, kind]) => {
+                          const currentId = expandedSlots[activeSlot] ?? 0;
+                          const isSelected = id === currentId;
+                          const otherSlot = id > 0 ? expandedSlots.findIndex((s, idx) => idx !== activeSlot && s === id) : -1;
+                          return (
+                            <button
+                              type="button"
+                              className={`se-tech-opt${isSelected ? " selected" : ""}${id === 0 ? " is-none" : ""}`}
+                              aria-pressed={isSelected}
+                              onClick={() => updatePlayerSlot(expandedPlayer.uid, activeSlot, id)}
+                            >
+                              <span className="se-tech-opt-name">{name}</span>
+                              {kind && (
+                                <span className={`se-kind kind-${kind}`}>
+                                  {t(`editor.kinds.${kind}`, { defaultValue: kind })}
+                                </span>
+                              )}
+                              {otherSlot >= 0 && (
+                                <span className="se-tech-dup">{t("saveEdit.techSlot", { n: otherSlot + 1 })}</span>
+                              )}
+                              {isSelected && <LineIcon name="check" />}
+                            </button>
+                          );
+                        }}
+                      />
+                    </div>
+                  )}
+                  <p className="hint se-tech-hint">{t("saveEdit.techHint")}</p>
                 </div>
               )}
-            />
+            </div>
             <p className="hint">{t("saveEdit.levelsHint", { level: view.teamLevel })}</p>
           </div>}
           {activeTab === "system" && view.game === "ie1" && <>

@@ -15,12 +15,22 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use crate::error::{fail, message_of};
+use crate::error::{code_of, fail};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
 use serde::Serialize;
 
 fn recv_output<T>(rx: &mpsc::Receiver<Result<T, String>>, timeout: Duration) -> Result<T, String> {
     rx.recv_timeout(timeout).unwrap_or_else(|_| Err(fail("player.audioTimeout").into()))
+}
+
+/// Normal silent-fallback startup log line without raw cpal/rodio `{detail}` text, so
+/// RecompLauncher's Troubleshoot scanner never sees trigger words (`failed`, `error`, `not found`,
+/// `missing`) during an expected headless or audio-less fallback.
+fn silent_fallback_log(err: &str) -> &'static str {
+    match code_of(err).as_deref() {
+        Some("player.audioTimeout") => "music: no audio output, the launcher's music is silent (output did not answer in time)",
+        _ => "music: no audio output, the launcher's music is silent (default device unavailable)",
+    }
 }
 
 /// The audio output: its handle, kept by a thread that owns the stream for the launcher's
@@ -47,8 +57,7 @@ fn output() -> &'static Result<OutputStreamHandle, String> {
             Err(e) => Err(fail("player.audioOpenFailed").detail(e).into()),
         };
         if let Err(e) = &got {
-            let plain = message_of(e).unwrap_or_else(|| e.clone());
-            crate::paths::startup_log(&crate::dirs(), &format!("music: no audio output, the launcher's music is silent ({plain})"));
+            crate::paths::startup_log(&crate::dirs(), silent_fallback_log(e));
         }
         got
     })
@@ -364,5 +373,22 @@ mod tests {
         let decode_err = player.load_with("TITLE", &bad_wav, 0.5, || Ok(Sink::new_idle().0)).unwrap_err();
         assert_eq!(code_of(&decode_err).as_deref(), Some("player.decodeFailed"));
         let _ = std::fs::remove_file(&bad_wav);
+    }
+
+    #[test]
+    fn silent_fallback_log_omits_raw_detail_and_trigger_words() {
+        let open_err: String = fail("player.audioOpenFailed")
+            .detail("ALSA function 'snd_pcm_open' failed with error: device not found (missing plugin)")
+            .into();
+        let timeout_err: String = fail("player.audioTimeout").into();
+
+        for line in [silent_fallback_log(&open_err), silent_fallback_log(&timeout_err), silent_fallback_log("raw error failed not found missing")] {
+            let lower = line.to_ascii_lowercase();
+            assert!(lower.contains("silent"), "expected silent fallback note, got {line:?}");
+            for word in ["failed", "error", "not found", "missing"] {
+                assert!(!lower.contains(word), "fallback startup log must not contain trigger word {word:?}: {line:?}");
+            }
+        }
+        assert_ne!(silent_fallback_log(&open_err), silent_fallback_log(&timeout_err));
     }
 }
