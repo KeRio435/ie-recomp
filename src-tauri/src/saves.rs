@@ -1525,6 +1525,57 @@ mod tests {
         assert!(sb.valid && sb.empty && sb.unknown);
     }
 
+    /// Bug 1.7.c-24, end to end on Japanese IE1 (`YEEJ`): the launcher picks the file
+    /// (`ie1jp.sav`, then `ie1jp-<n>.sav`, written to `ie1jp.ini`), the game writes its 64 KiB
+    /// three-slot image there (engine `arm7_card.cpp`: `saves/<[game] save>`), and the launcher's
+    /// list for `YEEJ` (`list_for`, the Saves page) shows it whatever slot the game used, never
+    /// under a European cartridge, and drops it only when the game deleted every slot.
+    #[test]
+    fn yeej_game_written_saves_are_listed() {
+        let root = std::env::temp_dir().join(format!("ie1jp-listing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+        let yeej = crate::cartridge::version_of("YEEJ").unwrap();
+        assert_eq!((yeej.stem, yeej.saves, yeej.editor), ("ie1jp", "ie1jp", false));
+        let endo = [0x89, 0x7E, 0x93, 0xB0]; // 円堂
+        let area = [0x89, 0xCD, 0x90, 0xEC, 0x95, 0x7E]; // 河川敷
+
+        // A new game: the file the game will write, before it exists.
+        assert_eq!(crate::game::new_save_of(&root, yeej).unwrap(), "ie1jp.sav");
+        assert_eq!(crate::game::current_save_of(&root, yeej).as_deref(), Some("ie1jp.sav"));
+        assert!(list_for(&dir, "YEEJ").is_empty());
+
+        // The game formats the chip on its first start (header, no slot yet): not listed, reused.
+        std::fs::write(dir.join("ie1jp.sav"), make_yeej_save([(false, None), (false, None), (false, None)])).unwrap();
+        assert!(list_for(&dir, "YEEJ").is_empty());
+        assert_eq!(crate::game::new_save_of(&root, yeej).unwrap(), "ie1jp.sav");
+
+        // First save in slot 1: listed with its Japanese names.
+        std::fs::write(dir.join("ie1jp.sav"), make_yeej_save([(true, Some((1, 3600, 1, &endo, &area, true))), (false, None), (false, None)])).unwrap();
+        let listed = list_for(&dir, "YEEJ");
+        assert_eq!(listed.len(), 1);
+        assert_eq!((listed[0].id.as_str(), listed[0].summary.code.as_str()), ("ie1jp.sav", "YEEJ"));
+        assert_eq!((listed[0].summary.player.as_str(), listed[0].summary.team.as_str(), listed[0].summary.chapter), ("円堂", "河川敷", 1));
+        for other in ["YEEF", "YEEP", "YEEI", "YEES", "BEEF"] {
+            assert!(list_for(&dir, other).is_empty(), "a YEEJ save is never listed for {other}");
+        }
+
+        // Another new game: a new file; the game saves it in slot 3 only (slots 1 and 2 blank).
+        assert_eq!(crate::game::new_save_of(&root, yeej).unwrap(), "ie1jp-1.sav");
+        std::fs::write(dir.join("ie1jp-1.sav"), make_yeej_save([(false, None), (false, None), (true, Some((2, 7200, 3, &endo, &area, true)))])).unwrap();
+        let ids: Vec<String> = list_for(&dir, "YEEJ").into_iter().map(|s| s.id).collect();
+        assert_eq!(ids.len(), 2);
+        assert!(ids.contains(&"ie1jp.sav".to_string()) && ids.contains(&"ie1jp-1.sav".to_string()), "{ids:?}");
+        assert_eq!(list_for(&dir, "YEEJ").iter().find(|s| s.id == "ie1jp-1.sav").unwrap().summary.chapter, 3);
+
+        // Every slot deleted in the game: the file stays on disk but is no longer a save.
+        std::fs::write(dir.join("ie1jp-1.sav"), make_yeej_save([(false, Some((2, 7200, 3, &endo, &area, true))), (false, None), (false, None)])).unwrap();
+        assert_eq!(list_for(&dir, "YEEJ").iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["ie1jp.sav"]);
+        assert!(dir.join("ie1jp-1.sav").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn ie1_all_regions_and_import_for_guards_and_trailer_normalization() {
         let root = std::env::temp_dir().join(format!("ie1-import-guards-{}", std::process::id()));
