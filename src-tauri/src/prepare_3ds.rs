@@ -1116,6 +1116,7 @@ mod tests {
         let gen_raw = std::fs::read_to_string(&default_cfg).expect("clockwork should write default ie3ogre.ini");
         assert_eq!(game::ini_get(&gen_raw, "audio", "mute_unfocused").as_deref(), Some("false"));
         assert_eq!(game::ini_get(&gen_raw, "ui", "achievement_popups").as_deref(), Some("true"));
+        assert_eq!(game::ini_get(&gen_raw, "game", "rewind_seconds"), None, "3DS INI omits DS-only rewind_seconds");
         let gen = crate::game_settings::read_text_for(&gen_raw, true);
         assert_eq!(gen["video.fullscreen"], "true");
         assert_eq!(gen["video.vsync"], "auto");
@@ -1129,6 +1130,7 @@ mod tests {
         assert_eq!(gen["audio.volume"], "35");
         assert_eq!(gen["ui.button_icons"], "auto");
         assert_eq!(gen["game.fast_forward_speed"], "4");
+        // Kept in read_text_for's schema map for cross-platform compatibility while omitted from 3DS INIs.
         assert_eq!(gen["game.rewind_seconds"], "30");
         assert_eq!(gen["ui.language"], "en");
         assert_eq!(gen["game.language"], "auto");

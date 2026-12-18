@@ -38,7 +38,8 @@ pub struct Conflict {
     pub id: String,
     pub name: String,
     /// What both replace, as in the mod ("data_iz/logic/x.bin", "overlays/ov012.bin",
-    /// "hd/textures/x.png", "music/x.wav"), in lower case; at most `MAX_FILES`.
+    /// "hd/textures/x.png", "romfs/ie3_a.fa", "include/x.bin", "music/x.wav"), in lower case;
+    /// at most `MAX_FILES`.
     pub files: Vec<String>,
     /// How many there are in all.
     pub count: usize,
@@ -50,8 +51,10 @@ pub struct Conflict {
 const MAX_FILES: usize = 30;
 
 /// What a mod replaces in the game, as the engine reads it: `files/<path>` and `overlays/ovNNN.bin`
-/// (or their `.bps` patch), HD textures and music; the path from the mod's root, in lower case,
-/// without `.bps`. A `.zip`'s root is where its mod.ini is.
+/// (or their `.bps` patch), HD textures (`hd/textures/` or 3DS `textures/`, normalized to
+/// `hd/textures/` so cross-layout packs detect conflicts), 3DS `romfs/` and `include/`, and music;
+/// the path from the mod's root, in lower case, without `.bps`. A `.zip`'s root is where its
+/// mod.ini is.
 pub fn replaced(path: &Path, zip: bool) -> std::collections::BTreeSet<String> {
     let mut entries: Vec<String> = Vec::new();
     if zip {
@@ -83,10 +86,16 @@ pub fn replaced(path: &Path, zip: bool) -> std::collections::BTreeSet<String> {
     entries
         .into_iter()
         .map(|e| e.replace('\\', "/").to_lowercase())
-        .filter(|e| ["files/", "overlays/", "hd/textures/", "music/"].iter().any(|p| e.starts_with(p)))
+        .filter(|e| ["files/", "overlays/", "hd/textures/", "textures/", "romfs/", "include/", "music/"].iter().any(|p| e.starts_with(p)))
         .map(|e| {
             let e = e.strip_suffix(".bps").map(String::from).unwrap_or(e);
-            e.strip_prefix("files/").map(String::from).unwrap_or(e)
+            if let Some(rest) = e.strip_prefix("files/") {
+                rest.to_string()
+            } else if let Some(rest) = e.strip_prefix("textures/") {
+                format!("hd/textures/{rest}")
+            } else {
+                e
+            }
         })
         .collect()
 }
@@ -132,6 +141,10 @@ fn is_zip(name: &str) -> bool {
 
 /// Maximum size of a `mod.ini` read from a .zip (guards against zip bombs).
 const MAX_MOD_INI_BYTES: u64 = 64 * 1024;
+/// Maximum number of entries unpacked from a 3DS `.zip` mod.
+const MAX_ZIP_MOD_ENTRIES: usize = 16_384;
+/// Maximum uncompressed bytes unpacked from a 3DS `.zip` mod (1 GiB).
+const MAX_ZIP_MOD_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// A plain mod entry name inside `mods/` (not empty, not hidden/dot-prefixed, no separators or `..`).
 fn valid_id(id: &str) -> bool {
@@ -170,31 +183,47 @@ fn enabled_in(ini: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The mods in `mods/` made for the game played (IE2 or IE1, `fits_game`): first the enabled ones
-/// in their order, then the others by name.
+/// The mods in `mods/` made for the game played (IE2, IE1 or IE3 3DS, `fits_game`): first the
+/// enabled ones in their order, then the others by name.
 pub fn list(root: &Path) -> Vec<ModInfo> {
-    let v = game::version();
-    let mut out: Vec<ModInfo> = list_all(root).into_iter().filter(|m| fits_game(&m.games, v)).collect();
-    find_conflicts(root, &mut out, &enabled_list(root));
+    list_for(root, game::version())
+}
+
+/// Version-explicit [`list`] that reads `v`'s INI without depending on global `game::version()`.
+pub fn list_for(root: &Path, v: &crate::cartridge::Version) -> Vec<ModInfo> {
+    let enabled = enabled_in(&game::ini_of(root, v));
+    let mut out: Vec<ModInfo> = list_all_for(root, v).into_iter().filter(|m| fits_game(&m.games, v)).collect();
+    find_conflicts(root, &mut out, &enabled);
     out
 }
 
 /// Moves an enabled mod one place earlier (`step` -1) or later (1) in the load order: of two
 /// mods that replace the same file, the game takes the later one.
 pub fn move_enabled(root: &Path, id: &str, step: i32) -> Result<(), String> {
-    let mut enabled = enabled_list(root);
+    move_enabled_for(root, game::version(), id, step)
+}
+
+/// Version-explicit [`move_enabled`] operating on `v`'s INI file.
+pub fn move_enabled_for(root: &Path, v: &crate::cartridge::Version, id: &str, step: i32) -> Result<(), String> {
+    let ini = game::ini_of(root, v);
+    let mut enabled = enabled_in(&ini);
     let Some(at) = enabled.iter().position(|e| e == id) else { return Err(fail("mods.notEnabled").with("id", id).into()) };
     let to = at as i64 + step.signum() as i64;
     if to < 0 || to >= enabled.len() as i64 {
         return Ok(());
     }
     enabled.swap(at, to as usize);
-    write_enabled(root, &enabled)
+    write_enabled_in(&ini, &enabled)
 }
 
 /// Every mod in `mods/`, whatever its game.
 pub fn list_all(root: &Path) -> Vec<ModInfo> {
-    let enabled = enabled_list(root);
+    list_all_for(root, game::version())
+}
+
+/// Version-explicit [`list_all`] using `v`'s `[mods] enabled` list for ordering and enabled flags.
+pub fn list_all_for(root: &Path, v: &crate::cartridge::Version) -> Vec<ModInfo> {
+    let enabled = enabled_in(&game::ini_of(root, v));
     let Ok(entries) = std::fs::read_dir(root.join("mods")) else { return Vec::new() };
     let mut out: Vec<ModInfo> = entries
         .flatten()
@@ -217,41 +246,46 @@ pub fn list_all(root: &Path) -> Vec<ModInfo> {
     out
 }
 
-/// Enables or disables a mod: the list in `ie2firestorm.ini` is rewritten (an enabled mod goes last).
+/// Enables or disables a mod: the list in the version's INI is rewritten (an enabled mod goes last).
 pub fn set_enabled(root: &Path, id: &str, on: bool) -> Result<(), String> {
-    if !list(root).iter().any(|m| m.id == id) {
+    set_enabled_for(root, game::version(), id, on)
+}
+
+/// Version-explicit [`set_enabled`] operating on `v`'s INI file.
+pub fn set_enabled_for(root: &Path, v: &crate::cartridge::Version, id: &str, on: bool) -> Result<(), String> {
+    if !list_for(root, v).iter().any(|m| m.id == id) {
         return Err(fail("mods.notInFolder").with("id", id).into());
     }
-    let mut enabled = enabled_list(root);
+    let ini = game::ini_of(root, v);
+    let mut enabled = enabled_in(&ini);
     enabled.retain(|e| e != id);
     if on {
         enabled.push(id.to_string());
     }
-    let path = game::ini(root);
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
-    std::fs::write(&path, game::ini_set(&text, "mods", "enabled", &enabled.join(","))).map_err(|e| fail("fs.writeFailed").with("path", path.display()).detail(e).into())
+    write_enabled_in(&ini, &enabled)
 }
 
 // ---------- installing and uninstalling: same rules as the old launcher (launcher/mods.cpp) ----------
 // Installing copies the folder or .zip into mods/ (the original is not touched). A mod.ini is
 // required, and its `game` (if given) must name a version of the game played (BEEF Fire Storm,
-// BEBF Blizzard: "BEEF, BEBF" for both; YEEF for IE1; the game turns off a mod made for another
-// version). The other copies of the
-// same mod (same name in mod.ini, version not newer) give it their place in the list.
+// BEBF Blizzard: "BEEF, BEBF" for both; YEEF for IE1; AXGP... for IE3 3DS; the game turns off a
+// mod made for another version). The other copies of the same mod (same name in mod.ini, version
+// not newer) give it their place in the list. On 3DS, `.zip` mods are unpacked into a folder in
+// `mods/` because the 3DS engine loads mod directories; DS `.zip` mods stay `.zip`.
 // Uninstalling sets the mod aside in mods/.deleted/ (nothing is erased for good).
 
 /// `game` of a mod.ini fits a game the launcher knows: empty (any version of IE2) or a list
-/// naming one of its versions (IE2's or IE1's).
+/// naming one of its versions (IE2's, IE1's or IE3 3DS's).
 pub fn fits_ie2(game: &str) -> bool {
     let codes = codes(game);
     codes.is_empty() || codes.iter().any(|c| crate::cartridge::version_of(c).is_some())
 }
 
 /// A mod's game codes fit the game of version `v`: one of them is a version played by the same
-/// engine game (Fire Storm and Blizzard of one region: `Version::config`), or there are none and
-/// `v` is IE2 (every mod made before IE1 was supported is IE2's). An IE2 mod is never shown nor
-/// enabled for IE1, nor the reverse; a mod of the French cartridges is not one of the European
-/// ones (its text, its addresses).
+/// engine game (Fire Storm and Blizzard of one region, or all 6 EU IE3 3DS editions:
+/// `Version::config`), or there are none and `v` is IE2 (every mod made before IE1 was supported
+/// is IE2's). An IE2 mod is never shown nor enabled for IE1 or IE3, nor the reverse; a mod of the
+/// French cartridges is not one of the European ones (its text, its addresses).
 pub fn fits_game(games: &[String], v: &crate::cartridge::Version) -> bool {
     if games.is_empty() {
         return v.game == crate::cartridge::versions()[0].game;
@@ -311,24 +345,102 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Validates a relative path from a `.zip` archive (no traversal, no absolute path, no drive prefix).
+fn safe_zip_rel(raw: &str) -> std::io::Result<PathBuf> {
+    let norm = raw.replace('\\', "/");
+    if norm.contains('\0') || norm.contains(':') || norm.starts_with('/') {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "unsafe zip entry path"));
+    }
+    let mut out = PathBuf::new();
+    for comp in Path::new(&norm).components() {
+        match comp {
+            std::path::Component::Normal(c) => out.push(c),
+            _ => return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "unsafe zip entry path")),
+        }
+    }
+    if out.as_os_str().is_empty() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "empty zip entry path"));
+    }
+    Ok(out)
+}
+
+/// Safely unpacks a `.zip` mod into directory `to` (stripping a single wrapper folder around
+/// `mod.ini`, skipping symlinks, guarding against zip-slip and zip bombs) for 3DS mods.
+fn extract_zip_mod(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(from)?)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    if archive.len() > MAX_ZIP_MOD_ENTRIES {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "zip mod has too many entries"));
+    }
+    let names: Vec<String> = archive.file_names().map(String::from).collect();
+    let root = names
+        .iter()
+        .filter(|n| *n == "mod.ini" || (n.ends_with("/mod.ini") && n.matches('/').count() == 1))
+        .min_by_key(|n| n.len())
+        .map(|n| n[..n.len() - "mod.ini".len()].to_string())
+        .unwrap_or_default();
+    std::fs::create_dir_all(to)?;
+    let mut total_bytes: u64 = 0;
+    for i in 0..archive.len() {
+        let f = archive.by_index(i).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        let raw_name = f.name().to_string();
+        let trimmed = raw_name.trim_end_matches(['/', '\\']);
+        if trimmed.is_empty() {
+            continue;
+        }
+        // Reject path traversal anywhere in the archive before ignoring directories or wrapper siblings.
+        let _ = safe_zip_rel(trimmed)?;
+        if f.is_dir() || f.unix_mode().is_some_and(|m| (m & 0o170000) == 0o120000) {
+            continue;
+        }
+        let norm = raw_name.replace('\\', "/");
+        let Some(rel_str) = norm.strip_prefix(root.as_str()) else {
+            continue;
+        };
+        if rel_str.is_empty() {
+            continue;
+        }
+        let rel = safe_zip_rel(rel_str)?;
+        let dst = to.join(&rel);
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let remaining = MAX_ZIP_MOD_BYTES.saturating_sub(total_bytes);
+        let mut limited = f.take(remaining.saturating_add(1));
+        let mut out_file = std::fs::File::create(&dst)?;
+        let written = std::io::copy(&mut limited, &mut out_file)?;
+        if written > remaining {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "zip mod exceeds size limit"));
+        }
+        total_bytes += written;
+    }
+    Ok(())
+}
+
 /// The language of the game's text (roadmap 4.2.b): the translation mod `id` is enabled and
 /// the other translations turned off; `None` turns them all off (the cartridge's own text).
 pub fn set_translation(root: &Path, id: Option<&str>) -> Result<(), String> {
-    let all = list(root);
+    set_translation_for(root, game::version(), id)
+}
+
+/// Version-explicit [`set_translation`] operating on `v`'s INI file.
+pub fn set_translation_for(root: &Path, v: &crate::cartridge::Version, id: Option<&str>) -> Result<(), String> {
+    let all = list_for(root, v);
     if let Some(id) = id {
         if !all.iter().any(|m| m.id == id && !m.language.is_empty()) {
             return Err(fail("mods.notInFolder").with("id", id).into());
         }
     }
     let others: Vec<&str> = all.iter().filter(|m| !m.language.is_empty() && Some(m.id.as_str()) != id).map(|m| m.id.as_str()).collect();
-    let mut enabled = enabled_list(root);
+    let ini = game::ini_of(root, v);
+    let mut enabled = enabled_in(&ini);
     enabled.retain(|e| !others.contains(&e.as_str()));
     if let Some(id) = id {
         if !enabled.iter().any(|e| e == id) {
             enabled.push(id.to_string());
         }
     }
-    write_enabled(root, &enabled)
+    write_enabled_in(&ini, &enabled)
 }
 
 fn set_aside(mods: &Path, id: &str) -> Result<(), String> {
@@ -336,10 +448,6 @@ fn set_aside(mods: &Path, id: &str) -> Result<(), String> {
     std::fs::create_dir_all(&bin).map_err(|e| e.to_string())?;
     let name = (0..).map(|n| if n == 0 { id.to_string() } else { format!("{n}-{id}") }).find(|f| !bin.join(f).exists()).unwrap();
     std::fs::rename(mods.join(id), bin.join(name)).map_err(|e| fail("mods.removeFailed").with("id", id).detail(e).into())
-}
-
-fn write_enabled(root: &Path, list: &[String]) -> Result<(), String> {
-    write_enabled_in(&game::ini(root), list)
 }
 
 fn write_enabled_in(path: &Path, list: &[String]) -> Result<(), String> {
@@ -358,6 +466,11 @@ pub struct Installed {
 }
 
 pub fn install(root: &Path, from: &Path) -> Result<Installed, String> {
+    install_for(root, game::version(), from)
+}
+
+/// Version-explicit [`install`] targeting `v` without depending on global `game::version()`.
+pub fn install_for(root: &Path, v: &crate::cartridge::Version, from: &Path) -> Result<Installed, String> {
     let file = from.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let dir = from.is_dir();
     if !dir && !is_zip(&file) {
@@ -365,16 +478,22 @@ pub fn install(root: &Path, from: &Path) -> Result<Installed, String> {
     }
     let text = read_mod_ini(from, !dir).ok_or_else(|| fail("mods.noModIni").with("file", &file))?;
     let game = game::ini_get(&text, "mod", "game").unwrap_or_default();
-    // A mod of the other game (IE1 while IE2 is played) would be installed but never shown.
+    // A mod of the other game (IE1 while IE2 is played, or IE2 while IE3 is played) would be installed but never shown.
     let mine: Vec<String> = codes(&game).into_iter().map(String::from).collect();
-    if !fits_ie2(&game) || !fits_game(&mine, game::version()) {
+    if !fits_ie2(&game) || !fits_game(&mine, v) {
         return Err(fail("mods.otherGame").with("game", game).into());
     }
     let id = if dir {
         folder_name(&file)
     } else {
         let stem = folder_name(from.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default().as_ref());
-        if stem.is_empty() { String::new() } else { format!("{stem}.zip") }
+        if stem.is_empty() {
+            String::new()
+        } else if v.is_3ds() {
+            stem
+        } else {
+            format!("{stem}.zip")
+        }
     };
     if !valid_id(&id) {
         return Err(fail("mods.notAMod").into());
@@ -388,7 +507,13 @@ pub fn install(root: &Path, from: &Path) -> Result<Installed, String> {
     let tmp = mods.join(".copy");
     let _ = std::fs::remove_dir_all(&tmp);
     let _ = std::fs::remove_file(&tmp);
-    let copied = if dir { copy_dir(from, &tmp) } else { std::fs::copy(from, &tmp).map(|_| ()) };
+    let copied = if dir {
+        copy_dir(from, &tmp)
+    } else if v.is_3ds() {
+        extract_zip_mod(from, &tmp)
+    } else {
+        std::fs::copy(from, &tmp).map(|_| ())
+    };
     if let Err(e) = copied {
         let _ = std::fs::remove_dir_all(&tmp);
         let _ = std::fs::remove_file(&tmp);
@@ -401,10 +526,11 @@ pub fn install(root: &Path, from: &Path) -> Result<Installed, String> {
     std::fs::rename(&tmp, &target).map_err(|e| fail("mods.copyFailed").detail(e))?;
 
     // The other copies of the same mod give it their place.
-    let all = list(root);
+    let all = list_for(root, v);
     let added = all.iter().find(|m| m.id == id).ok_or(fail("mods.unreadable"))?;
     let (name, version) = (added.name.clone(), added.version.clone());
-    let mut enabled = enabled_list(root);
+    let ini = game::ini_of(root, v);
+    let mut enabled = enabled_in(&ini);
     for old in all.iter().filter(|m| m.id != id && m.name == name && !newer_version(&m.version, &version)) {
         set_aside(&mods, &old.id)?;
         replaced = true;
@@ -416,7 +542,7 @@ pub fn install(root: &Path, from: &Path) -> Result<Installed, String> {
             }
         }
     }
-    write_enabled(root, &enabled)?;
+    write_enabled_in(&ini, &enabled)?;
     Ok(Installed { id, name, replaced })
 }
 
@@ -613,8 +739,12 @@ pub fn sync_builtin(root: &Path, kit_dirs: &[PathBuf], v: &crate::cartridge::Ver
 /// The mods set aside in `mods/.deleted/` (uninstalled, or replaced by a newer version) made for
 /// the game played, by name. Their id is their name there.
 pub fn list_deleted(root: &Path) -> Vec<ModInfo> {
+    list_deleted_for(root, game::version())
+}
+
+/// Version-explicit [`list_deleted`] filtered for `v`.
+pub fn list_deleted_for(root: &Path, v: &crate::cartridge::Version) -> Vec<ModInfo> {
     let bin = root.join("mods").join(".deleted");
-    let v = game::version();
     let mut out: Vec<ModInfo> = std::fs::read_dir(&bin)
         .into_iter()
         .flatten()
@@ -648,8 +778,13 @@ fn first_name(id: &str) -> &str {
 /// Puts a set-aside mod back in `mods/`, turned off, under its first name, or "<name>-2"…
 /// ("<name>-2.zip") when it is taken: never over another mod. Returns its id.
 pub fn restore(root: &Path, id: &str) -> Result<String, String> {
+    restore_for(root, game::version(), id)
+}
+
+/// Version-explicit [`restore`] operating on `v`.
+pub fn restore_for(root: &Path, v: &crate::cartridge::Version, id: &str) -> Result<String, String> {
     let mods = root.join("mods");
-    if !valid_id(id) || !list_deleted(root).iter().any(|m| m.id == id) {
+    if !valid_id(id) || !list_deleted_for(root, v).iter().any(|m| m.id == id) {
         return Err(fail("mods.notDeleted").with("id", id).into());
     }
     let first = first_name(id);
@@ -660,13 +795,19 @@ pub fn restore(root: &Path, id: &str) -> Result<String, String> {
 }
 
 pub fn uninstall(root: &Path, id: &str) -> Result<(), String> {
+    uninstall_for(root, game::version(), id)
+}
+
+/// Version-explicit [`uninstall`] operating on `v`'s INI file.
+pub fn uninstall_for(root: &Path, v: &crate::cartridge::Version, id: &str) -> Result<(), String> {
     if !valid_id(id) || !root.join("mods").join(id).exists() {
         return Err(fail("mods.notInFolder").with("id", id).into());
     }
     set_aside(&root.join("mods"), id)?;
-    let mut enabled = enabled_list(root);
+    let ini = game::ini_of(root, v);
+    let mut enabled = enabled_in(&ini);
     enabled.retain(|e| e != id);
-    write_enabled(root, &enabled)
+    write_enabled_in(&ini, &enabled)
 }
 
 #[cfg(test)]
@@ -1076,6 +1217,207 @@ mod tests {
         assert!(dirs_identical(&src_mod, &r.join("mods/TexteHD")));
         assert!(!r.join("mods/.copy-TexteHD").exists());
         assert!(!r.join("mods/.old-TexteHD").exists());
+        std::fs::remove_dir_all(&r).unwrap();
+    }
+
+    #[test]
+    fn ie3_3ds_folder_mods_cross_edition_conflicts_and_order() {
+        let eu_codes = ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"];
+        for code in eu_codes {
+            assert!(fits_ie2(code), "{code} must be recognized");
+        }
+        assert!(fits_ie2("AXGP, AXGZ, AXBP, AXBZ, AXSP, AXSZ"));
+
+        let ogre = version("AXGP");
+        let fire = version("BEEF");
+        let ie1 = version("YEEF");
+        let g = |c: &[&str]| c.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+        // Cross-edition compatibility across all 6 European 3DS editions (`ie3_eur`), isolated from DS.
+        for code in eu_codes {
+            let v = version(code);
+            assert!(fits_game(&g(&["AXGP"]), v), "AXGP mod must fit {code}");
+            assert!(fits_game(&g(&eu_codes), v), "all-EU mod must fit {code}");
+            assert!(!fits_game(&g(&[]), v), "empty game= stays IE2-only, not {code}");
+            assert!(!fits_game(&g(&["BEEF"]), v), "IE2 mod must not fit {code}");
+            assert!(!fits_game(&g(&["YEEF"]), v), "IE1 mod must not fit {code}");
+        }
+        assert!(!fits_game(&g(&["AXGP"]), fire));
+        assert!(!fits_game(&g(&["AXGP"]), ie1));
+
+        let r = root("ie3-folder-e2e");
+        let src = r.join("source");
+
+        // Pack A uses hd/textures/ + romfs/ + include/ with single game code AXGP.
+        let pack_a = src.join("ie3-hd-pack");
+        std::fs::create_dir_all(pack_a.join("hd/textures")).unwrap();
+        std::fs::create_dir_all(pack_a.join("romfs")).unwrap();
+        std::fs::create_dir_all(pack_a.join("include/data")).unwrap();
+        std::fs::write(pack_a.join("mod.ini"), "[mod]\nname = IE3 HD Pack\nversion = 1.0\nauthor = Community\ngame = AXGP\n").unwrap();
+        std::fs::write(pack_a.join("hd/textures/0123456789ABCDEF.png"), b"png-a").unwrap();
+        std::fs::write(pack_a.join("hd/textures/aaaaaaaaaaaaaaaa.png"), b"png-only-a").unwrap();
+        std::fs::write(pack_a.join("romfs/ie3_a.fa"), b"arc-a").unwrap();
+        std::fs::write(pack_a.join("include/data/shared.bin"), b"inc-a").unwrap();
+        std::fs::write(pack_a.join("readme.txt"), b"ignored").unwrap();
+
+        // Pack B uses native 3DS textures/ + romfs/ + include/ listing all 6 EU editions.
+        let pack_b = src.join("ie3-textures-pack");
+        std::fs::create_dir_all(pack_b.join("textures")).unwrap();
+        std::fs::create_dir_all(pack_b.join("romfs")).unwrap();
+        std::fs::create_dir_all(pack_b.join("include/data")).unwrap();
+        std::fs::write(
+            pack_b.join("mod.ini"),
+            "[mod]\nname = IE3 Textures Pack\nversion = 2.0\ngame = AXGP, AXGZ, AXBP, AXBZ, AXSP, AXSZ\n",
+        )
+        .unwrap();
+        std::fs::write(pack_b.join("textures/0123456789abcdef.png"), b"png-b").unwrap();
+        std::fs::write(pack_b.join("textures/bbbbbbbbbbbbbbbb.png"), b"png-only-b").unwrap();
+        std::fs::write(pack_b.join("romfs/ie3_a.fa"), b"arc-b").unwrap();
+        std::fs::write(pack_b.join("include/data/shared.bin"), b"inc-b").unwrap();
+
+        // A DS mod installed alongside must be rejected when targeting IE3 3DS.
+        let ds_mod = src.join("ds-only");
+        std::fs::create_dir_all(&ds_mod).unwrap();
+        std::fs::write(ds_mod.join("mod.ini"), "[mod]\nname = DS Only\ngame = BEEF\n").unwrap();
+        assert_eq!(code_of(&install_for(&r, ogre, &ds_mod).unwrap_err()).as_deref(), Some("mods.otherGame"));
+
+        // Install both IE3 3DS folder mods; existing [video] settings in ie3ogre.ini must survive.
+        std::fs::write(r.join("ie3ogre.ini"), "[video]\nresolution_3d = 2\n").unwrap();
+        let inst_a = install_for(&r, ogre, &pack_a).unwrap();
+        let inst_b = install_for(&r, ogre, &pack_b).unwrap();
+        assert_eq!((inst_a.id.as_str(), inst_a.replaced), ("ie3-hd-pack", false));
+        assert_eq!((inst_b.id.as_str(), inst_b.replaced), ("ie3-textures-pack", false));
+
+        // replaced() covers hd/textures/, textures/ (normalized to hd/textures/), romfs/, and include/.
+        assert_eq!(
+            replaced(&r.join("mods/ie3-textures-pack"), false).into_iter().collect::<Vec<_>>(),
+            ["hd/textures/0123456789abcdef.png", "hd/textures/bbbbbbbbbbbbbbbb.png", "include/data/shared.bin", "romfs/ie3_a.fa"]
+        );
+
+        // Enable both on AXGP: [mods] enabled is written to ie3ogre.ini in enable order.
+        set_enabled_for(&r, ogre, "ie3-hd-pack", true).unwrap();
+        set_enabled_for(&r, ogre, "ie3-textures-pack", true).unwrap();
+        let ogre_ini = std::fs::read_to_string(r.join("ie3ogre.ini")).unwrap();
+        assert_eq!(game::ini_get(&ogre_ini, "video", "resolution_3d").as_deref(), Some("2"));
+        assert_eq!(game::ini_get(&ogre_ini, "mods", "enabled").as_deref(), Some("ie3-hd-pack,ie3-textures-pack"));
+
+        // Cross-layout hd/textures/ vs textures/ conflict plus romfs/ and include/ conflicts detected.
+        let list_ogre = list_for(&r, ogre);
+        let a = list_ogre.iter().find(|m| m.id == "ie3-hd-pack").unwrap();
+        let b = list_ogre.iter().find(|m| m.id == "ie3-textures-pack").unwrap();
+        assert_eq!(
+            a.conflicts,
+            [Conflict {
+                id: "ie3-textures-pack".into(),
+                name: "IE3 Textures Pack".into(),
+                files: vec!["hd/textures/0123456789abcdef.png".into(), "include/data/shared.bin".into(), "romfs/ie3_a.fa".into()],
+                count: 3,
+                wins: false,
+            }]
+        );
+        assert!(b.conflicts[0].wins);
+
+        // Reorder so ie3-hd-pack comes later and wins.
+        move_enabled_for(&r, ogre, "ie3-textures-pack", -1).unwrap();
+        assert_eq!(enabled_of(&r, "AXGP"), ["ie3-textures-pack", "ie3-hd-pack"]);
+        let list_after = list_for(&r, ogre);
+        assert!(list_after.iter().find(|m| m.id == "ie3-hd-pack").unwrap().conflicts[0].wins);
+        assert!(!list_after.iter().find(|m| m.id == "ie3-textures-pack").unwrap().conflicts[0].wins);
+
+        // Other EU 3DS editions see both installed mods while keeping independent INI enabled lists.
+        for code in ["AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"] {
+            let other = version(code);
+            let other_list = list_for(&r, other);
+            assert_eq!(other_list.len(), 2, "{code} must list both EU 3DS mods");
+            assert!(other_list.iter().all(|m| !m.enabled), "{code} starts with mods disabled");
+        }
+        set_enabled_for(&r, version("AXBZ"), "ie3-hd-pack", true).unwrap();
+        assert_eq!(enabled_of(&r, "AXBZ"), ["ie3-hd-pack"]);
+        assert_eq!(enabled_of(&r, "AXGP"), ["ie3-textures-pack", "ie3-hd-pack"]);
+
+        // Disable, uninstall, list_deleted, and restore for AXGP.
+        set_enabled_for(&r, ogre, "ie3-textures-pack", false).unwrap();
+        assert_eq!(enabled_of(&r, "AXGP"), ["ie3-hd-pack"]);
+        uninstall_for(&r, ogre, "ie3-hd-pack").unwrap();
+        assert!(enabled_of(&r, "AXGP").is_empty());
+        assert_eq!(list_deleted_for(&r, ogre).iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["ie3-hd-pack"]);
+        assert!(list_deleted_for(&r, fire).is_empty(), "3DS deleted mod must not appear under IE2");
+        assert_eq!(restore_for(&r, ogre, "ie3-hd-pack").unwrap(), "ie3-hd-pack");
+        assert!(!list_for(&r, ogre).iter().find(|m| m.id == "ie3-hd-pack").unwrap().enabled);
+
+        std::fs::remove_dir_all(&r).unwrap();
+    }
+
+    #[test]
+    fn ie3_3ds_zip_mod_unpacks_to_folder_and_blocks_traversal() {
+        let r = root("ie3-zip-e2e");
+        let src = r.join("source");
+        std::fs::create_dir_all(&src).unwrap();
+        let ogre = version("AXGP");
+
+        // Build a .zip mod with a wrapper folder and __MACOSX junk.
+        let zip_path = src.join("ie3-hd-zip.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+            for (name, data) in [
+                ("pack/mod.ini", "[mod]\nname = IE3 Zip HD\nversion = 1.0\ngame = AXGP\n"),
+                ("pack/hd/textures/0123456789abcdef.png", "png-v1"),
+                ("__MACOSX/pack/._mod.ini", "junk"),
+            ] {
+                z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(data.as_bytes()).unwrap();
+            }
+            z.finish().unwrap();
+        }
+
+        // On 3DS, installing a .zip unpacks cleanly into a folder so ie-recomp-engine-3ds can load it.
+        let installed = install_for(&r, ogre, &zip_path).unwrap();
+        assert_eq!(installed.id, "ie3-hd-zip");
+        assert!(!installed.replaced);
+        assert!(r.join("mods/ie3-hd-zip").is_dir());
+        assert!(r.join("mods/ie3-hd-zip/mod.ini").is_file());
+        assert_eq!(std::fs::read(r.join("mods/ie3-hd-zip/hd/textures/0123456789abcdef.png")).unwrap(), b"png-v1");
+        assert!(!r.join("mods/ie3-hd-zip/__MACOSX").exists());
+
+        set_enabled_for(&r, ogre, "ie3-hd-zip", true).unwrap();
+        assert_eq!(enabled_of(&r, "AXGP"), ["ie3-hd-zip"]);
+
+        // Upgrading via a newer .zip replaces the folder and keeps it enabled in ie3ogre.ini.
+        let zip_v2 = src.join("ie3-hd-zip-1.1.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_v2).unwrap());
+            for (name, data) in [
+                ("mod.ini", "[mod]\nname = IE3 Zip HD\nversion = 1.1\ngame = AXGP\n"),
+                ("textures/0123456789abcdef.png", "png-v2"),
+            ] {
+                z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(data.as_bytes()).unwrap();
+            }
+            z.finish().unwrap();
+        }
+        let upgraded = install_for(&r, ogre, &zip_v2).unwrap();
+        assert_eq!((upgraded.id.as_str(), upgraded.replaced), ("ie3-hd-zip-1.1", true));
+        assert!(r.join("mods/ie3-hd-zip-1.1/textures/0123456789abcdef.png").is_file());
+        assert_eq!(enabled_of(&r, "AXGP"), ["ie3-hd-zip-1.1"]);
+
+        // Path traversal inside a 3DS .zip must be rejected cleanly with no leftover .copy dir.
+        let evil = src.join("evil-pack.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&evil).unwrap());
+            for (name, data) in [
+                ("mod.ini", "[mod]\nname = Evil\nversion = 1.0\ngame = AXGP\n"),
+                ("../escape.png", "bad"),
+            ] {
+                z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(data.as_bytes()).unwrap();
+            }
+            z.finish().unwrap();
+        }
+        assert_eq!(code_of(&install_for(&r, ogre, &evil).unwrap_err()).as_deref(), Some("mods.copyFailed"));
+        assert!(!r.join("mods/.copy").exists());
+        assert!(!r.join("mods/evil-pack").exists());
+        assert!(!r.join("mods/escape.png").exists());
+
         std::fs::remove_dir_all(&r).unwrap();
     }
 }

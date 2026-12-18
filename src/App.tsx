@@ -175,7 +175,7 @@ export default function App() {
   const [deletedMods, setDeletedMods] = useState<Mod[] | null>(null);
   const [modBin, setModBin] = useState(false);
   const reloadDeletedMods = () => loadDeletedMods().then(setDeletedMods).catch(() => setDeletedMods([]));
-  useEffect(() => { if (page === "mods") void reloadDeletedMods(); }, [page]);
+  useEffect(() => { if (page === "mods") void reloadDeletedMods(); }, [page, game.id]);
   const onMoveMod = (id: string, step: 1 | -1) => moveMod(id, step).then(reloadMods).catch(fail);
   const onRestoreMod = (m: Mod) => restoreMod(m.id).then(reloadMods).then(() => { setNote({ text: t("mods.restored", { name: m.name }) }); return reloadDeletedMods(); }).catch(fail);
   const onInstallMod = useCallback((path?: string) => {
