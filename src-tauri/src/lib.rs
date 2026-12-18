@@ -178,12 +178,52 @@ async fn versions() -> Vec<VersionInfo> {
     .await
 }
 
+/// Best-effort backfill of the cartridge's icon (always) and ending stills (when `want_stills`
+/// is true) into `<local>/art-<stem>/`. Returns whether any art files were written.
+fn backfill_version_art(d: &paths::Paths, v: &cartridge::Version, want_stills: bool) -> bool {
+    let art_dir = d.art_of(v);
+    let need_stills = want_stills && art::ready(&art_dir).is_none();
+    let need_icon = art::icon(&art_dir).is_none();
+    if !(need_stills || need_icon) {
+        return false;
+    }
+    if v.is_3ds() {
+        let Some(dump) = cartridge_3ds::resolve_dump(d, v) else {
+            return false;
+        };
+        return if need_stills {
+            art::extract_3ds(&dump, &art_dir).map(|n| n > 0 || (need_icon && art::icon(&art_dir).is_some())).unwrap_or(false)
+        } else {
+            art::extract_icon_3ds(&dump, &art_dir).unwrap_or(false)
+        };
+    }
+    let rom = prepare::cartridge_copy(d, v);
+    if !rom.is_file() {
+        return false;
+    }
+    if need_stills {
+        art::extract_from_path(&rom, &art_dir).map(|n| n > 0 || (need_icon && art::icon(&art_dir).is_some())).unwrap_or(false)
+    } else {
+        art::extract_icon_from_path(&rom, &art_dir).unwrap_or(false)
+    }
+}
+
 /// Plays another version (one whose cartridge was given): its saves, settings and mods list.
 #[tauri::command]
-fn set_version(code: String) -> Result<(), String> {
+fn set_version(app: tauri::AppHandle, code: String) -> Result<(), String> {
     OPS.check_idle("game.alreadyRunning", "prepare.wait").map_err(fail)?;
     let v = cartridge::version_of(&code).ok_or_else(|| fail("cartridge.wrongGame").with("name", "").with("code", &code))?;
-    prepare::choose_version(&dirs(), v)
+    let d = dirs();
+    prepare::choose_version(&d, v)?;
+    if art::ready(&d.art_of(v)).is_none() {
+        std::thread::spawn(move || {
+            if backfill_version_art(&d, v, true) {
+                use tauri::Emitter;
+                let _ = app.emit("art-ready", ());
+            }
+        });
+    }
+    Ok(())
 }
 
 /// The copy of the version's cartridge (another version's of the same engine game for what they
@@ -1383,6 +1423,48 @@ mod status_tests {
     }
 
     #[test]
+    fn backfill_version_art_populates_3ds_stills_and_icon_for_existing_dumps() {
+        let dir = std::env::temp_dir().join(format!("ie-lib-3ds-art-backfill-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = paths::Paths::single(dir.clone());
+        let smdh = cartridge_3ds::tests::synthetic_smdh_landmarks();
+        let still = art::tests::synthetic_sszl_ctpk_rgba5551(16, 16, 12, 8, (31u16 << 11) | 1);
+        let fa = cartridge_3ds::tests::synthetic_b123(&[
+            ("en/inazuma3_ogre/data_iz/a_data_replace/ending/data/ie03o_end_edu00f.arc", &still),
+            ("en/inazuma3_ogre/data_iz/a_data_replace/ending/data/ie03o_end_edu05.arc", &still),
+        ]);
+        let ogre = cartridge::version_of("AXGP").unwrap();
+        let dump = dir.join("ogre.3ds");
+        std::fs::write(
+            &dump,
+            cartridge_3ds::tests::synthetic_3ds_with_icon_and_romfs(
+                0x0004_0000_000F_7F00,
+                "CTR-P-AXGP",
+                Some(&smdh),
+                &[("archive_op.fa", &fa)],
+            ),
+        )
+        .unwrap();
+        cartridge_3ds::save_dump_path(&p.data, ogre, &dump).unwrap();
+
+        // 1. Non-active edition (want_stills = false): backfills only icon.png.
+        assert!(backfill_version_art(&p, ogre, false));
+        assert!(art::icon(&p.art_of(ogre)).is_some());
+        assert!(art::ready(&p.art_of(ogre)).is_none());
+        assert!(!backfill_version_art(&p, ogre, false), "icon already present -> no-op");
+
+        // 2. Active edition (want_stills = true): upgrades icon-only dir with a00/a05 while keeping icon.png.
+        assert!(backfill_version_art(&p, ogre, true));
+        assert!(art::ready(&p.art_of(ogre)).is_some());
+        assert!(p.art_of(ogre).join("a05.png").is_file());
+        assert!(art::icon(&p.art_of(ogre)).is_some());
+        assert!(!backfill_version_art(&p, ogre, true), "stills and icon already present -> no-op");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn game_cartridge_for_resolves_3ds_dumps_and_prefers_active_edition() {
         let dir = std::env::temp_dir().join(format!("ie-lib-3ds-music-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2136,23 +2218,14 @@ pub fn run() {
                     if v.is_3ds() {
                         if let Some(dump) = cartridge_3ds::resolve_dump(&d, v) {
                             let _ = cartridge::identify_cached(&meta_cache, &dump);
-                            let art_dir = d.art_of(v);
-                            if art::icon(&art_dir).is_none() {
-                                written |= art::extract_icon_3ds(&dump, &art_dir).unwrap_or(false);
-                            }
                         }
-                        continue;
+                    } else {
+                        let rom = prepare::cartridge_copy(&d, v);
+                        if rom.is_file() {
+                            let _ = cartridge::identify_cached(&meta_cache, &rom);
+                        }
                     }
-                    let (rom, art_dir) = (prepare::cartridge_copy(&d, v), d.art_of(v));
-                    if !rom.is_file() {
-                        continue;
-                    }
-                    let _ = cartridge::identify_cached(&meta_cache, &rom);
-                    let stills = v.code == current.code && art::ready(&art_dir).is_none();
-                    if !(stills || art::icon(&art_dir).is_none()) {
-                        continue;
-                    }
-                    written |= if stills { art::extract_from_path(&rom, &art_dir).is_ok() } else { art::extract_icon_from_path(&rom, &art_dir).unwrap_or(false) };
+                    written |= backfill_version_art(&d, v, v.code == current.code);
                 }
                 if written {
                     use tauri::Emitter;
