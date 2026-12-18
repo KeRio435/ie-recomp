@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Builds the IE Recomp website (static pages in EN, FR, ES, IT, DE, JA for search engines and new players).
+"""Static website generator for IE Recomp (8 dedicated pages × 6 languages = 48 HTML pages).
 
-    python3 site/build.py --out _site --url https://example.org/ [--version 0.1.32]
+Usage:
+    python3 site/build.py
+    python3 site/build.py --out _site --url https://ierecomp.com/ [--version 0.1.32]
 
-Environment (all optional, set as repository variables in the Pages workflow):
-  GOOGLE_SITE_VERIFICATION  content of Google Search Console's <meta name="google-site-verification">
-  BING_SITE_VERIFICATION    content of Bing Webmaster Tools' <meta name="msvalidate.01">
-  INDEXNOW_KEY              IndexNow key (8 to 128 letters, digits or dashes): written as <key>.txt
-
-The pages are written from one table of texts per language (TEXTS), so all six languages stay
-the same page; robots.txt and llms.txt get the site address and the version; sitemap.xml lists
-every page with its alternate-language cross-links (hreflang) and today's date.
+Optional environment variables (set as GitHub Actions repository variables):
+    GOOGLE_SITE_VERIFICATION  content for <meta name="google-site-verification">
+    BING_SITE_VERIFICATION    content for <meta name="msvalidate.01">
+    INDEXNOW_KEY              IndexNow verification key (8–128 alphanumeric/hyphen chars)
 """
+
+from __future__ import annotations
 
 import argparse
 import datetime
@@ -20,278 +20,102 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+from i18n import PAGES, TEXTS  # noqa: E402
+from svg_art import (  # noqa: E402
+    compare_after_svg,
+    compare_before_svg,
+    favicon_svg,
+    hero_backdrop_svg,
+    icon,
+    pipeline_diagram_svg,
+)
+
 MEDIA = HERE.parent / "docs" / "media"
+DEFAULT_OUT = HERE / "dist"
+DEFAULT_URL = "https://ierecomp.com/"
+
 REPO = "https://github.com/NassCT/ie-recomp"
 DOWNLOAD = REPO + "/releases/latest"
 ENGINE = "https://github.com/NassCT/ie-recomp-engine"
+ENGINE_3DS = "https://github.com/NassCT/ie-recomp-engine-3ds"
 DISCORD = "https://discord.gg/wWQhqh8KJU"
 DECOMPBUDDY = "https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-ds"
 RECOMPLAUNCHER = "https://recomplauncher.com/game/ie-recomp"
-# Pictures already shown in the README (before/after comparisons and the launcher).
-PICTURES = ["logo.png", "compare-field-recomp.webp", "compare-match-recomp.webp", "launcher-home.webp"]
+MODS_GUIDE = ENGINE + "/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes"
 
-TEXTS = {
-    "en": {
-        "path": "",
-        "locale": "en_US",
-        "label": "English",
-        "short": "EN",
-        "lang_label": "Languages",
-        "title": "Inazuma Eleven Recomp: Inazuma Eleven 2 on PC (IE Recomp)",
-        "description": "Play Inazuma Eleven 2 Firestorm and Blizzard natively on PC (Windows, Linux, macOS): HD 3D, widescreen, 60 fps, mods. Free and open source, from your own DS cartridge.",
-        "nav": ["Download", "How it works", "FAQ", "Discord"],
-        "h1": "Inazuma Eleven 2 and Inazuma Eleven, native on PC",
-        "lead": "IE Recomp rebuilds the Nintendo DS games for Windows, Linux and macOS from your own cartridge: sharper 3D up to 4K, widescreen, 60 fps, a controller, mods and savestates. Free, open source and unofficial.",
-        "download": "Download the launcher",
-        "source": "Source code on GitHub",
-        "caption": "Inazuma Eleven 2 in IE Recomp: 3D ×4, widescreen 16:9, HD text.",
-        "features_h": "What you get",
-        "features": [
-            ("HD and widescreen", "3D drawn up to ×10 (near 4K), 16:9 and 21:9 widescreen, smoothing (SMAA, FXAA, FSR 1), sharp HD text."),
-            ("Smooth play", "60 fps 3D, fast-forward, rewind, savestates, keyboard and controller with rumble."),
-            ("Mods and editor", "HD texture packs, translations, and an editor for players, special moves, shops and matches."),
-            ("A real launcher", "Saves with automatic backups, achievements, gallery, music player, updates, Discord Rich Presence."),
-        ],
-        "games_h": "Supported games",
-        "games": "<b>Inazuma Eleven 2: Firestorm and Blizzard</b> (French « Tempête de Feu / Tempête de Glace » and European English cartridges) and <b>Inazuma Eleven</b> (French, English and Italian cartridges): the French versions are played to the end credits, then the post-game; the European and Italian ones run the same program and are tested. Interface in English, French, Italian and Japanese.",
-        "how_h": "How it works",
-        "how": [
-            "Download the launcher for Windows 10/11, Linux or macOS.",
-            "Give it the .nds file dumped from your own Inazuma Eleven cartridge.",
-            "The launcher builds the game for your PC (a few minutes, once), then you play.",
-        ],
-        "legal": "IE Recomp contains no game data and never downloads any: you need your own cartridge. It is a fan project, not affiliated with LEVEL-5 or Nintendo.",
-        "faq_h": "Questions",
-        "faq": [
-            ("Can I play Inazuma Eleven 2 on PC?", "Yes: IE Recomp runs Inazuma Eleven 2 Firestorm and Blizzard natively on Windows, Linux and macOS, from your own DS cartridge."),
-            ("Is it an emulator?", "No. It is a static recompilation: the DS code is translated to native C++ and built for your PC, which is how it reaches HD, widescreen and 60 fps."),
-            ("Does it include the game or a ROM?", "No. IE Recomp contains no game files. You dump your own cartridge and the launcher builds the game from it."),
-            ("Is it Inazuma Eleven Re?", "No. Inazuma Eleven Re is LEVEL-5's official remake. IE Recomp is an unofficial fan port of the original DS games."),
-            ("Is it free?", "Yes, free and open source (MIT), with no ads and no account."),
-            ("Does it run on Linux or Mac?", "Yes, both are tested. Linux: AppImage or tar.xz, with the system's C++ compiler (tested on Fedora). macOS: a .dmg for macOS 11 or later, tested on Apple silicon; Intel Macs should work too. The player guide has a part for each."),
-            ("Will there be an iOS version?", "Not on the App Store: Apple's rules prevent static recompilation without distributing game code. An iOS version will only be considered via sideloading, after Android and Inazuma Eleven 3 (3DS)."),
-        ],
-        "footer": "IE Recomp, an unofficial fan project by NassCT and contributors. Inazuma Eleven is a trademark of LEVEL-5. Not affiliated with LEVEL-5 or Nintendo.",
-    },
-    "fr": {
-        "path": "fr/",
-        "locale": "fr_FR",
-        "label": "Français",
-        "short": "FR",
-        "lang_label": "Langues",
-        "title": "Inazuma Eleven Recomp : Inazuma Eleven 2 sur PC (IE Recomp)",
-        "description": "Joue à Inazuma Eleven 2 Tempête de Feu et de Glace en natif sur PC (Windows, Linux, macOS) : 3D HD, écran large, 60 fps, mods. Gratuit, depuis ta cartouche DS.",
-        "nav": ["Télécharger", "Comment ça marche", "Questions", "Discord"],
-        "h1": "Inazuma Eleven 2 et Inazuma Eleven, en natif sur PC",
-        "lead": "IE Recomp reconstruit les jeux Nintendo DS pour Windows, Linux et macOS depuis ta propre cartouche : 3D nette jusqu'en 4K, écran large, 60 fps, manette, mods et sauvegardes rapides. Gratuit, open source et non officiel.",
-        "download": "Télécharger le launcher",
-        "source": "Code source sur GitHub",
-        "caption": "Inazuma Eleven 2 dans IE Recomp : 3D ×4, écran large 16:9, texte HD.",
-        "features_h": "Ce que tu y gagnes",
-        "features": [
-            ("HD et écran large", "3D dessinée jusqu'à ×10 (presque 4K), écran large 16:9 et 21:9, lissage (SMAA, FXAA, FSR 1), texte HD net."),
-            ("Confort de jeu", "3D à 60 fps, accélération, retour en arrière, sauvegardes rapides, clavier et manette avec vibrations."),
-            ("Mods et éditeur", "Packs de textures HD, traductions, et un éditeur de joueurs, techniques, boutiques et matchs."),
-            ("Un vrai launcher", "Sauvegardes avec copies de sécurité, succès, galerie, lecteur de musique, mises à jour, présence Discord."),
-        ],
-        "games_h": "Jeux pris en charge",
-        "games": "<b>Inazuma Eleven 2 : Tempête de Feu et Tempête de Glace</b> (cartouches françaises et européennes anglaises « Firestorm / Blizzard ») et <b>Inazuma Eleven</b> (cartouches française, anglaise et italienne) : les versions françaises sont jouées jusqu'au générique, puis l'après-jeu ; les européennes et l'italienne font tourner le même programme et sont testées. Interface en français, anglais, italien et japonais.",
-        "how_h": "Comment ça marche",
-        "how": [
-            "Télécharge le launcher pour Windows 10/11, Linux ou macOS.",
-            "Donne-lui le fichier .nds copié depuis ta propre cartouche Inazuma Eleven.",
-            "Le launcher prépare le jeu pour ton PC (quelques minutes, une seule fois), puis tu joues.",
-        ],
-        "legal": "IE Recomp ne contient aucune donnée du jeu et n'en télécharge jamais : il te faut ta propre cartouche. C'est un projet de fans, sans lien avec LEVEL-5 ni Nintendo.",
-        "faq_h": "Questions",
-        "faq": [
-            ("Peut-on jouer à Inazuma Eleven 2 sur PC ?", "Oui : IE Recomp fait tourner Inazuma Eleven 2 Tempête de Feu et Tempête de Glace en natif sous Windows, Linux et macOS, depuis ta propre cartouche DS."),
-            ("C'est un émulateur ?", "Non. C'est une recompilation statique : le code de la DS est traduit en C++ natif et compilé pour ton PC, ce qui permet la HD, l'écran large et le 60 fps."),
-            ("Le jeu ou une ROM est-il fourni ?", "Non. IE Recomp ne contient aucun fichier du jeu. Tu copies ta propre cartouche et le launcher prépare le jeu à partir d'elle."),
-            ("C'est Inazuma Eleven Re ?", "Non. Inazuma Eleven Re est le remake officiel de LEVEL-5. IE Recomp est un portage non officiel, par des fans, des jeux DS d'origine."),
-            ("C'est gratuit ?", "Oui, gratuit et open source (MIT), sans publicité ni compte."),
-            ("Ça marche sous Linux ou sur Mac ?", "Oui, les deux sont testés. Linux : AppImage ou tar.xz, avec le compilateur C++ du système (testé sur Fedora). macOS : un .dmg pour macOS 11 ou plus récent, testé sur Apple silicon ; les Mac Intel devraient marcher aussi. Le guide du joueur a une partie pour chacun."),
-            ("Une version iOS est-elle prévue ?", "Pas sur l'App Store : les règles d'Apple empêchent la recompilation statique sans distribuer le code du jeu. Une version iOS ne sera envisagée qu'en sideloading, après Android et Inazuma Eleven 3 (3DS)."),
-        ],
-        "footer": "IE Recomp, projet de fans non officiel de NassCT et ses contributeurs. Inazuma Eleven est une marque de LEVEL-5. Sans lien avec LEVEL-5 ni Nintendo.",
-    },
-    "es": {
-        "path": "es/",
-        "locale": "es_ES",
-        "label": "Español",
-        "short": "ES",
-        "lang_label": "Idiomas",
-        "title": "Inazuma Eleven Recomp: Inazuma Eleven 2 en PC (IE Recomp)",
-        "description": "Juega a Inazuma Eleven 2 Tormenta de Fuego y Ventisca Eterna en PC (Windows, Linux, macOS): 3D HD, pantalla panorámica, 60 fps y mods. Gratis, con tu cartucho.",
-        "nav": ["Descargar", "Cómo funciona", "Preguntas", "Discord"],
-        "h1": "Inazuma Eleven 2 e Inazuma Eleven, nativos en PC",
-        "lead": "IE Recomp reconstruye los juegos de Nintendo DS para Windows, Linux y macOS a partir de tu propio cartucho: 3D más nítido hasta 4K, pantalla panorámica, 60 fps, mando, mods y guardados rápidos. Gratis, de código abierto y no oficial.",
-        "download": "Descargar el lanzador",
-        "source": "Código fuente en GitHub",
-        "caption": "Inazuma Eleven 2 en IE Recomp: 3D ×4, pantalla panorámica 16:9, texto HD.",
-        "features_h": "Qué incluye",
-        "features": [
-            ("HD y pantalla panorámica", "3D renderizado hasta ×10 (casi 4K), pantalla panorámica 16:9 y 21:9, suavizado (SMAA, FXAA, FSR 1) y texto HD nítido."),
-            ("Comodidad de juego", "3D a 60 fps, avance rápido, rebobinado, guardados rápidos, teclado y mando con vibración."),
-            ("Mods y editor", "Paquetes de texturas HD, traducciones y un editor de jugadores, supertécnicas, tiendas y partidos."),
-            ("Un lanzador completo", "Partidas guardadas con copias de seguridad automáticas, logros, galería, reproductor de música, actualizaciones y presencia de Discord."),
-        ],
-        "games_h": "Juegos compatibles",
-        "games": "<b>Inazuma Eleven 2: Tormenta de Fuego y Ventisca Eterna</b> (cartuchos franceses «Tempête de Feu / Tempête de Glace» y europeos en inglés «Firestorm / Blizzard») e <b>Inazuma Eleven</b> (cartuchos francés, inglés e italiano): las versiones francesas se han jugado hasta los créditos y el posjuego; las europeas y la italiana ejecutan el mismo programa y están probadas. Interfaz en inglés, francés, italiano y japonés.",
-        "how_h": "Cómo funciona",
-        "how": [
-            "Descarga el lanzador para Windows 10/11, Linux o macOS.",
-            "Indícale el archivo .nds volcado desde tu propio cartucho de Inazuma Eleven.",
-            "El lanzador compila el juego para tu ordenador (unos minutos, una sola vez) y ya puedes jugar.",
-        ],
-        "legal": "IE Recomp no contiene datos del juego ni descarga nunca ninguno: necesitas tu propio cartucho. Es un proyecto de fans, sin relación con LEVEL-5 ni Nintendo.",
-        "faq_h": "Preguntas",
-        "faq": [
-            ("¿Puedo jugar a Inazuma Eleven 2 en PC?", "Sí: IE Recomp ejecuta Inazuma Eleven 2 Tormenta de Fuego y Ventisca Eterna de forma nativa en Windows, Linux y macOS, a partir de tu propio cartucho de Nintendo DS."),
-            ("¿Es un emulador?", "No. Es una recompilación estática: el código de la DS se traduce a C++ nativo y se compila para tu ordenador, lo que permite alcanzar HD, pantalla panorámica y 60 fps."),
-            ("¿Incluye el juego o una ROM?", "No. IE Recomp no contiene ningún archivo del juego. Vuelcas tu propio cartucho y el lanzador construye el juego a partir de él."),
-            ("¿Es Inazuma Eleven Re?", "No. Inazuma Eleven Re es el remake oficial de LEVEL-5. IE Recomp es una adaptación no oficial hecha por fans de los juegos originales de DS."),
-            ("¿Es gratis?", "Sí, gratuito y de código abierto (MIT), sin anuncios ni cuenta."),
-            ("¿Funciona en Linux o Mac?", "Sí, ambos están probados. Linux: AppImage o tar.xz, con el compilador de C++ del sistema (probado en Fedora). macOS: un archivo .dmg para macOS 11 o posterior, probado en Apple Silicon; los Mac Intel también deberían funcionar. La guía del jugador tiene una sección para cada sistema."),
-            ("¿Habrá versión para iOS?", "No en la App Store: las normas de Apple impiden la recompilación estática sin distribuir código del juego. Solo se planteará una versión para iOS mediante instalación externa (sideloading), después de Android y de Inazuma Eleven 3 (3DS)."),
-        ],
-        "footer": "IE Recomp, proyecto de fans no oficial de NassCT y colaboradores. Inazuma Eleven es una marca de LEVEL-5. Sin relación con LEVEL-5 ni Nintendo.",
-    },
-    "it": {
-        "path": "it/",
-        "locale": "it_IT",
-        "label": "Italiano",
-        "short": "IT",
-        "lang_label": "Lingue",
-        "title": "Inazuma Eleven Recomp: Inazuma Eleven 2 su PC (IE Recomp)",
-        "description": "Gioca a Inazuma Eleven 2 Tempesta di Fuoco e Bufera di Neve su PC (Windows, Linux, macOS): 3D HD, schermo panoramico, 60 fps e mod. Gratis, dalla tua cartuccia.",
-        "nav": ["Scarica", "Come funziona", "Domande", "Discord"],
-        "h1": "Inazuma Eleven 2 e Inazuma Eleven, nativi su PC",
-        "lead": "IE Recomp ricostruisce i giochi Nintendo DS per Windows, Linux e macOS dalla tua cartuccia: 3D più nitido fino al 4K, schermo panoramico, 60 fps, controller, mod e salvataggi rapidi. Gratis, open source e non ufficiale.",
-        "download": "Scarica il launcher",
-        "source": "Codice sorgente su GitHub",
-        "caption": "Inazuma Eleven 2 in IE Recomp: 3D ×4, schermo panoramico 16:9, testo HD.",
-        "features_h": "Cosa offre",
-        "features": [
-            ("HD e schermo panoramico", "Il 3D renderizzato fino a ×10 (quasi 4K), schermo panoramico 16:9 e 21:9, anti-aliasing e filtro (SMAA, FXAA, FSR 1), testo HD nitido."),
-            ("Gioco fluido", "Il 3D a 60 fps, avanzamento rapido, riavvolgimento, salvataggi rapidi, tastiera e controller con vibrazione."),
-            ("Mod ed editor", "Pacchetti di texture HD, traduzioni e un editor per giocatori, tecniche speciali, negozi e partite."),
-            ("Un vero launcher", "Salvataggi con copie di backup automatiche, obiettivi, galleria, lettore musicale, aggiornamenti e stato su Discord."),
-        ],
-        "games_h": "Giochi supportati",
-        "games": "<b>Inazuma Eleven 2: Tempesta di Fuoco e Bufera di Neve</b> (cartucce francesi «Tempête de Feu / Tempête de Glace» ed europee in inglese «Firestorm / Blizzard») e <b>Inazuma Eleven</b> (cartucce francese, inglese e italiana): le versioni francesi sono state giocate fino ai titoli di coda e al post-partita; quelle europee e quella italiana eseguono lo stesso programma e sono testate. Interfaccia in inglese, francese, italiano e giapponese.",
-        "how_h": "Come funziona",
-        "how": [
-            "Scarica il launcher per Windows 10/11, Linux o macOS.",
-            "Indica il file .nds estratto dalla tua cartuccia di Inazuma Eleven.",
-            "Il launcher compila il gioco per il tuo PC (pochi minuti, una sola volta), poi puoi giocare.",
-        ],
-        "legal": "IE Recomp non contiene dati del gioco e non ne scarica mai: serve la tua cartuccia. È un progetto amatoriale, non affiliato a LEVEL-5 né a Nintendo.",
-        "faq_h": "Domande",
-        "faq": [
-            ("Posso giocare a Inazuma Eleven 2 su PC?", "Sì: IE Recomp fa girare Inazuma Eleven 2 Tempesta di Fuoco e Bufera di Neve in modo nativo su Windows, Linux e macOS, a partire dalla tua cartuccia DS."),
-            ("È un emulatore?", "No. È una ricompilazione statica: il codice del DS viene tradotto in C++ nativo e compilato per il tuo PC, rendendo possibili l'HD, lo schermo panoramico e i 60 fps."),
-            ("Include il gioco o una ROM?", "No. IE Recomp non contiene alcun file del gioco. Estratti i dati dalla tua cartuccia, il launcher costruisce il gioco a partire da essa."),
-            ("È Inazuma Eleven Re?", "No. Inazuma Eleven Re è il remake ufficiale di LEVEL-5. IE Recomp è un porting non ufficiale creato dai fan dei giochi DS originali."),
-            ("È gratis?", "Sì, gratuito e open source (MIT), senza pubblicità né account."),
-            ("Funziona su Linux o Mac?", "Sì, entrambi sono testati. Linux: AppImage o tar.xz, con il compilatore C++ di sistema (testato su Fedora). macOS: un file .dmg per macOS 11 o successivo, testato su Apple silicon; dovrebbero funzionare anche i Mac Intel. La guida del giocatore dedica una sezione a ciascuno."),
-            ("Ci sarà una versione per iOS?", "Non sull'App Store: le regole di Apple impediscono la ricompilazione statica senza distribuire il codice del gioco. Una versione iOS sarà presa in considerazione solo tramite sideloading, dopo Android e Inazuma Eleven 3 (3DS)."),
-        ],
-        "footer": "IE Recomp, progetto amatoriale non ufficiale di NassCT e collaboratori. Inazuma Eleven è un marchio di LEVEL-5. Non affiliato a LEVEL-5 né a Nintendo.",
-    },
-    "de": {
-        "path": "de/",
-        "locale": "de_DE",
-        "label": "Deutsch",
-        "short": "DE",
-        "lang_label": "Sprachen",
-        "title": "Inazuma Eleven Recomp: Inazuma Eleven 2 am PC (IE Recomp)",
-        "description": "Spiele Inazuma Eleven 2 Feuersturm und Eissturm nativ am PC (Windows, Linux, macOS): HD-3D, Breitbild, 60 fps, Mods. Kostenlos, von deinem eigenen DS-Modul.",
-        "nav": ["Download", "So funktioniert's", "Fragen", "Discord"],
-        "h1": "Inazuma Eleven 2 und Inazuma Eleven, nativ auf dem PC",
-        "lead": "IE Recomp baut die Nintendo-DS-Spiele aus deinem eigenen Modul nativ für Windows, Linux und macOS neu: schärferes 3D bis 4K, Breitbild, 60 fps, Controller, Mods und Schnellspeicherungen. Kostenlos, Open Source und inoffiziell.",
-        "download": "Launcher herunterladen",
-        "source": "Quellcode auf GitHub",
-        "caption": "Inazuma Eleven 2 in IE Recomp: 3D ×4, Breitbild 16:9, HD-Text.",
-        "features_h": "Was du bekommst",
-        "features": [
-            ("HD und Breitbild", "3D-Darstellung bis ×10 (nahezu 4K), 16:9- und 21:9-Breitbild, Kantenglättung und Upscaling (SMAA, FXAA, FSR 1), gestochen scharfer HD-Text."),
-            ("Flüssiges Spielen", "3D mit 60 fps, Vorspulen, Zurückspulen, Schnellspeicherungen, Tastatur und Controller mit Vibration."),
-            ("Mods und Editor", "HD-Texturpakete, Übersetzungen sowie ein Editor für Spieler, Spezialtechniken, Läden und Spiele."),
-            ("Ein echter Launcher", "Spielstände mit automatischen Sicherungen, Erfolge, Galerie, Musikplayer, Updates und Discord Rich Presence."),
-        ],
-        "games_h": "Unterstützte Spiele",
-        "games": "<b>Inazuma Eleven 2: Feuersturm und Eissturm</b> (französische „Tempête de Feu / Tempête de Glace“- und europäische englische „Firestorm / Blizzard“-Module) sowie <b>Inazuma Eleven</b> (französisches, englisches und italienisches Modul): Die französischen Versionen wurden bis zum Abspann und im Post-Game durchgespielt; die europäischen und die italienische Version nutzen dasselbe Programm und sind getestet. Oberfläche auf Englisch, Französisch, Italienisch und Japanisch.",
-        "how_h": "So funktioniert's",
-        "how": [
-            "Lade den Launcher für Windows 10/11, Linux oder macOS herunter.",
-            "Wähle die .nds-Datei aus, die du von deinem eigenen Inazuma-Eleven-Modul ausgelesen hast.",
-            "Der Launcher kompiliert das Spiel einmalig für deinen PC (wenige Minuten), danach kannst du spielen.",
-        ],
-        "legal": "IE Recomp enthält keinerlei Spieldaten und lädt niemals welche herunter: Du brauchst dein eigenes Modul. Es ist ein Fanprojekt, nicht verbunden mit LEVEL-5 oder Nintendo.",
-        "faq_h": "Fragen",
-        "faq": [
-            ("Kann ich Inazuma Eleven 2 auf dem PC spielen?", "Ja: IE Recomp führt Inazuma Eleven 2 Feuersturm und Eissturm nativ unter Windows, Linux und macOS aus, auf Basis deines eigenen DS-Moduls."),
-            ("Ist das ein Emulator?", "Nein. Es handelt sich um eine statische Neukompilierung: Der DS-Code wird in natives C++ übersetzt und für deinen PC kompiliert — so werden HD, Breitbild und 60 fps möglich."),
-            ("Sind das Spiel oder eine ROM enthalten?", "Nein. IE Recomp enthält keine Spieldateien. Du liest dein eigenes Modul aus und der Launcher baut das Spiel daraus."),
-            ("Ist das Inazuma Eleven Re?", "Nein. Inazuma Eleven Re ist das offizielle Remake von LEVEL-5. IE Recomp ist eine inoffizielle Fan-Portierung der ursprünglichen DS-Spiele."),
-            ("Ist es kostenlos?", "Ja, kostenlos und Open Source (MIT), ohne Werbung und ohne Konto."),
-            ("Läuft es unter Linux oder auf dem Mac?", "Ja, beide sind getestet. Linux: AppImage oder tar.xz mit dem C++-Compiler des Systems (getestet unter Fedora). macOS: eine .dmg-Datei ab macOS 11, getestet auf Apple Silicon; Intel-Macs sollten ebenfalls laufen. Der Spielguide enthält für beide Systeme eine eigene Anleitung."),
-            ("Wird es eine iOS-Version geben?", "Nicht im App Store: Apples Regeln verhindern statische Neukompilierung, ohne Spielcode mitzuliefern. Eine iOS-Version kommt nur per Sideloading infrage, erst nach Android und Inazuma Eleven 3 (3DS)."),
-        ],
-        "footer": "IE Recomp, ein inoffizielles Fanprojekt von NassCT und Mitwirkenden. Inazuma Eleven ist eine Marke von LEVEL-5. Nicht verbunden mit LEVEL-5 oder Nintendo.",
-    },
-    "ja": {
-        "path": "ja/",
-        "locale": "ja_JP",
-        "label": "日本語",
-        "short": "JA",
-        "lang_label": "言語",
-        "title": "Inazuma Eleven Recomp：イナズマイレブン2をPCで（IE Recomp）",
-        "description": "イナズマイレブン2 ファイア・ブリザードをPC（Windows・Linux・macOS）でネイティブ実行：HD 3D、ワイドスクリーン、60 fps、MOD対応。自分のDSカートリッジから無料で遊べます。",
-        "nav": ["ダウンロード", "使い方", "よくある質問", "Discord"],
-        "h1": "イナズマイレブン2とイナズマイレブンを、PCでネイティブに",
-        "lead": "IE Recompは、あなた自身のカートリッジからニンテンドーDS作品をWindows・Linux・macOS向けに再構築します。4K相当のくっきりした3D、ワイドスクリーン、60 fps、コントローラー、MOD、クイックセーブに対応。無料・オープンソースの非公式プロジェクトです。",
-        "download": "ランチャーをダウンロード",
-        "source": "GitHubのソースコード",
-        "caption": "IE Recompで動作するイナズマイレブン2：3D ×4、ワイドスクリーン 16:9、HDテキスト。",
-        "features_h": "主な特徴",
-        "features": [
-            ("HD画質とワイドスクリーン", "最大×10（4K相当）の3D解像度、16:9・21:9ワイドスクリーン、アンチエイリアシングやアップスケーリング（SMAA・FXAA・FSR 1）、くっきりしたHDテキスト。"),
-            ("快適なプレイ", "60 fpsの3D描画、早送り、巻き戻し、クイックセーブ、キーボード操作、振動対応のコントローラー。"),
-            ("MODとエディター", "HDテクスチャパックや翻訳MODに対応し、選手・必殺技・ショップ・試合を編集できるエディターを内蔵。"),
-            ("本格的なランチャー", "自動バックアップ付きセーブデータ、実績、ギャラリー、音楽プレイヤー、アップデート機能、Discord Rich Presence。"),
-        ],
-        "games_h": "対応ゲーム",
-        "games": "<b>イナズマイレブン2 脅威の侵略者 ファイア・ブリザード</b>（フランス版「Tempête de Feu / Tempête de Glace」および欧州英語版「Firestorm / Blizzard」カートリッジ）と<b>イナズマイレブン</b>（フランス版・欧州英語版・イタリア版カートリッジ）：フランス版はエンディングからクリア後までプレイ済み、欧州英語版とイタリア版も同じプログラムで動作しテスト済みです。インターフェースは英語・フランス語・イタリア語・日本語に対応しています。",
-        "how_h": "使い方",
-        "how": [
-            "Windows 10/11・Linux・macOS向けのランチャーをダウンロードします。",
-            "自分のイナズマイレブンのカートリッジから吸い出した.ndsファイルを指定します。",
-            "ランチャーがPC向けにゲームを一度だけ構築します（数分程度）。完了したらすぐに遊べます。",
-        ],
-        "legal": "IE Recompにはゲームデータが一切含まれておらず、ダウンロードすることもありません。ご自身のカートリッジが必要です。本プロジェクトはファンによる非公式プロジェクトであり、株式会社レベルファイブ（LEVEL-5）および任天堂とは一切関係ありません。",
-        "faq_h": "よくある質問",
-        "faq": [
-            ("イナズマイレブン2をPCで遊べますか？", "はい。IE Recompは、自分のDSカートリッジからイナズマイレブン2 ファイア・ブリザード（Firestorm / Blizzard）をWindows・Linux・macOS上でネイティブに実行します。"),
-            ("エミュレーターですか？", "いいえ、静的再コンパイルです。DSのコードをネイティブC++に変換してPC向けにビルドするため、HD画質・ワイドスクリーン・60 fpsを実現できます。"),
-            ("ゲーム本体やROMは含まれていますか？", "いいえ。IE Recompにゲームファイルは一切含まれていません。自分のカートリッジからデータを吸い出し、ランチャーがそれをもとにゲームを構築します。"),
-            ("「イナズマイレブン RE」と同じものですか？", "いいえ。「イナズマイレブン RE」はレベルファイブによる公式リメイク作品です。IE Recompは原作DS版の非公式ファン移植プロジェクトです。"),
-            ("無料ですか？", "はい。完全無料のオープンソース（MITライセンス）で、広告もアカウント登録も不要です。"),
-            ("LinuxやMacでも動きますか？", "はい、どちらもテスト済みです。LinuxはAppImageまたはtar.xzで、システムのC++コンパイラーを使用します（Fedoraでテスト済み）。macOSはmacOS 11以降向けの.dmgを提供し、Appleシリコンでテスト済みです（Intel Macでも動作する見込み）。プレイヤーガイドにそれぞれの手順があります。"),
-            ("iOS版は出ますか？", "App Storeには出ません。Appleの規約により、ゲームコードを配布せずに静的再コンパイルを行うアプリは認められないためです。iOS版は、Android版とイナズマイレブン3（3DS）の後で、サイドローディングでのみ検討します。"),
-        ],
-        "footer": "IE RecompはNassCTおよび貢献者による非公式ファンプロジェクトです。イナズマイレブンは株式会社レベルファイブの商標です。レベルファイブおよび任天堂とは関係ありません。",
-    },
-}
+# Only clean brand logo and engine before/after captures (never promotional artwork or owner saves).
+PICTURES = [
+    "logo.png",
+    "compare-field-ds.png",
+    "compare-field-recomp.webp",
+    "compare-match-recomp.webp",
+]
+
+NAV_ORDER = ("games", "download", "guide", "mods", "faq", "discord")
 
 
-def structured_data(lang: str, t: dict, url: str, version: str) -> str:
-    page_url = url + t["path"]
-    graph = [
+def page_rel_path(lang: str, slug: str) -> str:
+    """Return site-root-relative directory path (always empty or ending with '/')."""
+    return TEXTS[lang]["path"] + slug
+
+
+def root_prefix(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    """Return relative prefix to reach the site root from (lang, slug), or absolute url on 404."""
+    if absolute_root:
+        return url
+    depth = (0 if lang == "en" else 1) + (1 if slug else 0)
+    return "../" * depth
+
+
+def href_for(
+    from_lang: str,
+    from_slug: str,
+    to_lang: str,
+    to_slug: str,
+    *,
+    absolute_root: bool,
+    url: str,
+    anchor: str = "",
+) -> str:
+    """Compute a clean relative (or absolute on 404) href between any two localized pages."""
+    root = root_prefix(from_lang, from_slug, absolute_root=absolute_root, url=url)
+    target = root + page_rel_path(to_lang, to_slug)
+    if not target:
+        target = "./"
+    return target + (f"#{anchor}" if anchor else "")
+
+
+def format_version_chip(version: str) -> str:
+    """Return a clean version chip when an explicit numeric/tag version is given."""
+    v = version.strip()
+    if not v or v.lower() == "latest":
+        return ""
+    label = v if v.startswith("v") else f"v{v}"
+    return f' <span class="btn-ver">{html.escape(label)}</span>'
+
+
+def all_faq_pairs(t: dict) -> list[tuple[str, str]]:
+    """Flatten every FAQ question/answer pair for JSON-LD FAQPage output."""
+    pairs: list[tuple[str, str]] = []
+    for group in t["faq"]["groups"]:
+        for item in group["items"]:
+            pairs.append((item["q"], item["a"]))
+    return pairs
+
+
+def structured_data(lang: str, page_key: str, slug: str, url: str, version: str) -> str:
+    """Generate clean schema.org JSON-LD tailored to the page."""
+    t = TEXTS[lang]
+    page_url = url + page_rel_path(lang, slug)
+    meta = t["meta"][page_key]
+    graph: list[dict] = [
         {
             "@type": "WebSite",
             "@id": url + "#website",
@@ -306,60 +130,852 @@ def structured_data(lang: str, t: dict, url: str, version: str) -> str:
             "name": "IE Recomp",
             "url": url,
             "logo": url + "media/logo.png",
-            "sameAs": [REPO, ENGINE, DISCORD, DECOMPBUDDY, RECOMPLAUNCHER],
+            "sameAs": [REPO, ENGINE, ENGINE_3DS, DISCORD, DECOMPBUDDY, RECOMPLAUNCHER],
         },
         {
-            "@type": ["SoftwareApplication", "VideoGame"],
-            "@id": url + "#app",
-            "name": "IE Recomp",
-            "alternateName": ["ie-recomp", "Inazuma Eleven Recomp", "Inazuma Eleven 2 PC port"],
-            "description": t["description"],
+            "@type": "WebPage",
+            "@id": page_url + "#webpage",
             "url": page_url,
-            "applicationCategory": "GameApplication",
-            "operatingSystem": "Windows 10, Windows 11, Linux, macOS",
-            "softwareVersion": version,
-            "downloadUrl": DOWNLOAD,
-            "codeRepository": REPO,
-            "license": "https://opensource.org/licenses/MIT",
-            "isAccessibleForFree": True,
-            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
-            "image": url + "media/compare-field-recomp.webp",
-            "screenshot": [url + "media/" + p for p in PICTURES[1:]],
-            "inLanguage": ["en", "fr", "it", "ja"],
-            "gamePlatform": ["PC", "Windows", "Linux", "macOS"],
-            "genre": ["Sports", "Role-playing game"],
-            "publisher": {"@id": url + "#org"},
-            "author": {"@type": "Person", "name": "NassCT", "url": "https://github.com/NassCT"},
-        },
-        {
-            "@type": "FAQPage",
-            "@id": page_url + "#faq",
+            "name": meta["title"],
+            "description": meta["description"],
             "inLanguage": lang,
-            "mainEntity": [
-                {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
-                for q, a in t["faq"]
-            ],
+            "isPartOf": {"@id": url + "#website"},
         },
     ]
+    if page_key in ("home", "download", "games"):
+        graph.append(
+            {
+                "@type": ["SoftwareApplication", "VideoGame"],
+                "@id": url + "#app",
+                "name": "IE Recomp",
+                "alternateName": ["ie-recomp", "Inazuma Eleven Recomp"],
+                "description": t["meta"]["home"]["description"],
+                "url": url + TEXTS[lang]["path"],
+                "applicationCategory": "GameApplication",
+                "operatingSystem": "Windows 10, Windows 11, Linux, macOS",
+                "softwareVersion": version,
+                "downloadUrl": DOWNLOAD,
+                "codeRepository": REPO,
+                "license": "https://opensource.org/licenses/MIT",
+                "isAccessibleForFree": True,
+                "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+                "image": url + "media/compare-field-recomp.webp",
+                "screenshot": [
+                    url + "media/compare-field-recomp.webp",
+                    url + "media/compare-match-recomp.webp",
+                ],
+                "inLanguage": list(TEXTS.keys()),
+                "gamePlatform": ["PC", "Windows", "Linux", "macOS"],
+                "genre": ["Sports", "Role-playing game"],
+                "publisher": {"@id": url + "#org"},
+                "author": {"@type": "Person", "name": "NassCT", "url": "https://github.com/NassCT"},
+            }
+        )
+    if page_key in ("home", "faq"):
+        graph.append(
+            {
+                "@type": "FAQPage",
+                "@id": page_url + "#faq",
+                "inLanguage": lang,
+                "mainEntity": [
+                    {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+                    for q, a in all_faq_pairs(t)
+                ],
+            }
+        )
     return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False, indent=1)
 
 
-def language_switcher(lang: str, root: str) -> str:
+def render_lang_dropdown(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    """Render the accessible 6-language switcher dropdown preserving the current page path."""
     e = html.escape
-    parts = []
+    t = TEXTS[lang]
+    items = []
     for code, entry in TEXTS.items():
         if code == lang:
-            parts.append(f'<span class="cur" aria-current="page" lang="{code}">{e(entry["short"])}</span>')
-        else:
-            href = (root + entry["path"]) or "./"
-            parts.append(
-                f'<a href="{href}" hreflang="{code}" lang="{code}" title="{e(entry["label"])}">{e(entry["short"])}</a>'
+            items.append(
+                f'<span class="lang-cur" aria-current="page" lang="{code}">'
+                f'<span>{e(entry["label"])}</span><span class="lang-code">{e(entry["short"])}</span></span>'
             )
-    return f'<span class="langs" aria-label="{e(TEXTS[lang]["lang_label"])}">{" / ".join(parts)}</span>'
+        else:
+            href = href_for(lang, slug, code, slug, absolute_root=absolute_root, url=url)
+            items.append(
+                f'<a href="{href}" hreflang="{code}" lang="{code}">'
+                f'<span>{e(entry["label"])}</span><span class="lang-code">{e(entry["short"])}</span></a>'
+            )
+    return (
+        f'<details class="lang-menu">'
+        f'<summary aria-label="{e(t["lang_label"])}: {e(t["label"])}">'
+        f'{icon("globe")}<span>{e(t["short"])}</span>{icon("chevron", "ic chev")}'
+        f"</summary>"
+        f'<div class="lang-popover" role="region" aria-label="{e(t["lang_label"])}">'
+        f'{"".join(items)}</div></details>'
+    )
 
 
-def page(
+def render_mobile_langs(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    """Render compact 6-language links inside the mobile drawer and footer."""
+    e = html.escape
+    out = []
+    for code, entry in TEXTS.items():
+        if code == lang:
+            out.append(f'<span class="lang-cur" lang="{code}">{e(entry["short"])}</span>')
+        else:
+            href = href_for(lang, slug, code, slug, absolute_root=absolute_root, url=url)
+            out.append(f'<a href="{href}" lang="{code}" title="{e(entry["label"])}">{e(entry["short"])}</a>')
+    return "".join(out)
+
+
+def render_header(lang: str, page_key: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    t = TEXTS[lang]
+    root = root_prefix(lang, slug, absolute_root=absolute_root, url=url)
+    home_href = href_for(lang, slug, lang, "", absolute_root=absolute_root, url=url)
+
+    nav_links = []
+    mobile_links = []
+    for key in NAV_ORDER:
+        target_slug = dict(PAGES)[key]
+        href = href_for(lang, slug, lang, target_slug, absolute_root=absolute_root, url=url)
+        cur = ' aria-current="page"' if key == page_key else ""
+        nav_links.append(f'<a href="{href}"{cur}>{e(t["nav"][key])}</a>')
+        mobile_links.append(f'<a href="{href}"{cur}>{e(t["nav"][key])}</a>')
+    # Include Home & Legal in mobile drawer for complete 8-page reachability
+    home_cur = ' aria-current="page"' if page_key == "home" else ""
+    legal_href = href_for(lang, slug, lang, "legal/", absolute_root=absolute_root, url=url)
+    legal_cur = ' aria-current="page"' if page_key == "legal" else ""
+    mobile_links.insert(0, f'<a href="{home_href}"{home_cur}>{e(t["nav"]["home"])}</a>')
+    mobile_links.append(f'<a href="{legal_href}"{legal_cur}>{e(t["nav"]["legal"])}</a>')
+
+    lang_dropdown = render_lang_dropdown(lang, slug, absolute_root=absolute_root, url=url)
+    mobile_langs = render_mobile_langs(lang, slug, absolute_root=absolute_root, url=url)
+
+    return f"""<header class="site-header">
+  <div class="container nav-bar">
+    <a class="brand-link" href="{home_href}" aria-label="{e(t['home_aria'])}">
+      <img src="{root}media/logo.png" width="38" height="38" alt="">
+      <span class="brand-wordmark">IE <span>RECOMP</span></span>
+    </a>
+    <nav class="primary-nav" aria-label="Primary">
+      {"".join(nav_links)}
+    </nav>
+    <div class="header-actions">
+      {lang_dropdown}
+      <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="{e(t['menu_open'])}">
+        {icon("menu")}
+      </button>
+    </div>
+  </div>
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <nav class="mobile-nav-list" aria-label="Mobile navigation">
+      {"".join(mobile_links)}
+    </nav>
+    <div class="mobile-langs" aria-label="{e(t['lang_label'])}">
+      {mobile_langs}
+    </div>
+  </div>
+</header>"""
+
+
+def render_footer(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    t = TEXTS[lang]
+    f = t["footer"]
+    root = root_prefix(lang, slug, absolute_root=absolute_root, url=url)
+    page_link = lambda key: href_for(lang, slug, lang, dict(PAGES)[key], absolute_root=absolute_root, url=url)
+    langs_row = render_mobile_langs(lang, slug, absolute_root=absolute_root, url=url)
+    return f"""<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand-link" href="{page_link('home')}">
+          <img src="{root}media/logo.png" width="34" height="34" alt="">
+          <span class="brand-wordmark">IE <span>RECOMP</span></span>
+        </a>
+        <p>{e(f['tagline'])}</p>
+        <div class="badges" style="margin-top:14px">
+          <span class="badge badge-ds">{icon("shield")} {e(f['mit_badge'])}</span>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h3>{e(f['col_project'])}</h3>
+        <ul>
+          <li><a href="{page_link('home')}">{e(t['nav']['home'])}</a></li>
+          <li><a href="{page_link('games')}">{e(t['nav']['games'])}</a></li>
+          <li><a href="{page_link('download')}">{e(t['nav']['download'])}</a></li>
+          <li><a href="{page_link('legal')}">{e(t['nav']['legal'])}</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>{e(f['col_resources'])}</h3>
+        <ul>
+          <li><a href="{page_link('guide')}">{e(t['nav']['guide'])}</a></li>
+          <li><a href="{page_link('mods')}">{e(t['nav']['mods'])}</a></li>
+          <li><a href="{page_link('faq')}">{e(t['nav']['faq'])}</a></li>
+          <li><a href="{DECOMPBUDDY}" rel="noopener">Decomp Buddy</a></li>
+          <li><a href="{RECOMPLAUNCHER}" rel="noopener">RecompLauncher</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>{e(f['col_community'])}</h3>
+        <ul>
+          <li><a href="{page_link('discord')}">{e(t['nav']['discord'])}</a></li>
+          <li><a href="{REPO}" rel="noopener">{e(f['github_launcher'])}</a></li>
+          <li><a href="{ENGINE}" rel="noopener">{e(f['github_engine'])}</a></li>
+          <li><a href="{ENGINE_3DS}" rel="noopener">{e(f['github_engine_3ds'])}</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>{e(f['disclaimer'])}</span>
+      <div class="footer-langs" aria-label="{e(t['lang_label'])}">{langs_row}</div>
+    </div>
+  </div>
+</footer>"""
+
+
+# ==================== 8 DEDICATED PAGE RENDERERS ====================
+
+
+def render_home(lang: str, slug: str, version: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    t = TEXTS[lang]
+    h = t["home"]
+    cmp = h["compare"]
+    root = root_prefix(lang, slug, absolute_root=absolute_root, url=url)
+    page_link = lambda key: href_for(lang, slug, lang, dict(PAGES)[key], absolute_root=absolute_root, url=url)
+
+    facts_html = "".join(f'<span>{icon(ic)} {e(label)}</span>' for ic, label in h["facts"])
+    features_html = "".join(
+        f'<article class="glass-card">'
+        f'<div class="card-icon {accent}">{icon(ic, "ic ic-lg")}</div>'
+        f'<h3>{e(title)}</h3><p>{e(desc)}</p></article>'
+        for ic, accent, title, desc in h["features"]
+    )
+    games_preview_html = "".join(
+        f'<article class="glass-panel">'
+        f'<div class="badges" style="margin-bottom:12px">'
+        f'<span class="badge badge-{g["platform_kind"]}">{e(g["platform"])}</span>'
+        f'<span class="badge badge-{g["status_kind"]}">{e(g["status"])}</span>'
+        f'</div>'
+        f'<h3>{e(g["title"])}</h3>'
+        f'<p style="color:var(--cyan);font-size:0.86rem;font-weight:700;margin-bottom:8px">{e(g["regions"])}</p>'
+        f'<p>{e(g["desc"])}</p>'
+        f"</article>"
+        for g in h["games_preview"]
+    )
+    ver_chip = format_version_chip(version)
+
+    return f"""<section class="hero">
+  <div class="hero-bg">{hero_backdrop_svg()}</div>
+  <div class="container hero-inner">
+    <p class="hero-kicker">{icon("bolt")} {e(h['kicker'])}</p>
+    <h1>{e(h['h1'])}</h1>
+    <p class="hero-lead">{e(h['lead'])}</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{DOWNLOAD}" rel="noopener">{icon("download")} <span>{e(h['cta_download'])}</span>{ver_chip}</a>
+      <a class="btn btn-secondary" href="{page_link('guide')}">{icon("book")} <span>{e(h['cta_guide'])}</span></a>
+    </div>
+    <p style="margin:14px 0 0;font-size:0.9rem"><a href="{page_link('download')}">{e(h['cta_all_platforms'])} &rarr;</a></p>
+    <div class="fact-strip">{facts_html}</div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(cmp['heading'])}</h2>
+        <p>{e(cmp['sub'])}</p>
+      </div>
+    </div>
+    <div class="glass-panel compare-shell">
+      <div class="compare-bar">
+        <div class="compare-tabs" role="tablist" aria-label="{e(cmp['heading'])}">
+          <button type="button" class="compare-tab" role="tab" aria-selected="true" data-compare-tab="svg">{e(cmp['tab_svg'])}</button>
+          <button type="button" class="compare-tab" role="tab" aria-selected="false" data-compare-tab="real">{e(cmp['tab_real'])}</button>
+        </div>
+        <span class="compare-hint">{e(cmp['hint'])}</span>
+      </div>
+      <div id="compare-stage" class="compare-stage">
+        <div class="compare-layer" data-compare-mode="svg">{compare_after_svg(cmp['svg_labels'])}</div>
+        <div class="compare-layer compare-before" data-compare-mode="svg">{compare_before_svg(cmp['svg_labels'])}</div>
+        <div class="compare-layer is-hidden" data-compare-mode="real">
+          <img src="{root}media/compare-field-recomp.webp" width="1280" height="720" alt="{e(cmp['caption_real'])}" loading="lazy">
+        </div>
+        <div class="compare-layer compare-before is-ds-shot is-hidden" data-compare-mode="real">
+          <img src="{root}media/compare-field-ds.png" width="512" height="768" alt="{e(cmp['svg_labels']['ds_badge'])}" loading="lazy">
+        </div>
+        <div class="compare-divider" aria-hidden="true"><span class="compare-knob">&harr;</span></div>
+        <input id="compare-range" class="compare-range" type="range" min="8" max="92" value="52" aria-label="{e(cmp['range_aria'])}">
+      </div>
+      <div class="compare-caption">
+        <span data-compare-mode="svg">{e(cmp['caption_svg'])}</span>
+        <span data-compare-mode="real" class="is-hidden">{e(cmp['caption_real'])}</span>
+        <span>{e(cmp['caption_right'])}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(h['features_h'])}</h2>
+        <p>{e(h['features_sub'])}</p>
+      </div>
+    </div>
+    <div class="grid-4">{features_html}</div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(h['how_h'])}</h2>
+        <p>{e(h['how_sub'])}</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{page_link('guide')}">{e(h['how_cta'])} {icon("arrow-right")}</a>
+    </div>
+    <div class="glass-panel diagram-wrap">
+      <div class="diagram-desktop">{pipeline_diagram_svg(h['pipeline_steps'], h['pipeline_subs'], h['pipeline_aria'])}</div>
+      <ol class="diagram-mobile">{"".join(f'<li><span class="step-num">{idx}</span><div><strong>{e(step)}</strong><span>{e(sub)}</span></div></li>' for idx, (step, sub) in enumerate(zip(h['pipeline_steps'], h['pipeline_subs']), 1))}</ol>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(h['games_h'])}</h2>
+        <p>{e(h['games_sub'])}</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{page_link('games')}">{e(h['games_cta'])} {icon("arrow-right")}</a>
+    </div>
+    <div class="grid-3">{games_preview_html}</div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="glass-panel community-strip">
+      <div>
+        <h2>{e(h['community_h'])}</h2>
+        <p>{e(h['community_p'])}</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{DISCORD}" rel="noopener">{icon("discord")} <span>{e(h['community_discord'])}</span></a>
+        <a class="btn btn-secondary" href="{REPO}" rel="noopener">{icon("github")} <span>{e(h['community_github'])}</span></a>
+      </div>
+    </div>
+  </div>
+</section>"""
+
+
+def render_games(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    g = TEXTS[lang]["games"]
+    filters = g["filters"]
+
+    filter_btns = [
+        ("all", filters["all"], "true"),
+        ("ds", filters["ds"], "false"),
+        ("3ds", filters["3ds"], "false"),
+        ("playable", filters["playable"], "false"),
+        ("dev", filters["dev"], "false"),
+    ]
+    filter_html = "".join(
+        f'<button type="button" class="filter-btn" data-game-filter="{k}" aria-pressed="{pressed}">{e(lbl)}</button>'
+        for k, lbl, pressed in filter_btns
+    )
+
+    cards_html = []
+    for card in g["cards"]:
+        editions_html = "".join(
+            f'<div class="edition-chip">'
+            f'<div class="edition-top"><span class="edition-orig">{e(ed["orig"])}</span>'
+            f'<span class="badge badge-{ed["kind"]}">{e(ed["status"])}</span></div>'
+            f'<span class="edition-local">{e(ed["local"])}</span>'
+            f'<div class="edition-meta"><span class="region-tag">{e(ed["region"])}</span>'
+            f'<code>{e(ed["code"])}</code></div></div>'
+            for ed in card["editions"]
+        )
+        feats_html = "".join(f'<span class="badge badge-muted">{e(ft)}</span>' for ft in card["features"])
+        cards_html.append(
+            f'<article class="glass-panel game-card" data-game-card '
+            f'data-platform="{card["platform_key"]}" data-status="{card["status_key"]}">'
+            f'<div class="game-card-head">'
+            f'<div><h2 class="game-card-title">{e(card["title"])}</h2>'
+            f'<p class="game-subtitle">{e(card["subtitle"])}</p></div>'
+            f'<div class="badges">'
+            f'<span class="badge badge-{card["platform_kind"]}">{e(card["platform_label"])}</span>'
+            f'<span class="badge badge-{card["status_kind"]}">{e(card["status_label"])}</span>'
+            f"</div></div>"
+            f'<p>{e(card["summary"])}</p>'
+            f'<div class="editions-grid">{editions_html}</div>'
+            f'<div class="badges">{feats_html}</div>'
+            f"</article>"
+        )
+
+    th_html = "".join(f"<th>{e(col)}</th>" for col in g["matrix_cols"])
+    rows_html = "".join(
+        "<tr>" + "".join(f"<td>{e(cell)}</td>" for cell in row) + "</tr>"
+        for row in g["matrix_rows"]
+    )
+
+    return f"""<section class="page-head">
+  <div class="container">
+    <h1>{e(g['h1'])}</h1>
+    <p>{e(g['lead'])}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="filter-bar" role="group" aria-label="{e(g['h1'])}">
+      {filter_html}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:22px">
+      {"".join(cards_html)}
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(g['matrix_h'])}</h2>
+        <p>{e(g['matrix_sub'])}</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr>{th_html}</tr></thead>
+        <tbody>{rows_html}</tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="callout amber">
+      {icon("clock", "ic ic-lg")}
+      <div>
+        <strong>{e(g['roadmap_h'])}</strong>
+        <p style="margin:6px 0 0">{e(g['roadmap_p'])}</p>
+      </div>
+    </div>
+  </div>
+</section>"""
+
+
+def render_download(lang: str, slug: str, version: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    d = TEXTS[lang]["download"]
+    faq_ios_href = href_for(lang, slug, lang, "faq/", absolute_root=absolute_root, url=url, anchor="ios")
+    display_ver = version if version and version != "latest" else "0.1.32"
+    ver_note = d["current_note"].format(version=display_ver)
+
+    href_map = {
+        "releases": (DOWNLOAD, True),
+        "repo": (REPO, True),
+        "faq_ios": (faq_ios_href, False),
+        "decompbuddy": (DECOMPBUDDY, True),
+        "recomplauncher": (RECOMPLAUNCHER, True),
+        "engine": (ENGINE, True),
+    }
+
+    plat_cards = []
+    for p in d["platforms"]:
+        href, is_ext = href_map[p["href_type"]]
+        rel = ' rel="noopener"' if is_ext else ""
+        btn_cls = "btn-primary" if p["status_kind"] == "ok" else "btn-secondary"
+        plat_cards.append(
+            f'<article class="glass-panel" style="display:flex;flex-direction:column;gap:12px">'
+            f'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">'
+            f'<div class="card-icon {"cyan" if p["status_kind"] == "ok" else "amber"}" style="margin:0">{icon(p["icon"], "ic ic-lg")}</div>'
+            f'<span class="badge badge-{p["status_kind"]}">{e(p["status"])}</span></div>'
+            f'<h3>{e(p["name"])}</h3>'
+            f'<p>{e(p["desc"])}</p>'
+            f'<p style="font-size:0.86rem;color:var(--mute)">{e(p["note"])}</p>'
+            f'<div style="margin-top:auto;padding-top:8px">'
+            f'<a class="btn {btn_cls} btn-sm" href="{href}"{rel}>{e(p["cta"])} {icon("arrow-right")}</a></div>'
+            f"</article>"
+        )
+
+    catalog_cards = []
+    for ic, title, desc, target in d["catalogs"]:
+        href, _ = href_map[target]
+        catalog_cards.append(
+            f'<article class="glass-card" style="display:flex;flex-direction:column;gap:10px">'
+            f'<div class="card-icon" style="margin:0">{icon(ic)}</div>'
+            f'<h3>{e(title)}</h3><p>{e(desc)}</p>'
+            f'<p style="margin-top:auto;padding-top:6px"><a href="{href}" rel="noopener">{e(title)} &rarr;</a></p>'
+            f"</article>"
+        )
+
+    trust_cards = "".join(
+        f'<article class="glass-card">'
+        f'<div class="card-icon green">{icon(ic)}</div>'
+        f'<h3>{e(title)}</h3><p>{e(desc)}</p></article>'
+        for ic, title, desc in d["trust"]
+    )
+
+    return f"""<section class="page-head">
+  <div class="container">
+    <h1>{e(d['h1'])}</h1>
+    <p>{e(d['lead'])}</p>
+    <p style="margin-top:14px;color:var(--cyan);font-size:0.94rem;font-weight:700">{e(ver_note)}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="callout amber" style="margin-bottom:28px">
+      {icon("cartridge", "ic ic-lg")}
+      <div>
+        <strong>{e(d['cartridge_title'])}</strong>
+        <p style="margin:5px 0 0">{e(d['cartridge_text'])}</p>
+      </div>
+    </div>
+    <div class="grid-5-balanced">{"".join(plat_cards)}</div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(d['catalogs_h'])}</h2>
+        <p>{e(d['catalogs_sub'])}</p>
+      </div>
+    </div>
+    <div class="grid-4">{"".join(catalog_cards)}</div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head">
+      <div><h2>{e(d['trust_h'])}</h2></div>
+    </div>
+    <div class="grid-4">{trust_cards}</div>
+  </div>
+</section>"""
+
+
+def render_guide(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    t = TEXTS[lang]
+    g = t["guide"]
+    h = t["home"]
+
+    steps_html = []
+    for st in g["steps"]:
+        bullets = "".join(f"<li>{e(b)}</li>" for b in st["bullets"])
+        cmds = "".join(
+            f'<div class="cmd-box"><div><span style="color:var(--mute);font-size:0.8rem;display:block">{e(os_lbl)}</span>'
+            f'<code>{e(cmd)}</code></div>'
+            f'<button type="button" class="copy-btn" data-copy="{e(cmd)}" data-label="{e(t["copy"])}" data-copied="{e(t["copied"])}">'
+            f'{e(t["copy"])}</button></div>'
+            for os_lbl, cmd in st["commands"]
+        )
+        steps_html.append(
+            f'<article class="glass-panel">'
+            f'<span class="step-num">{e(st["num"])}</span>'
+            f'<h3>{e(st["title"])}</h3>'
+            f'<p>{e(st["summary"])}</p>'
+            f'<ul class="clean-list">{bullets}</ul>'
+            f"{cmds}</article>"
+        )
+
+    th = "".join(f"<th>{e(c)}</th>" for c in g["controls_cols"])
+    rows = "".join(
+        "<tr>" + "".join(f"<td>{e(cell)}</td>" for cell in row) + "</tr>"
+        for row in g["controls_rows"]
+    )
+    trouble_html = "".join(
+        f'<details class="acc-item"><summary><span>{e(q)}</span>{icon("chevron", "ic chev")}</summary>'
+        f'<div class="acc-body"><p>{e(a)}</p></div></details>'
+        for q, a in g["trouble"]
+    )
+
+    return f"""<section class="page-head">
+  <div class="container">
+    <h1>{e(g['h1'])}</h1>
+    <p>{e(g['lead'])}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="glass-panel diagram-wrap">
+      <div class="diagram-desktop">{pipeline_diagram_svg(h['pipeline_steps'], h['pipeline_subs'], g['pipeline_aria'])}</div>
+      <ol class="diagram-mobile">{"".join(f'<li><span class="step-num">{idx}</span><div><strong>{e(step)}</strong><span>{e(sub)}</span></div></li>' for idx, (step, sub) in enumerate(zip(h['pipeline_steps'], h['pipeline_subs']), 1))}</ol>
+    </div>
+    <div class="grid-2">{"".join(steps_html)}</div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(g['controls_h'])}</h2>
+        <p>{e(g['controls_sub'])}</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{g['full_guide_url']}" rel="noopener">{e(g['full_guide_cta'])} {icon("external")}</a>
+    </div>
+    <div class="table-wrap" style="margin-bottom:20px">
+      <table class="data-table">
+        <thead><tr>{th}</tr></thead>
+        <tbody>{rows}</tbody>
+      </table>
+    </div>
+    <div class="callout amber">
+      {icon("widescreen", "ic ic-lg")}
+      <div>
+        <strong>{e(g['pip_tip_title'])}</strong>
+        <p style="margin:6px 0 0">{e(g['pip_tip_body'])}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(g['trouble_h'])}</h2>
+        <p>{e(g['trouble_sub'])}</p>
+      </div>
+    </div>
+    <div class="accordion">{trouble_html}</div>
+  </div>
+</section>"""
+
+
+def render_faq(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    f = TEXTS[lang]["faq"]
+    groups_html = []
+    for grp in f["groups"]:
+        items_html = []
+        for idx, item in enumerate(grp["items"]):
+            open_attr = " open" if (grp is f["groups"][0] and idx == 0) or item.get("id") == "ios" else ""
+            id_attr = f' id="{e(item["id"])}"' if item.get("id") else ""
+            items_html.append(
+                f'<details class="acc-item" data-faq-item{id_attr}{open_attr}>'
+                f'<summary><span>{e(item["q"])}</span>{icon("chevron", "ic chev")}</summary>'
+                f'<div class="acc-body"><p>{e(item["a"])}</p></div></details>'
+            )
+        groups_html.append(
+            f'<div class="faq-group">'
+            f'<h2 class="faq-group-title">{icon(grp["icon"])} {e(grp["title"])}</h2>'
+            f'<div class="accordion">{"".join(items_html)}</div></div>'
+        )
+    return f"""<section class="page-head">
+  <div class="container">
+    <h1>{e(f['h1'])}</h1>
+    <p>{e(f['lead'])}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="faq-search-row">
+      <input id="faq-filter" class="faq-input" type="search" placeholder="{e(f['search_placeholder'])}" aria-label="{e(f['search_aria'])}">
+    </div>
+    {"".join(groups_html)}
+  </div>
+</section>"""
+
+
+def render_mods(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    m = TEXTS[lang]["mods"]
+
+    layers_html = "".join(
+        f'<div class="stack-layer{" priority" if prio else ""}">'
+        f'<div><strong style="color:var(--ink)">{e(name)}</strong>'
+        f'<div style="font-size:0.86rem;color:var(--mute)">{e(desc)}</div></div>'
+        f'<span class="badge {"badge-3ds" if prio else "badge-ds"}">#{e(num)}</span></div>'
+        for num, name, desc, prio in m["stack_layers"]
+    )
+    editors_html = "".join(
+        f'<article class="glass-panel">'
+        f'<div class="card-icon {ed["accent"]}">{icon(ed["icon"], "ic ic-lg")}</div>'
+        f'<h3>{e(ed["title"])}</h3><p>{e(ed["desc"])}</p>'
+        f'<ul class="clean-list">{"".join(f"<li>{e(b)}</li>" for b in ed["bullets"])}</ul>'
+        f"</article>"
+        for ed in m["editors"]
+    )
+    packs_html = "".join(
+        f'<article class="glass-card"><div class="card-icon">{icon(ic, "ic ic-lg")}</div>'
+        f'<h3>{e(title)}</h3><p>{e(desc)}</p></article>'
+        for ic, title, desc in m["packs"]
+    )
+    do_li = "".join(f'<li>{icon("check")}<span>{e(x)}</span></li>' for x in m["do_items"])
+    dont_li = "".join(f'<li>{icon("close")}<span>{e(x)}</span></li>' for x in m["dont_items"])
+
+    return f"""<section class="page-head">
+  <div class="container">
+    <h1>{e(m['h1'])}</h1>
+    <p>{e(m['lead'])}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid-2" style="align-items:start">
+      <div class="glass-panel">
+        <h2>{e(m['how_h'])}</h2>
+        <p style="margin-bottom:20px">{e(m['how_p'])}</p>
+        <a class="btn btn-secondary btn-sm" href="{MODS_GUIDE}" rel="noopener">{icon("book")} {e(m['mod_guide_cta'])}</a>
+      </div>
+      <div class="glass-card">
+        <h3 style="margin-bottom:14px;color:var(--gold)">{e(m['stack_title'])}</h3>
+        {layers_html}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head"><div><h2>{e(m['editors_h'])}</h2></div></div>
+    <div class="grid-2">{editors_html}</div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head"><div><h2>{e(m['packs_h'])}</h2></div></div>
+    <div class="grid-3">{packs_html}</div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head"><div><h2>{e(m['rules_h'])}</h2></div></div>
+    <div class="grid-2">
+      <article class="glass-card">
+        <h3 style="color:var(--green)">{e(m['do_title'])}</h3>
+        <ul class="check-list ok">{do_li}</ul>
+      </article>
+      <article class="glass-card">
+        <h3 style="color:var(--red)">{e(m['dont_title'])}</h3>
+        <ul class="check-list no">{dont_li}</ul>
+      </article>
+    </div>
+  </div>
+</section>"""
+
+
+def render_discord(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    d = TEXTS[lang]["discord"]
+    channels_html = "".join(
+        f'<article class="glass-card"><div class="card-icon">{icon(ic, "ic ic-lg")}</div>'
+        f'<h3>{e(title)}</h3><p>{e(desc)}</p></article>'
+        for ic, title, desc in d["channels"]
+    )
+    bug_items = "".join(f'<li>{icon("shield")}<span>{e(s)}</span></li>' for s in d["bugs_steps"])
+    rule_items = "".join(f'<li>{icon("check")}<span>{e(r)}</span></li>' for r in d["rules"])
+
+    return f"""<section class="page-head">
+  <div class="container">
+    <h1>{e(d['h1'])}</h1>
+    <p>{e(d['lead'])}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="glass-panel community-strip" style="margin-bottom:32px">
+      <div>
+        <h2>IE Recomp · Discord</h2>
+        <p>{e(d['translate_note'])}</p>
+        <p style="margin-top:8px;font-size:0.88rem;color:var(--mute)">{e(d['invite_note'])}</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{DISCORD}" rel="noopener">{icon("discord")} <span>{e(d['join_cta'])}</span></a>
+      </div>
+    </div>
+
+    <div class="section-head"><div><h2>{e(d['channels_h'])}</h2></div></div>
+    <div class="grid-5-balanced">{channels_html}</div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="grid-2">
+      <article class="glass-panel">
+        <div class="card-icon amber">{icon("alert", "ic ic-lg")}</div>
+        <h2>{e(d['bugs_h'])}</h2>
+        <p>{e(d['bugs_p'])}</p>
+        <ul class="check-list ok">{bug_items}</ul>
+      </article>
+      <article class="glass-panel">
+        <div class="card-icon green">{icon("shield", "ic ic-lg")}</div>
+        <h2>{e(d['rules_h'])}</h2>
+        <ul class="check-list ok">{rule_items}</ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="glass-panel community-strip">
+      <div>
+        <h2>{e(d['contrib_h'])}</h2>
+        <p>{e(d['contrib_p'])}</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-secondary" href="{REPO}" rel="noopener">{icon("github")} <span>{e(d['contrib_cta'])}</span></a>
+      </div>
+    </div>
+  </div>
+</section>"""
+
+
+def render_legal(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
+    e = html.escape
+    lg = TEXTS[lang]["legal"]
+    toc = "".join(f'<a href="#{e(sec["id"])}">{e(sec["title"])}</a>' for sec in lg["sections"])
+    cards = "".join(
+        f'<article id="{e(sec["id"])}" class="glass-panel legal-card">'
+        f'<h2>{icon(sec["icon"])} {e(sec["title"])}</h2>'
+        + "".join(f"<p>{e(p)}</p>" for p in sec["paragraphs"])
+        + "</article>"
+        for sec in lg["sections"]
+    )
+    return f"""<section class="page-head">
+  <div class="container">
+    <h1>{e(lg['h1'])}</h1>
+    <p>{e(lg['lead'])}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <nav class="legal-toc" aria-label="{e(lg['h1'])}">{toc}</nav>
+    <div class="legal-stack">{cards}</div>
+  </div>
+</section>"""
+
+
+def render_page(
     lang: str,
+    page_key: str,
+    slug: str,
     url: str,
     version: str,
     google: str,
@@ -368,144 +984,188 @@ def page(
     absolute_root: bool = False,
     noindex: bool = False,
 ) -> str:
-    t = TEXTS[lang]
+    """Assemble a complete semantic HTML5 document for (lang, page_key)."""
     e = html.escape
-    here = url + t["path"]
-    root = url if absolute_root else ("" if lang == "en" else "../")
+    t = TEXTS[lang]
+    meta = t["meta"][page_key]
+    canonical = url + page_rel_path(lang, slug)
+    root = root_prefix(lang, slug, absolute_root=absolute_root, url=url)
+
     verify = ""
     if google:
         verify += f'<meta name="google-site-verification" content="{e(google)}">\n'
     if bing:
         verify += f'<meta name="msvalidate.01" content="{e(bing)}">\n'
+
     alternates = "".join(
-        f'<link rel="alternate" hreflang="{l}" href="{url + TEXTS[l]["path"]}">\n' for l in TEXTS
-    ) + f'<link rel="alternate" hreflang="x-default" href="{url}">\n'
-    og_alt_locales = "".join(
-        f'<meta property="og:locale:alternate" content="{TEXTS[l]["locale"]}">\n'
-        for l in TEXTS
-        if l != lang
+        f'<link rel="alternate" hreflang="{code}" href="{url + page_rel_path(code, slug)}">\n'
+        for code in TEXTS
+    ) + f'<link rel="alternate" hreflang="x-default" href="{url + page_rel_path("en", slug)}">\n'
+
+    og_alts = "".join(
+        f'<meta property="og:locale:alternate" content="{TEXTS[code]["locale"]}">\n'
+        for code in TEXTS
+        if code != lang
     )
+
     robots = "noindex" if noindex else "index,follow,max-image-preview:large"
-    features = "".join(f'<div class="card"><h3>{e(h)}</h3><p>{e(p)}</p></div>' for h, p in t["features"])
-    how = "".join(f"<li>{e(s)}</li>" for s in t["how"])
-    faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in t["faq"])
-    nav = t["nav"]
-    switcher = language_switcher(lang, root)
+
+    if page_key == "home":
+        body = render_home(lang, slug, version, absolute_root=absolute_root, url=url)
+    elif page_key == "games":
+        body = render_games(lang, slug, absolute_root=absolute_root, url=url)
+    elif page_key == "download":
+        body = render_download(lang, slug, version, absolute_root=absolute_root, url=url)
+    elif page_key == "guide":
+        body = render_guide(lang, slug, absolute_root=absolute_root, url=url)
+    elif page_key == "faq":
+        body = render_faq(lang, slug, absolute_root=absolute_root, url=url)
+    elif page_key == "mods":
+        body = render_mods(lang, slug, absolute_root=absolute_root, url=url)
+    elif page_key == "discord":
+        body = render_discord(lang, slug, absolute_root=absolute_root, url=url)
+    elif page_key == "legal":
+        body = render_legal(lang, slug, absolute_root=absolute_root, url=url)
+    else:
+        raise ValueError(f"Unknown page key: {page_key}")
+
+    header = render_header(lang, page_key, slug, absolute_root=absolute_root, url=url)
+    footer = render_footer(lang, slug, absolute_root=absolute_root, url=url)
+
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{e(t['title'])}</title>
-<meta name="description" content="{e(t['description'])}">
+<title>{e(meta['title'])}</title>
+<meta name="description" content="{e(meta['description'])}">
 <meta name="robots" content="{robots}">
-<link rel="canonical" href="{here}">
+<link rel="canonical" href="{canonical}">
 {alternates}{verify}<meta property="og:type" content="website">
 <meta property="og:site_name" content="IE Recomp">
-<meta property="og:title" content="{e(t['title'])}">
-<meta property="og:description" content="{e(t['description'])}">
-<meta property="og:url" content="{here}">
+<meta property="og:title" content="{e(meta['title'])}">
+<meta property="og:description" content="{e(meta['description'])}">
+<meta property="og:url" content="{canonical}">
 <meta property="og:locale" content="{t['locale']}">
-{og_alt_locales}<meta property="og:image" content="{url}media/og.png">
+{og_alts}<meta property="og:image" content="{url}media/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{e(t['title'])}">
-<meta name="twitter:description" content="{e(t['description'])}">
+<meta name="twitter:title" content="{e(meta['title'])}">
+<meta name="twitter:description" content="{e(meta['description'])}">
 <meta name="twitter:image" content="{url}media/og.png">
-<meta name="theme-color" content="#06122b">
-<link rel="icon" href="{root}media/logo.png">
+<meta name="theme-color" content="#050b1e">
+<link rel="icon" type="image/svg+xml" href="{root}favicon.svg">
+<link rel="icon" type="image/png" href="{root}media/logo.png">
 <link rel="stylesheet" href="{root}style.css">
 <script type="application/ld+json">
-{structured_data(lang, t, url, version)}
+{structured_data(lang, page_key, slug, url, version)}
 </script>
 </head>
 <body>
-<div class="wrap">
-<header><img src="{root}media/logo.png" alt="IE Recomp logo"><b>IE Recomp</b>
-<nav><a href="{DOWNLOAD}">{e(nav[0])}</a><a href="#how">{e(nav[1])}</a><a href="#faq">{e(nav[2])}</a><a href="{DISCORD}">{e(nav[3])}</a>{switcher}</nav></header>
-<main>
-<div class="hero">
-<h1>{e(t['h1'])}</h1>
-<p>{e(t['lead'])}</p>
-<a class="btn" href="{DOWNLOAD}">{e(t['download'])} · v{e(version)}</a>
-<a class="btn alt" href="{REPO}">{e(t['source'])}</a>
-<img class="shot" src="{root}media/compare-field-recomp.webp" width="1280" height="720" alt="{e(t['caption'])}" fetchpriority="high">
-<p class="cap">{e(t['caption'])}</p>
-</div>
-<section><h2>{e(t['features_h'])}</h2><div class="grid">{features}</div></section>
-<section><h2>{e(t['games_h'])}</h2><p>{t['games']}</p>
-<img class="shot" src="{root}media/launcher-home.webp" width="1280" height="800" alt="IE Recomp launcher" loading="lazy"></section>
-<section id="how"><h2>{e(t['how_h'])}</h2><ol>{how}</ol><p class="note">{e(t['legal'])}</p>
-<a class="btn" href="{DOWNLOAD}">{e(t['download'])}</a>
-<a class="btn alt" href="{RECOMPLAUNCHER}">RecompLauncher</a> <a class="btn alt" href="{DECOMPBUDDY}">Decomp Buddy</a></section>
-<section id="faq"><h2>{e(t['faq_h'])}</h2>{faq}</section>
+<a class="skip-link" href="#main-content">{e(t['skip_to_content'])}</a>
+{header}
+<main id="main-content">
+{body}
 </main>
-<footer>{e(t['footer'])} · <a href="{REPO}">GitHub</a> · <a href="{ENGINE}">Engine</a> · <a href="{DISCORD}">Discord</a></footer>
-</div>
+{footer}
+<script src="{root}site.js" defer></script>
 </body>
 </html>
 """
 
 
 def sitemap(url: str, today: str) -> str:
+    """Build sitemap.xml covering all 8 pages × 6 languages (48 URLs) with hreflang cross-links."""
     entries = []
-    for lang, t in TEXTS.items():
-        links = "".join(
-            f'\n    <xhtml:link rel="alternate" hreflang="{l}" href="{url + TEXTS[l]["path"]}"/>' for l in TEXTS
-        ) + f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{url}"/>'
-        entries.append(
-            f"  <url>\n    <loc>{url + t['path']}</loc>\n    <lastmod>{today}</lastmod>{links}\n  </url>"
-        )
+    for _page_key, slug in PAGES:
+        for lang in TEXTS:
+            loc = url + page_rel_path(lang, slug)
+            links = "".join(
+                f'\n    <xhtml:link rel="alternate" hreflang="{other}" href="{url + page_rel_path(other, slug)}"/>'
+                for other in TEXTS
+            ) + f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{url + page_rel_path("en", slug)}"/>'
+            entries.append(
+                f"  <url>\n    <loc>{loc}</loc>\n    <lastmod>{today}</lastmod>{links}\n  </url>"
+            )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
         + "\n".join(entries)
         + "\n</urlset>\n"
     )
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--url", required=True, help="the site's address, ending with /")
-    ap.add_argument("--version", default="")
-    a = ap.parse_args()
-    url = a.url if a.url.endswith("/") else a.url + "/"
-    version = a.version or "latest"
-    out = Path(a.out)
+def build_site(out: Path, url: str, version: str = "") -> int:
+    """Generate the complete static site into `out` and return the count of localized pages."""
+    norm_url = url if url.endswith("/") else url + "/"
+    norm_version = version.strip() or "latest"
+
     shutil.rmtree(out, ignore_errors=True)
     (out / "media").mkdir(parents=True)
-    for t in TEXTS.values():
-        if t["path"]:
-            (out / t["path"]).mkdir(parents=True, exist_ok=True)
+
     for p in PICTURES:
         shutil.copy2(MEDIA / p, out / "media" / p)
     og = HERE / "og.png"
     if og.exists():
         shutil.copy2(og, out / "media" / "og.png")
+
     shutil.copy2(HERE / "style.css", out / "style.css")
+    shutil.copy2(HERE / "site.js", out / "site.js")
+
+    fav = favicon_svg()
+    (out / "favicon.svg").write_text(fav, encoding="utf-8")
+    (out / "media" / "favicon.svg").write_text(fav, encoding="utf-8")
+
     google = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
     bing = os.environ.get("BING_SITE_VERIFICATION", "").strip()
-    for lang, t in TEXTS.items():
-        (out / t["path"] / "index.html").write_text(page(lang, url, version, google, bing), encoding="utf-8")
-    # The 404 page is served at any depth: its links point to the site's root.
+
+    count = 0
+    for lang in TEXTS:
+        for page_key, slug in PAGES:
+            rel_dir = page_rel_path(lang, slug)
+            target_dir = out / rel_dir if rel_dir else out
+            target_dir.mkdir(parents=True, exist_ok=True)
+            doc = render_page(lang, page_key, slug, norm_url, norm_version, google, bing)
+            (target_dir / "index.html").write_text(doc, encoding="utf-8")
+            count += 1
+
+    # 404.html can be served at any depth: absolute links + noindex.
     (out / "404.html").write_text(
-        page("en", url, version, google, bing, absolute_root=True, noindex=True),
+        render_page("en", "home", "", norm_url, norm_version, google, bing, absolute_root=True, noindex=True),
         encoding="utf-8",
     )
+
     for name in ("robots.txt", "llms.txt"):
         text = (HERE / name).read_text(encoding="utf-8")
-        (out / name).write_text(text.replace("{{SITE_URL}}", url).replace("{{VERSION}}", version), encoding="utf-8")
+        rendered = text.replace("{{SITE_URL}}", norm_url).replace("{{VERSION}}", norm_version)
+        (out / name).write_text(rendered, encoding="utf-8")
+
     today = datetime.date.today().isoformat()
-    (out / "sitemap.xml").write_text(sitemap(url, today), encoding="utf-8")
+    (out / "sitemap.xml").write_text(sitemap(norm_url, today), encoding="utf-8")
+
     key = os.environ.get("INDEXNOW_KEY", "").strip()
     if key:
         if not re.fullmatch(r"[A-Za-z0-9-]{8,128}", key):
             raise SystemExit("INDEXNOW_KEY: 8 to 128 letters, digits or dashes")
         (out / f"{key}.txt").write_text(key, encoding="utf-8")
+
     (out / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"site: {len(TEXTS)} pages for {url} (version {version})")
+    return count
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Build the 6-language static website for IE Recomp.")
+    ap.add_argument("--out", default=str(DEFAULT_OUT), help="output directory (default: site/dist)")
+    ap.add_argument("--url", default=DEFAULT_URL, help="site base URL ending with / (default: https://ierecomp.com/)")
+    ap.add_argument("--version", default="", help="latest published launcher version (e.g. 0.1.32)")
+    args = ap.parse_args()
+    out = Path(args.out)
+    url = args.url if args.url.endswith("/") else args.url + "/"
+    version = args.version.strip() or "latest"
+    count = build_site(out, url, version)
+    print(f"site: {count} pages ({len(PAGES)} routes × {len(TEXTS)} languages) for {url} (version {version})")
 
 
 if __name__ == "__main__":
