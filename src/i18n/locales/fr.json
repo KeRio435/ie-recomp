@@ -702,6 +702,7 @@
     "renderer": {
       "name": "Moteur de rendu",
       "desc": "Comment le jeu affiche son image par ta carte graphique ; Auto choisit Direct3D 12, Vulkan ou Metal quand c’est possible. Pris en compte au lancement du jeu.",
+      "desc3ds": "Comment le jeu affiche son image par ta carte graphique ; Auto choisit Vulkan ou Metal quand c’est possible. Pris en compte au lancement du jeu.",
       "choices": {
         "auto": "Auto",
         "d3d11": "Direct3D 11",

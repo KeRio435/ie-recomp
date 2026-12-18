@@ -42,11 +42,24 @@ export function isMacAgent(userAgent: string): boolean {
   return userAgent.includes("Macintosh") || (userAgent.includes("Mac OS X") && !/iPhone|iPad|iPod/.test(userAgent));
 }
 
-/** Graphics APIs offered in Settings > Display for the current host OS. */
-export function rendererApis(userAgent: string): string[] {
-  if (isWindowsAgent(userAgent)) return ["auto", "d3d11", "d3d12", "vulkan", "opengl"];
+/** Graphics APIs offered in Settings > Display for the current host OS and platform.
+ *  The 3DS engine ships SPIR-V and Metal MSL shaders (no DXIL), so Direct3D 12 is excluded on 3DS
+ *  to match the 3DS pause menu (`pause_menu.cpp`). */
+export function rendererApis(userAgent: string, ctr = false): string[] {
+  if (isWindowsAgent(userAgent)) {
+    return ctr ? ["auto", "d3d11", "vulkan", "opengl"] : ["auto", "d3d11", "d3d12", "vulkan", "opengl"];
+  }
   if (isMacAgent(userAgent)) return ["auto", "metal", "vulkan", "opengl"];
   return ["auto", "vulkan", "opengl"];
+}
+
+/** Displayed renderer API value: on 3DS, legacy `d3d12` configs route cleanly to `auto`
+ *  (matching the 3DS engine's Vulkan/Metal auto fallback in `sdl.cpp`). */
+export function effectiveRendererApi(api: string | undefined, ctr = false): string {
+  const value = (api ?? "").trim().toLowerCase();
+  if (!value) return "auto";
+  if (ctr && value === "d3d12") return "auto";
+  return value;
 }
 
 /** Whether SDL_GPU post-processing shaders (FXAA, SMAA, AMD FSR 1) run on this graphics API. */

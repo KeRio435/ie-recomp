@@ -702,6 +702,7 @@
     "renderer": {
       "name": "Renderer",
       "desc": "Come il gioco mostra l’immagine tramite la tua scheda grafica; Auto sceglie Direct3D 12, Vulkan o Metal quando può. Usato all’avvio del gioco.",
+      "desc3ds": "Come il gioco mostra l’immagine tramite la tua scheda grafica; Auto sceglie Vulkan o Metal quando può. Usato all’avvio del gioco.",
       "choices": {
         "auto": "Auto",
         "d3d11": "Direct3D 11",

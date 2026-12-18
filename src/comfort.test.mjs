@@ -118,6 +118,7 @@ const achievementsPage = await import("./pages/Achievements.tsx");
 const achievementsData = await import("./data/achievements.ts");
 const modsPage = await import("./pages/Mods.tsx");
 const settingsPage = await import("./pages/Settings.tsx");
+const scaleLib = await import("./lib/scale.ts");
 const saveEditData = await import("./data/saveEdit.ts");
 
 // ---------- 1. Gallery lightbox navigation, zoom, pan & focus return ----------
@@ -268,6 +269,18 @@ describe("Settings section jump focus, sidebar navigation, and compact diagrams"
     assert.ok(src.includes('role="tablist" aria-orientation="vertical"'), "Settings sidebar must expose vertical tablist semantics");
     assert.ok(src.includes('e.key === "PageDown"') && src.includes('e.key === "PageUp"'), "Settings must support PageUp/PageDown scrolling");
     assert.ok(src.includes("<Binder settings={g} onChange={save} is3ds={ctr} />"), "Settings must render both DS and 3DS controls diagrams");
+  });
+
+  test("rendererApis excludes d3d12 on 3DS Windows, keeps d3d12 for DS and metal on macOS, and falls back legacy 3DS d3d12 to auto", () => {
+    const winUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+    const macUa = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
+    const linuxUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36";
+    assert.deepEqual(scaleLib.rendererApis(winUa, false), ["auto", "d3d11", "d3d12", "vulkan", "opengl"]);
+    assert.deepEqual(scaleLib.rendererApis(winUa, true), ["auto", "d3d11", "vulkan", "opengl"]);
+    assert.deepEqual(scaleLib.rendererApis(macUa, true), ["auto", "metal", "vulkan", "opengl"]);
+    assert.deepEqual(scaleLib.rendererApis(linuxUa, true), ["auto", "vulkan", "opengl"]);
+    assert.equal(scaleLib.effectiveRendererApi("d3d12", true), "auto");
+    assert.equal(scaleLib.effectiveRendererApi("d3d12", false), "d3d12");
   });
 });
 
