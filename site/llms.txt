@@ -8,7 +8,7 @@ Key facts:
 - 19 verified cartridges detected automatically with Region · Language badges (13 Nintendo DS + 6 Nintendo 3DS EU Preview):
   - Inazuma Eleven (5 DS cartridges: FR YEEF story & post-game complete; EU-EN YEEP and IT YEEI tested; ES YEES and JP YEEJ Preview next release).
   - Inazuma Eleven 2 Firestorm & Blizzard (8 DS cartridges: FR BEEF/BEBF story & post-game complete; EU-EN BEEP/BEBP tested; IT BEEI/BEBI and ES BEES/BEBS next release).
-  - Inazuma Eleven 3 (6 Nintendo 3DS EU Preview cartridges: Team Ogre Attacks! AXGP/AXGZ, Bomb Blast AXBP/AXBZ, Lightning Bolt AXSP/AXSZ via ie-recomp-engine-3ds, MIT — in active development, not published yet).
+  - Inazuma Eleven 3 (6 Nintendo 3DS EU Preview cartridges: Team Ogre Attacks! AXGP/AXGZ, Bomb Blast AXBP/AXBZ, Lightning Bolt AXSP/AXSZ via ie-recomp-engine-3ds, MIT — in active development, not published yet: crisp ×2/×4 GPU 3D on Vulkan/D3D11/OpenGL/Metal, Top-3D Hissatsu widescreen with auto-hide blank PiP, zero-click 67 ms audio, 20 achievements / 335 pts, rich Discord presence, local soundtrack & 26 stills from your .3ds cartridge, real ina3{O,B,S}_save.dat summaries, and hd/textures/ & textures/ HD texture packs with launcher .zip auto-unpack).
 - Upcoming milestones (not released yet): optional encrypted cloud saves, IE1 online multiplayer, and a unified Android launcher app.
 - Desktop platforms: Windows 10/11 (64-bit), Linux & Steam Deck (AppImage / tar.xz, system g++), macOS 11+ (universal .dmg, Apple Silicon tested, Apple Command Line Tools).
 - iOS / iPadOS: not on the App Store and deferred after Android v1 and IE3 (3DS); future target is a Mac-compiled sideloaded .ipa only.
