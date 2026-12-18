@@ -1,5 +1,0 @@
-# IE Recomp website. Everyone may read everything, AI crawlers included.
-User-agent: *
-Allow: /
-
-Sitemap: {{SITE_URL}}sitemap.xml

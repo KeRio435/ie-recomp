@@ -8,7 +8,7 @@ The launcher uses [Tauri 2](https://tauri.app) (Rust) and React + TypeScript. Th
 
 | Repository | Role |
 |---|---|
-| [`NassCT/ie-recomp`](https://github.com/NassCT/ie-recomp) (this repo, MIT) | Desktop launcher, game catalog archives, releases, website (`site/`) |
+| [`NassCT/ie-recomp`](https://github.com/NassCT/ie-recomp) (this repo, MIT) | Desktop launcher, game catalog archives, releases (the website lives in [`NassCT/ierecomp-site`](https://github.com/NassCT/ierecomp-site)) |
 | [`NassCT/ie-recomp-engine`](https://github.com/NassCT/ie-recomp-engine) (public, MIT) | Nintendo DS recompilation engine and runtime (*Inazuma Eleven* and *Inazuma Eleven 2*) |
 | [`NassCT/ie-recomp-engine-3ds`](https://github.com/NassCT/ie-recomp-engine-3ds) (public, MIT) | Nintendo 3DS engine (*Inazuma Eleven 3* Europe, all 6 editions `AXGP`/`AXGZ`, `AXBP`/`AXBZ`, `AXSP`/`AXSZ`, in progress for the next release) |
 | [`NassCT/ie-recomp-bot`](https://github.com/NassCT/ie-recomp-bot) | Discord bot (TypeScript) receiving launcher bug reports (`IE_REPORT_URL`) |
@@ -232,9 +232,8 @@ npm test                                                       # i18n + log hygi
 node scripts/check-i18n.mjs --strict-orphans                   # 3-way i18n check (locale parity, error.rs bijection, static t() keys, 0 orphans)
 node scripts/check-version-notes.mjs                           # release notes presence and cross-language bullet/subsection parity
 node scripts/check-log-hygiene.mjs                             # blocks RecompLauncher Troubleshoot trigger words in normal log lines
-python3 -m unittest discover -s scripts/tests -p 'test_*.py'   # Python helper tests (VirusTotal scanner & 8-page × 6-language static site)
+python3 -m unittest discover -s scripts/tests -p 'test_*.py'   # Python helper tests (VirusTotal scanner)
 cargo test --manifest-path src-tauri/Cargo.toml --lib          # Rust unit tests (saves, save editor, DS/3DS prep, updates, CLI, cloud)
-python3 site/build.py --out _site --url https://example.com/ --version 0.1.32   # static website build check (remove _site afterwards)
 npm run build                                                  # production interface (dist/)
 npm run tauri build                                            # full application and installer (NSIS on Windows, .app/.dmg on macOS)
 ```
@@ -253,9 +252,8 @@ npm run tauri build                                            # full applicatio
 | `src/comfort.test.mjs` | Automated unit tests for comfort/UX helpers, 6-technique Save Editor state, and 3DS renderer fallback (run by `npm test`) |
 | `src-tauri/` | Rust backend: folders, streaming NDS reader (`nds.rs`), DS & 3DS cartridges/prep (`cartridge.rs`, `cartridge_3ds.rs`, `prepare.rs`, `prepare_3ds.rs`), saves & save editor (`saves.rs`, `save_edit.rs`), updates (`updates.rs`), catalog CLI (`cli.rs`, `catalog.rs`), bug reports (`report.rs`) |
 | `recomplauncher.json`, `packaging/`, `scripts/catalog-package.sh` | Game catalog manifest, original catalog art, and portable archive scripts |
-| `site/build.py`, `site/i18n/`, `site/media/`, `docs/site.md` | Static website generator (8 pages × 6 languages = 48 HTML pages: EN/FR/ES/IT/DE/JA, real WebP before/after comparator, schema.org, `sitemap.xml`, `llms.txt`) |
 | `scripts/check-i18n.mjs`, `scripts/check-version-notes.mjs`, `scripts/check-log-hygiene.mjs` | Automated i18n, release-notes parity, and log-hygiene checks |
-| `scripts/test-frontend.mjs`, `scripts/virustotal_scan.py`, `scripts/tests/` | Zero-dependency Node 22 frontend test suite, Python VirusTotal CI scanner, and static site tests |
+| `scripts/test-frontend.mjs`, `scripts/virustotal_scan.py`, `scripts/tests/` | Zero-dependency Node 22 frontend test suite, Python VirusTotal CI scanner |
 | `scripts/licenses.mjs`, `THIRD_PARTY_NOTICES.md` | `npm run licenses`: rewrites `src/data/licenses.json` (Settings › Credits) from `cargo metadata` and `node_modules`; root third-party notices summary |
 | `CODE_SIGNING.md`, `docs/signing.md` | Public SignPath Foundation code signing policy and setup checklist |
 
