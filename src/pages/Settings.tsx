@@ -15,7 +15,7 @@ import { Credits } from "../components/Credits";
 import { AndroidSection } from "../components/AndroidExport";
 import { AccountSettingsSection } from "../components/AccountCloud";
 import { CLOUD_CHANGED, accountStatus, type AccountStatus } from "../lib/cloud";
-import { autoWide, displayScreenControls, hasGpuShaders, rendererApis, scales, scales3ds, wides, wides3ds } from "../lib/scale";
+import { autoWide, displayScreenControls, effectiveRendererApi, hasGpuShaders, rendererApis, scales, scales3ds, wides, wides3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
 import { getUpdateStatus, getUpdateStatusForSettings, peekUpdateStatus } from "../lib/updates";
@@ -101,7 +101,8 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
   const ds3d = !ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) <= 1;
   const cap30 = g["video.fps_cap"] === "30";
   const interpOff = ds3d || cap30;
-  const apis = rendererApis(userAgent);
+  const apis = rendererApis(userAgent, ctr);
+  const apiValue = effectiveRendererApi(g["video.api"], ctr);
   // Anti-aliasing and FSR 1 are passes of Direct3D 12, Vulkan and Metal (Auto picks one of them).
   const gpu = hasGpuShaders(g["video.api"]);
   const fsr = !ctr && gpu && g["video.upscaler"] === "fsr1";
@@ -132,7 +133,7 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
       <Opt k="textures" dim={!ctr && ds3d}>{toggle("video.smooth_textures", !ctr && ds3d)}</Opt>
       <div className="vt binder-vt">{t("settings.display.gpu")}</div>
       <Opt k="vsync"><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.vsync.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
-      <Opt k="renderer"><Pick values={apis} labels={apis.map((a) => t(`settings.renderer.choices.${a}`))} value={g["video.api"]} onChange={set("video.api")} /></Opt>
+      <Opt k="renderer" desc={ctr ? t("settings.renderer.desc3ds") : undefined}><Pick values={apis} labels={apis.map((a) => t(`settings.renderer.choices.${a}`))} value={apiValue} onChange={set("video.api")} /></Opt>
       {!ctr && <>
         <Opt k="antialiasing" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
           value={g["video.post_aa"]} onChange={set("video.post_aa")} /></Opt>

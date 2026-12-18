@@ -1801,24 +1801,39 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
 // ---------- 14. IE3 3DS comfort parity (second window, fast-forward) & native Metal GPU API ----------
 
 describe("IE3 3DS comfort parity & native Metal GPU API", () => {
-  test("rendererApis exposes Metal on macOS, Direct3D on Windows, and Vulkan/OpenGL on Linux; hasGpuShaders includes Metal", () => {
-    assert.deepEqual(
-      scale.rendererApis("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"),
-      ["auto", "d3d11", "d3d12", "vulkan", "opengl"],
-    );
-    assert.deepEqual(
-      scale.rendererApis("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"),
-      ["auto", "metal", "vulkan", "opengl"],
-    );
-    assert.deepEqual(
-      scale.rendererApis("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"),
-      ["auto", "vulkan", "opengl"],
-    );
-    assert.deepEqual(
-      scale.rendererApis("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15"),
-      ["auto", "vulkan", "opengl"],
-    );
+  test("rendererApis exposes Metal on macOS, excludes Direct3D 12 on 3DS Windows while keeping it on DS, and effectiveRendererApi maps legacy 3DS d3d12 to auto", () => {
+    const winUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+    const macUa = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
+    const linuxUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36";
+    const iosUa = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15";
+
+    // DS (!ctr): unchanged on all platforms (Direct3D 12 kept on Windows).
+    assert.deepEqual(scale.rendererApis(winUa), ["auto", "d3d11", "d3d12", "vulkan", "opengl"]);
+    assert.deepEqual(scale.rendererApis(winUa, false), ["auto", "d3d11", "d3d12", "vulkan", "opengl"]);
+    assert.deepEqual(scale.rendererApis(macUa), ["auto", "metal", "vulkan", "opengl"]);
+    assert.deepEqual(scale.rendererApis(linuxUa), ["auto", "vulkan", "opengl"]);
+    assert.deepEqual(scale.rendererApis(iosUa), ["auto", "vulkan", "opengl"]);
     assert.deepEqual(scale.rendererApis(""), ["auto", "vulkan", "opengl"]);
+
+    // 3DS (ctr === true): excludes d3d12 on Windows (matching 3DS pause_menu.cpp) while keeping Metal on macOS.
+    assert.deepEqual(scale.rendererApis(winUa, true), ["auto", "d3d11", "vulkan", "opengl"]);
+    assert.equal(scale.rendererApis(winUa, true).includes("d3d12"), false);
+    assert.deepEqual(scale.rendererApis(macUa, true), ["auto", "metal", "vulkan", "opengl"]);
+    assert.deepEqual(scale.rendererApis(linuxUa, true), ["auto", "vulkan", "opengl"]);
+    assert.deepEqual(scale.rendererApis(iosUa, true), ["auto", "vulkan", "opengl"]);
+    assert.deepEqual(scale.rendererApis("", true), ["auto", "vulkan", "opengl"]);
+
+    // Legacy 3DS video.api = d3d12 maps to auto without altering DS configs.
+    assert.equal(scale.effectiveRendererApi("d3d12", true), "auto");
+    assert.equal(scale.effectiveRendererApi("D3D12", true), "auto");
+    assert.equal(scale.effectiveRendererApi("d3d12", false), "d3d12");
+    assert.equal(scale.effectiveRendererApi("d3d12"), "d3d12");
+    assert.equal(scale.effectiveRendererApi("d3d11", true), "d3d11");
+    assert.equal(scale.effectiveRendererApi("vulkan", true), "vulkan");
+    assert.equal(scale.effectiveRendererApi("metal", true), "metal");
+    assert.equal(scale.effectiveRendererApi("opengl", true), "opengl");
+    assert.equal(scale.effectiveRendererApi(undefined, true), "auto");
+    assert.equal(scale.effectiveRendererApi("", false), "auto");
 
     for (const api of ["auto", "d3d12", "vulkan", "metal"]) {
       assert.equal(scale.hasGpuShaders(api), true, `GPU shaders must be enabled for ${api}`);
@@ -1866,15 +1881,20 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
     assert.ok(!settingsSrc.includes('{!ctr && <Opt k="secondWindow">'), "secondWindow must not be hidden on 3DS");
     assert.ok(settingsSrc.includes('const secondWin = on("video.second_window");'), "secondWin must apply to 3DS too");
     assert.ok(settingsSrc.includes("displayScreenControls(ctr, wide, secondWin)"), "Settings.tsx must apply shared DS/3DS visibility rules");
-    assert.ok(settingsSrc.includes("rendererApis(userAgent)"), "Settings.tsx must offer OS-specific renderer APIs including Metal on macOS");
+    assert.ok(settingsSrc.includes("rendererApis(userAgent, ctr)"), "Settings.tsx must pass ctr to rendererApis so 3DS hides Direct3D 12");
+    assert.ok(settingsSrc.includes('effectiveRendererApi(g["video.api"], ctr)'), "Settings.tsx must map legacy 3DS d3d12 to auto cleanly");
+    assert.ok(settingsSrc.includes('t("settings.renderer.desc3ds")'), "Settings.tsx must show the 3DS renderer hint without Direct3D 12");
     assert.ok(settingsSrc.includes('hasGpuShaders(g["video.api"])'), "Settings.tsx must enable GPU shader passes on Metal");
   });
 
-  test("all 6 locales declare Metal renderer choice and mention Metal in renderer & anti-aliasing descriptions", () => {
+  test("all 6 locales declare Metal renderer choice, 3DS renderer hint without Direct3D 12, and mention Metal in renderer & anti-aliasing descriptions", () => {
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       assert.equal(cat.settings?.renderer?.choices?.metal, "Metal", `${loc}.json missing settings.renderer.choices.metal`);
       assert.ok(cat.settings?.renderer?.desc?.includes("Metal"), `${loc}.json settings.renderer.desc must mention Metal`);
+      assert.ok(cat.settings?.renderer?.desc3ds?.includes("Vulkan"), `${loc}.json settings.renderer.desc3ds must mention Vulkan`);
+      assert.ok(cat.settings?.renderer?.desc3ds?.includes("Metal"), `${loc}.json settings.renderer.desc3ds must mention Metal`);
+      assert.equal(cat.settings?.renderer?.desc3ds?.includes("Direct3D 12"), false, `${loc}.json settings.renderer.desc3ds must not mention Direct3D 12`);
       assert.ok(cat.settings?.antialiasing?.needs?.includes("Metal"), `${loc}.json settings.antialiasing.needs must mention Metal`);
     }
   });

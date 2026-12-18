@@ -297,6 +297,11 @@ pub fn read_text_for(text: &str, is_3ds: bool) -> BTreeMap<String, String> {
     {
         out.insert("video.widescreen".into(), "off".into());
     }
+    // The 3DS engine ships SPIR-V and Metal MSL shaders (no DXIL), so legacy `api = d3d12`
+    // configs fall back cleanly to `auto` (Vulkan/Metal) just like `sdl.cpp` / `pause_menu.cpp`.
+    if is_3ds && out.get("video.api").map(String::as_str) == Some("d3d12") {
+        out.insert("video.api".into(), "auto".into());
+    }
     read_controls(text, &mut out, is_3ds);
     out
 }
@@ -338,7 +343,7 @@ pub fn write_text_for(text: &str, changes: &BTreeMap<String, String>, is_3ds: bo
         }
         let s = setting.ok_or_else(|| String::from(fail("settings.unknown").with("id", id)))?;
         let value = value.trim().to_lowercase();
-        if !accepts(s, &value) {
+        if !accepts(s, &value) || (is_3ds && id == "video.api" && value == "d3d12") {
             return Err(fail("settings.badValue").with("id", id).with("value", &value).into());
         }
         out = ini_set(&out, s.section, s.key, &value);
@@ -680,6 +685,22 @@ mod tests {
         assert!(write_text_for("", &one("video.camera_zoom", "121"), true).is_err());
         assert!(write_text_for("", &one("audio.latency", "3"), true).is_err());
         assert!(write_text_for("", &one("video.api", "directx"), true).is_err());
+        // 3DS engine ships SPIR-V + Metal MSL shaders (no DXIL): legacy d3d12 reads as auto,
+        // writing d3d12 on 3DS is rejected, while DS keeps d3d12 intact and 3DS keeps d3d11/vulkan/metal/opengl.
+        assert_eq!(read_text_for("[video]\napi = d3d12\n", true)["video.api"], "auto");
+        assert_eq!(read_text_for("[video]\napi = D3D12\n", true)["video.api"], "auto");
+        assert_eq!(read_text_for("[video]\napi = d3d12\n", false)["video.api"], "d3d12");
+        assert!(write_text_for("", &one("video.api", "d3d12"), true).is_err());
+        assert!(write_text_for("", &one("video.api", "d3d12"), false).is_ok());
+        for ok_api in ["auto", "d3d11", "vulkan", "metal", "opengl"] {
+            let written = write_text_for("", &one("video.api", ok_api), true).unwrap();
+            assert_eq!(read_text_for(&written, true)["video.api"], ok_api);
+        }
+        // Editing another setting on a legacy 3DS INI with api = d3d12 succeeds cleanly and reads back auto.
+        let edited_legacy = write_text_for("[video]\napi = d3d12\n", &one("video.fullscreen", "false"), true).unwrap();
+        let after_legacy = read_text_for(&edited_legacy, true);
+        assert_eq!(after_legacy["video.fullscreen"], "false");
+        assert_eq!(after_legacy["video.api"], "auto");
         // DS-only actions are refused on 3DS so they are never written or propagated to IE3 INI files.
         for ds_only in ["keyboard.rewind", "gamepad.rewind", "keyboard.save_state", "keyboard.load_state", "keyboard.turbo", "gamepad.touch"] {
             assert!(write_text_for("", &one(ds_only, ""), true).is_err(), "3DS must reject DS-only action {ds_only}");
