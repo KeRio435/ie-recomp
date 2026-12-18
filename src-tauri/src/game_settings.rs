@@ -42,7 +42,7 @@ struct Setting {
 const BOOL: Kind = Kind::Choice(&["true", "false"]);
 
 const SETTINGS: &[Setting] = &[
-    Setting { section: "ui", key: "language", kind: Kind::Choice(&["en", "fr", "it", "ja"]), default: "en" },
+    Setting { section: "ui", key: "language", kind: Kind::Choice(&["en", "fr", "it", "ja", "pl"]), default: "en" },
     Setting { section: "ui", key: "button_icons", kind: Kind::Choice(&["auto", "xbox", "playstation", "nintendo", "keyboard"]), default: "auto" },
     // Display (the engine's runtime/src/config.cpp, [video]).
     Setting { section: "video", key: "fullscreen", kind: BOOL, default: "true" },

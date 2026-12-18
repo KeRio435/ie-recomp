@@ -1,0 +1,1323 @@
+{
+  "app": {
+    "game": "Gra",
+    "language": "Język",
+    "search": "Szukaj…",
+    "update": "Zaktualizuj",
+    "music": "Muzyka",
+    "minimize": "Minimalizuj",
+    "maximize": "Zmaksymalizuj",
+    "close": "Zamknij",
+    "cancel": "Anuluj",
+    "ok": "OK",
+    "open": "Otwórz",
+    "discord": "Serwer Discord"
+  },
+  "tabs": {
+    "home": "Strona Główna",
+    "saves": "Zapisy",
+    "mods": "Mody",
+    "achievements": "Osiągnięcia",
+    "gallery": "Galeria",
+    "editor": "Edytor",
+    "settings": "Ustawienia"
+  },
+  "hints": {
+    "play": "Graj",
+    "back": "Powrót",
+    "tabs": "Zakładki",
+    "search": "Szukaj",
+    "select": "Wybierz",
+    "duplicate": "Zduplikuj",
+    "toggle": "Włącz / wyłącz",
+    "browse": "Przeglądaj",
+    "filter": "Filtr",
+    "enlarge": "Powiększ",
+    "delete": "Usuń",
+    "edit": "Zmień",
+    "versionReady": "v{{version}} gotowa · Zobacz co nowego",
+    "copy": "Kopiuj"
+  },
+  "time": {
+    "now": "teraz",
+    "hours_one": "{{count}} godz temu",
+    "hours_other": "{{count}} godz temu",
+    "yesterday": "wczoraj",
+    "play": "{{h}} godz {{m}}"
+  },
+  "games": {
+    "fire": "Fire Storm",
+    "ice": "Blizzard",
+    "ie1": "Inazuma Eleven",
+    "family": {
+      "ie2": "Inazuma Eleven 2",
+      "ie1": "Inazuma Eleven"
+    },
+    "ready": " gotowy",
+    "toAdd": "Kartridż do dodania",
+    "none": "Jeszcze nie ma żadnej gry",
+    "later": "W przyszłości może pojawić się tu więcej gier.",
+    "choose": "Wybierz grę",
+    "fireEu": "Firestorm",
+    "iceEu": "Blizzard",
+    "ie1Eu": "Inazuma Eleven",
+    "ie1It": "Inazuma Eleven",
+    "ie1Jp": "イナズマイレブン",
+    "full": {
+      "fire": "Inazuma Eleven 2 - Fire Storm",
+      "ice": "Inazuma Eleven 2 - Blizzard",
+      "fireEu": "Inazuma Eleven 2: Firestorm",
+      "iceEu": "Inazuma Eleven 2: Blizzard",
+      "ie1": "Inazuma Eleven",
+      "ie1Eu": "Inazuma Eleven",
+      "ie1It": "Inazuma Eleven",
+      "ie1Jp": "イナズマイレブン"
+    },
+    "waitsKit": "Kartridż zachowany · czeka na swój zestaw do gry",
+    "notSupported": "Jeszcze nie wspierane",
+    "about": {
+      "title": "Na temat tej gry",
+      "ie1": "Inazuma Eleven to pierwsza część: Mark Evans przywraca do życia klub piłkarski Raimona i prowadzi go do krajowych rozgrywek Strefy Futbolu.",
+      "ie2": "Inazuma Eleven 2 to kontynuacja: Raimon przemierza Japonię, by powstrzymać kosmitów z Akademii Aliusa, którzy atakują szkoły za pomocą piłki nożnej.",
+      "ie1Short": "Inazuma Eleven 2, kontynuacja historii opowiada o obcych z Akademii Aliusa.",
+      "ie2Short": "Pierwsza gra, Inazumy Eleven, obejmuje pierwszy sezon drużyny Raimona, aż do turnieju krajowego.",
+      "versions": "{{fire}} i {{ice}}: ta sama fabuła, ale ma kilka różnic",
+      "players": "Gracze: Członkowie Prominence można rekrutować wyłącznie w wersji {{fire}}, Diamond Dust tylko w {{ice}}, podobnie jak kilku innych wyjątkowych graczy.",
+      "moves": "Specjalne ruchy: każda wersja oferuje dwa własne, takie jak strzał Podwójna Szybkość O w {{fire}} i Podwójne Tornado w {{ice}}.",
+      "rivals": "Przeciwnicy: Prominence w {{fire}}, Diamond Dust w {{ice}}. Po pokonaniu każdej z nich połączenie obu wersji odblokowuje pojedynek z Chaosem - połączonymi siłami obu drużyn.",
+      "trade": "Każda wersja ma też kilka własnych zestawów. Na DS-ie postacie z drugiej wersji można było zdobyć, wymieniając się z przyjacielem, który ją posiadał.",
+      "spoilers": "Różnice w fabule (spoilery)",
+      "spoilShow": "Pokaż spoilery",
+      "spoilHide": "Ukryj spoilery",
+      "spoilStory": "Mark zbliża się do Nelly w {{fire}}, która ma tam więcej scen; w {{ice}}, to jest to Silvia.",
+      "spoilJoin": "Menadżer może dołączyć do drużyny jako zawodnik: Nelly wyłącznie w {{fire}}, Silvia tylko w {{ice}}.",
+      "spoilGuest": "Dwóch niespodziewanych graczy: Canon Evans w {{fire}}, Syon Blaze w {{ice}}."
+    }
+  },
+  "languages": {
+    "title": "Język launchera",
+    "complete": "Zakończony",
+    "community": "Społeczność · {{pct}} %",
+    "note": "Tekst w grze zachowuje język z kartridża; menu pauzy dostosowuje się do tego wyboru."
+  },
+  "home": {
+    "lastPlayed": "Ostatnio grano · {{when}}",
+    "summary": "{{player}} · {{team}} · chapter {{chapter}}",
+    "continue": "Kontunnuj",
+    "newGame": "Nowa gra",
+    "selected": "Wybrany zapis",
+    "cardName": "{{player}} · Rozdział {{chapter}}",
+    "cardInfo": "{{team}} · {{members}} players · {{time}} · {{when}}",
+    "level": "Pz.",
+    "change": "Zmień ({{count}})",
+    "import": "Importuj",
+    "changeTitle": "Zmień zapis",
+    "menuInfo": "{{team}} · Pz. {{level}} · {{when}}",
+    "manage": "Zarządzaj zapisami",
+    "count_one": "{{count}} zapis",
+    "count_other": "{{count}} zapisy",
+    "playing": "Granie",
+    "error": "Gra nie mogła się uruchomić. {{reason}}",
+    "newFile": "Nowa gra",
+    "newFileTitle": "Rozpocząć nową grę?",
+    "newFileText_one": "Gra rozpoczyna się od początku w nowym pliku zapisu. Twój zapis pozostaje bez zmian.",
+    "newFileText_other": "Gra rozpoczyna się od początku w nowym pliku zapisu. Twoje {{count}} zapisy pozostaną bez zmian.",
+    "newFileOk": "Start"
+  },
+  "saves": {
+    "title": "Zapisy",
+    "count_one": "{{count}} zapis · {{game}}",
+    "count_other": "{{count}} zapisy · {{game}}",
+    "recent": "Najnowsze",
+    "chapter": "Rozdział",
+    "level": "Poziom",
+    "import": "Importuj",
+    "importSav": "Importuj zapis (.sav)",
+    "selected": "Wybrany zapis",
+    "members": "Skład",
+    "time": "Czas",
+    "achievements": "Osiągnięcia",
+    "team": "Team {{team}} · ostatnio grano {{when}}",
+    "chapterOf": "Roz. {{chapter}} / 10",
+    "play": "Graj",
+    "duplicate": "Duplikat",
+    "export": "Eksportuj",
+    "delete": "Usuń",
+    "newGame": "Nowa gra",
+    "origin": "{{version}} · {{region}}",
+    "originTitle": "Zrobiono z {{code}} kartridża. Kartridże europejskie odczytują nawzajem swoje zapisy.",
+    "versionShort": {
+      "fire": "Fire Storm",
+      "ice": "Blizzard",
+      "ie1": "Inazuma Eleven"
+    },
+    "imported": "Zapisz zaimportowany",
+    "duplicated": "Zapisz zduplikowany",
+    "exported": "Zapisz wyeksportowany",
+    "deleted": "Zapisz usunięty (można go przywrócić)",
+    "deleteTitle": "Ununąć ten zapis?",
+    "deleteText": "“{{name}}” zostanie usunięty z listy. Plik jest przechowywany w folderze saves/deleted: możesz go przywrócić z tej strony.",
+    "rename": "Zmień nazwę",
+    "renameTitle": "Zmień nazwę tego zapisu",
+    "renameText": "Pozostaw puste, aby przywrócić domyślną nazwę (gracz i rozdział).",
+    "renamed": "Zmieniono nazwę zapisu",
+    "copy": "Kopiuj",
+    "copyN": "Kopiuj {{n}}",
+    "openFolder": "Folder zapisów",
+    "deletedButton_one": "Usunięto zapis ({{count}})",
+    "deletedButton_other": "Usunięto zapisy ({{count}})",
+    "deletedTitle": "Usunięto zapisy",
+    "deletedNone": "Brak usuniętych zapisów.",
+    "deletedInfo": "Pz. {{level}} · {{time}} · ostatnio grano {{when}}",
+    "deletedHint": "Usunięty zapis jest przechowywany w folderze saves/deleted do momentu, aż go stamtąd usuniesz. Po przywróceniu pojawia się ponownie na liście wraz z nazwą i osiągnięciami; nigdy nie zastępuje innego zapisu.",
+    "restore": "Przywróć",
+    "restored": "“{{name}}” znów znajduje się na liście",
+    "states": {
+      "button_one": "Szybki zapis ({{count}})",
+      "button_other": "Szybkie zapisy ({{count}})",
+      "title": "Szybkie zapisy",
+      "none": "W tej wersji nie ma jeszcze funkcji szybkiego zapisu. W grze można go zrobić za pomocą klawisza F5 (lub menu pauzy).",
+      "noMods": "Bez modów",
+      "withMods": "Wraz z zestawem modów ({{set}})",
+      "withNamedMods": "Z modami: {{names}}",
+      "slot": "Slot {{n}}",
+      "damaged": "Uszkodzone",
+      "deleteAll": "Usuń wszystko",
+      "deleteTitle": "Usunąć na zawsze?",
+      "deleteText": "Slot {{n}} ({{set}}) zostanie usunięty. Szybkiego zapisu nie da się przywrócić.",
+      "deleteAllText_one": "{{count}} szybki zapis “{{set}}” zostanie usunięty. Nie da się go przywrócić.",
+      "deleteAllText_other": "{{count}} szybki zapis “{{set}}” zostaną usunięte. Nie da się ich przywrócić.",
+      "deleted_one": "Szybkie zapis usunięty",
+      "deleted_other": "{{count}} szybkie zapisy usunięte",
+      "hint": "Szybkie zapisy rozgrywanej wersji (klawisze F5 / F9 w grze). Każdy zestaw modów, który zmienia pliki gry, ma swoje własne sloty: powracają one po ponownym włączeniu tych samych modów. Każdy z nich zajmuje około 6 MB."
+    }
+  },
+  "mods": {
+    "title": "Mody",
+    "folder": "Otwórz folder",
+    "install": "Zainstaluj mod",
+    "drop": "Umieść tutaj mod lub kliknij, aby go zainstalować",
+    "cartridge": "Modyfikacje nigdy nie zmieniają kartridża: mają zastosowanie od momentu uruchomienia.",
+    "update": "Zaktualizuj",
+    "stateOn": "Mod włączony",
+    "stateOff": "Mod wyłączony",
+    "author": "Autor",
+    "version": "Wersja",
+    "compatible": "Kompatybilny",
+    "enabled": "Włączone",
+    "disabled": "Wyłączone",
+    "optionsInGame": "Opcje modów, o ile takie istnieją, znajdują się w menu pauzy gry: Ustawienia, Mody.",
+    "uninstall": "Odinstaluj",
+    "examples": {
+      "wide": {
+        "name": "Ekran panoramiczny",
+        "desc": "Podczas meczów pokazuje większą część boiska",
+        "long": "Podczas meczów i eksploracji powiększa widok na obu ekranach, nie rozciągając obrazu.",
+        "warning": "Niektóre ekrany menu zachowują swój pierwotny rozmiar."
+      },
+      "fast": {
+        "name": "Szybkie scenki przerywnikowe",
+        "desc": "Pomija dialogi, które już widziałeś",
+        "long": "Przyspiesza dialogi i sceny, które już widziałeś.",
+        "warning": ""
+      },
+      "hdfont": {
+        "name": "Czcionka HD",
+        "desc": "Wyraźniejszy tekst w grze przy wysokiej rozdzielczości",
+        "long": "Przerysowuje tekst w grze w wysokiej rozdzielczości.",
+        "warning": ""
+      }
+    },
+    "installed_one": "{{count}} zainstalowane",
+    "installed_other": "{{count}} zainstalowane",
+    "active_one": "{{count}} włączone",
+    "active_other": "{{count}} włączone",
+    "installDone": "“{{name}}” jest zainstalowany. Włącz go, aby z niego korzystać.",
+    "replacedDone": "“{{name}}” jest zaktualizowany.",
+    "uninstallTitle": "Odinstalować ten mod?",
+    "uninstallText": "“{{name}}” zostanie usunięty z listy. Znajduje się on w katalogu mods/.deleted: możesz go przywrócić z tej strony.",
+    "uninstalled": "“{{name}}” został odinstalowany.",
+    "builtin": "W zestawie z grą",
+    "deletedButton_one": "Odinstalowano ({{count}})",
+    "deletedButton_other": "Odinstalowano ({{count}})",
+    "deletedTitle": "Odinstalowane mody",
+    "deletedNone": "Brak odinstalowanych modów.",
+    "deletedHint": "Odinstalowane modyfikacje oraz starsze wersje zastąpione przez aktualizację pozostają w folderze mods/.deleted, dopóki nie usuniesz ich stamtąd. Po przywróceniu modyfikacja jest wyłączona; nigdy nie zastępuje innej modyfikacji.",
+    "restored": "“{{name}}” wrócił. Włącz go, aby z niego skorzystać.",
+    "order": "Kolejność ładowania",
+    "orderValue": "{{n}} z {{count}}",
+    "orderTitle": "Kolejność ładowania: spośród dwóch modów, które zastępują ten sam plik, gra wybiera ten, który pojawił się później",
+    "moveUp": "Wcześniej",
+    "moveDown": "Później",
+    "conflict": "Konflikt",
+    "conflictTitle": "Kolejny używany mod zastępuje niektóre z tych samych plików",
+    "conflictWins_one": "“{{name}}” zastępuje również ten plik: ten mod pojawi się później, wykorzystywana jest jego wersja.",
+    "conflictWins_other": "“{{name}}” zastępuje również te {{count}} pliki: ten mod pojawi się później, obecnie korzysta się z jego wcześniejszych wersji.",
+    "conflictLoses_one": "“{{name}}” ponadto zastępuje ten plik i pojawia się później: wykorzystywana jest wersja tego pliku, a nie wersja tego modu.",
+    "conflictLoses_other": "“{{name}}” ponadto zastępuje te {{count}} pliki i pojawia się później: wykorzystywane są wersje tego pliku, a nie tego modu.",
+    "conflictMore_one": "i {{count}} więcej",
+    "conflictMore_other": "i {{count}} więcej",
+    "everyIe2": "Wszystkie wersje Inazumy Eleven 2"
+  },
+  "achievements": {
+    "title": "Osiągnięcia",
+    "save": "Zapis: {{name}}",
+    "progress": "Postępy",
+    "all": "Wszystko",
+    "unlocked": "Odblokowane",
+    "inProgress": "W trakcie",
+    "locked": "Zablokowane",
+    "list": {
+      "first_save": {
+        "name": "Rozpoczęcie",
+        "desc": "Pierwszy zapis"
+      },
+      "chapter": {
+        "name": "Rozdział {{n}}",
+        "desc": "Przejdź do rozdziału {{n}}"
+      },
+      "story_finished": {
+        "name": "Fire Storm",
+        "desc": "Ukończ główną fabułe"
+      },
+      "level": {
+        "name": "Poziom drużyny {{n}}",
+        "desc": "Poziom drużyny {{n}}"
+      },
+      "members": {
+        "name": "{{n}} graczy",
+        "desc": "{{n}} gracze z listy"
+      },
+      "play": {
+        "name": "{{n}} godzin grano",
+        "desc": "Czas trwania zapisu gry"
+      }
+    }
+  },
+  "gallery": {
+    "title": "Galeria",
+    "count_one": "{{count}} zrzut ekranu · klawisz F12 w grze",
+    "count_other": "{{count}} zrzuty ekranu · klawisz F12 w grze",
+    "folder": "Otwórz folder",
+    "delete": "Usuń",
+    "deleteTitle": "Usunąć ten zrzut ekranu?",
+    "deleteText": "Znajduje się on w folderze ze zrzutami ekranu .deleted możesz go przywrócić z tej strony.",
+    "deleted": "Zrzut ekranu został usunięty",
+    "copy": "Kopiuj",
+    "copied": "Obraz skopiowany: wklej go w dowolnym miejscu",
+    "all": "Wszystko",
+    "other": "Inne zdjęcia",
+    "previous": "Poprzedni",
+    "next": "Następny",
+    "keys": "← → lub LPM / PRM: poprzedni, następny",
+    "deletedButton_one": "Usunięto ({{count}})",
+    "deletedButton_other": "Usunięto ({{count}})",
+    "deletedTitle": "Usunięte zrzuty ekranu",
+    "deletedNone": "Brak usuniętego zrzutu ekranu.",
+    "deletedHint": "Usunięte zrzuty ekranu pozostają w folderze .deleted dopóki ich stamtąd nie usuniesz.",
+    "restored": "Zrzut ekranu przywrócony"
+  },
+  "settings": {
+    "title": "Ustawienia",
+    "subtitle": "Launcher i ustawienia gry",
+    "sections": {
+      "controls": "Sterowanie",
+      "language": "Język",
+      "updates": "Aktualizacje",
+      "folders": "Foldery",
+      "about": "O nas",
+      "saves": "Zapisy",
+      "launcher": "Launcher",
+      "credits": "Twórcy",
+      "display": "Wyświetlacz",
+      "advanced": "Zaawansowane",
+      "android": "Android"
+    },
+    "buttonIcons": {
+      "name": "Ikony przycisków",
+      "desc": "Klawisze wyświetlane na dole ekranu oraz w menu pauzy gry",
+      "choices": {
+        "auto": "Auto",
+        "xbox": "Xbox",
+        "playstation": "PlayStation",
+        "nintendo": "Nintendo",
+        "keyboard": "Klawiatura"
+      }
+    },
+    "inGameNote": "Dźwięk, prędkość przewijania do przodu i do tyłu oraz powiadomienia o osiągnięciach ustawia się w menu pauzy gry (klawisz Esc podczas rozgrywki). Wyświetlanie i sterowanie ustawia się tutaj lub w menu pauzy: oba miejsca odczytują i zapisują te same ustawienia gry, takie jak ikony przycisków.",
+    "backups": {
+      "name": "Kopie zapasowe",
+      "desc": "Kopia zapisu sprzed każdej sesji, umożliwiająca powrót jednym kliknięciem."
+    },
+    "space": {
+      "name": "Miejsce na kopie zapasowe",
+      "desc": "Najstarsze są rozpatrywane jako pierwsze; zawsze zachowuje się ostatnie 3 z każdego zapisu.",
+      "unlimited": "Nielimitowane"
+    },
+    "used": {
+      "name": "Zajęta przestrzeń",
+      "backups_one": "{{count}} kopia zapasowa",
+      "backups_other": "{{count}} kopie zapasowe",
+      "ofMax": "{{used}} / {{max}}",
+      "total": "{{used}} używany"
+    },
+    "states": {
+      "name": "Należy również wykonać kopię zapasową szybkich zapisów",
+      "desc": "Około 6 MB każdy: miejsce zapełnia się szybciej."
+    },
+    "backupsFolder": {
+      "name": "Folder kopii zapasowych",
+      "desc": "Kopię zapasową przywraca się ze strony Zapisy."
+    },
+    "data": {
+      "name": "Dane gracza"
+    },
+    "shots": {
+      "name": "Zrzuty ekranu"
+    },
+    "game": {
+      "name": "Kartridż i przygotowana gra"
+    },
+    "importInstall": {
+      "name": "Przywróć starą instalację",
+      "desc": "Kopiuje pliki zapisu, modyfikacje, zrzuty ekranu i ustawienia ze starego folderu gry. Żadna z tych treści nie zostaje usunięta.",
+      "button": "Wybierz folder…",
+      "done": "Przywrócono: {{saves}} zapisy, {{mods}} mody, {{shots}} zrzuty ekranu"
+    },
+    "updates": {
+      "installed": "Zainstalowane: {{version}}",
+      "ready": "{{version}} gotowe",
+      "latest": "najnowsza",
+      "check": "Nowe wersje",
+      "source": "Pobieraj z publicznego repozytorium programu uruchamiającego – nie jest wymagane konto",
+      "checking": "Sprawdzanie…",
+      "checked": "Sprawdzono o {{time}}",
+      "devKit": "Zestaw deweloperski {{version}}",
+      "devKitHint": "Zainstalowano z pakietu IE_RECOMP_DEV_KIT: pakiet nie jest aktualizowany z serwisu GitHub",
+      "managed": "Zarządzane przez program uruchamiający grę",
+      "managedBy": "Zarządzane przez {{name}}",
+      "managedHint": "Zainstalowano za pomocą Quiver Launcher lub RecompLauncher: aktualizacje pochodzą właśnie stamtąd, a wszystkie dane są przechowywane w odpowiednim folderze danych.",
+      "portable": "Wersja przenośna: aktualizacje są wyłączone. Pobierz nową wersję ze strony z wydaniami.",
+      "portableHint": "Ta kopia nie jest zainstalowana, więc nigdy się nie aktualizuje ani nie sprawdza dostępności nowych wersji.",
+      "releases": "Strona wydań"
+    },
+    "language": {
+      "name": "Język",
+      "desc": "O programie uruchamiającym oraz o menu pauzy w grze",
+      "note": "Tekst w grze pozostaje w języku kartridża: modyfikacje tłumaczeniowe go zmieniają. Menu pauzy w grze dostosowuje się do tego wyboru; zestaw gry, który nie ma jeszcze ustawionego języka, wyświetla je w języku angielskim."
+    },
+    "gameText": {
+      "name": "Tekst gry",
+      "desc": "Dialogi, menu i napisy w grze",
+      "cartridge": "Kartridż ({{region}})",
+      "note": "Tłumaczenie to mod: wybranie jednego z nich włącza je, a wyłącza pozostałe tłumaczenia. Zmiana wchodzi w życie przy następnym uruchomieniu gry.",
+      "none": "Brak zainstalowanego tłumaczenia: modyfikacja zawierająca tłumaczenie (utworzona za pomocą narzędzi silnika tools/ ie2_text.py) dodaje tutaj swój język, gdy tylko pojawi się na stronie Mody."
+    },
+    "about": {
+      "versions": "Wersje",
+      "versionsValue": "Launcher {{launcher}} · gra {{kit}}",
+      "source": "Kod źródłowy",
+      "legal": "Inazuma Eleven jest znakiem towarowym należącym do jego właścicieli. IE Recomp to projekt fanowski, niezwiązany z nimi w żaden sposób: nie zawiera żadnych elementów z gry, a jest oparty na waszej własnej kartridżu."
+    },
+    "binder": {
+      "name": "Sterowanie gry",
+      "desc": "Klawisze i przyciski kontrolera w grze, których ustawienia można również zmienić w menu pauzy",
+      "devices": {
+        "keyboard": "Klawiatura",
+        "gamepad": "Kontroler"
+      },
+      "reset": "Domyślne sterowanie",
+      "layoutNote": "Klawisze według położenia: nazwy odpowiadają nazwom klawiszy na klawiaturze",
+      "padNote": "Przyciski według położenia: A to ten po prawej stronie, niezależnie od typu kontrolera",
+      "howTo": "Wybierz przycisk na konsoli DS, a następnie naciśnij klawisz lub przycisk, aby go przypisać",
+      "pressKey": "Naciśnij klawisz…",
+      "pressButton": "Naciśnij przycisk lub porusz drążkiem…",
+      "cancel": "Anuluj",
+      "chosenNote": "Wybrany przycisk na konsoli DS: pozostałe wejścia",
+      "shortcuts": "Skróty klawiszowe",
+      "note": "Wybierz wartość, aby ją zmienić, + – aby dodać nową; kliknięcie prawym przyciskiem myszy lub klawisz Delete powoduje jej usunięcie. Klawisz Esc przerywa oczekiwanie. Każda wartość dotyczy tylko jednej akcji: po przypisaniu jej do innej akcji opuszcza pierwszą (która otrzymuje zastąpioną wartość). Wartości są zapisywane w każdej wersji gry i widoczne w menu pauzy przy następnym uruchomieniu.",
+      "chipHint": "Wybierz: zmień · Kliknij prawym przyciskiem myszy lub naciśnij klawisz Delete: usuń",
+      "add": "Dodaj dane wejściowe",
+      "swapped": "{{input}} był na {{action}}: staje się {{other}}.",
+      "moved": "{{input}} był na {{action}}: usunięto stamtąd.",
+      "actions": {
+        "UP": "Góra",
+        "DOWN": "Dół",
+        "LEFT": "Lewo",
+        "RIGHT": "Prawo",
+        "A": "A",
+        "B": "B",
+        "X": "X",
+        "Y": "Y",
+        "L": "L",
+        "R": "R",
+        "START": "Start",
+        "SELECT": "Select",
+        "menu": "Menu pauzy",
+        "fast_forward": "Przewijanie do przodu (przytrzymaj)",
+        "fast_forward_toggle": "Przewiń do przodu (przełącz)",
+        "turbo": "Auto-A (przytrzymaj)",
+        "turbo_toggle": "Auto-A (przełącz)",
+        "rewind": "Cofnij (przytrzymaj)",
+        "save_state": "Szybkie zapisywanie",
+        "load_state": "Szybkie wczytywanie",
+        "state_slot_prev": "Poprzedni slot",
+        "state_slot_next": "Następny slot",
+        "screenshot": "Zrzut ekranu",
+        "fullscreen": "Tryb pełnoekranowy",
+        "pause": "Pauza",
+        "swap_screens": "Zamień ekrany",
+        "debug_dump": "Zgłoś problem",
+        "touch": "Dotyk (przytrzymaj)",
+        "touch_tap": "Dotyk (dotknij)"
+      },
+      "dpad": "D-pad",
+      "help": {
+        "fast_forward": "Podczas przytrzymania tej opcji gra działa kilkakrotnie szybciej (prędkość można ustawić w menu pauzy, w sekcji Ogólne).",
+        "fast_forward_toggle": "Włącza lub wyłącza funkcję przewijania do przodu.",
+        "turbo": "Aby szybko przejść przez dialog, należy przytrzymać przycisk A i naciskać go wielokrotnie.",
+        "turbo_toggle": "Włącza lub wyłącza funkcję Auto-A.",
+        "rewind": "Podczas przytrzymania cofa się w czasie, najwyżej o kilka sekund.",
+        "save_state": "Zachowuje stan gry dokładnie taki, jaki jest w wybranym slocie; nie ma to wpływu na własny plik zapisu gry.",
+        "load_state": "Przywraca grę zapisaną w wybranym slocie.",
+        "pause": "Powoduje zawieszenie gry bez otwierania menu.",
+        "debug_dump": "Tworzy raport dotyczący stanu gry, który można dołączyć do zgłoszenia błędu.",
+        "touch": "Przytrzymuje rysik w miejscu kursora kontrolera; przesuwanie kursora powoduje wówczas przeciągnięcie rysika.",
+        "touch_tap": "Krótkie dotknięcie kursora na kontrolerze."
+      }
+    },
+    "onPlay": {
+      "name": "Kiedy rozpocznie się gra",
+      "desc": "Minimalizuje launcher powraca po zamknięciu gry. Po zamknięciu pozostaje zamknięty, dopóki jej ponownie nie otworzysz.",
+      "choices": {
+        "stay": "Zostaje otwarty",
+        "minimize": "Minimalizuje",
+        "close": "Zamyka"
+      }
+    },
+    "checkUpdates": {
+      "name": "Sprawdzaj aktualizacje",
+      "desc": "Przy uruchomieniu oraz co 30 minut na publicznej stronie aplikacji na GitHubie. Wyłączone: tylko na żądanie użytkownika (Co nowego, Ustawienia › Aktualizacje)."
+    },
+    "rebuild": {
+      "name": "Przygotuj grę jeszcze raz",
+      "desc": "Jeśli gra się nie uruchamia lub działa nieprawidłowo: jej dane są ponownie odczytywane z kopii na kartridżu, a kod jest odtwarzany. Zapisane stany gry, modyfikacje i ustawienia pozostają nienaruszone.",
+      "button": "Przygotuj jeszcze raz",
+      "title": "Przygotuj grę jeszcze raz?",
+      "text": "Gra jest ponownie przygotowywana tak samo jak za pierwszym razem, co zajmuje kilka minut; strona główna pokazuje postęp tego procesu. Twoje zapisy, modyfikacje i ustawienia pozostają bez zmian.",
+      "ok": "Przygotuj"
+    },
+    "logs": {
+      "name": "Logi",
+      "desc": "Dzienniki gry i przygotowań: prześlij najnowszy wraz ze zgłoszeniem błędu."
+    },
+    "licences": {
+      "name": "Twórcy i licencje",
+      "desc": "Projekty i komponenty open source, na których opiera się IE Recomp"
+    },
+    "credits": {
+      "project": "IE Recomp",
+      "projectText": "Projekt fanowski: Inazuma Eleven 2 i Inazuma Eleven wersje na PC skompilowane z własnego kartridża. Kod źródłowy:",
+      "base": "Gdzie to się zaczęło",
+      "baseText": "Rekompilacja została rozpoczęta na podstawie projektu ie3ogre-nds-recomp autorstwa matheus2x, na licencji MIT:",
+      "game": "W grze",
+      "gameText": "Ich pełne licencje znajdują się w folderze licenses zestawu gry.",
+      "launcher": "W launcherze",
+      "font": "czcionka",
+      "launcherText": "Stworzone przy użyciu Tauri i React: {{count}} komponenty typu open source, z których każdy objęty jest własną licencją.",
+      "showAll": "Zobacz wszystko ({{count}})",
+      "hideAll": "Ukryj listę"
+    },
+    "display": {
+      "screens": "Ekrany",
+      "picture": "Zdjęcie",
+      "gpu": "Karta graficzna",
+      "note": "Zostaną zastosowane przy następnym uruchomieniu gry. W trakcie rozgrywki menu pauzy (klawisz Esc) pozwala zmienić je jednocześnie; w obu przypadkach stosowane są te same ustawienia."
+    },
+    "off": "Wyłączone",
+    "mode": {
+      "name": "Tryb wyświetlania",
+      "desc": "Graj w trybie okienkowym lub na całym ekranie (klawisz F11 pozwala przełączać tryby w trakcie gry).",
+      "window": "Okno",
+      "fullscreen": "Pełny ekran"
+    },
+    "layout": {
+      "name": "Układ ekranu",
+      "desc": "Jak dwa ekrany DS dzielą okno, gdy tryb panoramiczny jest wyłączony: ułożone jeden nad drugim, tak jak na konsoli DS, lub w trybie hybrydowym, gdzie dolny ekran jest duży, a obok niego znajdują się dwa małe.",
+      "choices": {
+        "stacked": "Jeden nad drugim (DS)",
+        "side-by-side": "Obok siebie",
+        "single": "Pojedynczy ekran",
+        "hybrid": "Hybrydowo"
+      }
+    },
+    "swap": {
+      "name": "Zamień ekrany",
+      "desc": "Górny i dolny ekran zamieniają się miejscami (klawisz F4 podczas gry)."
+    },
+    "widescreen": {
+      "name": "Ekran panoramiczny",
+      "desc": "Jeden duży ekran z drugim, mniejszym nałożonym na niego, a obraz 3D dopasowany do kształtu ekranu (funkcja eksperymentalna: menu pozostają w formacie 4:3); opcja Auto wybiera format 16:9, 21:9 lub Wył. na podstawie kształtu ekranu.",
+      "auto": "Auto"
+    },
+    "wideSide": {
+      "name": "Strona małych ekranów",
+      "desc": "W modelu Hybrydowo ta strona okna, w której znajdują się dwa małe ekrany.",
+      "left": "Lewo",
+      "right": "Prawo"
+    },
+    "windowScale": {
+      "name": "Rozmiar okna",
+      "desc": "Rozmiar okna wyrażony jako wielokrotność rozmiarów ekranów DS: ×2 oznacza, że jest ono dwa razy większe."
+    },
+    "integerScale": {
+      "name": "Skalowanie z zachowaniem dokładności co do piksela",
+      "desc": "Powiększa wyłącznie o całkowite wielokrotności, dzięki czemu każdy piksel ma ten sam rozmiar; pozostałą przestrzeń wypełniają czarne pasy."
+    },
+    "resolution3d": {
+      "name": "Rozdzielczość 3D",
+      "desc": "Jak szczegółowa jest grafika 3D. Oryginalna wersja na DS wyświetla ją w rozdzielczości charakterystycznej dla tej konsoli, czyli 256 × 192 na ekran; każda inna opcja to ta rozdzielczość pomnożona przez niewielką liczbę. Opcja Auto wybiera podczas gry najwyższą rozdzielczość, przy której procesor zachowuje pełną prędkość (do ×8). Przy rozdzielczości powyżej 1024 × 768 potrzebny jest procesor z kilkoma rdzeniami.",
+      "ds": "Oryginał DS",
+      "auto": "Auto"
+    },
+    "filter": {
+      "name": "Filtr ekranu",
+      "desc": "Jak obraz jest powiększany: opcja Pikselowy zachowuje ostre, kwadratowe piksele, opcja Miękki lekko je rozmywa, opcja Ostry zapewnia ich ostrość i równomierność przy dowolnym rozmiarze, a opcja LCD dodaje siatkę ekranu DS.",
+      "fsr": "Not used while Upscaling (FSR 1) is on.",
+      "choices": {
+        "nearest": "Pikselowy",
+        "linear": "Miękki",
+        "sharp": "Ostry",
+        "lcd": "LCD"
+      }
+    },
+    "interpolate": {
+      "name": "3D przy 60 fps",
+      "desc": "Dodaje klatki pośrednie, dzięki czemu obraz 3D wyświetla się z prędkością 60 klatek na sekundę zamiast 30, z opóźnieniem o jedną klatkę. Wymaga rozdzielczości 3D wyższej niż w oryginalnej wersji na DS."
+    },
+    "textures": {
+      "name": "Wygładzanie tekstur",
+      "desc": "Łączy piksele obrazów w trybie 3D, czego nie robiła konsola DS. Wymaga rozdzielczości 3D wyższej niż w oryginalnej wersji na DS."
+    },
+    "renderer": {
+      "name": "Renderer",
+      "desc": "Sposób, w jaki gra wyświetla obraz za pośrednictwem karty graficznej; w miarę możliwości automatycznie wybiera Direct3D 12 lub Vulkan. Używane podczas uruchamiania gry.",
+      "choices": {
+        "auto": "Auto",
+        "d3d11": "Direct3D 11",
+        "d3d12": "Direct3D 12",
+        "vulkan": "Vulkan",
+        "opengl": "OpenGL"
+      }
+    },
+    "antialiasing": {
+      "name": "Wygładzanie krawędzi (anti-aliasing)",
+      "desc": "Usuwa postrzępione krawędzie. Algorytm SMAA zapewnia większą ostrość, natomiast FXAA mniej obciąża procesor graficzny.",
+      "needs": "Wymagana jest obsługa Direct3D 12 lub Vulkan: wybierz jedną z tych opcji w sekcji Renderer, a następnie uruchom grę ponownie."
+    },
+    "upscaler": {
+      "name": "Upscaling (FSR 1)",
+      "desc": "AMD FSR 1: skalowanie obrazu o niższej rozdzielczości do rozmiarów okna; szybsze, nieco mniej ostre."
+    },
+    "stylus": {
+      "title": "Ekran dotykowy z kontrolerem",
+      "stick": {
+        "name": "Dźwignia kursora",
+        "desc": "Dźwignia służąca do poruszania kursorem po dolnym ekranie, umożliwiająca obsługę ekranu dotykowego bez użycia myszy",
+        "choices": {
+          "right": "Prawo",
+          "left": "Lewo",
+          "off": "Wyłączone"
+        }
+      },
+      "speed": {
+        "name": "Prędkość kursora",
+        "desc": "Jak szybko porusza się kursor, gdy drążek jest wciśnięty do oporu"
+      },
+      "acceleration": {
+        "name": "Przyspieszenie",
+        "desc": "Wolniejsze w środkowej części kija, co pozwala na precyzyjne podania, szybsze, gdy kij pozostaje wciśnięty"
+      }
+    },
+    "vsync": {
+      "name": "Vsync",
+      "desc": "Każda klatka jest wyświetlana synchronicznie z ekranem, dzięki czemu obraz nie drga ani nie rozrywa się podczas przewijania. Auto: na ekranach o częstotliwości około 60 Hz; Włączone: na każdym ekranie; Wyłączone: zgodnie z własnym tempem konsoli DS.",
+      "auto": "Auto",
+      "on": "Włączone"
+    },
+    "forVersion": "Ustawienia gry w {{game}}",
+    "diagnostic": {
+      "name": "Tryb diagnostyczny",
+      "desc": "Gra zapisuje szczegółowe logi (liczba klatek na sekundę, dźwięk, grafika 3D), które pomagają w wykryciu błędu. Włącz tę opcję, gdy pojawi się prośba na Discordzie: sama gra nie ulegnie zmianie."
+    },
+    "gameLogs": {
+      "name": "Logi gry",
+      "desc": "Co gra zapisywała przy każdej rozgrywce (ostatnie 10 wpisów z każdej rozgrywki): przeczytaj, skopiuj lub zapisz jeden z nich.",
+      "button": "Zobacz logi"
+    },
+    "report": {
+      "name": "Zgłoś błąd",
+      "desc": "Wysyła opis, zrzuty ekranu i najnowszy plik dziennika na forum poświęcone błędom na serwerze Discord.",
+      "button": "Zgłoś błąd"
+    },
+    "advancedNote": "Logi nigdy nie zawierają zapisanych stanów gry ani danych z kartridża: zawierają jedynie informacje wyświetlane przez grę podczas jej działania.",
+    "android": {
+      "name": "Aplikacja Androida",
+      "preview": "Podgląd",
+      "desc": "Przekształca grę w aplikację na telefon z systemem Android (Android 7 lub nowszy, wersja 64-bitowa) na tym komputerze, na podstawie przygotowanej przez ciebie gry: żadna część gry nie jest pobierana. Następnie kopiujesz aplikację na swój telefon.",
+      "make": "Stwórz aplikację na Androida",
+      "remake": "Zrób jeszcze raz",
+      "cancel": "Anuluj",
+      "notReady": "Najpierw przygotuj grę na tym komputerze (strona główna): na jej podstawie powstaje aplikacja na Androida.",
+      "licenceTitle": "Android licencja NDK",
+      "licenceIntro": "Aby skompilować grę na telefony, program uruchamiający pobiera jednorazowo pakiet Android NDK firmy Google (o rozmiarze około {{size}}). Tylko Ty możesz zaakceptować jego licencję: przeczytaj ją, a następnie podejmij decyzję.",
+      "accept": "Zgadzam się",
+      "decline": "Odmawiam",
+      "ndkInstalled": "Na tym komputerze zainstalowano NDK dla systemu Android.",
+      "done": "Aplikacja jest gotowa: {{path}}",
+      "openFolder": "Otwórz folder",
+      "howTo": "Skopiuj plik .apk na telefon (przez kabel, z chmury…), otwórz go tam i zezwól na instalowanie aplikacji z tego źródła. Twoje zapisy pozostają w telefonie, w katalogu Android/data/io.github.nassct.ierecomp/files. Nowsze wersje twórz na tym komputerze: zostaną one zainstalowane nad istniejącą aplikacją tylko wtedy, gdy będą podpisane jej kluczem (przechowywanym w folderze android w katalogu data).",
+      "steps": {
+        "addon": "Pobieranie części gry przeznaczonej dla systemu Android",
+        "ndkDownload": "Pobieranie pakietu NDK dla systemu Android",
+        "ndkVerify": "Sprawdzanie pakietu NDK",
+        "ndkExtract": "Rozpakowywanie pakietu NDK",
+        "recompile": "Tłumaczenie gry",
+        "compile": "Kompilacja dla systemu Android",
+        "link": "Łączenie",
+        "package": "Tworzenie aplikacji",
+        "sign": "Podpisywanie aplikacji"
+      }
+    }
+  },
+  "logs": {
+    "title": "Logi",
+    "subtitle": "Co napisała gra, jeden plik na sesję",
+    "none": "Nie ma jeszcze logu: wpis jest tworzony za każdym razem, gdy uruchamiasz grę z poziomu programu uruchamiającego.",
+    "truncated": "[…] Wyświetlana jest tylko końcówka loga.",
+    "hint": "Najnowsza sesja znajduje się na górze. Najpierw pojawia się koniec loga, w którym widoczna jest awaria.",
+    "copy": "Kopiuj",
+    "save": "Zapisz jako…",
+    "attach": "Załącz do raportu",
+    "folder": "Folder",
+    "copied": "Log skopiowany",
+    "saved": "Log zapisany",
+    "attached": "Log załączony do sprawozdania"
+  },
+  "report": {
+    "title": "Zgłoś błąd",
+    "short": "Zgłoś błąd",
+    "subtitle": "Do forum poświęconego błędom na serwerze Discord",
+    "titleField": "Tytuł",
+    "titlePlaceholder": "Co idzie nie tak w skrócie",
+    "description": "Co się stało",
+    "descriptionPlaceholder": "Co zrobiłeś, czego się spodziewałeś, a co zobaczyłeś w rzeczywistości. Czy tak jest za każdym razem?",
+    "shots": "Zrzuty ekranu ({{max}} najwyżej)",
+    "dropShots": "Przeciągnij, wklej (Ctrl+V) lub kliknij, aby wybrać plik",
+    "removeShot": "Usuń",
+    "game": "Gra",
+    "gameVersion": "Wersja gry",
+    "launcherVersion": "Wersja launchera",
+    "platform": "System",
+    "gamePlaceholder": "e.g. Inazuma Eleven · EN",
+    "gameVersionPlaceholder": "e.g. BEEP · kit 0.1.61",
+    "launcherVersionPlaceholder": "e.g. 0.1.31",
+    "platformPlaceholder": "e.g. Windows x86_64",
+    "discordUser": "Nazwa użytkownika na Discordzie (opcjonalne)",
+    "discordPlaceholder": "Możemy więc udzielić ci odpowiedzi",
+    "logs": "Przydziel logi",
+    "noLog": "Jeszcze nie ma logów",
+    "logOf": "Gra o {{date}}",
+    "seeLogs": "Logi",
+    "send": "Wyślij",
+    "sending": "Wysyłanie…",
+    "retry": "Spróbuj ponownie",
+    "save": "Zapisz raport",
+    "discord": "Serwer Discord",
+    "sent": "Raport wysłany, dzięki! Znajduje się na serwerze Discord.",
+    "failed": "Nie udało się wysłać raportu",
+    "failedText": "{{error}}. Zapisz raport i opublikuj plik .zip na forum poświęconym błędom na Discordzie.",
+    "offline": "Ta wersja nie umożliwia wysyłania raportów. Zapisz ją jako plik .zip i opublikuj na forum poświęconym błędom na Discordzie.",
+    "savedZip": "Raport zapisano",
+    "privacy": "W treści wiadomości znajdują się: dane zawarte w tym formularzu, zdjęcia, logi oraz losowa liczba służąca do ograniczenia spamu. Nie ma tam żadnych innych informacji dotyczących twojego komputera."
+  },
+  "news": {
+    "title": "Co nowego",
+    "ready": "Wersja {{version}} · gotowy do instalacji",
+    "update": "Zaktualizuj",
+    "later": "Później"
+  },
+  "empty": {
+    "savesTitle": "Brak zapisu",
+    "saves": "Nie ma jeszcze zapisanego stanu gry. Rozpocznij nową grę, zaimportuj plik zapisu w formacie .sav lub przywróć starą instalację (Ustawienia > Foldery).",
+    "shotsTitle": "Brak zrzutu ekranu",
+    "shots": "Aby wykonać zrzut ekranu w grze, naciśnij klawisz F12: zrzut pojawi się tutaj oraz w folderze screenshots w grze.",
+    "modsTitle": "Brak moda",
+    "mods": "Przenieś mod (folder lub plik .zip wraz z plikiem mod.ini) do folderu mods gry: pojawi się on właśnie tutaj."
+  },
+  "size": {
+    "kb": "{{n}} KB",
+    "mb": "{{n}} MB",
+    "gb": "{{n}} GB"
+  },
+  "backups": {
+    "title": "Kopie zapasowe",
+    "titleOf": "Kopie zapasowe “{{name}}”",
+    "none": "Nie ma jeszcze kopii zapasowej: przed każdą sesją jest tworzona nowa.",
+    "latest": "Najnowsza",
+    "restore": "Przywróć",
+    "restoreTitle": "Czy chcesz przywrócić tę kopię zapasową?",
+    "restoreText": "“{{name}}” powrócimy do tej kopii zapasowej. Najpierw zostanie utworzona kopia zapasowa bieżącego stanu zapisu: zawsze możesz do niej wrócić.",
+    "restored": "Kopia zapasowa przywrócona",
+    "explanation": "Przed każdą sesją tworzona jest kopia zapasowa (ustawienia w sekcji Ustawienia > Zapisy)."
+  },
+  "prep": {
+    "welcome": "Witamy w IE Recomp",
+    "intro": "Aby zagrać, potrzebujesz własnej kartridża z grą Inazuma Eleven 2 (wersja Fire Storm lub Blizzard) lub Inazuma Eleven: francuskiej, europejskiej lub włoskiej. Program uruchamiający skopiuje ją do twojego folderu, a następnie skompiluje grę dla twojego komputera. Twój oryginalny plik pozostanie na swoim miejscu.",
+    "missingTitle": "Nie znaleziono kartridża",
+    "missing": "Kopia twojego kartridża nie znajduje się już w folderze. Dodaj ją ponownie: Twoje zapisy, modyfikacje i zrzuty ekranu pozostały nienaruszone.",
+    "drop": "Zrzuć swój kartridż tutaj",
+    "dropText": "Plik .nds przeciągnięty do okna. Przed skopiowaniem jest on sprawdzany.",
+    "choose": "Wybierz kartridż",
+    "oldInstall": "Korzystasz już ze starej wersji programu uruchamiającego? Przywróć swoje zapisy, mody i zrzuty ekranu.",
+    "title": "Przygotowanie gry",
+    "rebuildTitle": "Aktualizowanie gry",
+    "gameKitTitle": "{{game}}: kartridż zachowany",
+    "gameKitText": "Twój {{game}} kartridż ({{region}}) jest rozpoznany i skopiowany. Do uruchomienia tej wersji potrzebny jest zestaw do gry, który ją kompiluje, a który nie jest jeszcze dostępny: program uruchamiający skompiluje ją, gdy tylko pojawi się odpowiednia aktualizacja. W międzyczasie pozostałe wersje pozostają dostępne w menu gry u góry ekranu.",
+    "wait": "Tylko za pierwszym razem i po kilku aktualizacjach: kilka minut. Możesz pozostawić okno otwarte.",
+    "files": "{{done}} / {{total}} pliki · {{threads}} rdzenie",
+    "phase": {
+      "cartridge": "Odczytuje zawartość kartridża",
+      "translate": "Przetłumacza kod",
+      "compile": "Tworzy grę",
+      "link": "Montuje"
+    },
+    "step": {
+      "start": "Rozpoczyna…",
+      "read": "Odczytywanie pliku…",
+      "verify": "Sprawdzanie…",
+      "copy": "Kopiowanie do folderu…",
+      "pack": "Dane gry…",
+      "extract": "Wyodrębnianie kodu…",
+      "download": "Pobieranie kompilatora…",
+      "verifyDownload": "Sprawdzanie pobierania…",
+      "installCompiler": "Instalacja kompilatora…",
+      "recompile": "Tłumaczenie na komputer…",
+      "compile": "Kompilowanie…",
+      "link": "Montaż…",
+      "done": "Gotowe"
+    },
+    "retry": "Spróbuj ponownie",
+    "errorTitle": "Przygotowania nie zostały zakończone",
+    "log": "Log",
+    "ready": "Gra jest gotowa",
+    "kitDownloading": "Program uruchamiający pobiera grę (kilka MB). Następnie poprosi o twój kartridż.",
+    "kitError": "Pobieranie nie zostało zakończone",
+    "download": "Pobierz grę",
+    "forVersion": "Kartridż pyta o: {{game}}",
+    "hideAccepted": "Ukryj zebrane kartridże",
+    "showAccepted": "Zobacz kartridże jakie bierze launcher",
+    "cancelling": "Anulowanie…",
+    "cancelled": "Przygotowania anulowane."
+  },
+  "update": {
+    "checking": "Sprawdzanie…",
+    "checkingLong": "Szukanie nowych wersji…",
+    "check": "Sprawdź",
+    "upToDate": "Wszystko jest aktualne",
+    "versions": "Launcher {{launcher}} · gra {{kit}}",
+    "noNotes": "Brak szczegółowych informacji dotyczących tej wersji.",
+    "running": "Aktualizowanie…",
+    "target": {
+      "kit": "Gra",
+      "launcher": "Launcher"
+    },
+    "step": {
+      "check": "Szukam wersji…",
+      "download": "Pobieranie…",
+      "install": "Instalowanie…",
+      "open": "Uruchamianie nowej wersji: przeciągnij plik Inazuma Eleven Recomp na Aplikacje…"
+    },
+    "inThisVersion": "Co nowego · {{what}}",
+    "noteSep": ": ",
+    "history": "Poprzednie wersje",
+    "historyVersion": "Wersja"
+  },
+  "keys": {
+    "enter": "Enter",
+    "escape": "Esc",
+    "space": "Spacja",
+    "delete": "Del",
+    "backspace": "Backspace",
+    "tab": "Tab",
+    "shiftLeft": "Lewy Shift",
+    "shiftRight": "Prawy Shift",
+    "ctrlLeft": "Lewy Ctrl",
+    "ctrlRight": "Prawy Ctrl",
+    "numEnter": "Num Enter",
+    "capsLock": "Caps Lock",
+    "insert": "Insert",
+    "home": "Home",
+    "end": "End",
+    "pageUp": "Page Up",
+    "pageDown": "Page Down",
+    "num": "Num"
+  },
+  "dialogs": {
+    "saveFilter": "Zapis",
+    "cartridgeFilter": "Kartridż Nintendo DS",
+    "modFilter": "Mod (.zip)",
+    "logFilter": "Log",
+    "reportFilter": "Zgłoszenie błędu (.zip)",
+    "pictureFilter": "Obraz"
+  },
+  "editor": {
+    "title": "Edytor",
+    "loading": "Odczytywanie kartridża…",
+    "unavailable": "Edytor jest niedostępny",
+    "players": "Gracze",
+    "techniques": "Specjalne techniki",
+    "search": "Wyszukiwanie według imienia",
+    "changed_one": "{{count}} zmiana w edytorze modów",
+    "changed_other": "{{count}} zmiany w modzie edytora",
+    "save_one": "Zapis {{count}} zmień",
+    "save_other": "Zapis {{count}} zmiany",
+    "saveNone": "Zapisano",
+    "saved_one": "Mod edytora został zapisany i włączony: {{count}} zmień",
+    "saved_other": "Mod edytora został zapisany i włączony: {{count}} zmiany",
+    "savedNone": "Brak zmian: modyfikacja edytora jest wyłączona",
+    "edited": "zmieniono",
+    "reset": "Wartości gry",
+    "more": "{{count}} więcej: zawęź wyszukiwanie",
+    "none": "Nie znaleziono",
+    "tip": "Zapisany jako mod “Editor”: zastępuje tabele kartridża, które można udostępniać (strona Mody). Zmiany wchodzą w życie przy następnym uruchomieniu gry.",
+    "name": "Imię",
+    "short": "Krótka nazwa",
+    "nickname": "Przezwisko",
+    "recruit": "Rekrutacja",
+    "recruitLevel": "Dołącza na poziomie",
+    "recruitCost": "Punkty Przyjaźni",
+    "transfer": "Transfer",
+    "searchPlace": "Wyszukiwanie według miejsca",
+    "recruitNote": "Linia {{line}} z tabel cenowych gry, udostępnionych przez {{count}} zawodnicy z edytora: zmiana ich danych powoduje również zmianę ich ceny. Cena transferowa jest sprawdzana w grze.",
+    "nicknameNote": "Jak widać w funkcji wyszukiwania graczy w grze, wielu graczy ma \"???\".",
+    "position": "Pozycja",
+    "element": "Żywioł",
+    "female": "Dziewczyna",
+    "level1": "Poziom 1",
+    "level99": "Poziom 99",
+    "curve": "Wzrost",
+    "fp": "PS",
+    "tp": "PT",
+    "power": "Moc",
+    "kind": "Typ",
+    "moves": "Specjalne techniki",
+    "learnt": "Nauczy na poziomie",
+    "learntNote": "Poziom 100: nie nauczono się tego na danym poziomie (z podręcznika lub podczas wydarzenia).",
+    "nameNote": "Nazwy technik to tekst: zmieniają się wraz z tłumaczeniami, ale nie tutaj.",
+    "positions": {
+      "GK": "Bramkarz",
+      "DF": "Obrońca",
+      "MF": "Pomocnik",
+      "FW": "Napastnik"
+    },
+    "elements": {
+      "wind": "Wiatr",
+      "wood": "Drewno",
+      "fire": "Ogień",
+      "earth": "Ziemia"
+    },
+    "stats": {
+      "kick": "Kopnięcie",
+      "body": "Ciało",
+      "control": "Kontrola",
+      "guard": "Obrona",
+      "speed": "Szybkość",
+      "stamina": "Kondycja",
+      "guts": "Odwaga"
+    },
+    "kinds": {
+      "dribble": "Drybling",
+      "block": "Blok",
+      "shoot": "Strzał",
+      "catch": "Chwyt",
+      "skill": "Umiejętność"
+    },
+    "teams": "Drużyny",
+    "teamName": "Nazwa Drużyny",
+    "captain": "Kapitan",
+    "places": "Gracze",
+    "player": "Gracz (wpisz imię)",
+    "shirt": "Koszula",
+    "members_one": "{{count}} gracz",
+    "members_other": "{{count}} gracze",
+    "teamNote": "Twoja własna drużyna jest zapisywana w pliku zapisu: zmiany te będą widoczne w przypadku drużyn, z którymi się zmierzysz, oraz w przypadku twojej drużyny w nowej grze.",
+    "matches": "Mecze",
+    "matchNumber": "Mecz {{number}}",
+    "opponent": "Przeciwnik",
+    "opponentLevel": "Poziom przeciwnika",
+    "field": "Boisko",
+    "fieldOf": "Boisko {{id}} (matches {{matches}})",
+    "rule": "Zasada",
+    "ruleName": "Zasada {{id}}",
+    "usedBy": "mecze {{matches}}",
+    "startHalf": "Zaczyna się za",
+    "firstHalf": "1 połowa",
+    "secondHalf": "2 połowa",
+    "music": "Muzyka",
+    "script": "Rozmowa przedmeczowa",
+    "scriptOf": "Mecz {{number}} ({{opponent}})",
+    "scriptOfMany": "Mecz {{number}} ({{opponent}}) i {{count}} więcej",
+    "vsScreen": "\"Raimon VS\" screen",
+    "keepRecruited": "Przeciwnik zatrzymuje zawodników, których zwerbowałeś",
+    "keepRecruitedHint": "Wyłączone (mecze fabularne): przeciwnicy, których masz już w swojej drużynie, oraz ich inne wersje, nie pojawiają się w drużynie przeciwnej. Włączone (mecze towarzyskie i bitwy): przeciwnik gra wszystkimi swoimi zawodnikami.",
+    "matchNote": "Wybrana tutaj drużyna rozgrywa mecz w miejsce tej z gry; miejsce rozgrywki i fabuła związana z meczem pozostają takie same jak w grze. Niektóre mecze z fabuły (np. pierwszy) rozgrywane są w systemie 4 na 4.",
+    "matchMoreNote": "Zasada określa czas trwania meczu oraz, w przypadku bitew 4 na 4, jego cel. Muzyka i wypowiedzi przed rozpoczęciem meczu mogą pochodzić wyłącznie z rozgrywki w grze. Bez ekranu Raimon VS gra przechodzi bezpośrednio od wypowiedzi na boisko.",
+    "musicSr": "Druga sekwencja",
+    "noMusicSr": "Brak",
+    "musicSrNote": "W grze Inazuma Eleven mecz składa się z dwóch sekwencji odtwarzanych jednocześnie: P<n> oraz, jeśli występuje, drugiej sekwencji SR_<nnn> (tutaj {{music}}). Obie mogą pochodzić wyłącznie z meczu w tej grze.",
+    "formation": "Formacja",
+    "formationName": "{{name}} (nr. {{id}})",
+    "together": "Grane przez",
+    "colon": ": ",
+    "items": "Przedmioty",
+    "shops": "Sklepy",
+    "price": "Cena",
+    "gives": "Oddaje",
+    "teaches": "Uczy",
+    "sells": "W sprzedaży tutaj",
+    "remove": "Usuń",
+    "addItem": "Dodaj przedmiot",
+    "itemCount_one": "{{count}} przedmiot",
+    "itemCount_other": "{{count}} przedmioty",
+    "givesNote": "Ile PS lub PT przedmiot przywraca graczowi; wartość 999 oznacza przywrócenie całej ilości.",
+    "itemNote": "Nazwa przedmiotu to tekst: modyfikacja tłumaczenia ją zmienia.",
+    "shopNote": "Sklep sprzedaje maksymalnie 32 produkty, w podanej kolejności.",
+    "itemKinds": {
+      "drink": "Napój",
+      "food": "Jedzenie",
+      "meal": "Posiłek",
+      "story": "Fabuła",
+      "key": "Klucz",
+      "formation": "Formacja",
+      "manual": "Podręcznik",
+      "tactic": "Taktyka",
+      "shirt": "Koszulka",
+      "boots": "Buty",
+      "gloves": "Rękawice",
+      "bracelet": "Bransoletka",
+      "pendant": "Naszyjnik",
+      "other": "Inne"
+    },
+    "boots": "Buty",
+    "boots2": "Second boots",
+    "gloves": "Rękawice",
+    "kit": "Stroje",
+    "kitOf": "{{name}} stroje",
+    "resetAll": "Wszystko w trakcie gry",
+    "partner": "Partner",
+    "partnerTechnique": "wie {{name}}",
+    "partnerElement": "z {{element}} żywioł",
+    "regionTitle": "Niedostępne jeszcze dla tego kartridża ({{region}})",
+    "regionText": "Edytor odczytuje i modyfikuje tabele francuskich kartridżów – jedyne, które zostały dotychczas sprawdzone. Gra {{game}} ({{region}}) działa normalnie; jej edytor zostanie udostępniony po sprawdzeniu jej tabel."
+  },
+  "saveEdit": {
+    "button": "Edytuj ten zapis",
+    "title": "Edytuj zapis",
+    "tabs": {
+      "money": "Punkty",
+      "items": "Przedmioty",
+      "team": "Drużyna"
+    },
+    "money": "Punkty prestiżu",
+    "moneyHint": "Środki finansowe sklepów, oznaczone w menu francuskiej wersji jako “Motywacja”.",
+    "friendship": "Punkty przyjaźni",
+    "friendshipHint": "Druga waluta, wyświetlana w menu jako “Amitié”: ta służąca do rekrutacji graczy.",
+    "moneyMax": "Z 0 do {{max}}.",
+    "itemN": "Przedmiot {{id}}",
+    "lockedItem": "pozostawiono bez zmian (fabuła)",
+    "addItem": "Dodaj",
+    "pickItem": "Dodaj przedmiot…",
+    "itemsHint": "Z 0 do {{max}} każdego z nich. Przedmioty fabularne i klucze są wyświetlane, ale nie ulegają zmianie: fabuła je sprawdza.",
+    "playerN": "Gracz {{uid}}",
+    "xp": "{{xp}} PD",
+    "notInTeam": "nie figuruje w składzie",
+    "level": "Pz.",
+    "levelsHint": "Z 1 do 99. Doświadczenie jest przypisywane na początku poziomu, zgodnie z indywidualną krzywą gracza. Poziom drużyny widoczny na liście: {{level}}.",
+    "noCartridge": "Najpierw przygotuj grę: nazwy i poziomy są odczytywane ze skopiowanej kartridża. Do tego momentu można zmienić jedynie kwotę pieniędzy.",
+    "closeGame": "Przed edycją pliku zapisu zamknij grę: w przeciwnym razie zmiany zostaną nadpisane.",
+    "ie1": "Zapisy gry Inazuma Eleven 1 nie mogą być jeszcze edytowane: znany jest jedynie format zapisów z gry IE2.",
+    "apply": "Zapisz zmiany",
+    "saved": "Zmiany zostały zapisane. Najpierw utworzono kopię poprzedniej wersji.",
+    "restore": "Przywróć poprzednią wersję",
+    "restored": "Przywrócono poprzednią wersję",
+    "safety": "Przed każdą zmianą program uruchamiający kopiuje zapis do folderu kopii zapasowych. Wyświetlane są tylko te pola, co do których istnieje pewność.",
+    "region": "Zapisane dane z tej kartridża nie mogą być jeszcze edytowane: ich układ został sprawdzony jedynie w przypadku kartridży francuskich. Działają one normalnie."
+  },
+  "errors": {
+    "fs": {
+      "createFailed": "Nie udało się utworzyć {{path}}: {{detail}}",
+      "readFailed": "Nie udało się odczytać {{path}}: {{detail}}",
+      "writeFailed": "Nie udało się zapisać {{path}}: {{detail}}",
+      "writeDiskFull": "Nie udało się zapisać {{path}} (czy dysk jest pełny?): {{detail}}"
+    },
+    "folders": {
+      "unknown": "Nieznany folder: {{name}}",
+      "openFailed": "Nie udało się otworzyć {{path}}: {{detail}}"
+    },
+    "settings": {
+      "writeFailed": "Nie udało się zapisać ustawień: {{detail}}",
+      "unknown": "Nieznane ustawienie: {{id}}",
+      "badValue": "Ustawienia {{id}} nie akceptuje \"{{value}}\""
+    },
+    "game": {
+      "notFound": "Nie można znaleźć gry: {{path}}",
+      "alreadyRunning": "Gra jest już uruchomiona",
+      "launchFailed": "Nie udało się uruchomić {{path}}: {{detail}}"
+    },
+    "saves": {
+      "notASave": "“{{id}}” nie jest zapisem z saves/ folder",
+      "notIe2": "Ten plik nie jest zapisem gry Inazuma Eleven 2",
+      "copyFailed": "Nie udało się skopiować zapisu: {{detail}}",
+      "exportFailed": "Nie udało się skopiować do: {{path}}: {{detail}}",
+      "deleteFailed": "Nie udało się usunąć {{id}}: {{detail}}",
+      "labelFailed": "Nie udało się zapisać nazwy: {{detail}}",
+      "closeGameToDelete": "Przed usunięciem zapisu gry należy zamknąć grę",
+      "notDeleted": "“{{id}}” nie jest zapisem z folderu saves/deleted",
+      "restoreFailed": "Nie udało się umieścić {{id}} spowrotem: {{detail}}"
+    },
+    "backups": {
+      "sizeRange": "Kopie zapasowe mogą zajmować od 50 MB do 1 GB lub mieć nieograniczony rozmiar",
+      "copyFailed": "Nie udało się utworzyć kopii zapasowej: {{detail}}",
+      "notACopy": "“{{id}}” nie jest kopią zapasową",
+      "restoreFailed": "Nie udało się przywrócić kopii: {{detail}}",
+      "closeGameToRestore": "Przed przywróceniem kopii zamknij grę"
+    },
+    "mods": {
+      "notInFolder": "“{{id}}” nie jest modyfikacją z mods/ folder",
+      "builtin": "“{{id}}” jest częścią gry: można tę funkcję wyłączyć, ale nie da się jej odinstalować",
+      "notAMod": "Mod to folder czy .zip",
+      "noModIni": "{{file}} nie jest modem: nie ma pliku mod.ini",
+      "otherGame": "Ten mod jest przeznaczony do innej gry ({{game}})",
+      "alreadyThere": "{{id}} znajduje się już w folderze mods",
+      "copyFailed": "Nie udało się skopiować moda: {{detail}}",
+      "unreadable": "Nie można odczytać skopiowanego modu",
+      "removeFailed": "Nie udało się usunąć {{id}}: {{detail}}",
+      "notEnabled": "“{{id}}” nie jest włączona: w kolejności uwzględniane są wyłącznie aktywne modyfikacje",
+      "notDeleted": "“{{id}}” nie jest to mod, który został odinstalowany",
+      "restoreFailed": "Nie udało się umieścić {{id}} spowrotem: {{detail}}"
+    },
+    "shots": {
+      "notAShot": "“{{id}}” nie jest to zrzut ekranu z folderu screenshots",
+      "deleteFailed": "Nie udało się usunąć {{id}}: {{detail}}",
+      "notDeleted": "“{{id}}” nie jest to usunięty zrzut ekranu",
+      "restoreFailed": "Nie udało się umieścić {{id}} spowrotem: {{detail}}",
+      "copyFailed": "Nie udało się skopiować obrazu: {{detail}}"
+    },
+    "migrate": {
+      "notAnInstall": "Ten folder nie jest instalacją gry: nie zawiera ani folderu saves, ani pliku ie2firestorm.ini",
+      "sameFolder": "To już jest folder z danymi",
+      "settingsFailed": "Nie udało się skopiować ustawień: {{detail}}"
+    },
+    "cartridge": {
+      "notNds": "Ten plik nie jest kartridżem do konsoli DS (.nds)",
+      "wrongGame": "To nie jest ani Inazuma Eleven 2 (Fire Storm, Blizzard), ani Inazuma Eleven (kartridż “{{name}}”, kod {{code}})",
+      "otherVersion": "Ten kartridż jest {{given}}, nie {{wanted}}. Daj swój {{wanted}} kartridż, lub wybierz {{given}} w menu gry u góry.",
+      "notSupported": "To jest {{title}} ({{region}}, {{language}}, {{code}}): launcher rozpoznaje go, ale ten kartridż nie jest jeszcze obsługiwany",
+      "modified": "Ten kartridż jest zmodyfikowaną wersją ({{variant}}) ta funkcja nie jest jeszcze obsługiwana",
+      "unknown": "Ten zrzut zawartości kartridża nie został rozpoznany (być może został zmodyfikowany lub źle skopiowany). SHA-1: {{sha1}}, przewidywany: {{expected}}",
+      "badSha1": "Nieprawidłowe SHA-1",
+      "copyDiskFull": "Nie udało się skopiować kartridża (czy dysk jest pełny??): {{detail}}",
+      "copyFailed": "Nie udało się skopiować kartridża: {{detail}}"
+    },
+    "editor": {
+      "noCartridge": "Najpierw przygotuj grę: edytor odczytuje skopiowany kartridż",
+      "notIe2": "Skopiowana kartridż nie zawiera tabel z gry Inazuma Eleven 2",
+      "badName": "“{{name}}” nie pasuje: maksymalnie 31 liter czcionki używanej w grze",
+      "badValue": "Nieprawidłowe {{what}}: {{value}}",
+      "regionNotChecked": "Edytor nie rozpoznaje jeszcze tabel zawartych w tym kartridżu ({{region}}) na razie edytuje francuskie kartridże"
+    },
+    "prepare": {
+      "closeGame": "Gra nadal działa: zamknij ją przed rozpoczęciem przygotowań",
+      "noKit": "Gra nie została jeszcze pobrana",
+      "alreadyRunning": "Przygotowania już trwają",
+      "cancelled": "Przygotowania anulowane",
+      "cartridgeMissing": "Nie można znaleźć kartridża: wrzuć go ponownie",
+      "cartridgeReadFailed": "Nie udało się odczytać kartridża: {{detail}}",
+      "extractFailed": "Nie udało się wyodrębnić kodu: szczegóły w logs/preparation.log",
+      "kitIncomplete": "Zestaw jest niekompletny (manifest.tsv): {{detail}}",
+      "kitTooOld": "Ta wersja gry wymaga nowszego zestawu: zaktualizuj grę, a następnie spróbuj ponownie",
+      "noGameKit": "Do tej gry potrzebny jest specjalny zestaw, który nie jest jeszcze dostępny",
+      "recompileFailed": "Kompilacja zakończyła się niepowodzeniem: szczegóły w logs/preparation.log",
+      "compileFailed": "Kompilacja nie powiodła się: szczegóły w logs/preparation.log",
+      "compilerMissing": "Na tym komputerze nie ma kompilatora C++. W systemie macOS zainstaluj narzędzia wiersza poleceń firmy Apple (w oknie, które właśnie się otworzyło, lub wpisując polecenie xcode-select --install w Terminalu); w systemie Linux zainstaluj pakiet g++. Następnie spróbuj ponownie.",
+      "linkFailed": "Nie udało się nawiązać połączenia: szczegóły w logs/preparation.log",
+      "replaceFailed": "Nie udało się zastąpić gry (czy jest otwarta?): {{detail}}",
+      "compilerDownloadFailed": "Pobieranie kompilatora nie powiodło się ({{detail}}). Sprawdź połączenie, a następnie spróbuj ponownie.",
+      "compilerDamaged": "Pobrany kompilator jest uszkodzony (inny kod SHA-256): spróbuj ponownie",
+      "compilerExtractFailed": "Nie udało się wyodrębnić kompilatora: {{detail}}",
+      "compilerIncomplete": "Wyodrębniony kompilator jest niekompletny",
+      "wait": "Trwa przygotowywanie kartridża: poczekaj na zakończenie lub anuluj tę czynność na stronie głównej",
+      "crashed": "Przygotowania zostały nieoczekiwanie wstrzymane: szczegóły w logs/preparation.log"
+    },
+    "updates": {
+      "unknownTarget": "Nieznana aktualizacja: {{target}}",
+      "alreadyRunning": "Aktualizacja już się uruchomiła",
+      "rateLimited": "GitHub na razie odmawia dostępu (zbyt wiele żądań): spróbuj ponownie za chwilę",
+      "repoNotFound": "Repozytorium wydań ({{repo}}) nie można znaleźć",
+      "httpStatus": "Odpowiedzi na GitHubie {{status}}",
+      "offline": "Brak połączenia z serwisem GitHub: sprawdź połączenie z Internetem",
+      "network": "Nie udało się nawiązać połączenia z serwisem GitHub: {{detail}}",
+      "badResponse": "Niewyraźna odpowiedź z serwisu GitHub: {{detail}}",
+      "interrupted": "Przerwano pobieranie: {{detail}}",
+      "incomplete": "Pobieranie nie zostało zakończone ({{got}} bajtów z {{size}})",
+      "noChecksums": "W wydaniu brakuje pliku sha256sums.txt: jest ono niekompletne",
+      "notInChecksums": "{{file}} nie znajduje się w sha256sums.txt",
+      "damaged": "{{file}} jest uszkodzony (niezgodna suma kontrolna): spróbuj ponownie",
+      "kitUnreadable": "Zestaw nieczytelny: {{detail}}",
+      "kitIncomplete": "Ten zestaw nie zawiera pliku version.txt: jest niekompletny",
+      "oldKitInUse": "Stary zestaw jest nadal w użyciu: {{detail}}",
+      "noGameRelease": "Żadna wersja tej gry nie została jeszcze opublikowana",
+      "noKitForSystem": "Wersja {{version}} nie ma zestawu do tego systemu",
+      "noLauncherRelease": "Nie opublikowano jeszcze żadnej wersji programu uruchamiającego",
+      "noLauncherForSystem": "Wersja {{version}} nie ma programu uruchamiającego dla tego systemu",
+      "installerFailed": "Instalator się nie uruchamia: {{detail}}",
+      "openImageFailed": "Obraz dysku nowej wersji nie otwiera się: {{detail}}",
+      "replaceFailed": "Programu uruchamiającego nie da się zastąpić: {{detail}}",
+      "placeFailed": "Nie udało się zainstalować nowego programu uruchamiającego: {{detail}}",
+      "managed": "Ta kopia jest aktualizowana przez program uruchamiający grę, który ją zainstalował",
+      "portable": "Ta wersja przenośna nie aktualizuje się automatycznie: pobierz nową wersję ze strony z wydaniami",
+      "devKit": "W użyciu jest zestaw deweloperski (IE_RECOMP_DEV_KIT): aktualizacje zestawu są wyłączone",
+      "devKitMissing": "Nie można znaleźć zestawu deweloperskiego: {{path}}",
+      "devKitFailed": "Nie udało się zainstalować zestawu deweloperskiego: {{detail}}",
+      "closeGame": "Przed aktualizacją zamknij grę",
+      "preparing": "Przed aktualizacją poczekaj, aż zakończy się przygotowanie"
+    },
+    "links": {
+      "unknown": "Nieznany link: {{name}}",
+      "openFailed": "Nie udało się otworzyć linku: {{detail}}"
+    },
+    "states": {
+      "notAState": "“{{id}}” nie jest to szybki zapis tej wersji",
+      "deleteFailed": "Nie udało się usunąć {{id}}: {{detail}}",
+      "closeGame": "Przed usunięciem szybkiego zapisu zamknij grę"
+    },
+    "saveEdit": {
+      "badChecksum": "Sumy kontrolne tego zapisu są nieprawidłowe: nie został on edytowany",
+      "badValue": "Nieprawidłowe {{what}}: {{value}}",
+      "ie1": "Dane zapisu Inazumy Eleven 1 nie mogą być jeszcze edytowane",
+      "closeGame": "Przed edycją pliku zapisu należy zamknąć grę",
+      "regionNotChecked": "Zapisane dane z tego kartridża nie mogą być jeszcze edytowane: ich układ jest sprawdzany wyłącznie w przypadku kartridży francuskich"
+    },
+    "logs": {
+      "notALog": "“{{name}}” nie jest logiem gry",
+      "exportFailed": "Nie udało się skopiować do {{path}}: {{detail}}",
+      "copyFailed": "Nie udało się skopiować loga: {{detail}}"
+    },
+    "report": {
+      "noTitle": "Zgłoszenie wymaga tytułu",
+      "tooManyShots": "{{max}} maksymalnie zrzuty ekranu",
+      "badShot": "{{name}} nie jest obrazem w formacie PNG, JPEG ani WebP",
+      "shotTooBig": "{{name}} ma ponad {{max}} MB",
+      "notConfigured": "Ta wersja nie umożliwia wysyłania zgłoszeń: zapisz ją i opublikuj na Discordzie",
+      "network": "Nie udało się wysłać zgłoszenia: {{detail}}",
+      "tooMany": "Z tego komputera wysłano zbyt wiele zgłoszeń: spróbuj ponownie za kilka minut",
+      "tooManyToday": "Dzisiaj pojawiło się zbyt wiele zgłoszeń z tego komputera: spróbuj ponownie jutro lub napisz na Discordzie",
+      "refused": "Raport został odrzucony (error {{status}})",
+      "zipFailed": "Nie udało się zapisać {{path}}: {{detail}}"
+    },
+    "android": {
+      "noAddon": "Część gry przeznaczona dla systemu Android w wersji {{version}} nie została opublikowana: zaktualizuj grę, a następnie spróbuj ponownie",
+      "addonUnreadable": "Część gry przeznaczona dla systemu Android jest uszkodzona ({{detail}}): spróbuj ponownie",
+      "licenceNotAccepted": "Najpierw zapoznaj się z licencją Android NDK i ją zaakceptuj",
+      "ndkDownloadFailed": "Pobieranie pakietu NDK dla systemu Android nie powiodło się ({{detail}}). Sprawdź połączenie, a następnie spróbuj ponownie.",
+      "ndkDamaged": "Pobrane NDK jest uszkodzone (inny kod SHA-1): spróbuj ponownie",
+      "ndkExtractFailed": "Nie udało się rozpakować pakietu NDK dla systemu Android: {{detail}}",
+      "badKey": "Nie można odczytać klucza podpisu systemu Android: {{detail}}",
+      "gameNotReady": "Najpierw przygotuj grę na tym komputerze: aplikacja na Androida została stworzona na jej podstawie",
+      "packageFailed": "Nie udało się stworzyć aplikacji na Androida: {{detail}}",
+      "alreadyRunning": "Aplikacja na Androida jest już w trakcie tworzenia",
+      "wait": "Aplikacja na Androida jest w trakcie tworzenia: poczekaj, aż będzie gotowa, albo anuluj ją"
+    }
+  },
+  "search": {
+    "title": "Szukaj",
+    "placeholder": "Strona, ustawienie, zapis, mod…",
+    "none": "Nie znaleziono wyników dla “{{query}}”",
+    "play": "Graj",
+    "updates": "Sprawdź dostępność aktualizacji",
+    "installMod": "Zainstaluj moda…",
+    "openShots": "Otwórz folder ze zrzutami ekranu",
+    "openData": "Otwórz folder z danymi gracza",
+    "groups": {
+      "actions": "Akcje",
+      "pages": "Strony",
+      "settings": "Ustawienia",
+      "saves": "Zapisy",
+      "mods": "Mody",
+      "languages": "Języki",
+      "games": "Gry"
+    },
+    "importSave": "Zaimportuj zapis…"
+  },
+  "discord": {
+    "inLauncher": "W launcherze",
+    "buttonServer": "Discord",
+    "buttonGet": "Dostań IE Recomp",
+    "join": "Twój znajomy gra w Inazume Eleven Recomp. Tryb wieloosobowy pojawi się wkrótce: na razie każdy gra na własnym komputerze."
+  },
+  "music": {
+    "title": "Muzyka",
+    "sub": "Odczytaj z kartridża",
+    "play": "Graj",
+    "pause": "Pauza",
+    "previous": "Poprzednie",
+    "next": "Następne",
+    "shuffle": "Tasowanie",
+    "loop": {
+      "all": "Zapętl: całą kolejkę",
+      "one": "Zapętl: ten utwór",
+      "none": "Bez pętli"
+    },
+    "volume": "Głośność",
+    "all": "Wybierz wszystko",
+    "none": "Nic nie wybieraj",
+    "queued": "{{count}} / {{total}} w kolejce",
+    "empty": "Nie ma jeszcze muzyki: przygotuj grę, wkładając kartridż.",
+    "names": {
+      "TITLE": "Główny utwór",
+      "op00": "Otwarcie",
+      "bg_end": "Napisy końcowe"
+    },
+    "later": "Muzyka do gry na boisku i do meczu pojawi się później.",
+    "from": "Odczytaj zawartość kartridża z {{region}}"
+  },
+  "regions": {
+    "FR": "Francja",
+    "EU": "Europa",
+    "IT": "Włochy",
+    "JP": "Japonia",
+    "ES": "Hiszpania",
+    "DE": "Niemcy",
+    "US": "Ameryka Północna"
+  },
+  "cartridges": {
+    "switch": "Obszar odtwarzania kartridża",
+    "given": "Daj",
+    "title": "Dodaj kartridż",
+    "titleFor": "Dodaj {{game}} kartridż",
+    "intro": "Wybierz plik .nds z kartridża. Program uruchamiający sam rozpoznaje, o jaką grę, wersję i region chodzi, i umieszcza plik w odpowiednim miejscu.",
+    "introHalf": "Wybierz plik .nds swojej kartridża {{half}}. Jeśli okaże się, że jest to inna wersja lub region, program uruchamiający rozpozna to i zaklasyfikuje go do odpowiedniej kategorii.",
+    "compatible": "Kompatybilne kartridże",
+    "detect": "Launcher rozpoznaje kartridż na podstawie jego zawartości (sumy kontrolnej i kodu gry), a nie na podstawie nazwy pliku.",
+    "choose": "Wybierz plik",
+    "none": "Jeszcze nie ma kartridża",
+    "add": "Dodaj kartridż",
+    "ready": "{{game}} jest gotowy",
+    "recognised": "Kartridż rozpoznany: {{game}}",
+    "filedAs": "To nie jest kartridż {{asked}}: do {{game}}, więc dodaje się go jako {{game}}.",
+    "switchTo": "{{game}}: zagraj {{region}} kartridż",
+    "cancelled": "Anulowano: nie dodano kartridża.",
+    "busy": "Trwa przygotowywanie kartridża: śledź ten proces tutaj lub anuluj go."
+  }
+}
