@@ -111,7 +111,7 @@
 </p>
 
 > [!NOTE]
-> **Limits.** The 3D is drawn by the processor: above 1024 × 768 (×4) it needs several cores, so lower it first if the game slows down. SMAA, FXAA and FSR 1 need Direct3D 12, Vulkan or (in the next release) Metal on macOS (the Auto renderer picks one when it can). Widescreen 3D is experimental: only the 3D widens, the 2D (menus, text, the map) stays 4:3, and what the game does not draw outside its 4:3 view (characters, bits of scenery) is missing from the sides. Details: [player guide](docs/player-guide.md#picture).
+> **Limits.** The 3D is drawn by the processor: above 1024 × 768 (×4) it needs several cores, so lower it first if the game slows down. SMAA, FXAA and FSR 1 need Direct3D 12 (DS on Windows), Vulkan or (in the next release) Metal on macOS (the Auto renderer picks one when it can). Widescreen 3D is experimental: only the 3D widens, the 2D (menus, text, the map) stays 4:3, and what the game does not draw outside its 4:3 view (characters, bits of scenery) is missing from the sides. Details: [player guide](docs/player-guide.md#picture).
 
 ## How to play
 
@@ -123,7 +123,7 @@
 | *Inazuma Eleven* | *Inazuma Eleven* | EU | English | `YEEP` |
 | *Inazuma Eleven* | *Inazuma Eleven* | IT | Italiano | `YEEI` |
 | *Inazuma Eleven* | *Inazuma Eleven* | ES | Español | `YEES` *(next release)* |
-| *Inazuma Eleven* | *イナズマイレブン* | JP | 日本語 | `YEEJ` *(next release)* |
+| *Inazuma Eleven* | *イナズマイレブン* | JP | 日本語 | `YEEJ` *(next release — Preview)* |
 | *Inazuma Eleven 2* | *Tempête de Feu* | FR | Français | `BEEF` |
 | *Inazuma Eleven 2* | *Tempête de Glace* | FR | Français | `BEBF` |
 | *Inazuma Eleven 2* | *Firestorm* | EU | English | `BEEP` |
@@ -132,11 +132,11 @@
 | *Inazuma Eleven 2* | *Bufera di Neve* | IT | Italiano | `BEBI` *(next release)* |
 | *Inazuma Eleven 2* | *Tormenta de Fuego* | ES | Español | `BEES` *(next release)* |
 | *Inazuma Eleven 2* | *Ventisca Eterna* | ES | Español | `BEBS` *(next release)* |
-| *Inazuma Eleven 3* (3DS) | *Team Ogre Attacks!* | EU | EN/FR/DE · EN/ES/IT | `AXGP`, `AXGZ` *(next release)* |
-| *Inazuma Eleven 3* (3DS) | *Bomb Blast* | EU | EN/FR/DE · EN/ES/IT | `AXBP`, `AXBZ` *(next release)* |
-| *Inazuma Eleven 3* (3DS) | *Lightning Bolt* | EU | EN/FR/DE · EN/ES/IT | `AXSP`, `AXSZ` *(next release)* |
+| *Inazuma Eleven 3* (3DS) | *Team Ogre Attacks!* | EU | EN/FR/DE · EN/ES/IT | `AXGP`, `AXGZ` *(next release — Preview)* |
+| *Inazuma Eleven 3* (3DS) | *Bomb Blast* | EU | EN/FR/DE · EN/ES/IT | `AXBP`, `AXBZ` *(next release — Preview)* |
+| *Inazuma Eleven 3* (3DS) | *Lightning Bolt* | EU | EN/FR/DE · EN/ES/IT | `AXSP`, `AXSZ` *(next release — Preview)* |
 
-The French, European English and Italian *Inazuma Eleven* cartridges and the French and European English *Inazuma Eleven 2* cartridges are playable now; the Spanish DS editions, Italian *Inazuma Eleven 2*, Japanese *Inazuma Eleven* (`YEEJ`, 2008) and all 6 European *Inazuma Eleven 3* (3DS) editions arrive in the next release (19 cartridges in total). Each region is its own version, with its own saves, settings and mods: the **Game** menu at the top switches between them.
+The French, European English and Italian *Inazuma Eleven* cartridges and the French and European English *Inazuma Eleven 2* cartridges are playable now; the Spanish DS editions, Italian *Inazuma Eleven 2*, Japanese *Inazuma Eleven* (`YEEJ`, 2008, in Preview) and all 6 European *Inazuma Eleven 3* (3DS, Preview) editions arrive in the next release (19 cartridges in total). Each region is its own version, with its own saves, settings and mods: the **Game** menu at the top switches between them.
 
 1. **Get the launcher** from the [releases page](https://github.com/NassCT/ie-recomp/releases/latest): most players want the installer, `IE-Recomp-Launcher-<version>-Windows-x64-Setup.exe` ([other files](#downloads); on Linux, the AppImage: see [On Linux](docs/player-guide.md#on-linux); on a Mac, the .dmg: see [On Mac](docs/player-guide.md#on-a-mac)).
 2. **Start it.** Windows may say "Windows protected your PC", because the file is not signed: click "More info", then "Run anyway".
@@ -168,7 +168,7 @@ The French, European English and Italian *Inazuma Eleven* cartridges and the Fre
 | --- | --- |
 | 🏠 **Home** | Continue the last save in one click, or start a new game in a new save file. The selected save shows its chapter, team, level and play time; the background is your own picture if you put one in `backgrounds/`. **Ctrl K** searches the whole launcher (pages, settings, saves, actions). |
 | 💾 **Saves** | Every save of the version with its level, roster, time, chapter and achievements; sort, import, duplicate, rename, export and delete (a deleted save can be put back). Your quick saves (savestates) with their picture and place. A safety copy of the save is made before every game. |
-| ✏️ **Save editor** | Changes prestige and friendship points, item counts and players' levels across verified European DS saves (French IE2 now; all 8 European IE2 and all 4 European IE1 cartridges in the next release; Japanese `YEEJ` stays read-only). Every value is checked, checksums are recomputed, and a safety copy is kept ("Restore previous version"). |
+| ✏️ **Save editor** | Changes prestige and friendship points, item counts, players' levels and each player's 6 learnt special techniques across verified European DS saves (French IE2 now; all 8 European IE2 and all 4 European IE1 cartridges in the next release; Japanese `YEEJ` stays read-only). Every value is checked, checksums are recomputed, and a safety copy is kept ("Restore previous version"). |
 | 🏆 **Achievements** | Per save: unlocked, in progress and locked, with their progress. |
 | 🖼️ **Gallery** | Your in-game screenshots (F12): large view, previous and next, filter by version, copy to the clipboard, delete and put back. |
 | 🧩 **Mods** | Install from a folder or a `.zip`, turn on and off, choose the load order (conflicts are shown); a mod's options are in the game's pause menu. HD text comes with *Inazuma Eleven 2* (off until you pick a font); HD texture packs and translations of the game's text are mods too. [Your first mod in 5 minutes](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes). |
@@ -233,9 +233,9 @@ IE-Recomp --help
 | **Inazuma Eleven** | French (`YEEF`) | **100 %** | ✅ Playable from A to Z: the whole story to the end credits, then the post-game. Save editor and game editor arrive in the next release. |
 | **Inazuma Eleven 2: Firestorm** and **Blizzard** | European, English (`BEEP`, `BEBP`) | **Tested** | ✅ Playable (the same program as the French one). Tested with a save: loading, walking around the map, menus, saving and a match. Save editor and game editor arrive in the next release. |
 | **Inazuma Eleven** | European, English (`YEEP`), Italian (`YEEI`) | **Tested** | ✅ Playable (the same program as the French one). Tested with a save: loading, walking around the map, menus, saving and story progress. Save editor and game editor arrive in the next release. |
-| **Inazuma Eleven** | Spanish (`YEES`), Japanese (`YEEJ`, 2008) | **Next release** | 🔜 Coming in the next release (`YEES` with save editor and game editor; Japanese `YEEJ` playable, editors read-only). |
+| **Inazuma Eleven** | Spanish (`YEES`), Japanese (`YEEJ`, 2008) | **Next release** | 🔜 Coming in the next release (`YEES` with save editor and game editor; Japanese `YEEJ` in **Preview**, editors read-only). |
 | **Inazuma Eleven 2: Firestorm** and **Blizzard** | Italian (`BEEI`, `BEBI`), Spanish (`BEES`, `BEBS`) | **Next release** | 🔜 Coming in the next release (*Tempesta di Fuoco* / *Bufera di Neve*, *Tormenta de Fuego* / *Ventisca Eterna*, with save editor and game editor). |
-| **Inazuma Eleven 3** (*Team Ogre Attacks!*, *Bomb Blast*, *Lightning Bolt*) | 3DS, Europe (`AXGP`/`AXGZ`, `AXBP`/`AXBZ`, `AXSP`/`AXSZ`) | **Next release** | 🔜 Coming in the next release: all 6 European editions under one entry, with native 48 × 48 cartridge icons, Second window mode, 3D benchmark, fast-forward and async `F12` screenshots. |
+| **Inazuma Eleven 3** (*Team Ogre Attacks!*, *Bomb Blast*, *Lightning Bolt*) | 3DS, Europe (`AXGP`/`AXGZ`, `AXBP`/`AXBZ`, `AXSP`/`AXSZ`) | **Next release (Preview)** | 🔜 Coming in the next release (**Preview**): all 6 European editions under one entry, with native 48 × 48 cartridge icons, Second window mode, 3D benchmark, fast-forward and async `F12` screenshots. |
 | Other *Inazuma Eleven* games | | — | 🔜 Later |
 
 *Progress*: how much of the game has been played on that version (story and post-game). "Tested": checked with a save from another region (walk, menus, save, match); the rest is the same program as a 100 % version. With a save from another region, the current objective stays in the save's language until the next one.

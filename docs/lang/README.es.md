@@ -113,7 +113,7 @@
 </p>
 
 > [!NOTE]
-> **Límites.** El 3D lo dibuja el procesador: por encima de 1024 × 768 (×4) necesita varios núcleos, así que bájalo primero si el juego va lento. SMAA, FXAA y FSR 1 requieren Direct3D 12, Vulkan o (en la próxima versión) Metal en macOS (el motor de renderizado Auto elige uno cuando puede). El 3D en pantalla panorámica es experimental: solo se amplía el 3D, el 2D (menús, texto, mapa) sigue en 4:3, y lo que el juego no dibuja fuera de su vista 4:3 (personajes, partes del escenario) puede faltar en los lados. Detalles: [guía del jugador](../player-guide.es.md#imagen).
+> **Límites.** El 3D lo dibuja el procesador: por encima de 1024 × 768 (×4) necesita varios núcleos, así que bájalo primero si el juego va lento. SMAA, FXAA y FSR 1 requieren Direct3D 12 (DS en Windows), Vulkan o (en la próxima versión) Metal en macOS (el motor de renderizado Auto elige uno cuando puede). El 3D en pantalla panorámica es experimental: solo se amplía el 3D, el 2D (menús, texto, mapa) sigue en 4:3, y lo que el juego no dibuja fuera de su vista 4:3 (personajes, partes del escenario) puede faltar en los lados. Detalles: [guía del jugador](../player-guide.es.md#imagen).
 
 ## Cómo jugar
 
@@ -125,7 +125,7 @@
 | *Inazuma Eleven* | *Inazuma Eleven* | EU | English | `YEEP` |
 | *Inazuma Eleven* | *Inazuma Eleven* | IT | Italiano | `YEEI` |
 | *Inazuma Eleven* | *Inazuma Eleven* | ES | Español | `YEES` *(próxima versión)* |
-| *Inazuma Eleven* | *イナズマイレブン* | JP | 日本語 | `YEEJ` *(próxima versión)* |
+| *Inazuma Eleven* | *イナズマイレブン* | JP | 日本語 | `YEEJ` *(próxima versión — Vista previa)* |
 | *Inazuma Eleven 2* | *Tempête de Feu* | FR | Français | `BEEF` |
 | *Inazuma Eleven 2* | *Tempête de Glace* | FR | Français | `BEBF` |
 | *Inazuma Eleven 2* | *Firestorm* | EU | English | `BEEP` |
@@ -134,11 +134,11 @@
 | *Inazuma Eleven 2* | *Bufera di Neve* | IT | Italiano | `BEBI` *(próxima versión)* |
 | *Inazuma Eleven 2* | *Tormenta de Fuego* | ES | Español | `BEES` *(próxima versión)* |
 | *Inazuma Eleven 2* | *Ventisca Eterna* | ES | Español | `BEBS` *(próxima versión)* |
-| *Inazuma Eleven 3* (3DS) | *¡La amenaza del Ogro!* | EU | EN/FR/DE · EN/ES/IT | `AXGP`, `AXGZ` *(próxima versión)* |
-| *Inazuma Eleven 3* (3DS) | *Fuego Explosivo* | EU | EN/FR/DE · EN/ES/IT | `AXBP`, `AXBZ` *(próxima versión)* |
-| *Inazuma Eleven 3* (3DS) | *Rayo Celeste* | EU | EN/FR/DE · EN/ES/IT | `AXSP`, `AXSZ` *(próxima versión)* |
+| *Inazuma Eleven 3* (3DS) | *¡La amenaza del Ogro!* | EU | EN/FR/DE · EN/ES/IT | `AXGP`, `AXGZ` *(próxima versión — Vista previa)* |
+| *Inazuma Eleven 3* (3DS) | *Fuego Explosivo* | EU | EN/FR/DE · EN/ES/IT | `AXBP`, `AXBZ` *(próxima versión — Vista previa)* |
+| *Inazuma Eleven 3* (3DS) | *Rayo Celeste* | EU | EN/FR/DE · EN/ES/IT | `AXSP`, `AXSZ` *(próxima versión — Vista previa)* |
 
-Los cartuchos francés, europeo (EN) e italiano de *Inazuma Eleven* y los franceses y europeos (EN) de *Inazuma Eleven 2* ya son jugables; las ediciones españolas de DS, *Inazuma Eleven 2* italiano, *Inazuma Eleven* japonés (`YEEJ`, 2008) y las 6 ediciones europeas de Nintendo 3DS de *Inazuma Eleven 3* llegan con la próxima versión (19 cartuchos en total). Cada región es una versión independiente, con sus propias partidas, ajustes y mods: el menú **Juego** de arriba cambia entre ellas.
+Los cartuchos francés, europeo (EN) e italiano de *Inazuma Eleven* y los franceses y europeos (EN) de *Inazuma Eleven 2* ya son jugables; las ediciones españolas de DS, *Inazuma Eleven 2* italiano, *Inazuma Eleven* japonés (`YEEJ`, 2008, en Vista previa) y las 6 ediciones europeas de Nintendo 3DS de *Inazuma Eleven 3* (en Vista previa) llegan con la próxima versión (19 cartuchos en total). Cada región es una versión independiente, con sus propias partidas, ajustes y mods: el menú **Juego** de arriba cambia entre ellas.
 
 1. **Consigue el lanzador** en la [página de versiones](https://github.com/NassCT/ie-recomp/releases/latest): la mayoría de jugadores prefieren el instalador, `IE-Recomp-Launcher-<versión>-Windows-x64-Setup.exe` ([otros archivos](#descargas); en Linux, el AppImage: consulta [En Linux](../player-guide.es.md#en-linux); en Mac, el `.dmg`: consulta [En Mac](../player-guide.es.md#en-mac)).
 2. **Ábrelo.** Windows puede mostrar «Windows protegió tu PC» porque el archivo aún no está firmado: haz clic en «Más información» y luego en «Ejecutar de todas formas».
@@ -170,7 +170,7 @@ Los cartuchos francés, europeo (EN) e italiano de *Inazuma Eleven* y los france
 | --- | --- |
 | 🏠 **Inicio** | Continúa la última partida en un clic o empieza una nueva partida en un nuevo archivo. Muestra capítulo, equipo, nivel y tiempo de juego; puedes poner tu propia imagen de fondo en `backgrounds/`. **Ctrl K** busca en todo el lanzador (páginas, ajustes, partidas, acciones). |
 | 💾 **Partidas** | Todas las partidas de la versión con su nivel, plantilla, tiempo, capítulo y logros; ordena, importa, duplica, renombra, exporta y borra (las partidas borradas se pueden restaurar). Guardados rápidos con su miniatura y lugar. Copia de seguridad automática antes de cada sesión. |
-| ✏️ **Editor de partidas** | Cambia puntos de pasión y amistad, cantidades de objetos y niveles de jugadores en partidas europeas de DS verificadas (IE2 francés ya ahora; los 8 cartuchos europeos de IE2 y los 4 de IE1 en la próxima versión; el japonés `YEEJ` permanece en solo lectura). Comprueba cada valor, recalcula las sumas de comprobación y guarda una copia previa («Restaurar versión anterior»). |
+| ✏️ **Editor de partidas** | Cambia puntos de pasión y amistad, cantidades de objetos, niveles de jugadores y las 6 supertécnicas aprendidas de cada jugador en partidas europeas de DS verificadas (IE2 francés ya ahora; los 8 cartuchos europeos de IE2 y los 4 de IE1 en la próxima versión; el japonés `YEEJ` permanece en solo lectura). Comprueba cada valor, recalcula las sumas de comprobación y guarda una copia previa («Restaurar versión anterior»). |
 | 🏆 **Logros** | Por partida guardada: desbloqueados, en curso y bloqueados, con su progreso. |
 | 🖼️ **Galería** | Tus capturas de pantalla del juego (F12): vista ampliada, anterior y siguiente, filtro por versión, copiar al portapapeles, borrar y restaurar. |
 | 🧩 **Mods** | Instala desde una carpeta o un `.zip`, activa o desactiva y elige el orden de carga (se muestran los conflictos); las opciones de un mod están en el menú de pausa del juego. El texto HD viene con *Inazuma Eleven 2* (desactivado hasta que elijas una fuente); los paquetes de texturas HD y las traducciones también son mods. [Tu primer mod en 5 minutos](https://github.com/NassCT/ie-recomp-engine/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes). |
@@ -235,9 +235,9 @@ IE-Recomp --help
 | **Inazuma Eleven** | Francés (`YEEF`) | **100 %** | ✅ Jugable de principio a fin: historia completa hasta los créditos finales y después del final. El editor de partidas y el editor del juego llegan en la próxima versión. |
 | **Inazuma Eleven 2: Firestorm** y **Blizzard** | Europa, inglés (`BEEP`, `BEBP`) | **Probado** | ✅ Jugable (el mismo programa que el francés). Probado con partida guardada: carga, exploración, menús, guardado y partido. Editores en la próxima versión. |
 | **Inazuma Eleven** | Europa, inglés (`YEEP`), italiano (`YEEI`) | **Probado** | ✅ Jugable (el mismo programa que el francés). Probado con partida guardada: carga, exploración, menús, guardado y avance de historia. Editores en la próxima versión. |
-| **Inazuma Eleven** | Español (`YEES`), japonés (`YEEJ`, 2008) | **Próxima versión** | 🔜 En la próxima versión (`YEES` con editor de partidas y editor del juego; japonés `YEEJ` jugable, editores en solo lectura). |
+| **Inazuma Eleven** | Español (`YEES`), japonés (`YEEJ`, 2008) | **Próxima versión** | 🔜 En la próxima versión (`YEES` con editor de partidas y editor del juego; japonés `YEEJ` en **Vista previa**, editores en solo lectura). |
 | **Inazuma Eleven 2** | Italiano (`BEEI`, `BEBI`), español (`BEES`, `BEBS`) | **Próxima versión** | 🔜 En la próxima versión (*Tempesta di Fuoco* / *Bufera di Neve*, *Tormenta de Fuego* / *Ventisca Eterna*, con editor de partidas y editor del juego). |
-| **Inazuma Eleven 3** (*¡La amenaza del Ogro!*, *Fuego Explosivo*, *Rayo Celeste*) | 3DS, Europa (`AXGP`/`AXGZ`, `AXBP`/`AXBZ`, `AXSP`/`AXSZ`) | **Próxima versión** | 🔜 En la próxima versión: las 6 ediciones europeas bajo una sola entrada, con iconos nativos de 48 × 48, modo Segunda ventana, prueba de rendimiento 3D, avance rápido y capturas `F12` asíncronas. |
+| **Inazuma Eleven 3** (*¡La amenaza del Ogro!*, *Fuego Explosivo*, *Rayo Celeste*) | 3DS, Europa (`AXGP`/`AXGZ`, `AXBP`/`AXBZ`, `AXSP`/`AXSZ`) | **Próxima versión (Vista previa)** | 🔜 En la próxima versión (**Vista previa**): las 6 ediciones europeas bajo una sola entrada, con iconos nativos de 48 × 48, modo Segunda ventana, prueba de rendimiento 3D, avance rápido y capturas `F12` asíncronas. |
 | Otros juegos de *Inazuma Eleven* | | — | 🔜 Más adelante |
 
 *Progreso*: cuánto se ha jugado de esa versión (historia y postjuego). «Probado»: verificado con una partida de otra región (exploración, menús, guardado, partido); el resto es el mismo programa que una versión al 100 %. Con una partida de otra región, el objetivo actual mantiene el idioma de esa partida hasta el siguiente objetivo.
