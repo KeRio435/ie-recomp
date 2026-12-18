@@ -25,6 +25,15 @@ pub const MAX_ROMFS_ENTRY_SIZE: u64 = 64 * 1024 * 1024;
 const ROMFS_NONE: u32 = 0xFFFF_FFFF;
 /// Maximum number of sibling links followed in a single directory/file chain (cycle/DoS guard).
 const MAX_ROMFS_STEPS: usize = 65_536;
+/// Upper bound on Level-5 `B123` archive metadata tables read into memory (16 MiB;
+/// real IE3 3DS `archive_*.fa` files use ~831 KiB combined).
+pub const MAX_B123_META_SIZE: u64 = 16 * 1024 * 1024;
+/// Upper bound on a single file read from a Level-5 `B123` archive (4 MiB;
+/// ending stills are <= 128 KiB).
+pub const MAX_B123_ENTRY_SIZE: u32 = 4 * 1024 * 1024;
+/// Maximum directory and file entry counts accepted in a `B123` archive header.
+const MAX_B123_DIRS: usize = 65_536;
+const MAX_B123_FILES: usize = 262_144;
 
 /// Full Nintendo 3DS SMDH payload size (`0x36C0` = 14,016 bytes).
 pub const SMDH_SIZE: usize = 0x36C0;
@@ -659,6 +668,210 @@ impl<R: Read + Seek> RomFs3ds<R> {
         let prefix = self.read_range(offset, take)?;
         Ok(Some((prefix, size)))
     }
+
+    /// Locates the root Level-5 `.fa` archive (`archive_op.fa`, `archive_oz.fa`, `archive_bp.fa`,
+    /// `archive_bz.fa`, `archive_sp.fa`, `archive_sz.fa`, or the first root `*.fa` entry) without
+    /// loading the ~1 GiB payload into memory.
+    pub fn locate_archive_fa(&self) -> Option<(u64, u64)> {
+        let expected = match self.product_code.as_str() {
+            c if c.ends_with("AXGP") => Some("archive_op.fa"),
+            c if c.ends_with("AXGZ") => Some("archive_oz.fa"),
+            c if c.ends_with("AXBP") => Some("archive_bp.fa"),
+            c if c.ends_with("AXBZ") => Some("archive_bz.fa"),
+            c if c.ends_with("AXSP") => Some("archive_sp.fa"),
+            c if c.ends_with("AXSZ") => Some("archive_sz.fa"),
+            _ => None,
+        };
+        if let Some(name) = expected {
+            if let Some(found) = self.locate(name) {
+                return Some(found);
+            }
+        }
+        // Fallback: walk root directory's file linked list for any `*.fa` entry.
+        let mut cur = u32_opt(&self.dir_meta, 0x0C)?;
+        let mut seen = HashSet::new();
+        for _ in 0..MAX_ROMFS_STEPS {
+            if cur == ROMFS_NONE || !seen.insert(cur) {
+                return None;
+            }
+            let f = cur as usize;
+            if f.checked_add(0x20).is_none_or(|e| e > self.file_meta.len()) {
+                return None;
+            }
+            let name_len = u32_opt(&self.file_meta, f + 0x1C)? as usize;
+            if name_len >= 6 && (name_len & 1) == 0 {
+                if let Some(end) = (f + 0x20).checked_add(name_len) {
+                    if let Some(raw) = self.file_meta.get(f + 0x20..end) {
+                        let tail = &raw[raw.len() - 6..];
+                        let is_fa = b".fa".iter().enumerate().all(|(k, &wb)| {
+                            let unit = u16::from_le_bytes([tail[k * 2], tail[k * 2 + 1]]);
+                            unit <= 0x7F && (unit as u8).eq_ignore_ascii_case(&wb)
+                        });
+                        if is_fa {
+                            let rel_off = u64_opt(&self.file_meta, f + 0x08)?;
+                            let size = u64_opt(&self.file_meta, f + 0x10)?;
+                            let abs_off = self.data_abs.checked_add(rel_off)?;
+                            let abs_end = abs_off.checked_add(size)?;
+                            if abs_end <= self.romfs_end {
+                                return Some((abs_off, size));
+                            }
+                        }
+                    }
+                }
+            }
+            cur = u32_opt(&self.file_meta, f + 0x04)?;
+        }
+        None
+    }
+}
+
+fn cstr_bytes(buf: &[u8], off: usize) -> Option<&[u8]> {
+    let rest = buf.get(off..)?;
+    rest.split(|&b| b == 0).next()
+}
+
+/// Streaming index for Level-5 `B123` `.fa` archives inside a 3DS RomFS (`archive_*.fa`).
+///
+/// Only the 0x48-byte header and directory/file/name tables (~831 KiB on IE3 3DS dumps) are read
+/// into memory; individual entries are fetched strictly by seeking inside the `.3ds` dump.
+pub struct B123Index {
+    data_abs: u64,
+    archive_end: u64,
+    dir_count: usize,
+    file_count: usize,
+    dirs: Vec<u8>,
+    files: Vec<u8>,
+    names: Vec<u8>,
+}
+
+impl B123Index {
+    /// Locates and parses the `B123` metadata tables of `archive_*.fa` inside `romfs`.
+    /// Returns `Ok(None)` when no `.fa` archive exists or the archive is not `B123`.
+    pub fn open<R: Read + Seek>(romfs: &mut RomFs3ds<R>) -> io::Result<Option<Self>> {
+        let Some((fa_abs, fa_size)) = romfs.locate_archive_fa() else {
+            return Ok(None);
+        };
+        Self::from_romfs_range(romfs, fa_abs, fa_size)
+    }
+
+    /// Parses a `B123` archive located at `[fa_abs, fa_abs + fa_size)` inside `romfs`.
+    pub fn from_romfs_range<R: Read + Seek>(romfs: &mut RomFs3ds<R>, fa_abs: u64, fa_size: u64) -> io::Result<Option<Self>> {
+        let Some(archive_end) = fa_abs.checked_add(fa_size) else {
+            return Err(invalid_data("3DS B123 archive range overflow"));
+        };
+        if fa_size < 0x48 || archive_end > romfs.romfs_end {
+            return Ok(None);
+        }
+        let hdr = romfs.read_range(fa_abs, 0x48)?;
+        if &hdr[0..4] != b"B123" {
+            return Ok(None);
+        }
+        let dirs_off = u32_le(&hdr, 0x04) as u64;
+        let dhash_off = u32_le(&hdr, 0x08) as u64;
+        let files_off = u32_le(&hdr, 0x0C) as u64;
+        let names_off = u32_le(&hdr, 0x10) as u64;
+        let data_off = u32_le(&hdr, 0x14) as u64;
+        let dir_count = u16::from_le_bytes([hdr[0x18], hdr[0x19]]) as usize;
+        let file_count = u32_le(&hdr, 0x1C) as usize;
+
+        if dirs_off < 0x48
+            || dirs_off > dhash_off
+            || dhash_off > files_off
+            || files_off > names_off
+            || names_off > data_off
+            || data_off > fa_size
+        {
+            return Err(invalid_data("3DS B123 archive table offsets invalid"));
+        }
+        if dir_count > MAX_B123_DIRS || file_count > MAX_B123_FILES {
+            return Err(invalid_data("3DS B123 archive entry count exceeds safety limit"));
+        }
+        let dirs_len = dhash_off - dirs_off;
+        let files_len = names_off - files_off;
+        let names_len = data_off - names_off;
+        let Some(min_dirs) = (dir_count as u64).checked_mul(24) else {
+            return Err(invalid_data("3DS B123 directory table overflow"));
+        };
+        let Some(min_files) = (file_count as u64).checked_mul(16) else {
+            return Err(invalid_data("3DS B123 file table overflow"));
+        };
+        if dirs_len < min_dirs || files_len < min_files {
+            return Err(invalid_data("3DS B123 tables truncated"));
+        }
+        let total_meta = dirs_len
+            .checked_add(files_len)
+            .and_then(|s| s.checked_add(names_len))
+            .ok_or_else(|| invalid_data("3DS B123 metadata size overflow"))?;
+        if total_meta > MAX_B123_META_SIZE {
+            return Err(invalid_data("3DS B123 metadata exceeds safety limit"));
+        }
+
+        let dirs = romfs.read_range(fa_abs + dirs_off, dirs_len as usize)?;
+        let files = romfs.read_range(fa_abs + files_off, files_len as usize)?;
+        let names = romfs.read_range(fa_abs + names_off, names_len as usize)?;
+        let data_abs = fa_abs.checked_add(data_off).ok_or_else(|| invalid_data("3DS B123 data offset overflow"))?;
+
+        Ok(Some(Self { data_abs, archive_end, dir_count, file_count, dirs, files, names }))
+    }
+
+    /// Locates a file inside the `B123` archive by slash-separated path (ASCII case-insensitive),
+    /// returning `(abs_offset_in_dump, byte_size)`.
+    pub fn locate(&self, path: &str) -> Option<(u64, u32)> {
+        if path.is_empty() || path.contains("//") || path.split('/').any(|s| s == "." || s == "..") {
+            return None;
+        }
+        let (want_dir, want_file) = match path.rfind('/') {
+            Some(slash) => (&path[..=slash], &path[slash + 1..]),
+            None => ("", path),
+        };
+        if want_file.is_empty() {
+            return None;
+        }
+        let want_dir_bytes = want_dir.as_bytes();
+        let want_file_bytes = want_file.as_bytes();
+
+        for d in 0..self.dir_count {
+            let base = d * 24;
+            let dname_off = u32_opt(&self.dirs, base + 20)? as usize;
+            let dname = cstr_bytes(&self.names, dname_off)?;
+            if !dname.eq_ignore_ascii_case(want_dir_bytes) {
+                continue;
+            }
+            let fcnt = u16::from_le_bytes([*self.dirs.get(base + 4)?, *self.dirs.get(base + 5)?]) as usize;
+            let fnames_off = u32_opt(&self.dirs, base + 8)? as usize;
+            let first_file = u32_opt(&self.dirs, base + 12)? as usize;
+            let end_file = first_file.saturating_add(fcnt).min(self.file_count);
+            for fi in first_file..end_file {
+                let fb = fi * 16;
+                let name_off = u32_opt(&self.files, fb + 4)? as usize;
+                let fname = cstr_bytes(&self.names, fnames_off.checked_add(name_off)?)?;
+                if !fname.eq_ignore_ascii_case(want_file_bytes) {
+                    continue;
+                }
+                let rel_off = u32_opt(&self.files, fb + 8)? as u64;
+                let size = u32_opt(&self.files, fb + 12)?;
+                let abs_off = self.data_abs.checked_add(rel_off)?;
+                let abs_end = abs_off.checked_add(size as u64)?;
+                if abs_end > self.archive_end {
+                    return None;
+                }
+                return Some((abs_off, size));
+            }
+        }
+        None
+    }
+
+    /// Reads an entry from this `B123` archive by seeking inside `romfs`, bounded by
+    /// [`MAX_B123_ENTRY_SIZE`].
+    pub fn read_file<R: Read + Seek>(&self, romfs: &mut RomFs3ds<R>, path: &str) -> io::Result<Option<Vec<u8>>> {
+        let Some((abs_off, size)) = self.locate(path) else {
+            return Ok(None);
+        };
+        if size > MAX_B123_ENTRY_SIZE {
+            return Err(invalid_data("3DS B123 entry exceeds safety limit"));
+        }
+        romfs.read_range(abs_off, size as usize).map(Some)
+    }
 }
 
 #[cfg(test)]
@@ -1066,6 +1279,17 @@ pub(crate) mod tests {
     /// Builds a valid minimal synthetic NCSD + NCCH partition 0 `.3ds` image containing an IVFC
     /// Level 3 RomFS with the exact nested files provided in `files` (`("a/b/c.SAD", bytes)`).
     pub(crate) fn synthetic_3ds_with_romfs(program_id: u64, product_code: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
+        synthetic_3ds_with_icon_and_romfs(program_id, product_code, None, files)
+    }
+
+    /// Builds a valid minimal synthetic `.3ds` image containing both an optional ExeFS `icon`
+    /// (SMDH) and an IVFC Level 3 RomFS with the provided files.
+    pub(crate) fn synthetic_3ds_with_icon_and_romfs(
+        program_id: u64,
+        product_code: &str,
+        smdh: Option<&[u8]>,
+        files: &[(&str, &[u8])],
+    ) -> Vec<u8> {
         use std::collections::BTreeMap;
 
         struct DirNode {
@@ -1186,7 +1410,11 @@ pub(crate) mod tests {
         // Wrap in NCSD + NCCH partition 0.
         let part0_off_mu: u32 = 0x20;
         let exefs_off_mu: u32 = 0x03;
-        let exefs_size_mu: u32 = 0x02;
+        let icon_off: u32 = 0x200;
+        let exefs_size_mu: u32 = match smdh {
+            Some(s) => (0x200 + icon_off as usize + s.len()).div_ceil(MEDIA_UNIT as usize) as u32,
+            None => 0x02,
+        };
         let romfs_off_mu: u32 = exefs_off_mu + exefs_size_mu;
         let romfs_size_mu: u32 = (romfs.len() / MEDIA_UNIT as usize) as u32;
         let part0_size_mu: u32 = romfs_off_mu + romfs_size_mu;
@@ -1209,6 +1437,15 @@ pub(crate) mod tests {
         img[ncch + 0x1A4..ncch + 0x1A8].copy_from_slice(&exefs_size_mu.to_le_bytes());
         img[ncch + 0x1B0..ncch + 0x1B4].copy_from_slice(&romfs_off_mu.to_le_bytes());
         img[ncch + 0x1B4..ncch + 0x1B8].copy_from_slice(&romfs_size_mu.to_le_bytes());
+
+        if let Some(s) = smdh {
+            let exefs = ncch + exefs_off_mu as usize * MEDIA_UNIT as usize;
+            img[exefs..exefs + 8].copy_from_slice(b"icon\0\0\0\0");
+            img[exefs + 8..exefs + 12].copy_from_slice(&icon_off.to_le_bytes());
+            img[exefs + 12..exefs + 16].copy_from_slice(&(s.len() as u32).to_le_bytes());
+            let dst = exefs + 0x200 + icon_off as usize;
+            img[dst..dst + s.len()].copy_from_slice(s);
+        }
 
         let romfs_dst = ncch + romfs_off_mu as usize * MEDIA_UNIT as usize;
         img[romfs_dst..romfs_dst + romfs.len()].copy_from_slice(&romfs);
@@ -1335,5 +1572,163 @@ pub(crate) mod tests {
         oob_file[file_table + 0x10..file_table + 0x18].copy_from_slice(&(u64::MAX / 2).to_le_bytes());
         let r_oob = RomFs3ds::from_bytes(&oob_file).unwrap();
         assert!(r_oob.locate("en/inazuma3_ogre/data_iz/sound/TITLE.SAD").is_none());
+    }
+
+    /// Builds a valid minimal synthetic Level-5 `B123` archive containing `entries`
+    /// (`("dir/sub/file.arc", bytes)`).
+    pub(crate) fn synthetic_b123(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        use std::collections::BTreeMap;
+
+        let mut by_dir: BTreeMap<String, Vec<(String, Vec<u8>)>> = BTreeMap::new();
+        for &(path, payload) in entries {
+            let (dir, file) = match path.rfind('/') {
+                Some(slash) => (path[..=slash].to_string(), path[slash + 1..].to_string()),
+                None => (String::new(), path.to_string()),
+            };
+            by_dir.entry(dir).or_default().push((file, payload.to_vec()));
+        }
+
+        let mut dirs_table = Vec::<u8>::new();
+        let mut files_table = Vec::<u8>::new();
+        let mut names_table = Vec::<u8>::new();
+        let mut data_blob = Vec::<u8>::new();
+        let mut file_idx: u32 = 0;
+
+        for (dir_name, files) in &by_dir {
+            let dname_off = names_table.len() as u32;
+            names_table.extend_from_slice(dir_name.as_bytes());
+            names_table.push(0);
+            let fnames_base = names_table.len() as u32;
+            let first_file = file_idx;
+
+            for (fname, payload) in files {
+                let rel_name_off = (names_table.len() as u32) - fnames_base;
+                names_table.extend_from_slice(fname.as_bytes());
+                names_table.push(0);
+                while (data_blob.len() & 3) != 0 {
+                    data_blob.push(0);
+                }
+                let rel_off = data_blob.len() as u32;
+                data_blob.extend_from_slice(payload);
+
+                files_table.extend_from_slice(&0u32.to_le_bytes()); // name hash
+                files_table.extend_from_slice(&rel_name_off.to_le_bytes());
+                files_table.extend_from_slice(&rel_off.to_le_bytes());
+                files_table.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+                file_idx += 1;
+            }
+
+            dirs_table.extend_from_slice(&0u32.to_le_bytes()); // dir hash
+            dirs_table.extend_from_slice(&(files.len() as u16).to_le_bytes());
+            dirs_table.extend_from_slice(&0u16.to_le_bytes()); // child dir count
+            dirs_table.extend_from_slice(&fnames_base.to_le_bytes());
+            dirs_table.extend_from_slice(&first_file.to_le_bytes());
+            dirs_table.extend_from_slice(&0u32.to_le_bytes()); // first child dir
+            dirs_table.extend_from_slice(&dname_off.to_le_bytes());
+        }
+
+        let dir_count = by_dir.len() as u16;
+        let file_count = file_idx;
+        let dirs_off: u32 = 0x48;
+        let dhash_off: u32 = dirs_off + dirs_table.len() as u32;
+        let files_off: u32 = dhash_off;
+        let names_off: u32 = files_off + files_table.len() as u32;
+        let data_off: u32 = (names_off + names_table.len() as u32).next_multiple_of(4);
+
+        let mut out = vec![0u8; data_off as usize + data_blob.len()];
+        out[0..4].copy_from_slice(b"B123");
+        out[0x04..0x08].copy_from_slice(&dirs_off.to_le_bytes());
+        out[0x08..0x0C].copy_from_slice(&dhash_off.to_le_bytes());
+        out[0x0C..0x10].copy_from_slice(&files_off.to_le_bytes());
+        out[0x10..0x14].copy_from_slice(&names_off.to_le_bytes());
+        out[0x14..0x18].copy_from_slice(&data_off.to_le_bytes());
+        out[0x18..0x1A].copy_from_slice(&dir_count.to_le_bytes());
+        out[0x1C..0x20].copy_from_slice(&file_count.to_le_bytes());
+        out[dirs_off as usize..dhash_off as usize].copy_from_slice(&dirs_table);
+        out[files_off as usize..names_off as usize].copy_from_slice(&files_table);
+        out[names_off as usize..names_off as usize + names_table.len()].copy_from_slice(&names_table);
+        out[data_off as usize..].copy_from_slice(&data_blob);
+        out
+    }
+
+    #[test]
+    fn b123_streams_entries_without_reading_unrelated_blobs() {
+        let unrelated = vec![0x5Au8; 256 * 1024]; // 256 KiB unrelated file inside B123
+        let fa = synthetic_b123(&[
+            ("en/inazuma3_ogre/data_iz/a_data_replace/ending/data/ie03o_end_edu00f.arc", b"ctpk-ogre-00"),
+            ("inazuma3_ogre/data_iz/pic2d/ending/edu05.pac_", b"pac-ogre-05"),
+            ("unused/giant.bin", &unrelated),
+        ]);
+        let img = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &fa)]);
+
+        let reader = CountingReader { inner: Cursor::new(img.as_slice()), bytes_read: 0 };
+        let mut romfs = RomFs3ds::from_reader(reader).unwrap();
+        let b123 = B123Index::open(&mut romfs).unwrap().expect("expected B123 index");
+
+        // Case-insensitive lookup and streaming read.
+        assert_eq!(
+            b123.read_file(&mut romfs, "EN/INAZUMA3_OGRE/DATA_IZ/A_DATA_REPLACE/ENDING/DATA/IE03O_END_EDU00F.ARC")
+                .unwrap()
+                .as_deref(),
+            Some(b"ctpk-ogre-00".as_slice())
+        );
+        assert_eq!(
+            b123.read_file(&mut romfs, "inazuma3_ogre/data_iz/pic2d/ending/edu05.pac_").unwrap().as_deref(),
+            Some(b"pac-ogre-05".as_slice())
+        );
+        // Missing or unsafe paths return None cleanly.
+        assert!(b123.read_file(&mut romfs, "inazuma3_ogre/data_iz/pic2d/ending/missing.pac_").unwrap().is_none());
+        assert!(b123.locate("").is_none());
+        assert!(b123.locate("a//b").is_none());
+        assert!(b123.locate("../secret").is_none());
+        // Proves the 256 KiB unrelated entry inside archive_op.fa was never read.
+        assert!(
+            romfs.inner().bytes_read < 8 * 1024,
+            "streaming B123 read too much data ({} bytes)",
+            romfs.inner().bytes_read
+        );
+    }
+
+    #[test]
+    fn b123_rejects_malformed_and_oversized_archives() {
+        // Missing .fa -> Ok(None).
+        let no_fa = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("sound/logo.SAD", b"sadl")]);
+        let mut romfs = RomFs3ds::from_bytes(&no_fa).unwrap();
+        assert!(B123Index::open(&mut romfs).unwrap().is_none());
+
+        // Non-B123 .fa -> Ok(None).
+        let wrong_magic = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &[0u8; 0x80])]);
+        let mut romfs = RomFs3ds::from_bytes(&wrong_magic).unwrap();
+        assert!(B123Index::open(&mut romfs).unwrap().is_none());
+
+        // Invalid table ordering (names_off > data_off) -> Err.
+        let mut bad_order = synthetic_b123(&[("a/b.bin", b"ok")]);
+        bad_order[0x10..0x14].copy_from_slice(&0xFFFFu32.to_le_bytes());
+        let img = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &bad_order)]);
+        let mut romfs = RomFs3ds::from_bytes(&img).unwrap();
+        assert!(B123Index::open(&mut romfs).is_err());
+
+        // Oversized file count -> Err.
+        let mut huge_cnt = synthetic_b123(&[("a/b.bin", b"ok")]);
+        huge_cnt[0x1C..0x20].copy_from_slice(&(u32::MAX).to_le_bytes());
+        let img = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &huge_cnt)]);
+        let mut romfs = RomFs3ds::from_bytes(&img).unwrap();
+        assert!(B123Index::open(&mut romfs).is_err());
+
+        // Entry extending past archive_end -> locate returns None cleanly.
+        let mut oob_entry = synthetic_b123(&[("a/b.bin", b"ok")]);
+        let files_off = u32_le(&oob_entry, 0x0C) as usize;
+        oob_entry[files_off + 12..files_off + 16].copy_from_slice(&0x10_0000u32.to_le_bytes());
+        let img = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &oob_entry)]);
+        let mut romfs = RomFs3ds::from_bytes(&img).unwrap();
+        let b123 = B123Index::open(&mut romfs).unwrap().unwrap();
+        assert!(b123.locate("a/b.bin").is_none());
+
+        // Fallback root *.fa scan when filename differs from edition map (e.g. custom archive name).
+        let valid_fa = synthetic_b123(&[("a/b.bin", b"hi")]);
+        let custom_img = synthetic_3ds_with_romfs(0x0004_0000_000F_7B00, "CTR-P-AXBP", &[("custom.fa", &valid_fa)]);
+        let mut romfs = RomFs3ds::from_bytes(&custom_img).unwrap();
+        let b123 = B123Index::open(&mut romfs).unwrap().expect("fallback *.fa lookup");
+        assert_eq!(b123.read_file(&mut romfs, "a/b.bin").unwrap().as_deref(), Some(b"hi".as_slice()));
     }
 }

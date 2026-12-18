@@ -409,10 +409,11 @@ fn prepare_steps(
         (version, dump)
     };
 
-    // Best-effort 48x48 SMDH icon extraction into <local>/art-<stem>/icon.png (non-fatal).
+    // Best-effort 3DS illustrations (a00..a25.png) and 48x48 SMDH icon extraction into
+    // <local>/art-<stem>/ (non-fatal).
     let art_dir = paths.art_of(version);
-    if cartridge.is_some() || crate::art::icon(&art_dir).is_none() {
-        if let Err(e) = crate::art::extract_icon_3ds(&dump_path, &art_dir) {
+    if cartridge.is_some() || crate::art::ready(&art_dir).is_none() || crate::art::icon(&art_dir).is_none() {
+        if let Err(e) = crate::art::extract_3ds(&dump_path, &art_dir) {
             prepare::log(paths, &format!("[art-3ds] {e}"));
         }
     }
@@ -710,6 +711,43 @@ mod tests {
         let bomb = cartridge::version_of("AXBP").unwrap();
         prepare(&paths, None, Some(&no_icon), None, &noop, &cancel).unwrap();
         assert!(crate::art::icon(&paths.art_of(bomb)).is_none());
+
+        game::set_version(prev);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn prepare_extracts_3ds_stills_and_icon_best_effort() {
+        let root = std::env::temp_dir().join(format!("ie-prep-3ds-art-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let paths = Paths { data: root.join("data"), shots: root.join("shots"), local: root.join("local"), single: false };
+        let prev = game::version();
+        let cancel = AtomicBool::new(false);
+        let noop = |_: Step| {};
+
+        let smdh = cartridge_3ds::tests::synthetic_smdh_landmarks();
+        let still = crate::art::tests::synthetic_sszl_ctpk_rgba5551(16, 16, 12, 8, (31u16 << 6) | 1);
+        let fa = cartridge_3ds::tests::synthetic_b123(&[
+            ("en/inazuma3/data_iz/a_data_replace/ending/data/ie3_end_edu00f.arc", &still),
+            ("en/inazuma3/data_iz/a_data_replace/ending/data/ie3_end_edu05.arc", &still),
+        ]);
+        let spark_dump = root.join("spark.3ds");
+        std::fs::write(
+            &spark_dump,
+            cartridge_3ds::tests::synthetic_3ds_with_icon_and_romfs(
+                0x0004_0000_000F_7D00,
+                "CTR-P-AXSP",
+                Some(&smdh),
+                &[("archive_sp.fa", &fa)],
+            ),
+        )
+        .unwrap();
+        let spark = cartridge::version_of("AXSP").unwrap();
+        prepare(&paths, None, Some(&spark_dump), None, &noop, &cancel).unwrap();
+        assert!(crate::art::ready(&paths.art_of(spark)).is_some());
+        assert!(paths.art_of(spark).join("a05.png").is_file());
+        assert!(crate::art::icon(&paths.art_of(spark)).is_some());
 
         game::set_version(prev);
         let _ = std::fs::remove_dir_all(&root);
