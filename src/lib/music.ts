@@ -4,8 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./backend";
 
 // The launcher's music: the games' own tracks, decoded one at a time from the player's cartridges
-// (src-tauri/src/music.rs: IE2's, then IE1's when its cartridge was given) and played through the
-// asset protocol. The player picks the tracks of
+// (src-tauri/src/music.rs: IE2's, then IE1's and IE3's when their cartridges were given) and played
+// through the asset protocol. The player picks the tracks of
 // the queue (all by default), the loop (the queue, one track, or none), shuffle and the volume;
 // all of it is remembered. Silent while the game runs. In the browser (development), a sample
 // list shows and nothing plays.
@@ -15,8 +15,9 @@ import { inTauri } from "./backend";
 // GStreamer's audio plugins made the web view's process abort (a grey window). This file keeps
 // the queue, the loop and the volume either way.
 
-/** A track: `id` is the file's name for IE2 (`TITLE`) and `<game>:<name>` for IE1 (`ie1:TITLE`);
- *  `game` is `ie2` or `ie1`, `name` the file's name (older lists have neither: IE2). */
+/** A track: `id` is the file's name for IE2 (`TITLE`) and `<game>:<name>` for IE1/IE3 (`ie1:TITLE`,
+ *  `ie3:TITLE`); `game` is `ie2`, `ie1`, or `ie3`, `name` the track's logical name (older lists
+ *  have neither: IE2). */
 export type Track = { id: string; seconds: number; game?: string; name?: string };
 export type Loop = "all" | "one" | "none";
 
@@ -302,7 +303,11 @@ export const music = {
     } else {
       const sample = (game: string, list: [string, number][]) =>
         list.map(([name, seconds]) => ({ id: game === "ie2" ? name : `${game}:${name}`, game, name, seconds }));
-      tracks = [...sample("ie2", [["TITLE", 49.9], ["op00", 97.1], ["bg_end", 219.4]]), ...sample("ie1", [["TITLE", 42.0], ["op00", 88.2], ["bg_end", 191.0]])];
+      tracks = [
+        ...sample("ie2", [["TITLE", 49.9], ["op00", 97.1], ["bg_end", 219.4]]),
+        ...sample("ie1", [["TITLE", 42.0], ["op00", 88.2], ["bg_end", 191.0]]),
+        ...sample("ie3", [["TITLE", 49.9], ["op00", 96.0], ["bg_end", 287.4]]),
+      ];
     }
     const current = tracks.some((t) => t.id === state.current) ? state.current : tracks[0]?.id ?? null;
     set({ tracks, current });

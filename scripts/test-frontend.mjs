@@ -581,6 +581,44 @@ describe("src/lib/music.ts", () => {
     music.suspend(false);
     music.flush();
   });
+
+  test("IE3 3DS tracks integrate cleanly alongside IE2 and IE1 with preserved bare IE2 IDs", async () => {
+    const { music } = musicMod;
+    const allGamesTracks = [
+      ...sampleTracks,
+      { id: "ie1:TITLE", seconds: 42.0, game: "ie1", name: "TITLE" },
+      { id: "ie1:op00", seconds: 88.2, game: "ie1", name: "op00" },
+      { id: "ie1:bg_end", seconds: 191.0, game: "ie1", name: "bg_end" },
+      { id: "ie3:TITLE", seconds: 49.9, game: "ie3", name: "TITLE" },
+      { id: "ie3:op00", seconds: 96.0, game: "ie3", name: "op00" },
+      { id: "ie3:bg_end", seconds: 287.4, game: "ie3", name: "bg_end" },
+    ];
+    const requested = [];
+    harness.resetInvoke((cmd, args) => {
+      if (cmd === "music_native") return Promise.resolve(false);
+      if (cmd === "music_list") return Promise.resolve(allGamesTracks);
+      if (cmd === "music_track") {
+        requested.push(args?.id);
+        return Promise.resolve(`/tmp/${String(args?.id).replace(":", "-")}-axgp-en.wav`);
+      }
+      return Promise.resolve(null);
+    });
+
+    await music.load();
+    assert.equal(music.get().tracks?.length, 9);
+    // Stepping backwards from bare IE2 TITLE wraps around to IE3 ending credits.
+    assert.equal(musicMod.pickNextTrack(allGamesTracks, [], "TITLE", "all", false, false, true)?.id, "ie3:bg_end");
+    // Stepping forward from IE1 ending credits moves into IE3 title theme.
+    assert.equal(musicMod.pickNextTrack(allGamesTracks, [], "ie1:bg_end", "all", false, false, false)?.id, "ie3:TITLE");
+    // Playing an IE3 track requests music_track with its exact prefixed ID.
+    music.suspend(false);
+    music.play("ie3:op00");
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(music.get().current, "ie3:op00");
+    assert.ok(requested.includes("ie3:op00"), `expected ie3:op00 request, got ${JSON.stringify(requested)}`);
+    music.suspend(true);
+    music.flush();
+  });
 });
 
 // ---------- 6. src/lib/updates.ts & src/data/source.ts ----------

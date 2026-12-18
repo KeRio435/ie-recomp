@@ -534,9 +534,9 @@ export async function setTranslation(id: string | null): Promise<void> {
 /** The game codes of the versions, in the order of the game menu. */
 export const knownCodes = (): string[] => knownGames.map((g) => g.id);
 
-/** The version whose cartridge the launcher's music of a game ("ie2", "ie1") is read from, as the
- *  Rust side picks it (lib.rs `game_cartridge`): the version played if it is of that game and its
- *  cartridge was given, else the first one given. */
+/** The version whose cartridge the launcher's music of a game ("ie2", "ie1", "ie3") is read from,
+ *  as the Rust side picks it (lib.rs `game_cartridge`): the version played if it is of that game
+ *  and its cartridge was given, else the first one given. */
 export function musicSource(game: string): Game | undefined {
   const of = knownGames.filter((g) => (g.game ?? "ie2") === game && g.ready);
   return of.find((g) => g.current) ?? of[0];

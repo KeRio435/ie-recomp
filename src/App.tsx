@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMusicPause, useMusicState } from "./lib/music";
+import { music as musicPlayer, useMusicPause, useMusicState } from "./lib/music";
 import { MusicMenu } from "./components/MusicMenu";
 import { useTranslation } from "react-i18next";
 import { TitleBar } from "./components/TitleBar";
@@ -212,6 +212,7 @@ export default function App() {
   const versionChanged = useCallback(() => {
     void reloadGames();
     reloadArt();
+    void musicPlayer.load();
     Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
       setSaves(list);
       setSaveId(list.some((s) => s.id === cur) ? cur! : list[0]?.id ?? "");

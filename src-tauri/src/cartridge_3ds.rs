@@ -1,21 +1,30 @@
-//! Streaming `.3ds` / `.cci` header validation, SMDH icon extraction, and dump path storage for
-//! Nintendo 3DS titles (Inazuma Eleven 3 Europe).
+//! Streaming `.3ds` / `.cci` header validation, SMDH icon extraction, RomFS file access, and dump
+//! path storage for Nintendo 3DS titles (Inazuma Eleven 3 Europe).
 //!
-//! 3DS cartridge dumps are ~1.6 GiB (untrimmed up to 4 GiB), so validation and icon extraction
-//! read only the 512-byte NCSD header, the 512-byte NCCH partition 0 header, the 512-byte ExeFS
-//! header, the 14,016-byte SMDH `icon` entry, and the 4-byte RomFS IVFC magic by seeking;
-//! the full file is never loaded into RAM.
+//! 3DS cartridge dumps are ~1.6 GiB (untrimmed up to 4 GiB), so validation, icon extraction, and
+//! RomFS lookups read only the NCSD/NCCH headers, ExeFS/SMDH or RomFS metadata tables, and the
+//! exact requested file byte ranges by seeking; the full file is never loaded into RAM.
 
 use crate::cartridge::Version;
 use crate::error::fail;
 use crate::paths::Paths;
 use serde::Serialize;
+use std::collections::HashSet;
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 /// One 3DS cartridge media unit (512 bytes).
 pub const MEDIA_UNIT: u64 = 0x200;
+/// Upper bound on a RomFS Level 3 directory or file metadata table read into memory (16 MiB;
+/// real IE3 3DS dumps use ~96 KiB combined).
+pub const MAX_ROMFS_META_SIZE: u64 = 16 * 1024 * 1024;
+/// Upper bound on a single RomFS file read into memory (64 MiB; IE3 soundtrack streams are <= 10 MiB).
+pub const MAX_ROMFS_ENTRY_SIZE: u64 = 64 * 1024 * 1024;
+/// Sentinel offset used for empty sibling/child/file links in RomFS Level 3 metadata tables.
+const ROMFS_NONE: u32 = 0xFFFF_FFFF;
+/// Maximum number of sibling links followed in a single directory/file chain (cycle/DoS guard).
+const MAX_ROMFS_STEPS: usize = 65_536;
 
 /// Full Nintendo 3DS SMDH payload size (`0x36C0` = 14,016 bytes).
 pub const SMDH_SIZE: usize = 0x36C0;
@@ -359,6 +368,297 @@ pub fn decode_smdh_icon(smdh: &[u8]) -> Option<Vec<u8>> {
 /// Streams and decodes the 48 × 48 RGBA8888 SMDH icon from a decrypted `.3ds` / `.cci` dump.
 pub fn read_icon_rgba(path: &Path) -> Result<Option<Vec<u8>>, String> {
     Ok(read_smdh(path)?.and_then(|smdh| decode_smdh_icon(&smdh)))
+}
+
+fn u32_opt(buf: &[u8], at: usize) -> Option<u32> {
+    let end = at.checked_add(4)?;
+    let b = buf.get(at..end)?;
+    Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+}
+
+fn u64_opt(buf: &[u8], at: usize) -> Option<u64> {
+    let end = at.checked_add(8)?;
+    let b = buf.get(at..end)?;
+    Some(u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
+}
+
+fn romfs_name_matches_ascii_ci(meta: &[u8], at: usize, byte_len: usize, want: &str) -> bool {
+    if byte_len == 0 || (byte_len & 1) != 0 {
+        return false;
+    }
+    let Some(end) = at.checked_add(byte_len) else { return false };
+    let Some(raw) = meta.get(at..end) else { return false };
+    if want.is_ascii() {
+        let want_bytes = want.as_bytes();
+        if raw.len() != want_bytes.len() * 2 {
+            return false;
+        }
+        return raw.chunks_exact(2).zip(want_bytes.iter()).all(|(u, &wb)| {
+            let unit = u16::from_le_bytes([u[0], u[1]]);
+            unit <= 0x7F && (unit as u8).eq_ignore_ascii_case(&wb)
+        });
+    }
+    let units: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    String::from_utf16(&units).is_ok_and(|s| s.eq_ignore_ascii_case(want))
+}
+
+fn invalid_data(msg: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, msg)
+}
+
+/// Streaming reader for decrypted Nintendo 3DS NCCH partition 0 RomFS (IVFC Level 3).
+///
+/// Only the NCSD/NCCH/IVFC/Level 3 headers and the bounded directory/file metadata tables (~96 KiB
+/// on real IE3 dumps) are kept in memory; requested files are read strictly by seeking.
+pub struct RomFs3ds<R = File> {
+    reader: R,
+    product_code: String,
+    romfs_end: u64,
+    data_abs: u64,
+    dir_meta: Vec<u8>,
+    file_meta: Vec<u8>,
+}
+
+impl RomFs3ds<File> {
+    /// Opens a decrypted `.3ds` / `.cci` dump on disk and parses only its RomFS metadata tables.
+    pub fn open(path: &Path) -> io::Result<Self> {
+        Self::from_reader(File::open(path)?)
+    }
+}
+
+impl<'a> RomFs3ds<Cursor<&'a [u8]>> {
+    /// Wraps an in-memory `.3ds` buffer (for small synthetic images and unit tests).
+    pub fn from_bytes(bytes: &'a [u8]) -> io::Result<Self> {
+        Self::from_reader(Cursor::new(bytes))
+    }
+}
+
+impl<R: Read + Seek> RomFs3ds<R> {
+    /// Parses NCSD -> NCCH partition 0 -> IVFC Level 3 RomFS tables from any seekable reader.
+    pub fn from_reader(mut reader: R) -> io::Result<Self> {
+        let file_len = reader.seek(SeekFrom::End(0))?;
+        if file_len < 0x200 {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "truncated 3DS NCSD header"));
+        }
+        let mut ncsd = [0u8; 0x200];
+        if !read_exact_or_eof(&mut reader, 0, &mut ncsd)? || &ncsd[0x100..0x104] != b"NCSD" {
+            return Err(invalid_data("invalid 3DS NCSD magic"));
+        }
+
+        let part0_off = (u32_le(&ncsd, 0x120) as u64).checked_mul(MEDIA_UNIT).ok_or_else(|| invalid_data("NCSD partition 0 offset overflow"))?;
+        let part0_size = (u32_le(&ncsd, 0x124) as u64).checked_mul(MEDIA_UNIT).ok_or_else(|| invalid_data("NCSD partition 0 size overflow"))?;
+        let part0_end = part0_off.checked_add(part0_size).ok_or_else(|| invalid_data("NCSD partition 0 range overflow"))?;
+        if part0_size < 0x200 || part0_end > file_len {
+            return Err(invalid_data("truncated 3DS NCCH partition 0"));
+        }
+
+        let mut ncch = [0u8; 0x200];
+        if !read_exact_or_eof(&mut reader, part0_off, &mut ncch)? || &ncch[0x100..0x104] != b"NCCH" {
+            return Err(invalid_data("invalid 3DS NCCH magic"));
+        }
+        if ncch[0x18F] & 0x04 == 0 {
+            return Err(invalid_data("encrypted 3DS NCCH partition"));
+        }
+        let product_code = String::from_utf8_lossy(&ncch[0x150..0x160]).trim_end_matches('\0').trim().to_string();
+
+        let romfs_off = (u32_le(&ncch, 0x1B0) as u64).checked_mul(MEDIA_UNIT).ok_or_else(|| invalid_data("NCCH RomFS offset overflow"))?;
+        let romfs_size = (u32_le(&ncch, 0x1B4) as u64).checked_mul(MEDIA_UNIT).ok_or_else(|| invalid_data("NCCH RomFS size overflow"))?;
+        let romfs_abs = part0_off.checked_add(romfs_off).ok_or_else(|| invalid_data("NCCH RomFS absolute offset overflow"))?;
+        let romfs_end = romfs_abs.checked_add(romfs_size).ok_or_else(|| invalid_data("NCCH RomFS end overflow"))?;
+        if romfs_size < 0x60 || romfs_off.checked_add(romfs_size).is_none_or(|end| end > part0_size) || romfs_end > file_len {
+            return Err(invalid_data("truncated 3DS RomFS region"));
+        }
+
+        let mut ivfc = [0u8; 0x60];
+        if !read_exact_or_eof(&mut reader, romfs_abs, &mut ivfc)? || &ivfc[0..4] != b"IVFC" {
+            return Err(invalid_data("invalid 3DS RomFS IVFC magic"));
+        }
+        let master_hash_size = u32_le(&ivfc, 0x08) as u64;
+        let block_shift = u32_le(&ivfc, 0x4C);
+        if block_shift > 30 {
+            return Err(invalid_data("3DS RomFS IVFC block shift out of range"));
+        }
+        let block_size = 1u64.checked_shl(block_shift).ok_or_else(|| invalid_data("3DS RomFS IVFC block size overflow"))?;
+        let l3_rel = 0x60u64
+            .checked_add(master_hash_size)
+            .and_then(|v| v.checked_next_multiple_of(block_size))
+            .ok_or_else(|| invalid_data("3DS RomFS level 3 offset overflow"))?;
+        let l3_abs = romfs_abs.checked_add(l3_rel).ok_or_else(|| invalid_data("3DS RomFS level 3 absolute offset overflow"))?;
+        if l3_abs.checked_add(0x28).is_none_or(|end| end > romfs_end) {
+            return Err(invalid_data("truncated 3DS RomFS level 3 header"));
+        }
+
+        let mut l3 = [0u8; 0x28];
+        if !read_exact_or_eof(&mut reader, l3_abs, &mut l3)? {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "truncated 3DS RomFS level 3 header"));
+        }
+        let dir_off = u32_le(&l3, 0x0C) as u64;
+        let dir_len = u32_le(&l3, 0x10) as u64;
+        let file_off = u32_le(&l3, 0x1C) as u64;
+        let file_meta_len = u32_le(&l3, 0x20) as u64;
+        let file_data_off = u32_le(&l3, 0x24) as u64;
+
+        let data_abs = l3_abs.checked_add(file_data_off).ok_or_else(|| invalid_data("3DS RomFS file data offset overflow"))?;
+        if data_abs > romfs_end {
+            return Err(invalid_data("3DS RomFS file data offset out of range"));
+        }
+
+        let dir_meta = Self::read_meta_table(&mut reader, l3_abs, dir_off, dir_len, romfs_end)?;
+        let file_meta = Self::read_meta_table(&mut reader, l3_abs, file_off, file_meta_len, romfs_end)?;
+        if dir_meta.len() < 0x18 {
+            return Err(invalid_data("3DS RomFS root directory table truncated"));
+        }
+
+        Ok(Self { reader, product_code, romfs_end, data_abs, dir_meta, file_meta })
+    }
+
+    fn read_meta_table(reader: &mut R, l3_abs: u64, rel_off: u64, size: u64, romfs_end: u64) -> io::Result<Vec<u8>> {
+        if size > MAX_ROMFS_META_SIZE {
+            return Err(invalid_data("3DS RomFS metadata table exceeds safety limit"));
+        }
+        let abs = l3_abs.checked_add(rel_off).ok_or_else(|| invalid_data("3DS RomFS metadata offset overflow"))?;
+        let end = abs.checked_add(size).ok_or_else(|| invalid_data("3DS RomFS metadata end overflow"))?;
+        if end > romfs_end {
+            return Err(invalid_data("3DS RomFS metadata table out of range"));
+        }
+        let mut buf = vec![0u8; size as usize];
+        if !buf.is_empty() && !read_exact_or_eof(reader, abs, &mut buf)? {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "truncated 3DS RomFS metadata table"));
+        }
+        Ok(buf)
+    }
+
+    /// CTR product code from NCCH partition 0 header (`CTR-P-AXGP`, ...).
+    pub fn product_code(&self) -> &str {
+        &self.product_code
+    }
+
+    /// Underlying reader reference (used in streaming I/O unit tests).
+    #[cfg(test)]
+    pub fn inner(&self) -> &R {
+        &self.reader
+    }
+
+    /// Locates a RomFS file by slash-separated path (`en/inazuma3_ogre/data_iz/sound/TITLE.SAD`),
+    /// matching segments ASCII case-insensitively and returning `(abs_file_offset, byte_len)`.
+    pub fn locate(&self, path: &str) -> Option<(u64, u64)> {
+        if path.is_empty() {
+            return None;
+        }
+        let mut dir_off: u32 = 0;
+        let mut parts = path.split('/').peekable();
+        let mut visited_dirs = HashSet::new();
+        visited_dirs.insert(0u32);
+
+        while let Some(part) = parts.next() {
+            if part.is_empty() || part == "." || part == ".." {
+                return None;
+            }
+            let d = dir_off as usize;
+            if d.checked_add(0x18).is_none_or(|e| e > self.dir_meta.len()) {
+                return None;
+            }
+            if parts.peek().is_none() {
+                // Final segment: walk this directory's file linked list.
+                let mut cur = u32_opt(&self.dir_meta, d + 0x0C)?;
+                let mut seen = HashSet::new();
+                for _ in 0..MAX_ROMFS_STEPS {
+                    if cur == ROMFS_NONE {
+                        return None;
+                    }
+                    if !seen.insert(cur) {
+                        return None;
+                    }
+                    let f = cur as usize;
+                    if f.checked_add(0x20).is_none_or(|e| e > self.file_meta.len()) {
+                        return None;
+                    }
+                    let name_len = u32_opt(&self.file_meta, f + 0x1C)? as usize;
+                    if romfs_name_matches_ascii_ci(&self.file_meta, f + 0x20, name_len, part) {
+                        let rel_off = u64_opt(&self.file_meta, f + 0x08)?;
+                        let size = u64_opt(&self.file_meta, f + 0x10)?;
+                        let abs_off = self.data_abs.checked_add(rel_off)?;
+                        let abs_end = abs_off.checked_add(size)?;
+                        if abs_end > self.romfs_end {
+                            return None;
+                        }
+                        return Some((abs_off, size));
+                    }
+                    cur = u32_opt(&self.file_meta, f + 0x04)?;
+                }
+                return None;
+            } else {
+                // Intermediate segment: walk child directory sibling list.
+                let mut cur = u32_opt(&self.dir_meta, d + 0x08)?;
+                let mut seen_siblings = HashSet::new();
+                let mut next_dir = None;
+                for _ in 0..MAX_ROMFS_STEPS {
+                    if cur == ROMFS_NONE {
+                        break;
+                    }
+                    if !seen_siblings.insert(cur) {
+                        return None;
+                    }
+                    let c = cur as usize;
+                    if c.checked_add(0x18).is_none_or(|e| e > self.dir_meta.len()) {
+                        return None;
+                    }
+                    let name_len = u32_opt(&self.dir_meta, c + 0x14)? as usize;
+                    if romfs_name_matches_ascii_ci(&self.dir_meta, c + 0x18, name_len, part) {
+                        next_dir = Some(cur);
+                        break;
+                    }
+                    cur = u32_opt(&self.dir_meta, c + 0x04)?;
+                }
+                let child = next_dir?;
+                if !visited_dirs.insert(child) {
+                    return None;
+                }
+                dir_off = child;
+            }
+        }
+        None
+    }
+
+    /// Seeks to `offset` and reads `len` bytes, strictly bounded by [`MAX_ROMFS_ENTRY_SIZE`] and
+    /// `romfs_end`.
+    pub fn read_range(&mut self, offset: u64, len: usize) -> io::Result<Vec<u8>> {
+        let len_u64 = len as u64;
+        if len_u64 > MAX_ROMFS_ENTRY_SIZE {
+            return Err(invalid_data("3DS RomFS read exceeds safety limit"));
+        }
+        let end = offset.checked_add(len_u64).ok_or_else(|| invalid_data("3DS RomFS read offset overflow"))?;
+        if end > self.romfs_end {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "3DS RomFS read exceeds partition bounds"));
+        }
+        let mut buf = vec![0u8; len];
+        if !buf.is_empty() {
+            self.reader.seek(SeekFrom::Start(offset))?;
+            self.reader.read_exact(&mut buf)?;
+        }
+        Ok(buf)
+    }
+
+    /// Reads an entire RomFS file (`Ok(None)` when absent or out of bounds).
+    pub fn read_file(&mut self, path: &str) -> io::Result<Option<Vec<u8>>> {
+        let Some((offset, size)) = self.locate(path) else {
+            return Ok(None);
+        };
+        if size > MAX_ROMFS_ENTRY_SIZE {
+            return Err(invalid_data("3DS RomFS entry exceeds safety limit"));
+        }
+        self.read_range(offset, size as usize).map(Some)
+    }
+
+    /// Reads up to `max_len` leading bytes of a RomFS file and returns `(prefix, total_size)`.
+    pub fn read_file_prefix(&mut self, path: &str, max_len: usize) -> io::Result<Option<(Vec<u8>, u64)>> {
+        let Some((offset, size)) = self.locate(path) else {
+            return Ok(None);
+        };
+        let take = size.min(max_len as u64) as usize;
+        let prefix = self.read_range(offset, take)?;
+        Ok(Some((prefix, size)))
+    }
 }
 
 #[cfg(test)]
@@ -757,5 +1057,283 @@ pub(crate) mod tests {
         if std::env::var_os("IE3_ICON_OUT").is_none() {
             let _ = std::fs::remove_dir_all(&out_root);
         }
+    }
+
+    fn utf16le_bytes(s: &str) -> Vec<u8> {
+        s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()
+    }
+
+    /// Builds a valid minimal synthetic NCSD + NCCH partition 0 `.3ds` image containing an IVFC
+    /// Level 3 RomFS with the exact nested files provided in `files` (`("a/b/c.SAD", bytes)`).
+    pub(crate) fn synthetic_3ds_with_romfs(program_id: u64, product_code: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
+        use std::collections::BTreeMap;
+
+        struct DirNode {
+            children: BTreeMap<String, DirNode>,
+            files: Vec<(String, Vec<u8>)>,
+        }
+        impl DirNode {
+            fn new() -> Self {
+                Self { children: BTreeMap::new(), files: Vec::new() }
+            }
+            fn insert(&mut self, parts: &[&str], payload: &[u8]) {
+                if parts.len() == 1 {
+                    self.files.push((parts[0].to_string(), payload.to_vec()));
+                } else {
+                    self.children.entry(parts[0].to_string()).or_insert_with(DirNode::new).insert(&parts[1..], payload);
+                }
+            }
+        }
+
+        let mut root = DirNode::new();
+        for &(path, payload) in files {
+            let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+            if !parts.is_empty() {
+                root.insert(&parts, payload);
+            }
+        }
+
+        let mut dir_meta = Vec::<u8>::new();
+        let mut file_meta = Vec::<u8>::new();
+        let mut file_data = Vec::<u8>::new();
+
+        fn emit_dir(
+            node: &DirNode,
+            name: &str,
+            parent_off: u32,
+            dir_meta: &mut Vec<u8>,
+            file_meta: &mut Vec<u8>,
+            file_data: &mut Vec<u8>,
+        ) -> u32 {
+            let my_off = dir_meta.len() as u32;
+            let nb = utf16le_bytes(name);
+            dir_meta.extend_from_slice(&parent_off.to_le_bytes()); // 0x00 parent
+            dir_meta.extend_from_slice(&ROMFS_NONE.to_le_bytes()); // 0x04 sibling (patched by parent)
+            dir_meta.extend_from_slice(&ROMFS_NONE.to_le_bytes()); // 0x08 first child (patched below)
+            dir_meta.extend_from_slice(&ROMFS_NONE.to_le_bytes()); // 0x0C first file (patched below)
+            dir_meta.extend_from_slice(&ROMFS_NONE.to_le_bytes()); // 0x10 hash next
+            dir_meta.extend_from_slice(&(nb.len() as u32).to_le_bytes()); // 0x14 name_len
+            dir_meta.extend_from_slice(&nb);
+            while (dir_meta.len() & 3) != 0 {
+                dir_meta.push(0);
+            }
+
+            // Emit files in this directory and chain sibling links.
+            let mut prev_file: Option<u32> = None;
+            for (fname, payload) in &node.files {
+                let f_off = file_meta.len() as u32;
+                if prev_file.is_none() {
+                    dir_meta[my_off as usize + 0x0C..my_off as usize + 0x10].copy_from_slice(&f_off.to_le_bytes());
+                } else if let Some(prev) = prev_file {
+                    file_meta[prev as usize + 0x04..prev as usize + 0x08].copy_from_slice(&f_off.to_le_bytes());
+                }
+                while (file_data.len() & 15) != 0 {
+                    file_data.push(0);
+                }
+                let data_off = file_data.len() as u64;
+                file_data.extend_from_slice(payload);
+                let fnb = utf16le_bytes(fname);
+                file_meta.extend_from_slice(&my_off.to_le_bytes()); // 0x00 parent
+                file_meta.extend_from_slice(&ROMFS_NONE.to_le_bytes()); // 0x04 sibling
+                file_meta.extend_from_slice(&data_off.to_le_bytes()); // 0x08 data_off
+                file_meta.extend_from_slice(&(payload.len() as u64).to_le_bytes()); // 0x10 size
+                file_meta.extend_from_slice(&ROMFS_NONE.to_le_bytes()); // 0x18 hash next
+                file_meta.extend_from_slice(&(fnb.len() as u32).to_le_bytes()); // 0x1C name_len
+                file_meta.extend_from_slice(&fnb);
+                while (file_meta.len() & 3) != 0 {
+                    file_meta.push(0);
+                }
+                prev_file = Some(f_off);
+            }
+
+            // Emit child directories and chain sibling links.
+            let mut prev_child: Option<u32> = None;
+            for (cname, child) in &node.children {
+                let c_off = emit_dir(child, cname, my_off, dir_meta, file_meta, file_data);
+                if prev_child.is_none() {
+                    dir_meta[my_off as usize + 0x08..my_off as usize + 0x0C].copy_from_slice(&c_off.to_le_bytes());
+                } else if let Some(prev) = prev_child {
+                    dir_meta[prev as usize + 0x04..prev as usize + 0x08].copy_from_slice(&c_off.to_le_bytes());
+                }
+                prev_child = Some(c_off);
+            }
+
+            my_off
+        }
+
+        emit_dir(&root, "", 0, &mut dir_meta, &mut file_meta, &mut file_data);
+
+        // Assemble IVFC + Level 3 RomFS payload.
+        let block_shift = 12u32; // 0x1000
+        let l3_off = 0x1000usize;
+        let dir_off = 0x40usize;
+        let file_off = (dir_off + dir_meta.len()).next_multiple_of(4);
+        let data_off = (file_off + file_meta.len()).next_multiple_of(16);
+        let romfs_raw_len = (l3_off + data_off + file_data.len()).next_multiple_of(MEDIA_UNIT as usize);
+        let mut romfs = vec![0u8; romfs_raw_len];
+        romfs[0..4].copy_from_slice(b"IVFC");
+        romfs[0x08..0x0C].copy_from_slice(&0x20u32.to_le_bytes());
+        romfs[0x4C..0x50].copy_from_slice(&block_shift.to_le_bytes());
+        romfs[l3_off + 0x0C..l3_off + 0x10].copy_from_slice(&(dir_off as u32).to_le_bytes());
+        romfs[l3_off + 0x10..l3_off + 0x14].copy_from_slice(&(dir_meta.len() as u32).to_le_bytes());
+        romfs[l3_off + 0x1C..l3_off + 0x20].copy_from_slice(&(file_off as u32).to_le_bytes());
+        romfs[l3_off + 0x20..l3_off + 0x24].copy_from_slice(&(file_meta.len() as u32).to_le_bytes());
+        romfs[l3_off + 0x24..l3_off + 0x28].copy_from_slice(&(data_off as u32).to_le_bytes());
+        romfs[l3_off + dir_off..l3_off + dir_off + dir_meta.len()].copy_from_slice(&dir_meta);
+        romfs[l3_off + file_off..l3_off + file_off + file_meta.len()].copy_from_slice(&file_meta);
+        romfs[l3_off + data_off..l3_off + data_off + file_data.len()].copy_from_slice(&file_data);
+
+        // Wrap in NCSD + NCCH partition 0.
+        let part0_off_mu: u32 = 0x20;
+        let exefs_off_mu: u32 = 0x03;
+        let exefs_size_mu: u32 = 0x02;
+        let romfs_off_mu: u32 = exefs_off_mu + exefs_size_mu;
+        let romfs_size_mu: u32 = (romfs.len() / MEDIA_UNIT as usize) as u32;
+        let part0_size_mu: u32 = romfs_off_mu + romfs_size_mu;
+        let total = (part0_off_mu + part0_size_mu) as usize * MEDIA_UNIT as usize;
+        let mut img = vec![0u8; total];
+
+        img[0x100..0x104].copy_from_slice(b"NCSD");
+        img[0x120..0x124].copy_from_slice(&part0_off_mu.to_le_bytes());
+        img[0x124..0x128].copy_from_slice(&part0_size_mu.to_le_bytes());
+
+        let ncch = part0_off_mu as usize * MEDIA_UNIT as usize;
+        img[ncch + 0x100..ncch + 0x104].copy_from_slice(b"NCCH");
+        img[ncch + 0x104..ncch + 0x108].copy_from_slice(&part0_size_mu.to_le_bytes());
+        img[ncch + 0x118..ncch + 0x120].copy_from_slice(&program_id.to_le_bytes());
+        let prod = product_code.as_bytes();
+        img[ncch + 0x150..ncch + 0x150 + prod.len().min(16)].copy_from_slice(&prod[..prod.len().min(16)]);
+        img[ncch + 0x18D] = 0x02;
+        img[ncch + 0x18F] = 0x04; // NoCrypto
+        img[ncch + 0x1A0..ncch + 0x1A4].copy_from_slice(&exefs_off_mu.to_le_bytes());
+        img[ncch + 0x1A4..ncch + 0x1A8].copy_from_slice(&exefs_size_mu.to_le_bytes());
+        img[ncch + 0x1B0..ncch + 0x1B4].copy_from_slice(&romfs_off_mu.to_le_bytes());
+        img[ncch + 0x1B4..ncch + 0x1B8].copy_from_slice(&romfs_size_mu.to_le_bytes());
+
+        let romfs_dst = ncch + romfs_off_mu as usize * MEDIA_UNIT as usize;
+        img[romfs_dst..romfs_dst + romfs.len()].copy_from_slice(&romfs);
+        img
+    }
+
+    struct CountingReader<R> {
+        inner: R,
+        bytes_read: u64,
+    }
+
+    impl<R: Read> Read for CountingReader<R> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let n = self.inner.read(buf)?;
+            self.bytes_read += n as u64;
+            Ok(n)
+        }
+    }
+
+    impl<R: Seek> Seek for CountingReader<R> {
+        fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+            self.inner.seek(pos)
+        }
+    }
+
+    #[test]
+    fn romfs3ds_streams_nested_files_without_reading_unrelated_payloads() {
+        let big_dummy = vec![0xA5u8; 256 * 1024]; // 256 KiB unrelated file
+        let img = synthetic_3ds_with_romfs(
+            0x0004_0000_000F_7F00,
+            "CTR-P-AXGP",
+            &[
+                ("archive_op.fa", &big_dummy),
+                ("en/inazuma3_ogre/data_iz/sound/TITLE.SAD", b"sadl-title-en"),
+                ("fr/inazuma3_ogre/data_iz/sound/op00f.SAD", b"sadl-op-fr-payload"),
+            ],
+        );
+
+        let reader = CountingReader { inner: Cursor::new(img.as_slice()), bytes_read: 0 };
+        let mut romfs = RomFs3ds::from_reader(reader).expect("valid synthetic 3DS RomFS");
+        assert_eq!(romfs.product_code(), "CTR-P-AXGP");
+
+        // Case-insensitive lookup and prefix read.
+        let (prefix, total) = romfs
+            .read_file_prefix("FR/Inazuma3_Ogre/Data_IZ/Sound/OP00F.sad", 8)
+            .unwrap()
+            .expect("expected op00f.SAD");
+        assert_eq!(prefix, b"sadl-op-");
+        assert_eq!(total, 18);
+
+        let full = romfs.read_file("en/inazuma3_ogre/data_iz/sound/TITLE.SAD").unwrap().expect("expected TITLE.SAD");
+        assert_eq!(full, b"sadl-title-en");
+
+        // Missing files and unsafe paths return None cleanly.
+        assert!(romfs.read_file("en/inazuma3_ogre/data_iz/sound/NOPE.SAD").unwrap().is_none());
+        assert!(romfs.locate("").is_none());
+        assert!(romfs.locate("../TITLE.SAD").is_none());
+        assert!(romfs.locate("en//TITLE.SAD").is_none());
+
+        // Proves the 256 KiB archive_op.fa was never read into memory.
+        assert!(
+            romfs.inner().bytes_read < 8 * 1024,
+            "streaming RomFS read too much data ({} bytes)",
+            romfs.inner().bytes_read
+        );
+    }
+
+    #[test]
+    fn romfs3ds_rejects_malformed_encrypted_overflow_and_cyclic_tables() {
+        let valid = synthetic_3ds_with_romfs(
+            0x0004_0000_000F_7F00,
+            "CTR-P-AXGP",
+            &[("en/inazuma3_ogre/data_iz/sound/TITLE.SAD", b"hello")],
+        );
+
+        // 1. Short / bad NCSD magic
+        assert!(RomFs3ds::from_bytes(&[0u8; 64]).is_err());
+        let mut bad_ncsd = valid.clone();
+        bad_ncsd[0x100..0x104].copy_from_slice(b"NOPE");
+        assert!(RomFs3ds::from_bytes(&bad_ncsd).is_err());
+
+        // 2. Encrypted NCCH (NoCrypto cleared)
+        let mut enc = valid.clone();
+        enc[0x4000 + 0x18F] = 0x00;
+        assert!(RomFs3ds::from_bytes(&enc).is_err());
+
+        // 3. Truncated image / RomFS
+        assert!(RomFs3ds::from_bytes(&valid[..0x4A00]).is_err());
+        assert!(RomFs3ds::from_bytes(&valid[..valid.len() - 0x200]).is_err());
+
+        // 4. IVFC block_shift overflow (> 30)
+        let romfs_off = 0x4000 + 0x05 * MEDIA_UNIT as usize;
+        let mut bad_shift = valid.clone();
+        bad_shift[romfs_off + 0x4C..romfs_off + 0x50].copy_from_slice(&40u32.to_le_bytes());
+        assert!(RomFs3ds::from_bytes(&bad_shift).is_err());
+
+        // 5. Oversized directory metadata length (exceeds MAX_ROMFS_META_SIZE)
+        let l3 = romfs_off + 0x1000;
+        let mut huge_meta = valid.clone();
+        huge_meta[l3 + 0x10..l3 + 0x14].copy_from_slice(&(u32::MAX).to_le_bytes());
+        assert!(RomFs3ds::from_bytes(&huge_meta).is_err());
+
+        // 6. Directory sibling cycle must terminate cleanly with None (no hang)
+        let mut cyclic_dir = valid.clone();
+        let dir_table = l3 + 0x40;
+        let first_child = u32_le(&cyclic_dir, dir_table + 0x08) as usize;
+        // Point child's sibling back to itself.
+        cyclic_dir[dir_table + first_child + 0x04..dir_table + first_child + 0x08]
+            .copy_from_slice(&(first_child as u32).to_le_bytes());
+        let r_dir = RomFs3ds::from_bytes(&cyclic_dir).unwrap();
+        assert!(r_dir.locate("missing/foo.SAD").is_none());
+
+        // 7. File sibling cycle must terminate cleanly with None (no hang)
+        let mut cyclic_file = valid.clone();
+        let file_table_off = u32_le(&cyclic_file, l3 + 0x1C) as usize;
+        let file_table = l3 + file_table_off;
+        // Point file entry 0's sibling back to 0.
+        cyclic_file[file_table + 0x04..file_table + 0x08].copy_from_slice(&0u32.to_le_bytes());
+        let r_file = RomFs3ds::from_bytes(&cyclic_file).unwrap();
+        assert!(r_file.locate("en/inazuma3_ogre/data_iz/sound/NOPE.SAD").is_none());
+
+        // 8. File data range extending past romfs_end must be rejected as None
+        let mut oob_file = valid.clone();
+        oob_file[file_table + 0x10..file_table + 0x18].copy_from_slice(&(u64::MAX / 2).to_le_bytes());
+        let r_oob = RomFs3ds::from_bytes(&oob_file).unwrap();
+        assert!(r_oob.locate("en/inazuma3_ogre/data_iz/sound/TITLE.SAD").is_none());
     }
 }
