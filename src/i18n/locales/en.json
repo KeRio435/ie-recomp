@@ -46,7 +46,7 @@
     "play": "{{h}} h {{m}}"
   },
   "games": {
-    "fire": "Fire Storm",
+    "fire": "Firestorm",
     "ice": "Blizzard",
     "ie1": "Inazuma Eleven",
     "family": {
@@ -70,7 +70,7 @@
     "ie1Es": "Inazuma Eleven",
     "ie1Jp": "イナズマイレブン",
     "full": {
-      "fire": "Inazuma Eleven 2 - Fire Storm",
+      "fire": "Inazuma Eleven 2: Firestorm",
       "ice": "Inazuma Eleven 2 - Blizzard",
       "fireEu": "Inazuma Eleven 2: Firestorm",
       "iceEu": "Inazuma Eleven 2: Blizzard",
@@ -115,7 +115,17 @@
     },
     "ogre": "Team Ogre Attacks!",
     "bomb": "Bomb Blast",
-    "spark": "Lightning Bolt"
+    "spark": "Lightning Bolt",
+    "edition": {
+      "ie1": "Inazuma Eleven",
+      "fire": "Firestorm",
+      "ice": "Blizzard",
+      "ogre": "Team Ogre Attacks!",
+      "bomb": "Bomb Blast",
+      "spark": "Lightning Bolt"
+    },
+    "preview": "Preview",
+    "previewHint": "Playable preview: not yet manually tested through the full story."
   },
   "languages": {
     "title": "Launcher language",
@@ -1464,7 +1474,11 @@
     "filedAs": "It is not a {{asked}} cartridge: it is {{game}}, so it is added as {{game}}.",
     "switchTo": "{{game}}: play the {{region}} cartridge",
     "cancelled": "Cancelled: the cartridge was not added.",
-    "busy": "A cartridge is being prepared: follow it here, or cancel it."
+    "busy": "A cartridge is being prepared: follow it here, or cancel it.",
+    "browse": "Browse cartridges by region",
+    "editionMissing": "{{edition}} ({{region}}) — cartridge not added yet",
+    "notGiven": "To add",
+    "addedProgress": "Added: {{have}}/{{total}}"
   },
   "account": {
     "title": "IE Recomp Account",

@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
 import { GameThumb } from "../lib/art";
-import { gameName } from "../data/source";
+import { Region } from "./ui";
+import { cartridgeSubtitle, cartridgeTitle } from "../lib/cartridges";
+import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Game } from "../data/types";
 
 type Side = "fire" | "ice";
@@ -111,10 +113,20 @@ export function FireIce({ pair, current, status, onPick }: {
 
   const half = (s: Side) => {
     const g = pair[s];
+    const title = cartridgeTitle(g, "short", t);
+    const sub = cartridgeSubtitle(t, g);
+    const regTip = [t(`regions.${g.region}`, { defaultValue: g.region }), cartridgeLanguages(g.languages)].filter(Boolean).join(" · ");
     return (
       <button className={`fi-half ${s}${shown === s ? " on" : ""}${g.ready ? "" : " dim"}`} aria-pressed={side === s} onClick={() => choose(s)}>
         <GameThumb game={g} className="mthumb" />
-        <div className="tx"><b>{gameName(t, g)}</b><small>{status(g)}</small></div>
+        <div className="tx">
+          <b>{title}</b>
+          {sub && <span className="sub-ed">{sub}</span>}
+          <small className="tx-meta">
+            <Region code={g.region} title={regTip} lang={cartridgeLanguagesCompact(g.languages)} />
+            <span>{status(g)}</span>
+          </small>
+        </div>
         {side === s && <Icon name="check" />}
       </button>
     );

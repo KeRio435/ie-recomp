@@ -22,7 +22,7 @@ import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type Repor
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
 import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
-import { family, families, is3ds, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, type AddFor } from "./lib/cartridges";
+import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
 import { searchableSettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
@@ -202,7 +202,7 @@ export default function App() {
   // Is the game ready? Otherwise the home page shows the first launch or the preparation.
   const [ready, setReady] = useState<Readiness | null>(null);
   // The version's full title, in its region's language ("Inazuma Eleven 2: Firestorm"), and its region.
-  const fullTitle = `${t(game.nameKey.replace("games.", "games.full."), { defaultValue: game.title ?? gameName(t, game) })} · ${game.region}`;
+  const fullTitle = `${cartridgeTitle(game, "full", t)} · ${game.region}`;
   useEffect(() => { discordText(t("discord.inLauncher"), fullTitle, [t("discord.buttonServer"), t("discord.buttonGet")]).catch(() => {}); }, [t, i18n.language, fullTitle]);
   useEffect(() => { readiness().then(setReady).catch((e) => { console.error("Could not read the game state", e); setReady("ready"); }); }, []);
   // The add-cartridge dialog (open: what it was opened for). In the browser, "?add" (or
@@ -409,21 +409,27 @@ export default function App() {
       ...mods.map((m): SearchItem => ({ id: `mod:${m.id}`, group: g("mods"), label: m.example ? t(m.name) : m.name,
         hint: m.example ? t(m.description) : m.description, icon: "mods", run: () => setPage("mods") })),
       ...langs.map((l): SearchItem => ({ id: `lang:${l.code}`, group: g("languages"), label: l.name, icon: "globe", run: () => setLanguage(l.code) })),
-      // Each game as in the game menu: the versions of its region in use (Fire Storm and Blizzard
-      // for IE2), its other regions given (to switch), and adding one of its cartridges. Found by
-      // name, full title, region (EU, Europe) or code; no list of every region.
+      // Each game's owned cartridges across all regions (plus unowned ones of its region in use),
+      // searchable by BOTH original cartridge title and UI-translated edition name, region, or code.
       ...families(games).flatMap((f): SearchItem[] => {
         const region = regionInUse(games, f);
-        const shown = games.filter((v) => (v.game ?? "ie2") === f && regionKey(v) === region && v.supported !== false);
-        const name = t(`games.family.${f}`, { defaultValue: f });
-        return [
-          ...shown.map((v): SearchItem => ({ id: `game:${v.id}`, group: g("games"), label: versionLabel(v),
-            hint: [t(v.nameKey.replace("games.", "games.full."), { defaultValue: v.title ?? "" }), t(`regions.${v.region}`, { defaultValue: v.region }), v.id, t(v.ready ? "games.ready" : "games.toAdd")].filter(Boolean).join(" · "),
-            icon: "cart", run: () => (v.ready ? pickGame(v.id) : addCartridge({ family: f, side: sideOf(v), from: v.id })) })),
-          ...ownedRegions(games, f).filter((r) => r.key !== region).map((r): SearchItem => ({ id: `region:${f}:${r.key}`, group: g("games"),
-            label: t("cartridges.switchTo", { game: name, region: [r.region, cartridgeLanguages(r.languages)].filter(Boolean).join(" · ") }),
-            hint: t(`regions.${r.region}`, { defaultValue: r.region }), icon: "globe", run: () => pickRegion(f, r.key) })),
-        ];
+        const shown = games.filter((v) => family(v) === f && v.supported !== false && (v.ready || regionKey(v) === region));
+        return shown.map((v): SearchItem => ({
+          id: `game:${v.id}`,
+          group: g("games"),
+          label: versionLabel(v),
+          hint: [
+            cartridgeSubtitle(t, v),
+            cartridgeTitle(v, "full", t),
+            t(`regions.${v.region}`, { defaultValue: v.region }),
+            v.id,
+            isPreview(v) ? t("games.preview") : "",
+            t(v.ready ? "games.ready" : "games.toAdd"),
+          ].filter(Boolean).join(" · "),
+          keywords: cartridgeSearchText(t, v, cartridgeLanguages(v.languages)),
+          icon: "cart",
+          run: () => (v.ready ? pickGame(v.id) : addCartridge({ family: f, side: sideOf(v), from: v.id })),
+        }));
       }),
       // One way to add a cartridge, the dialog of the game menu (any game, any region).
       { id: "action:addCartridge", group: g("games"), label: t("cartridges.title"), icon: "import", run: () => addCartridge({}) },

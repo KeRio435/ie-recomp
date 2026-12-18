@@ -45,8 +45,8 @@
     "play": "{{h}}時間{{m}}分"
   },
   "games": {
-    "fire": "Fire Storm",
-    "ice": "Blizzard",
+    "fire": "ファイア",
+    "ice": "ブリザード",
     "ie1": "Inazuma Eleven",
     "family": {
       "ie2": "Inazuma Eleven 2",
@@ -69,8 +69,8 @@
     "ie1Es": "Inazuma Eleven",
     "ie1Jp": "イナズマイレブン",
     "full": {
-      "fire": "Inazuma Eleven 2 - Fire Storm",
-      "ice": "Inazuma Eleven 2 - Blizzard",
+      "fire": "イナズマイレブン2 脅威の侵略者 ファイア",
+      "ice": "イナズマイレブン2 脅威の侵略者 ブリザード",
       "fireEu": "Inazuma Eleven 2: Firestorm",
       "iceEu": "Inazuma Eleven 2: Blizzard",
       "fireEs": "Inazuma Eleven 2: Tormenta de Fuego",
@@ -114,7 +114,17 @@
     },
     "ogre": "ジ・オーガ",
     "bomb": "ボンバー",
-    "spark": "スパーク"
+    "spark": "スパーク",
+    "edition": {
+      "ie1": "イナズマイレブン",
+      "fire": "ファイア",
+      "ice": "ブリザード",
+      "ogre": "ジ・オーガ",
+      "bomb": "ボンバー",
+      "spark": "スパーク"
+    },
+    "preview": "プレビュー",
+    "previewHint": "プレイ可能なプレビュー：ストーリー全編の手動確認はまだ完了していません。"
   },
   "languages": {
     "title": "ランチャーの言語",
@@ -1442,7 +1452,11 @@
     "filedAs": "{{asked}}のカートリッジではなく{{game}}です。{{game}}として追加します。",
     "switchTo": "{{game}}：{{region}}のカートリッジをプレイ",
     "cancelled": "取り消しました。カートリッジは追加されていません。",
-    "busy": "カートリッジを準備中です。ここで進行を確認するか、取り消してください。"
+    "busy": "カートリッジを準備中です。ここで進行を確認するか、取り消してください。",
+    "browse": "地域ごとにカートリッジを見る",
+    "editionMissing": "{{edition}}（{{region}}）— カートリッジ未追加",
+    "notGiven": "未追加",
+    "addedProgress": "追加済み：{{have}}/{{total}}"
   },
   "account": {
     "title": "IE Recompアカウント",
