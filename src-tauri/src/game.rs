@@ -150,7 +150,7 @@ pub fn new_save_of(root: &Path, v: &Version) -> Result<String, String> {
             Err(e) => Err(fail("fs.readFailed").with("path", slot.display()).detail(e).into()),
             Ok(data) => {
                 let s = crate::saves::read(&data);
-                Ok(s.valid && s.empty)
+                Ok(s.valid && s.empty && !s.unknown)
             }
         }
     };
@@ -198,6 +198,30 @@ mod tests {
         std::fs::write(d.join("saves/ie2firestorm.sav"), crate::saves::tests_save()).unwrap();
         assert_eq!(new_save(&d).unwrap(), "ie2firestorm-1.sav");
         assert_eq!(current_save(&d).as_deref(), Some("ie2firestorm-1.sav"));
+        // A save with a damaged summary CRC must NOT be reused/overwritten.
+        let mut bad = crate::saves::tests_save();
+        bad[0x40] ^= 0xFF;
+        std::fs::write(d.join("saves/ie2firestorm-1.sav"), bad).unwrap();
+        assert_eq!(new_save(&d).unwrap(), "ie2firestorm-2.sav");
+        // A Japanese IE1 (YEEJ) save whose data is in Slot 2 (0x5580) must NOT be reused.
+        let yeej = crate::cartridge::version_of("YEEJ").unwrap();
+        let mut jp = vec![0xFFu8; crate::saves::SAVE_SIZE];
+        jp[4..0x40].fill(0);
+        jp[4..0x18].copy_from_slice(b"INAZUMA_ELEVEN\0\0YEEJ");
+        jp[0x18..0x1C].copy_from_slice(&0x1915_0A04u32.to_le_bytes());
+        jp[0x1C..0x20].copy_from_slice(&0x40u32.to_le_bytes());
+        jp[0x25] = 1; // Slot 2 active, Slot 1 empty (0xFF)
+        let hcrc = crc32fast::hash(&jp[4..0x40]);
+        jp[0..4].copy_from_slice(&hcrc.to_le_bytes());
+        let off = 0x5580;
+        jp[off..off + 0x80].fill(0);
+        jp[off + 0x10..off + 0x14].copy_from_slice(&3600u32.to_le_bytes());
+        jp[off + 0x14] = 1;
+        jp[off + 0x1C..off + 0x20].copy_from_slice(&[0x89, 0x7E, 0x93, 0xB0]);
+        let scrc = crc32fast::hash(&jp[off + 4..off + 0x80]);
+        jp[off..off + 4].copy_from_slice(&scrc.to_le_bytes());
+        std::fs::write(d.join("saves/ie1jp.sav"), jp).unwrap();
+        assert_eq!(new_save_of(&d, yeej).unwrap(), "ie1jp-1.sav");
         std::fs::remove_dir_all(&d).unwrap();
     }
 

@@ -1027,7 +1027,7 @@
     "kind": "Type",
     "moves": "Supertechniques",
     "learnt": "Apprise au niveau",
-    "learntNote": "Niveau 100 : pas apprise par niveau (un manuel ou un événement).",
+    "learntNote": "Niveau 100 : pas apprise par niveau (un manuel ou un événement). Les sauvegardes existantes gardent leurs techniques déjà apprises : les changements s’appliquent aux nouvelles parties, aux nouvelles recrues et aux prochains niveaux.",
     "nameNote": "Les noms des techniques sont du texte : ils changent avec les traductions, pas ici.",
     "positions": {
       "GK": "Gardien",
@@ -1207,7 +1207,10 @@
     },
     "saves": {
       "notASave": "« {{id}} » n’est pas une sauvegarde du dossier saves/",
-      "notIe2": "Ce fichier n’est pas une sauvegarde d’Inazuma Eleven 2",
+      "notIe2": "Ce fichier n’est pas une sauvegarde Inazuma Eleven reconnue",
+      "empty": "Cette sauvegarde est vide (aucune partie enregistrée)",
+      "corrupt": "Cette sauvegarde est endommagée (somme de contrôle invalide)",
+      "otherGame": "Cette sauvegarde appartient à {{game}} ({{region}}, {{code}}) : passe sur cette version avant de l’importer",
       "copyFailed": "Copie impossible : {{detail}}",
       "exportFailed": "Copie vers {{path}} impossible : {{detail}}",
       "deleteFailed": "Impossible de supprimer {{id}} : {{detail}}",

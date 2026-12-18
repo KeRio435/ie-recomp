@@ -1027,7 +1027,7 @@
     "kind": "Type",
     "moves": "Special techniques",
     "learnt": "Learnt at level",
-    "learntNote": "Level 100: not learnt by level (a manual or an event).",
+    "learntNote": "Level 100: not learnt by level (a manual or an event). Existing saves keep already-learnt techniques: changes apply to new games, new recruits and future level-ups.",
     "nameNote": "Technique names are text: they change with the translations, not here.",
     "positions": {
       "GK": "Goalkeeper",
@@ -1207,7 +1207,10 @@
     },
     "saves": {
       "notASave": "“{{id}}” is not a save from the saves/ folder",
-      "notIe2": "This file is not an Inazuma Eleven 2 save",
+      "notIe2": "This file is not a recognised Inazuma Eleven save",
+      "empty": "This save file is empty (no game saved yet)",
+      "corrupt": "This save file is damaged (invalid checksum)",
+      "otherGame": "This save is for {{game}} ({{region}}, {{code}}): switch to that version before importing it",
       "copyFailed": "Could not copy the save: {{detail}}",
       "exportFailed": "Could not copy to {{path}}: {{detail}}",
       "deleteFailed": "Could not delete {{id}}: {{detail}}",

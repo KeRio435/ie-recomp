@@ -31,7 +31,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("game.launchFailed", "Could not start {path}: {detail}"),
     // Saves
     ("saves.notASave", "“{id}” is not a save from the saves/ folder"),
-    ("saves.notIe2", "This file is not an Inazuma Eleven 2 save"),
+    ("saves.notIe2", "This file is not a recognised Inazuma Eleven save"),
+    ("saves.empty", "This save file is empty (no game saved yet)"),
+    ("saves.corrupt", "This save file is damaged (invalid checksum)"),
+    ("saves.otherGame", "This save is for {game} ({region}, {code}): switch to that version before importing it"),
     ("saves.copyFailed", "Could not copy the save: {detail}"),
     ("saves.exportFailed", "Could not copy to {path}: {detail}"),
     ("saves.deleteFailed", "Could not delete {id}: {detail}"),

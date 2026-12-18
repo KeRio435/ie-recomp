@@ -61,6 +61,9 @@ const FRIENDSHIP: usize = 0x4D8;
 pub const MONEY_MAX: u32 = 999_999;
 const PLAYER: usize = 0x70;
 const P_UID: usize = 0x04;
+/// Six learned special technique slots (`command.dat` IDs, 0 = empty; confirmed in IE1-SAVE.md & IE2-SAVE.md).
+const P_TECHS: usize = 0x38;
+const P_TECH_SLOTS: usize = 6;
 const P_LEVEL: usize = 0x4A;
 const IE2_PLAYERS: usize = 0x12A8;
 const IE2_PLAYER_SLOTS: usize = 103;
@@ -222,13 +225,17 @@ pub fn fix_crcs(d: &mut [u8]) {
     put32(d, 0, c);
 }
 
-/// What the editor needs of the cartridge: names, item kinds, players' experience curves.
+/// What the editor needs of the cartridge: names, item kinds, techniques, players' experience curves.
 pub struct Game {
     pub items: Vec<(u16, String, String)>,
     /// uid -> (name, curve: experience of levels 2 to 99)
     players: HashMap<u16, (String, Vec<u32>)>,
     /// Item IDs whose raw `item.dat + 0x21` kind is locked (0 reserved, 11 story, 12 key).
     locked_items: HashSet<u16>,
+    /// Available special techniques from `command.dat`: (id, name, kind).
+    pub techniques: Vec<(u16, String, String)>,
+    /// Valid non-zero technique IDs from `command.dat`.
+    valid_techniques: HashSet<u16>,
 }
 
 impl Game {
@@ -261,7 +268,13 @@ impl Game {
                 (i.id, i.name, i.kind)
             })
             .collect();
-        Game { items, players, locked_items }
+        let techniques: Vec<(u16, String, String)> = t
+            .techniques()
+            .into_iter()
+            .map(|tech| (tech.id, tech.name, tech.kind))
+            .collect();
+        let valid_techniques: HashSet<u16> = techniques.iter().map(|tech| tech.0).collect();
+        Game { items, players, locked_items, techniques, valid_techniques }
     }
 
     pub fn from_rom(rom: &[u8]) -> Option<Game> {
@@ -320,6 +333,8 @@ pub struct PlayerLevel {
     pub place: u8,
     /// The cartridge gives his curve: his level can be changed.
     pub editable: bool,
+    /// Learned special techniques (`command.dat` IDs, 0 = empty; 6 slots at record +0x38).
+    pub techniques: [u16; P_TECH_SLOTS],
 }
 
 /// Verified read-only summary fields from the 0x40..0xC0 block (both IE1 and IE2).
@@ -358,6 +373,9 @@ pub struct View {
     pub players: Vec<PlayerLevel>,
     /// The items that can be added: (id, name, kind).
     pub catalog: Vec<(u16, String, String)>,
+    /// Available special techniques from `command.dat`: (id, name, kind).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub techniques: Vec<(u16, String, String)>,
     /// The names come from the cartridge (without it: numbers only, levels read only).
     pub named: bool,
     /// The save's region was checked against this editor (false: shown, never changed).
@@ -382,6 +400,8 @@ pub struct Edit {
     pub levels: Vec<(u16, u8)>,
     /// Optional direct experience edits: (player uid, xp); level follows the player's curve.
     pub xps: Vec<(u16, u32)>,
+    /// Optional learned-technique edits: (player uid, 6 `command.dat` technique IDs, 0 = empty).
+    pub techniques: Vec<(u16, [u16; P_TECH_SLOTS])>,
     /// Verified IE1 sound output setting (0 = speakers, 1 = headphones, offset 0x9CA).
     pub sound: Option<u8>,
     /// Verified IE1 B button setting (0 = run, 1 = walk, offset 0x9CB).
@@ -458,6 +478,7 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
             items: vec![],
             players: vec![],
             catalog: vec![],
+            techniques: vec![],
             named: game.is_some(),
             checked: false,
             summary,
@@ -483,6 +504,7 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
             let uid = u16_at(d, o + P_UID);
             let place = list.iter().position(|&u| u == uid).map(|p| p as u8 + 1).unwrap_or(0);
             let known = game.and_then(|gm| gm.players.get(&uid));
+            let techniques = std::array::from_fn(|i| u16_at(d, o + P_TECHS + i * 2));
             PlayerLevel {
                 uid,
                 name: known.map(|p| p.0.clone()).unwrap_or_default(),
@@ -490,12 +512,14 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
                 xp: u32_at(d, o),
                 place,
                 editable: known.is_some(),
+                techniques,
             }
         })
         .collect();
     let catalog = game
         .map(|gm| gm.items.iter().filter(|i| !gm.item_locked(i.0, &i.2)).cloned().collect())
         .unwrap_or_default();
+    let techniques = game.map(|gm| gm.techniques.clone()).unwrap_or_default();
     let ie1_settings = if g == GameKind::Ie1 { ie1_settings_of(d) } else { None };
     Ok(View {
         game: g.as_str().into(),
@@ -506,6 +530,7 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
         items,
         players,
         catalog,
+        techniques,
         named: game.is_some(),
         checked: true,
         summary,
@@ -601,6 +626,19 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
         put32(&mut out, o, xp);
         out[o + P_LEVEL] = level;
         player_changed = true;
+    }
+    for &(uid, techs) in &e.techniques {
+        let gm = game.ok_or_else(|| String::from(fail("editor.noCartridge")))?;
+        let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+        for &tid in &techs {
+            if tid != 0 && !gm.valid_techniques.contains(&tid) {
+                return Err(bad("technique", tid));
+            }
+        }
+        for (slot_i, &tid) in techs.iter().enumerate() {
+            let at = o + P_TECHS + slot_i * 2;
+            out[at..at + 2].copy_from_slice(&tid.to_le_bytes());
+        }
     }
     if player_changed {
         out[S_LEVEL] = team_level_for(&out, g);
@@ -803,7 +841,16 @@ mod tests {
             (513, "Prestige Placeholder".into(), "other".into()),
         ];
         let locked_items = [0, 36, 62, 94, 512, 513].into_iter().collect();
-        Game { items, players, locked_items }
+        let techniques = vec![
+            (143, "Fire Tornado".into(), "shoot".into()),
+            (146, "Grenade Shot".into(), "shoot".into()),
+            (162, "God Hand".into(), "catch".into()),
+            (182, "Majin The Hand".into(), "catch".into()),
+            (265, "The Phoenix".into(), "shoot".into()),
+            (422, "Inazuma Break".into(), "shoot".into()),
+        ];
+        let valid_techniques = techniques.iter().map(|t| t.0).collect();
+        Game { items, players, locked_items, techniques, valid_techniques }
     }
 
     fn crcs_ok(d: &[u8]) -> bool {
@@ -909,6 +956,7 @@ mod tests {
                 items: vec![(5, 99)],
                 levels: vec![(7, 10)],
                 xps: vec![],
+                techniques: vec![],
                 sound: Some(1),
                 b_button: Some(1),
             };
@@ -971,6 +1019,7 @@ mod tests {
                     items: vec![(5, 2)],
                     levels: vec![],
                     xps: vec![(1, 45), (7, 10)],
+                    techniques: vec![],
                     sound: Some(0),
                     b_button: Some(0),
                 },
@@ -1240,6 +1289,7 @@ mod tests {
                     items: vec![(editable_drink, 42)],
                     levels: vec![(1, 25)],
                     xps: vec![],
+                    techniques: vec![],
                     sound: Some(1),
                     b_button: Some(1),
                 },
@@ -1275,5 +1325,35 @@ mod tests {
         if let Some(s) = next_sound {
             assert_eq!(after.ie1_settings.unwrap().sound, s);
         }
+    }
+
+    #[test]
+    fn player_techniques_ie2_and_ie1() {
+        let g = game();
+
+        // IE2 save: write 4 learned techniques on uid 1 and verify CRC + round-trip.
+        let mut ie2 = save();
+        let want = [143, 265, 422, 162, 0, 0];
+        apply(&mut ie2, &Edit { techniques: vec![(1, want)], ..Default::default() }, Some(&g)).unwrap();
+        assert!(crcs_ok(&ie2));
+        let v = view(&ie2, Some(&g)).unwrap();
+        assert_eq!(v.players[0].techniques, want);
+        assert!(!v.techniques.is_empty());
+
+        // IE1 EU save: reads pre-existing [146, 162, 0, 0, 0, 0], updates cleanly, preserves unrelated bytes & extra CRC.
+        let mut ie1 = ie1_save(b"YEEF", 0, 0, true);
+        let v1 = view(&ie1, Some(&g)).unwrap();
+        assert_eq!(v1.players[0].techniques, [146, 162, 0, 0, 0, 0]);
+        apply(&mut ie1, &Edit { techniques: vec![(1, [162, 143, 0, 0, 0, 0])], ..Default::default() }, Some(&g)).unwrap();
+        assert_eq!(kind(&ie1), Ok(GameKind::Ie1));
+        let v1_after = view(&ie1, Some(&g)).unwrap();
+        assert_eq!(v1_after.players[0].techniques, [162, 143, 0, 0, 0, 0]);
+
+        // Rejects unknown technique IDs, unknown players, and missing cartridge without mutating bytes.
+        let snap = ie2.clone();
+        assert_eq!(code_of(&apply(&mut ie2, &Edit { techniques: vec![(1, [999, 0, 0, 0, 0, 0])], ..Default::default() }, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badValue"));
+        assert_eq!(code_of(&apply(&mut ie2, &Edit { techniques: vec![(99, [162, 0, 0, 0, 0, 0])], ..Default::default() }, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badValue"));
+        assert_eq!(code_of(&apply(&mut ie2, &Edit { techniques: vec![(1, [162, 0, 0, 0, 0, 0])], ..Default::default() }, None).unwrap_err()).as_deref(), Some("editor.noCartridge"));
+        assert_eq!(ie2, snap);
     }
 }
