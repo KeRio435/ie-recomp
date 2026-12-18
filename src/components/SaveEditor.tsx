@@ -2,10 +2,11 @@
 // and European IE1 (`docs/modding/IE1-SAVE.md`: points, items, player levels, plus IE1 in-game
 // system settings). Opened from the Saves page; a safety copy is made before each change, the save
 // is permanently marked as modified (decision 0011), and the previous copy can be restored from here.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
+import { useDialogFocus } from "./Dialogs";
 import { VirtualList } from "./VirtualList";
 import { Icon } from "../icons/Icon";
 import { errorText } from "../lib/errors";
@@ -41,6 +42,7 @@ const inRange = (v: string, max: number, min = 0) => /^\d+$/.test(v) && +v >= mi
 
 export function SaveEditor({ save, running, onClose }: { save: Save; running: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation();
+  const titleId = useId();
   const [view, setView] = useState<SaveView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("money");
@@ -55,9 +57,10 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const [busy, setBusy] = useState(false);
   const [copy, setCopy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  // Focus in the dialog: Esc / B closes it, Enter does not start the game behind it.
+  // Focus in the dialog: Tab stays inside, Esc / B closes it and returns focus to the opener.
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { box.current?.focus(); }, []);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, true);
   useModalClose(onClose);
 
   const load = () => readSave(save.id).then((v) => {
@@ -133,13 +136,33 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   };
 
   const locked = running || !view?.editable;
-  const field = (v: string, set: (s: string) => void, max: number, min = 0, label?: string) => (
-    <input className={`field num${inRange(v, max, min) ? "" : " bad"}`} inputMode="numeric" value={v} disabled={locked} aria-label={label}
-      onChange={(e) => { setDone(null); set(e.target.value.trim()); }} />
-  );
+  const field = (v: string, set: (s: string) => void, max: number, min = 0, label?: string) => {
+    const ok = inRange(v, max, min);
+    return (
+      <input className={`field num${ok ? "" : " bad"}`} inputMode="numeric" value={v} disabled={locked} aria-label={label} aria-invalid={!ok}
+        onChange={(e) => { setDone(null); set(e.target.value.trim()); }} />
+    );
+  };
   const tabs: Tab[] = view?.game === "ie1" ? ["money", "items", "team", "system"] : ["money", "items", "team"];
   const activeTab: Tab = tabs.includes(tab) ? tab : "money";
   const canApply = view != null && view.checked !== false && view.editable;
+  const onDialogKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (canApply && !locked && !busy && valid && changed) apply();
+    }
+  };
+  const onTabsKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cur = tabs.indexOf(activeTab);
+    const nextIdx = e.key === "Home" ? 0
+      : e.key === "End" ? tabs.length - 1
+      : (cur + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+    setTab(tabs[nextIdx]);
+    tabsRef.current?.querySelectorAll<HTMLButtonElement>("button")[nextIdx]?.focus();
+  };
   const summaryCard = view?.summary && (
     <div className="se-summary">
       <div><small>{t("saveEdit.ie1Summary.player")}</small><b>{view.summary.player || "—"}</b></div>
@@ -152,8 +175,8 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   );
 
   return (
-    <div ref={box} tabIndex={-1} className="vp modal confirm save-edit" role="dialog" aria-modal="true">
-      <div className="hd"><h2>{t("saveEdit.title")}</h2><span>{save.name || save.player} · {t("saves.chapterOf", { chapter: save.chapter })}</span></div>
+    <div ref={box} tabIndex={-1} className="vp modal confirm save-edit" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown}>
+      <div className="hd"><h2 id={titleId}>{t("saveEdit.title")}</h2><span>{save.name || save.player} · {t("saves.chapterOf", { chapter: save.chapter })}</span></div>
       <div className="bd">
         {running && <p className="se-note warn"><Icon name="info" /> {t("saveEdit.closeGame")}</p>}
         {view?.checked === false && <p className="se-note"><Icon name="lock" /> {t("saveEdit.region")}</p>}
@@ -162,7 +185,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
         {error && <p className="se-note warn"><Icon name="info" /> {error}</p>}
         {view?.game === "ie1" && view.checked === false && summaryCard}
         {view && (view.game === "ie2" || view.checked !== false) && <>
-          <div className="se-tabs">
+          <div ref={tabsRef} className="se-tabs" role="tablist" onKeyDown={onTabsKeyDown}>
             {tabs.map((k) => <Sk key={k} size="sm" on={activeTab === k} onClick={() => setTab(k)}>{t(`saveEdit.tabs.${k}`)}</Sk>)}
           </div>
           {activeTab === "money" && <div className="se-money">

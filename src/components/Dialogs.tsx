@@ -1,5 +1,5 @@
 // Confirmation window and small message at the bottom of the screen (roadmap 2.3.e-5).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Sk, Toggle } from "./ui";
@@ -10,20 +10,124 @@ import type { Game } from "../data/types";
 import { inTauri } from "../lib/backend";
 import { errorText } from "../lib/errors";
 import { ago, size } from "../lib/format";
-import { useModalClose } from "../lib/nav";
+import { topLayer, useModalClose } from "../lib/nav";
 import { getUpdateStatus } from "../lib/updates";
+import "../styles/comfort.css";
+
+/** Focusable interactive controls inside a modal dialog or menu overlay. */
+export const MODAL_FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "[role='button'][tabindex='0']",
+  "[role='switch'][tabindex='0']",
+  "input:not([type='hidden']):not([disabled])",
+  "textarea:not([disabled])",
+  "select:not([disabled])",
+  "a[href]",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+/** Returns visible, enabled focusable descendants of `container` in DOM order. */
+export function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return [...container.querySelectorAll<HTMLElement>(MODAL_FOCUSABLE_SELECTOR)].filter((el) => {
+    if (el.hasAttribute("hidden") || el.closest("[hidden]")) return false;
+    if (typeof el.getBoundingClientRect === "function") {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return false;
+    }
+    return true;
+  });
+}
+
+/** Computes the next element to focus when pressing Tab / Shift+Tab inside a focus trap. */
+export function nextTabTarget(elements: HTMLElement[], current: Element | null, shiftKey: boolean): HTMLElement | null {
+  if (elements.length === 0) return null;
+  const idx = current instanceof HTMLElement ? elements.indexOf(current) : -1;
+  if (idx < 0) return shiftKey ? elements[elements.length - 1] : elements[0];
+  return elements[(idx + (shiftKey ? -1 : 1) + elements.length) % elements.length];
+}
+
+export interface DialogFocusOptions {
+  initialFocus?: RefObject<HTMLElement | null>;
+  /** Custom element or callback to receive focus when the dialog closes (set `false` to skip automatic restore). */
+  returnFocus?: false | (() => HTMLElement | null | void);
+}
+
+/** Traps Tab / Shift+Tab inside an open dialog or menu and restores focus cleanly when it closes. */
+export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true, options?: DialogFocusOptions) {
+  const optRef = useRef(options);
+  optRef.current = options;
+  useEffect(() => {
+    if (!active) return;
+    const node = ref.current;
+    if (!node) return;
+    const prev = document.activeElement instanceof HTMLElement && !node.contains(document.activeElement)
+      ? document.activeElement
+      : null;
+
+    const preferred = optRef.current?.initialFocus?.current;
+    const target = preferred && node.contains(preferred) && !preferred.hasAttribute("disabled")
+      ? preferred
+      : getFocusableElements(node)[0] ?? node;
+    if (target && document.activeElement !== target) {
+      target.focus({ preventScroll: true });
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const top = topLayer();
+      if (top && top !== node && !top.contains(node)) return;
+      const focusables = getFocusableElements(node);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        node.focus({ preventScroll: true });
+        return;
+      }
+      const next = nextTabTarget(focusables, document.activeElement, e.shiftKey);
+      if (next) {
+        e.preventDefault();
+        next.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const rf = optRef.current?.returnFocus;
+      if (rf === false) return;
+      if (typeof rf === "function") {
+        const el = rf();
+        if (el && el.isConnected) el.focus({ preventScroll: true });
+        return;
+      }
+      if (prev && prev.isConnected && !prev.hasAttribute("disabled")) {
+        prev.focus({ preventScroll: true });
+      }
+    };
+  }, [ref, active]);
+}
 
 /** Asks for confirmation before an action that cannot be undone in one click (delete…). */
 export function Confirm({ title, text, ok, danger, onOk, onCancel }: {
   title: string; text: string; ok: string; danger?: boolean; onOk: () => void; onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const safeFocus = useRef<HTMLDivElement>(null);
+  const initialFocus = useRef<HTMLElement | null>(null);
   useModalClose(onCancel);
+  // Default focus on Cancel for destructive confirmations to prevent accidental double-Enter deletion.
+  useEffect(() => {
+    const btns = safeFocus.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
+    if (!btns?.length) return;
+    initialFocus.current = danger && btns.length > 1 ? btns[1] : btns[0];
+  }, [danger]);
+  useDialogFocus(box, true, { initialFocus });
   return (
-    <div className="vp modal confirm" role="alertdialog" aria-modal="true">
-      <div className="hd"><h2>{title}</h2></div>
+    <div ref={box} tabIndex={-1} className="vp modal confirm" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
+      <div className="hd"><h2 id={titleId}>{title}</h2></div>
       <div className="bd"><p>{text}</p></div>
-      <div className="ft">
+      <div className="ft" ref={safeFocus}>
         <Sk size="lg" red={danger} icon={danger ? "trash" : undefined} onClick={onOk}>{ok}</Sk>
         <Sk size="lg" onClick={onCancel}>{t("app.cancel")}</Sk>
       </div>
@@ -36,13 +140,16 @@ export function Prompt({ title, text, value, placeholder, onOk, onCancel }: {
   title: string; text: string; value: string; placeholder: string; onOk: (v: string) => void; onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const titleId = useId();
   const [v, setV] = useState(value);
+  const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  useDialogFocus(form, true, { initialFocus: input });
   useEffect(() => { input.current?.select(); }, []);
   useModalClose(onCancel);
   return (
-    <form className="vp modal confirm" role="dialog" aria-modal="true" onSubmit={(e) => { e.preventDefault(); onOk(v); }}>
-      <div className="hd"><h2>{title}</h2></div>
+    <form ref={form} tabIndex={-1} className="vp modal confirm" role="dialog" aria-modal="true" aria-labelledby={titleId} onSubmit={(e) => { e.preventDefault(); onOk(v); }}>
+      <div className="hd"><h2 id={titleId}>{title}</h2></div>
       <div className="bd">
         <input ref={input} className="field" value={v} maxLength={40} placeholder={placeholder} onChange={(e) => setV(e.target.value)} />
         <p>{text}</p>
@@ -58,14 +165,18 @@ export function Prompt({ title, text, value, placeholder, onOk, onCancel }: {
 /** The safety copies of a save: restore one (the current save is copied first). */
 export function Backups({ title, list, onRestore, onClose }: { title: string; list: Backup[] | null; onRestore: (b: Backup) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation();
+  const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
   useModalClose(onClose);
+  useDialogFocus(box, true);
+  const timeFmt = useMemo(() => new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }), [i18n.language]);
   const when = (b: Backup) => {
     const d = new Date(b.taken);
-    return `${ago(t, d.toISOString(), i18n.language)} · ${new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }).format(d)}`;
+    return `${ago(t, d.toISOString(), i18n.language)} · ${timeFmt.format(d)}`;
   };
   return (
-    <div className="vp modal confirm backups" role="dialog" aria-modal="true">
-      <div className="hd"><h2>{title}</h2></div>
+    <div ref={box} tabIndex={-1} className="vp modal confirm backups" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div className="hd"><h2 id={titleId}>{title}</h2></div>
       <div className="bd">
         {list === null ? null : list.length === 0 ? <p>{t("backups.none")}</p> : (
           <div className="blist">
@@ -94,7 +205,11 @@ export function Toast({ note, onDone }: { note: Note; onDone: () => void }) {
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => { const id = setTimeout(() => done.current(), note.error ? 7000 : 3500); return () => clearTimeout(id); }, [note]);
-  return <div className={`toast${note.error ? " error" : ""}`} role="status"><Icon name={note.error ? "info" : "check"} /> {note.text}</div>;
+  return (
+    <div className={`toast${note.error ? " error" : ""}`} role="status" aria-live={note.error ? "assertive" : "polite"} aria-atomic="true">
+      <Icon name={note.error ? "info" : "check"} /> {note.text}
+    </div>
+  );
 }
 
 // ---------- the game's logs and the bug report (decision 0008, roadmap 2.3.h) ----------
@@ -118,26 +233,43 @@ export function Logs({ games, start, onAttach, onClose, onNote }: {
   games: Game[]; start?: string; onAttach: (l: LogFile) => void; onClose: () => void; onNote: (n: Note) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
   useModalClose(onClose);
+  useDialogFocus(box, true);
   const [list, setList] = useState<LogFile[] | null>(null);
   const [sel, setSel] = useState<string | undefined>(start);
   const [text, setText] = useState<LogText | null>(null);
   const view = useRef<HTMLPreElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
   useEffect(() => { listLogs().then((l) => { setList(l); setSel((s) => (s && l.some((x) => x.name === s) ? s : l[0]?.name)); }).catch(fail); }, [fail]);
   useEffect(() => { setText(null); if (sel) readLog(sel).then(setText).catch(fail); }, [sel, fail]);
   // The end first: that is where a crash is.
   useEffect(() => { if (view.current) view.current.scrollTop = view.current.scrollHeight; }, [text]);
   const log = list?.find((l) => l.name === sel);
+  const onListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!list?.length || (e.key !== "ArrowUp" && e.key !== "ArrowDown" && e.key !== "Home" && e.key !== "End")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cur = list.findIndex((l) => l.name === sel);
+    const nextIdx = e.key === "Home" ? 0
+      : e.key === "End" ? list.length - 1
+      : Math.min(list.length - 1, Math.max(0, (cur < 0 ? 0 : cur) + (e.key === "ArrowDown" ? 1 : -1)));
+    setSel(list[nextIdx].name);
+    const btn = listRef.current?.querySelectorAll<HTMLButtonElement>("button.brow")[nextIdx];
+    btn?.focus();
+    btn?.scrollIntoView({ block: "nearest" });
+  };
   return (
-    <div className="vp modal confirm logs" role="dialog" aria-modal="true">
-      <div className="hd"><h2>{t("logs.title")}</h2><span>{t("logs.subtitle")}</span></div>
+    <div ref={box} tabIndex={-1} className="vp modal confirm logs" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div className="hd"><h2 id={titleId}>{t("logs.title")}</h2><span>{t("logs.subtitle")}</span></div>
       <div className="bd">
         {list?.length === 0 ? <p>{t("logs.none")}</p> : (
           <div className="logs-body">
-            <div className="blist">
+            <div ref={listRef} className="blist" onKeyDown={onListKeyDown}>
               {list?.map((l) => (
-                <button key={l.name} className={`brow${l.name === sel ? " on" : ""}`} onClick={() => setSel(l.name)}>
+                <button key={l.name} type="button" className={`brow${l.name === sel ? " on" : ""}`} aria-pressed={l.name === sel} onClick={() => setSel(l.name)}>
                   <Icon name="news" />
                   <div className="tx"><b>{logGame(t, l, games)}</b><small>{logDate(l, i18n.language)} · {size(t, l.size, i18n.language)}</small></div>
                 </button>
@@ -188,7 +320,20 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
   onLogs: (current?: string) => void; onClose: () => void; onNote: (n: Note) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (opener.current?.isConnected && !opener.current.hasAttribute("disabled")) {
+        opener.current.focus({ preventScroll: true });
+      }
+    };
+  }, []);
   useModalClose(onClose, !hidden);
+  useDialogFocus(box, !hidden, { initialFocus: titleRef, returnFocus: false });
   const [title, setTitle] = useState(draft?.title ?? "");
   const [description, setDescription] = useState(draft?.description ?? "");
   const [shots, setShots] = useState<ReportShot[]>(draft?.shots ?? []);
@@ -267,7 +412,7 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
   });
   const save = () => saveReport(report()).then((done) => { if (done) { onNote({ text: t("report.savedZip") }); onClose(); } }).catch(fail);
   const send = () => {
-    if (!title.trim()) { onNote({ text: t("errors.report.noTitle"), error: true }); return; }
+    if (!title.trim()) { onNote({ text: t("errors.report.noTitle"), error: true }); titleRef.current?.focus(); return; }
     setBusy(true); setFailed(null);
     sendReport(report()).then(() => { onNote({ text: t("report.sent") }); onClose(); })
       .catch((e) => { setFailed(errorText(e, t)); onNote({ text: t("report.failed"), error: true }); })
@@ -278,11 +423,11 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
     <label className="rf"><small>{label}</small><input className="field sm" value={value} placeholder={placeholder} onChange={(e) => set(e.target.value)} /></label>
   );
   return (
-    <div className="vp modal confirm report" role="dialog" aria-modal="true" hidden={hidden}>
-      <div className="hd"><h2>{t("report.title")}</h2><span>{t("report.subtitle")}</span></div>
+    <div ref={box} tabIndex={-1} className="vp modal confirm report" role="dialog" aria-modal="true" aria-labelledby={titleId} hidden={hidden}>
+      <div className="hd"><h2 id={titleId}>{t("report.title")}</h2><span>{t("report.subtitle")}</span></div>
       <div className="bd">
         <label className="rf"><small>{t("report.titleField")}</small>
-          <input className="field" value={title} maxLength={100} placeholder={t("report.titlePlaceholder")} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
+          <input ref={titleRef} className="field" value={title} maxLength={100} placeholder={t("report.titlePlaceholder")} onChange={(e) => setTitle(e.target.value)} autoFocus /></label>
         <label className="rf"><small>{t("report.description")}</small>
           <textarea className="field area" value={description} maxLength={3500} placeholder={t("report.descriptionPlaceholder")} onChange={(e) => setDescription(e.target.value)} /></label>
         <div className="rf"><small>{t("report.shots", { max: maxShots })}</small>
@@ -290,11 +435,12 @@ export function BugReport({ hidden, game, games, log: given, draft, onLogs, onCl
             {shots.map((s, i) => (
               <div key={i} className="shot-thumb" title={s.name}>
                 <img src={`data:${mimeOf(s.name)};base64,${s.data}`} alt={s.name} />
-                <button className="x" title={t("report.removeShot")} onClick={() => setShots((l) => l.filter((_, j) => j !== i))}>×</button>
+                <button type="button" className="x" title={t("report.removeShot")} aria-label={t("report.removeShot")} onClick={() => setShots((l) => l.filter((_, j) => j !== i))}>×</button>
               </div>
             ))}
             {shots.length < maxShots && (
               <div className={`drop shot-drop${over ? " over" : ""}`} role="button" tabIndex={0} onClick={browse}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); browse(); } }}
                 onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
                 onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files); }}>
                 <Icon name="image" /> {t("report.dropShots")}

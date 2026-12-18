@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Bar, Region, Sk, Toggle } from "../components/ui";
 import type { FilledName } from "../icons/Icon";
@@ -20,6 +20,19 @@ import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
 import { getUpdateStatus, getUpdateStatusForSettings, peekUpdateStatus } from "../lib/updates";
 import { launcherSettings, setLauncherSettings, type LauncherSettings, type OnPlay } from "../data/source";
+import "../styles/comfort.css";
+
+/** Resolves keyboard ArrowUp/ArrowDown/Home/End navigation across Settings sidebar sections. */
+export function nextSettingsSection(ids: readonly string[], current: string, key: string): string | null {
+  if (!ids.length) return null;
+  if (key === "Home") return ids[0];
+  if (key === "End") return ids[ids.length - 1];
+  const idx = ids.indexOf(current);
+  const base = idx >= 0 ? idx : 0;
+  if (key === "ArrowDown") return ids[(base + 1) % ids.length];
+  if (key === "ArrowUp") return ids[(base - 1 + ids.length) % ids.length];
+  return null;
+}
 
 // The game's sound, fast-forward, rewind and notifications are set in its pause menu, where they
 // apply right away. The display and the controls are in both: this page and the pause menu read
@@ -412,6 +425,56 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       ]
     : sections;
   const activeSection = section === "account" && !accountSt?.configured ? "display" : section;
+  const optsRef = useRef<HTMLDivElement>(null);
+  const sideMenuRef = useRef<HTMLDivElement>(null);
+  const sectionIds = visibleSections.map(([id]) => id);
+
+  // Reset options scroll and keep the active sidebar item visible whenever switching section.
+  useEffect(() => {
+    if (optsRef.current) optsRef.current.scrollTop = 0;
+    const activeBtn = sideMenuRef.current?.querySelector<HTMLElement>(".sk.on");
+    if (activeBtn && typeof activeBtn.scrollIntoView === "function") activeBtn.scrollIntoView({ block: "nearest" });
+  }, [activeSection]);
+
+  // Jumping straight to a section from Search (Ctrl+K) moves focus cleanly into its options panel.
+  useEffect(() => {
+    if (!open) return;
+    optsRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  const onSideKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowRight") {
+      const firstControl = optsRef.current?.querySelector<HTMLElement>("button:not([disabled]), [role='switch'][tabindex='0'], input:not([disabled]), select:not([disabled])");
+      if (firstControl) {
+        e.preventDefault();
+        e.stopPropagation();
+        firstControl.focus();
+      }
+      return;
+    }
+    const next = nextSettingsSection(sectionIds, activeSection, e.key);
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSection(next);
+    const idx = sectionIds.indexOf(next);
+    const btn = sideMenuRef.current?.querySelectorAll<HTMLButtonElement>("button")[idx];
+    btn?.focus();
+    btn?.scrollIntoView({ block: "nearest" });
+  };
+
+  const onSettingsKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!optsRef.current) return;
+    const target = e.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+    if (e.key === "PageDown") {
+      e.preventDefault();
+      optsRef.current.scrollBy({ top: Math.max(180, optsRef.current.clientHeight * 0.75), behavior: "smooth" });
+    } else if (e.key === "PageUp") {
+      e.preventDefault();
+      optsRef.current.scrollBy({ top: -Math.max(180, optsRef.current.clientHeight * 0.75), behavior: "smooth" });
+    }
+  };
 
   let body: ReactNode = null;
   if (activeSection === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} />;
@@ -463,14 +526,14 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
 
   return (
     <>
-      <div className="ttl"><h1>{t("settings.title")}</h1><span>{t("settings.subtitle")}</span>
+      <div className="ttl settings-ttl"><h1>{t("settings.title")}</h1><span>{t("settings.subtitle")}</span>
         {game && <span className="set-for">{t("settings.forVersion", { game: gameName(t, game) })} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} /></span>}</div>
       <div className="tools" />
-      <div className="page settings">
-        <div className="side-menu">
+      <div className="page settings" onKeyDown={onSettingsKeyDown}>
+        <div ref={sideMenuRef} className="side-menu" role="tablist" aria-orientation="vertical" aria-label={t("settings.title")} onKeyDown={onSideKeyDown}>
           {visibleSections.map(([id, icon]) => <Sk key={id} icon={icon} on={activeSection === id} onClick={() => setSection(id)}>{t(`settings.sections.${id}`)}</Sk>)}
         </div>
-        <div className="vp opts">
+        <div ref={optsRef} className="vp opts" role="region" aria-label={t(`settings.sections.${activeSection}`)} tabIndex={-1}>
           <div className="vt">{t(`settings.sections.${activeSection}`)}</div>
           {body}
         </div>

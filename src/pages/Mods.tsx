@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { inTauri } from "../lib/backend";
 import { useTranslation } from "react-i18next";
 import { Empty, Region, Sk, Toggle } from "../components/ui";
@@ -6,7 +6,27 @@ import { Icon } from "../icons/Icon";
 import { gameName, gameOfCode, openFolder } from "../data/source";
 import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Mod } from "../data/types";
-import { usePageKeys } from "../lib/nav";
+import { modalOpen, usePageKeys } from "../lib/nav";
+import "../styles/comfort.css";
+
+/** Checks whether an enabled mod can move earlier (-1) or later (+1) in load order. */
+export function canMoveModInOrder(mods: Mod[], id: string, step: 1 | -1): boolean {
+  const order = mods.filter((x) => x.enabled);
+  const idx = order.findIndex((x) => x.id === id);
+  if (idx < 0 || order.length < 2) return false;
+  const target = idx + step;
+  return target >= 0 && target < order.length;
+}
+
+/** Counts how many installed mods currently report at least one file conflict. */
+export function countConflictingMods(mods: Mod[]): number {
+  return mods.filter((x) => !!x.conflicts?.length).length;
+}
+
+/** Sums conflicting file counts across all conflicts reported for a mod. */
+export function totalConflictFiles(mod: Mod): number {
+  return (mod.conflicts ?? []).reduce((sum, c) => sum + c.count, 0);
+}
 
 type Props = {
   mods: Mod[]; onToggle: (id: string, on: boolean) => void;
@@ -23,6 +43,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
   const [sel, setSel] = useState(mods[0]?.id);
   // A mod (folder or .zip) dragged onto the window gets installed.
   const [over, setOver] = useState(false);
+  const rowElsRef = useRef<Map<string, HTMLElement>>(new Map());
   useEffect(() => {
     if (!inTauri) return;
     let alive = true;
@@ -47,46 +68,148 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
       .catch(() => {});
     return () => { alive = false; off?.(); };
   }, [onInstall]);
+
   const m = mods.find((x) => x.id === sel) ?? mods[0];
-  const step = (d: number) => { const i = mods.findIndex((x) => x.id === m?.id); if (m) setSel(mods[Math.min(mods.length - 1, Math.max(0, i + d))].id); };
+  const order = useMemo(() => mods.filter((x) => x.enabled), [mods]);
+  const place = m ? order.findIndex((x) => x.id === m.id) : -1;
+  const canMoveUp = m ? canMoveModInOrder(mods, m.id, -1) : false;
+  const canMoveDown = m ? canMoveModInOrder(mods, m.id, 1) : false;
+  const conflictCount = useMemo(() => countConflictingMods(mods), [mods]);
+
+  const selectAndReveal = useCallback((id: string, focusRow = false) => {
+    setSel(id);
+    const el = rowElsRef.current.get(id);
+    if (el) {
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+      if (focusRow) el.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const step = useCallback((d: number) => {
+    const i = mods.findIndex((x) => x.id === m?.id);
+    if (!m || i < 0) return;
+    const next = mods[Math.min(mods.length - 1, Math.max(0, i + d))];
+    if (next) selectAndReveal(next.id);
+  }, [mods, m, selectAndReveal]);
+
   usePageKeys(m ? { a: () => onToggle(m.id, !m.enabled), up: () => step(-1), down: () => step(1) } : {});
+
+  // Keyboard load-order shortcuts: Alt+ArrowUp / Alt+ArrowDown (or [ / ]) reorder the selected enabled mod.
+  useEffect(() => {
+    if (!m) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (modalOpen()) return;
+      const target = e.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+      if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        const dir: 1 | -1 = e.key === "ArrowUp" ? -1 : 1;
+        if (!canMoveModInOrder(mods, m.id, dir)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onMove(m.id, dir);
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "[" || e.key === "]")) {
+        const dir: 1 | -1 = e.key === "[" ? -1 : 1;
+        if (!canMoveModInOrder(mods, m.id, dir)) return;
+        e.preventDefault();
+        onMove(m.id, dir);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [m, mods, onMove]);
+
   // An example carries translation keys; a real mod, the text of its mod.ini.
   const txt = (x: Mod, v: string) => (x.example ? t(v) : v);
   const nameOf = (id: string, fallback: string) => { const x = mods.find((o) => o.id === id); return x ? txt(x, x.name) : fallback; };
   const base = m?.example ? m.name.replace(/\.name$/, "") : "";
   const warn = base ? t(`${base}.warning`) : "";
   const long = m && (base ? t(`${base}.long`) : m.description);
-  // The load order: the enabled mods, in the list's order (the Rust side lists them first, in order).
-  const order = mods.filter((x) => x.enabled);
-  const place = m ? order.findIndex((x) => x.id === m.id) : -1;
+
+  const onDropZoneDragOver = (e: DragEvent<HTMLButtonElement>) => { e.preventDefault(); setOver(true); };
+  const onDropZoneDragLeave = () => setOver(false);
+  const onDropZoneDrop = (e: DragEvent<HTMLButtonElement>) => { e.preventDefault(); setOver(false); if (!inTauri) onInstall(); };
+
+  const registerRowEl = (id: string, el: HTMLElement | null) => {
+    if (el) rowElsRef.current.set(id, el);
+    else rowElsRef.current.delete(id);
+  };
+
   return (
     <>
-      <div className="ttl"><h1>{t("mods.title")}</h1><span>{t("mods.installed", { count: mods.length })} · {t("mods.active", { count: order.length })}</span></div>
+      <div className="ttl">
+        <h1>{t("mods.title")}</h1>
+        <span>{t("mods.installed", { count: mods.length })} · {t("mods.active", { count: order.length })}</span>
+        {conflictCount > 0 && (
+          <span className="mod-conflict-pill" title={t("mods.conflictTitle")}>
+            <Icon name="bolt" /> {t("mods.conflict")} · {conflictCount}
+          </span>
+        )}
+      </div>
       <div className="tools">
         {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("mods.deletedButton", { count: deleted })}</Sk>}
         <Sk size="sm" icon="folder" onClick={() => openFolder("mods")}>{t("mods.folder")}</Sk>
         <Sk size="sm" icon="import" onClick={() => onInstall()}>{t("mods.install")}</Sk>
       </div>
       {!m ? (
-        <div className="page">
+        <div className="page mods-empty">
           <Empty icon="mods" title={t("empty.modsTitle")} text={t("empty.mods")} />
-          <button className={`drop${over ? " over" : ""}`} onClick={() => onInstall()}><Icon name="import" /> {t("mods.drop")}</button>
+          <button type="button" className={`drop${over ? " over" : ""}`} onClick={() => onInstall()}
+            onDragOver={onDropZoneDragOver} onDragLeave={onDropZoneDragLeave} onDrop={onDropZoneDrop}>
+            <Icon name="import" /> {t("mods.drop")}
+          </button>
         </div>
       ) : (
-      <div className="page split">
-        <div className="list">
-          {mods.map((x) => (
-            <div key={x.id} role="button" tabIndex={0} className={`row mod-row${x.id === m.id ? " selected" : ""}`}
-              onClick={() => setSel(x.id)}
-              onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSel(x.id); } }}>
-              <i className="mod-ic">{x.enabled && order.length > 1 ? <em className="mod-order" title={t("mods.orderTitle")}>{order.indexOf(x) + 1}</em> : <Icon name="mods" />}</i>
-              <div><b>{txt(x, x.name)}{x.hasUpdate && <i className="badge">{t("mods.update").toUpperCase()}</i>}{x.builtin && <i className="badge">{t("mods.builtin").toUpperCase()}</i>}
-                {!!x.conflicts?.length && <i className="badge conflict" title={t("mods.conflictTitle")}>{t("mods.conflict").toUpperCase()}</i>}</b><small>{txt(x, x.description)}</small></div>
-              <span className="ver">{x.version && `v${x.version}`}</span>
-              <Toggle on={x.enabled} onChange={(v) => onToggle(x.id, v)} />
-            </div>
-          ))}
-          <button className={`drop${over ? " over" : ""}`} onClick={() => onInstall()}><Icon name="import" /> {t("mods.drop")}</button>
+      <div className="page split mods-page">
+        <div className="list" role="listbox" aria-label={t("mods.title")}>
+          {mods.map((x) => {
+            const filesInConflict = totalConflictFiles(x);
+            const hasConflicts = filesInConflict > 0;
+            const selected = x.id === m.id;
+            return (
+              <div key={x.id} ref={(el) => registerRowEl(x.id, el)} role="option" aria-selected={selected} tabIndex={0}
+                className={`row mod-row${selected ? " selected" : ""}${x.enabled ? "" : " off"}${hasConflicts ? " has-conflict" : ""}`}
+                onClick={() => setSel(x.id)}
+                onFocus={() => setSel(x.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onToggle(x.id, !x.enabled);
+                  } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (selected) onToggle(x.id, !x.enabled);
+                    else setSel(x.id);
+                  } else if (e.key === "Home" && mods.length) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    selectAndReveal(mods[0].id, true);
+                  } else if (e.key === "End" && mods.length) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    selectAndReveal(mods[mods.length - 1].id, true);
+                  }
+                }}>
+                <i className="mod-ic">{x.enabled && order.length > 1 ? <em className="mod-order" title={t("mods.orderTitle")}>{order.indexOf(x) + 1}</em> : <Icon name="mods" />}</i>
+                <div className="mod-row-tx">
+                  <b>
+                    {txt(x, x.name)}
+                    {x.hasUpdate && <i className="badge">{t("mods.update").toUpperCase()}</i>}
+                    {x.builtin && <i className="badge">{t("mods.builtin").toUpperCase()}</i>}
+                    {hasConflicts && <i className="badge conflict" title={t("mods.conflictTitle")}>{t("mods.conflict").toUpperCase()} · {filesInConflict}</i>}
+                  </b>
+                  <small>{txt(x, x.description)}</small>
+                </div>
+                <span className="ver">{x.version && `v${x.version}`}</span>
+                <Toggle on={x.enabled} onChange={(v) => onToggle(x.id, v)} />
+              </div>
+            );
+          })}
+          <button type="button" className={`drop${over ? " over" : ""}`} onClick={() => onInstall()}
+            onDragOver={onDropZoneDragOver} onDragLeave={onDropZoneDragLeave} onDrop={onDropZoneDrop}>
+            <Icon name="import" /> {t("mods.drop")}
+          </button>
           <div className="tip"><Icon name="lock" /> {t("mods.cartridge")}</div>
           <div className="tip"><Icon name="sliders" /> {t("mods.optionsInGame")}</div>
         </div>
@@ -106,17 +229,39 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
               : t("mods.everyIe2")}</b>
             {place >= 0 && order.length > 1 && <><span>{t("mods.order")}</span>
               <b className="order-line">{t("mods.orderValue", { n: place + 1, count: order.length })}
-                <Sk size="sm" disabled={place === 0} onClick={() => onMove(m.id, -1)}>{t("mods.moveUp")}</Sk>
-                <Sk size="sm" disabled={place === order.length - 1} onClick={() => onMove(m.id, 1)}>{t("mods.moveDown")}</Sk></b></>}
+                <Sk size="sm" disabled={!canMoveUp} onClick={() => onMove(m.id, -1)}>{t("mods.moveUp")} <i className="key">Alt ↑</i></Sk>
+                <Sk size="sm" disabled={!canMoveDown} onClick={() => onMove(m.id, 1)}>{t("mods.moveDown")} <i className="key">Alt ↓</i></Sk></b></>}
           </div>
           {warn && <div className="warn"><Icon name="bolt" /> {warn}</div>}
-          {m.conflicts?.map((c) => (
-            <div key={c.id} className="warn conflict">
-              <Icon name="bolt" />
-              <div><b>{t(c.wins ? "mods.conflictWins" : "mods.conflictLoses", { name: nameOf(c.id, c.name), count: c.count })}</b>
-                <ul className="conflict-files">{c.files.map((f) => <li key={f}>{f}</li>)}{c.count > c.files.length && <li>{t("mods.conflictMore", { count: c.count - c.files.length })}</li>}</ul></div>
-            </div>
-          ))}
+          {m.conflicts?.map((c) => {
+            const otherExists = mods.some((o) => o.id === c.id);
+            const otherName = nameOf(c.id, c.name);
+            return (
+              <div key={c.id} className={`warn conflict ${c.wins ? "wins" : "loses"}`}>
+                <Icon name="bolt" />
+                <div className="conflict-body">
+                  <b>{t(c.wins ? "mods.conflictWins" : "mods.conflictLoses", { name: otherName, count: c.count })}</b>
+                  <ul className="conflict-files">
+                    {c.files.map((f) => <li key={f}>{f}</li>)}
+                    {c.count > c.files.length && <li>{t("mods.conflictMore", { count: c.count - c.files.length })}</li>}
+                  </ul>
+                  <div className="conflict-actions">
+                    {otherExists && (
+                      <button type="button" className="conflict-jump" onClick={() => selectAndReveal(c.id, true)}>
+                        <Icon name="mods" /> {otherName}
+                      </button>
+                    )}
+                    {!c.wins && canMoveDown && (
+                      <Sk size="sm" onClick={() => onMove(m.id, 1)}>{t("mods.moveDown")}</Sk>
+                    )}
+                    {c.wins && canMoveUp && (
+                      <Sk size="sm" onClick={() => onMove(m.id, -1)}>{t("mods.moveUp")}</Sk>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
           <div className="actions">
             <Sk size="lg" on={m.enabled} onClick={() => onToggle(m.id, !m.enabled)}><Toggle mini on={m.enabled} /> {m.enabled ? t("mods.enabled") : t("mods.disabled")}</Sk>
             {!m.example && !m.builtin && <Sk size="lg" red icon="trash" onClick={() => onUninstall(m)}>{t("mods.uninstall")}</Sk>}
