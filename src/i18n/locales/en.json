@@ -1208,7 +1208,31 @@
     "restore": "Restore previous version",
     "restored": "Previous version restored",
     "safety": "Before each change, the launcher copies the save to the backups folder and permanently marks it as Modified. Only the fields known for sure are shown.",
-    "region": "Saves of this cartridge cannot be edited yet: their layout has not been checked for this region. They play normally."
+    "region": "Saves of this cartridge cannot be edited yet: their layout has not been checked for this region. They play normally.",
+    "ie3": {
+      "location": "Area",
+      "noCartridge": "Your IE3 dump was not found: players show as numbers and levels and techniques stay read only. Points, names, items and training can still be changed.",
+      "playerName": "Player name",
+      "playerNameHint": "Shown on the Continue screen and in the game. Up to {{max}} characters.",
+      "teamName": "Team name",
+      "teamNameHint": "Up to {{max}} characters.",
+      "moneyHint": "The shop currency, earned in matches.",
+      "friendshipHint": "The second currency, used to recruit players.",
+      "itemsHint": "From 1 to {{max}} of each owned item. Items are never added or removed: story items and keys cannot be told apart yet.",
+      "statsTitle": "Training bonuses",
+      "statsHint": "Points added by training on top of the player's base stats. FP and TP: 0 to 999; the other stats: 0 to 255.",
+      "stats": {
+        "fpBonus": "FP",
+        "tpBonus": "TP",
+        "kick": "Kick",
+        "body": "Body",
+        "guard": "Guard",
+        "control": "Control",
+        "speed": "Speed",
+        "guts": "Guts",
+        "stamina": "Stamina"
+      }
+    }
   },
   "errors": {
     "fs": {

@@ -1,7 +1,8 @@
-//! The save editor (roadmap 2.3.d, 3.1, 4.1): confirmed fields of an IE2 save and a European IE1
-//! save (`YEEF`, `YEEP`, `YEEI`, `YEES`), never guessing unverified offsets:
+//! The save editor (roadmap 2.3.d, 3.1, 4.1, 7.1): confirmed fields of an IE2 save, a European IE1
+//! save (`YEEF`, `YEEP`, `YEEI`, `YEES`), and a European Nintendo 3DS IE3 save (`ina3{O,B,S}_save.dat`,
+//! `AXGP`/`AXGZ`/`AXBP`/`AXBZ`/`AXSP`/`AXSZ`), never guessing unverified offsets:
 //!
-//! Shared container and summary (IE2 and European IE1; `runtime/src/savedata.cpp`, `ie-save`):
+//! Shared DS container and summary (IE2 and European IE1; `runtime/src/savedata.cpp`, `ie-save`):
 //!   0x00  CRC32 of 0x04..0x3F             0x40  CRC32 of 0x44..0xBF (the summary)
 //!   0x44  CRC32 of 0xC0..0x40 + u32 at 0x4C: the game's data; it is in the summary, so it is
 //!         computed first, then the summary's, then the header's
@@ -9,7 +10,7 @@
 //!   0x57  members (u8)                    0x58  money (copy of 0x4D4)
 //!   0x5C  player name (24 B, Shift-JIS)   0x74  team name (16 B, Shift-JIS)
 //!
-//! Shared confirmed body fields (`docs/modding/IE2-SAVE.md`, `docs/modding/IE1-SAVE.md`):
+//! Shared DS confirmed body fields (`docs/modding/IE2-SAVE.md`, `docs/modding/IE1-SAVE.md`):
 //!   0xC0  one byte an item (item.dat number, 0..1023), 0 to 99; story (11), key (12) and
 //!         reserved (0: ids 0, 512, 513) items are kept read-only
 //!   0x4D4 money (0..999_999, mirrored at 0x58), 0x4D8 friendship points (0..999_999)
@@ -26,15 +27,34 @@
 //!     0x9CB System › B button (0 = run, 1 = walk)
 //!     0x124C 100 player records of 0x70 (0x124C..0x3E0B; same internal fields as IE2)
 //!     0x3E4C active lineup: 16 uids (team record 0x3E0C + 0x40)
+//!   European 3DS IE3 (`INAZUMA_ELEVEN3\0`, `ina3{O,B,S}_save.dat`, `docs/IE3-SAVE.md`):
+//!     0x0018 schema_version 0x24, 0x001C record_offset 0x40, 0x0024 slot_active (1), 0x0025 has_extra
+//!     0x0048 format_magic 0x19150A04, 0x004C summary+body 0x5A28, 0x0098 extra_size 0xA208
+//!     4-CRC32 strict recompute order: extra (0x0094 over 0x5A68..0xFC70 iff has_extra != 0)
+//!       -> body (0x0044 over 0x00C8..0x5A68) -> summary (0x0040 over 0x0044..0x00C8)
+//!       -> header (0x0000 over 0x0004..0x0040)
+//!     0x04C8 player_name (24 B, mirrored at 0x005C, EU/SJIS 0x7B <-> ß)
+//!     0x04E8 prestige_points (u32, mirrored at 0x0058), 0x04EC friendship_points (u32, body-only)
+//!     0x11F1 anti-tamper flag (cleared to 0x00 on edit)
+//!     0x11F8 100 player records of 0x6C (0x11F8..0x3C28): XP, uid, FP/TP trained bonus (+0x18/+0x1A),
+//!            6 special moves (+0x38), 6 move evolution uses (+0x44), level (+0x4A),
+//!            7 trained stats (+0x4F kick, +0x50 body, +0x51 guard, +0x52 control, +0x53 speed,
+//!            +0x54 guts, +0x55 stamina)
+//!     0x3C28 team_name (32 B, mirrored at 0x0074 as 23 B, never touching 0x008B team_rank_id)
+//!     0x3C74 lineup_story (u16[16], drives summary team_level at 0x0055)
 //!
 //! Before each write a safety copy is made in `backups/`, and the save is permanently marked as
 //! modified (`<stem>.marks.json`, decision 0011).
 
 use crate::art::rom_file;
+use crate::cartridge_3ds::{B123Index, RomFs3ds};
 use crate::editor::Tables;
 use crate::error::fail;
 use crate::nds::NdsFile;
-use crate::saves::{from_save_text, mark_modified, read_marks, Marks};
+use crate::saves::{
+    encode_eu_text, find_ie3_save_file, from_eu_text, from_save_text, mark_modified, read_marks,
+    strip_ie3_secure_values, valid_name, Marks,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek};
@@ -57,11 +77,11 @@ const ITEM_RECORD: usize = 48;
 pub const ITEM_MAX: u8 = 99;
 const MONEY: usize = 0x4D4;
 const FRIENDSHIP: usize = 0x4D8;
-/// Exact game clamp (0x000F423F) for both money and friendship.
+/// Exact game clamp (0x000F423F) for both money/prestige and friendship.
 pub const MONEY_MAX: u32 = 999_999;
 const PLAYER: usize = 0x70;
 const P_UID: usize = 0x04;
-/// Six learned special technique slots (`command.dat` IDs, 0 = empty; confirmed in IE1-SAVE.md & IE2-SAVE.md).
+/// Six learned special technique slots (`command.dat` IDs, 0 = empty; confirmed in IE1, IE2 & IE3).
 const P_TECHS: usize = 0x38;
 const P_TECH_SLOTS: usize = 6;
 const P_LEVEL: usize = 0x4A;
@@ -92,10 +112,68 @@ const LOCKED_KINDS: [&str; 3] = ["story", "key", "other"];
 /// Reserved `item.dat` entries (`item.dat + 0x21 == 0`: empty slot 0 and point placeholders 512, 513).
 const LOCKED_ITEM_IDS: [u16; 3] = [0, 512, 513];
 
+/// Verified European 3DS IE3 (`ina3{O,B,S}_save.dat`) container & layout constants.
+const IE3_MAGIC: &[u8; 16] = b"INAZUMA_ELEVEN3\0";
+const IE3_SCHEMA_VERSION: u32 = 0x24;
+const IE3_RECORD_OFFSET: u32 = 0x40;
+const IE3_FORMAT_MAGIC: u32 = 0x1915_0A04;
+const IE3_SUMMARY_PLUS_BODY_SIZE: u32 = 0x5A28;
+const IE3_SUMMARY_END: usize = 0x00C8;
+const IE3_BODY_OFFSET: usize = 0x00C8;
+const IE3_BODY_END: usize = 0x5A68;
+const IE3_EXTRA_OFFSET: usize = 0x5A68;
+const IE3_EXTRA_END: usize = 0xFC70;
+const IE3_EXTRA_CRC: usize = 0x0094;
+const IE3_EXTRA_SIZE_OFFSET: usize = 0x0098;
+const IE3_EXTRA_SIZE: u32 = 0xA208;
+/// IE3 inventory: one byte an item (0..99), indexed by item number (0..1023), Body Block 1.
+const IE3_ITEMS: usize = 0x00C8;
+const IE3_PLAYER_NAME_BODY: usize = 0x04C8;
+const IE3_PLAYER_NAME_LEN: usize = 24;
+pub const IE3_PLAYER_NAME_MAX: usize = 23;
+const IE3_PRESTIGE_BODY: usize = 0x04E8;
+const IE3_FRIENDSHIP_BODY: usize = 0x04EC;
+const IE3_ANTI_TAMPER_FLAG: usize = 0x11F1;
+const IE3_PLAYERS: usize = 0x11F8;
+const IE3_PLAYER_SLOTS: usize = 100;
+const IE3_PLAYER_STRIDE: usize = 0x6C;
+const IE3_TEAM_NAME_BODY: usize = 0x3C28;
+const IE3_TEAM_NAME_BODY_LEN: usize = 32;
+const IE3_TEAM_NAME_SUMMARY_LEN: usize = 23;
+pub const IE3_TEAM_NAME_MAX: usize = 22;
+const IE3_LINEUP: usize = 0x3C74;
+const IE3_LOCATION_BODY: usize = 0x4D8C;
+const IE3_LOCATION_LEN: usize = 64;
+/// IE3 per-player record offsets (inside 0x6C-byte slot at 0x11F8..0x3C28).
+const IE3_P_FP_BONUS: usize = 0x18;
+const IE3_P_TP_BONUS: usize = 0x1A;
+const IE3_P_EVO: usize = 0x44;
+const IE3_P_KICK: usize = 0x4F;
+const IE3_P_BODY: usize = 0x50;
+const IE3_P_GUARD: usize = 0x51;
+const IE3_P_CONTROL: usize = 0x52;
+const IE3_P_SPEED: usize = 0x53;
+const IE3_P_GUTS: usize = 0x54;
+const IE3_P_STAMINA: usize = 0x55;
+/// Verified IE3 3DS trained bonus limits.
+pub const IE3_FP_TP_BONUS_MAX: u16 = 999;
+pub const IE3_STAT_BONUS_MAX: u8 = 255;
+pub const IE3_EVOLUTION_MAX: u8 = 255;
+/// IE3 3DS RomFS `B123` logic table binary record strides (`unitbase.dat`, `command.dat`, `command.STR`).
+const IE3_UNIT_RECORD: usize = 104;
+const IE3_UNIT_NAME_LEN: usize = 28;
+const IE3_UNIT_CURVE_OFFSET: usize = 0x4C;
+const IE3_COMMAND_RECORD: usize = 36;
+const IE3_COMMAND_NAME_IDX_OFFSET: usize = 0x18;
+const IE3_COMMAND_STR_RECORD: usize = 32;
+const IE3_LANGS: &[&str] = &["en", "fr", "de", "es", "it"];
+const IE3_TECH_KINDS: [(u8, &str); 5] = [(5, "dribble"), (6, "block"), (7, "shoot"), (8, "catch"), (9, "skill")];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GameKind {
     Ie2,
     Ie1,
+    Ie3,
 }
 
 impl GameKind {
@@ -103,6 +181,7 @@ impl GameKind {
         match self {
             GameKind::Ie2 => "ie2",
             GameKind::Ie1 => "ie1",
+            GameKind::Ie3 => "ie3",
         }
     }
 
@@ -110,6 +189,7 @@ impl GameKind {
         match self {
             GameKind::Ie2 => IE2_PLAYERS,
             GameKind::Ie1 => IE1_PLAYERS,
+            GameKind::Ie3 => IE3_PLAYERS,
         }
     }
 
@@ -117,6 +197,14 @@ impl GameKind {
         match self {
             GameKind::Ie2 => IE2_PLAYER_SLOTS,
             GameKind::Ie1 => IE1_PLAYER_SLOTS,
+            GameKind::Ie3 => IE3_PLAYER_SLOTS,
+        }
+    }
+
+    fn player_stride(self) -> usize {
+        match self {
+            GameKind::Ie2 | GameKind::Ie1 => PLAYER,
+            GameKind::Ie3 => IE3_PLAYER_STRIDE,
         }
     }
 
@@ -124,6 +212,7 @@ impl GameKind {
         match self {
             GameKind::Ie2 => IE2_LINEUP,
             GameKind::Ie1 => IE1_LINEUP,
+            GameKind::Ie3 => IE3_LINEUP,
         }
     }
 }
@@ -134,6 +223,10 @@ fn u16_at(d: &[u8], at: usize) -> u16 {
 
 fn u32_at(d: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([d[at], d[at + 1], d[at + 2], d[at + 3]])
+}
+
+fn put16(d: &mut [u8], at: usize, v: u16) {
+    d[at..at + 2].copy_from_slice(&v.to_le_bytes());
 }
 
 fn put32(d: &mut [u8], at: usize, v: u32) {
@@ -148,6 +241,13 @@ fn ie1_code_checked(d: &[u8]) -> bool {
     IE1_CODES.iter().any(|c| &d[0x14..0x18] == *c)
 }
 
+fn is_ie3_3ds_container(d: &[u8]) -> bool {
+    d.len() == SIZE
+        && &d[0x04..0x14] == IE3_MAGIC
+        && u32_at(d, 0x18) == IE3_SCHEMA_VERSION
+        && u32_at(d, 0x1C) == IE3_RECORD_OFFSET
+}
+
 fn is_locked_item(id: u16, kind: &str) -> bool {
     LOCKED_ITEM_IDS.contains(&id) || LOCKED_KINDS.contains(&kind)
 }
@@ -156,6 +256,28 @@ fn is_locked_item(id: u16, kind: &str) -> bool {
 fn kind(d: &[u8]) -> Result<GameKind, String> {
     if d.len() != SIZE {
         return Err(fail("saves.notIe2").into());
+    }
+    if is_ie3_3ds_container(d) {
+        if u32_at(d, 0x00) != crc32fast::hash(&d[0x04..0x40]) {
+            return Err(fail("saveEdit.badChecksum").into());
+        }
+        match d[0x24] {
+            0 => return Err(fail("saves.empty").into()),
+            1 => {}
+            _ => return Err(fail("saveEdit.badChecksum").into()),
+        }
+        let has_extra = d[0x25] != 0;
+        let summary_ok = u32_at(d, 0x48) == IE3_FORMAT_MAGIC
+            && u32_at(d, DATA_SIZE) == IE3_SUMMARY_PLUS_BODY_SIZE
+            && u32_at(d, 0x40) == crc32fast::hash(&d[0x44..IE3_SUMMARY_END]);
+        let body_ok = u32_at(d, 0x44) == crc32fast::hash(&d[IE3_BODY_OFFSET..IE3_BODY_END]);
+        let extra_ok = !has_extra
+            || (u32_at(d, IE3_EXTRA_SIZE_OFFSET) == IE3_EXTRA_SIZE
+                && u32_at(d, IE3_EXTRA_CRC) == crc32fast::hash(&d[IE3_EXTRA_OFFSET..IE3_EXTRA_END]));
+        if !(summary_ok && body_ok && extra_ok) {
+            return Err(fail("saveEdit.badChecksum").into());
+        }
+        return Ok(GameKind::Ie3);
     }
     let game = if &d[4..13] == b"INAZUMA2_" {
         GameKind::Ie2
@@ -216,9 +338,34 @@ fn kind(d: &[u8]) -> Result<GameKind, String> {
     Ok(game)
 }
 
-/// The three checksums again: the data's, then the summary's (which holds it), then the header's.
-/// Leaves any optional extra block (0x7E04..0xD014) and its CRC at 0x8C untouched.
+/// Recomputes all 4 IE3 3DS IEEE CRC32s in strict dependency order:
+/// 1. `extra_crc` @ `0x0094` over `0x5A68..0xFC70` iff `d[0x0025] != 0`
+/// 2. `body_crc` @ `0x0044` over `0x00C8..0x5A68`
+/// 3. `summary_crc` @ `0x0040` over `0x0044..0x00C8`
+/// 4. `header_crc` @ `0x0000` over `0x0004..0x0040`
+pub fn fix_crcs_ie3(d: &mut [u8]) {
+    if d.len() < SIZE {
+        return;
+    }
+    if d[0x25] != 0 {
+        let c = crc32fast::hash(&d[IE3_EXTRA_OFFSET..IE3_EXTRA_END]);
+        put32(d, IE3_EXTRA_CRC, c);
+    }
+    let c = crc32fast::hash(&d[IE3_BODY_OFFSET..IE3_BODY_END]);
+    put32(d, 0x44, c);
+    let c = crc32fast::hash(&d[0x44..IE3_SUMMARY_END]);
+    put32(d, 0x40, c);
+    let c = crc32fast::hash(&d[0x04..0x40]);
+    put32(d, 0x00, c);
+}
+
+/// Recomputes the save's checksums: for IE3 3DS uses the strict 4-CRC order (`fix_crcs_ie3`);
+/// for DS (IE1/IE2) computes body, summary, then header, leaving IE1's optional extra block untouched.
 pub fn fix_crcs(d: &mut [u8]) {
+    if is_ie3_3ds_container(d) {
+        fix_crcs_ie3(d);
+        return;
+    }
     let end = data_end(d);
     let c = crc32fast::hash(&d[0xC0..end]);
     put32(d, 0x44, c);
@@ -228,10 +375,43 @@ pub fn fix_crcs(d: &mut [u8]) {
     put32(d, 0, c);
 }
 
+fn ie3_lang_order(preferred: Option<&str>) -> Vec<&'static str> {
+    let mut out = Vec::with_capacity(IE3_LANGS.len());
+    if let Some(pref) = preferred.and_then(|raw| {
+        let low = raw.trim().to_ascii_lowercase();
+        IE3_LANGS.iter().copied().find(|&l| low == l || low.starts_with(&format!("{l}-")) || low.starts_with(&format!("{l}_")))
+    }) {
+        out.push(pref);
+    }
+    for &lang in IE3_LANGS {
+        if !out.contains(&lang) {
+            out.push(lang);
+        }
+    }
+    out
+}
+
+fn ie3_tree_order(product_code: &str) -> [&'static str; 2] {
+    if product_code.ends_with("AXGP") || product_code.ends_with("AXGZ") {
+        ["inazuma3_ogre", "inazuma3"]
+    } else {
+        ["inazuma3", "inazuma3_ogre"]
+    }
+}
+
+fn read_b123_table<R: Read + Seek>(b123: &B123Index, romfs: &mut RomFs3ds<R>, path: &str) -> Option<Vec<u8>> {
+    let raw = b123.read_file(romfs, path).ok()??;
+    if raw.starts_with(b"SSZL") {
+        crate::art::sszl(&raw)
+    } else {
+        Some(raw)
+    }
+}
+
 /// What the editor needs of the cartridge: names, item kinds, techniques, players' experience curves.
 pub struct Game {
     pub items: Vec<(u16, String, String)>,
-    /// uid -> (name, curve: experience of levels 2 to 99)
+    /// uid -> (name, curve: experience of levels 2 to 99; empty when no curve was found)
     players: HashMap<u16, (String, Vec<u32>)>,
     /// Item IDs whose raw `item.dat + 0x21` kind is locked (0 reserved, 11 story, 12 key).
     locked_items: HashSet<u16>,
@@ -293,8 +473,115 @@ impl Game {
         Some(Game::from_tables(&t, &lvup))
     }
 
+    /// Reads localized IE3 3DS player names, XP curves (`lvup_exp.dat`), and special techniques
+    /// (`command.dat` + `command.STR`) directly from a decrypted `.3ds` / `.cci` dump without
+    /// loading the full dump into RAM. Gracefully tolerates missing individual tables.
+    pub fn from_3ds_rom(path: &Path) -> Option<Game> {
+        Self::from_3ds_rom_with_lang(path, None)
+    }
+
+    /// Variant of [`Game::from_3ds_rom`] preferring `preferred_lang` (`en`/`fr`/`de`/`es`/`it`)
+    /// when present in the cartridge's `B123` archive, falling back cleanly to English or the
+    /// first available language directory.
+    pub fn from_3ds_rom_with_lang(path: &Path, preferred_lang: Option<&str>) -> Option<Game> {
+        let mut romfs = RomFs3ds::open(path).ok()?;
+        Self::from_3ds_romfs(&mut romfs, preferred_lang)
+    }
+
+    /// Streaming reader from an already-opened [`RomFs3ds`] (used by both live `.3ds` dumps and
+    /// compact synthetic unit tests).
+    pub fn from_3ds_romfs<R: Read + Seek>(romfs: &mut RomFs3ds<R>, preferred_lang: Option<&str>) -> Option<Game> {
+        let b123 = B123Index::open(romfs).ok()??;
+        let trees = ie3_tree_order(romfs.product_code());
+        let langs = ie3_lang_order(preferred_lang);
+
+        // 1. Experience curves (non-localized `lvup_exp.dat`, 16 curves x 98 u32 LE).
+        let curves: Vec<Vec<u32>> = trees
+            .iter()
+            .find_map(|tree| read_b123_table(&b123, romfs, &format!("{tree}/data_iz/logic/lvup_exp.dat")))
+            .map(|lvup| {
+                lvup.chunks_exact(4 * LEVELS)
+                    .map(|c| c.chunks_exact(4).map(|b| u32_at(b, 0)).collect())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        // 2. Player names and XP curve indices (`unitbase.dat` 104 B/entry + `unitno.dat` u16/entry).
+        let mut players = HashMap::new();
+        'units: for &lang in &langs {
+            for &tree in &trees {
+                let prefix = format!("{lang}/{tree}/data_iz/logic");
+                let Some(ub) = read_b123_table(&b123, romfs, &format!("{prefix}/unitbase.dat")) else { continue };
+                let Some(uno) = read_b123_table(&b123, romfs, &format!("{prefix}/unitno.dat")) else { continue };
+                let count = (ub.len() / IE3_UNIT_RECORD).min(uno.len() / 2);
+                for id in 0..count {
+                    let uid = u16_at(&uno, id * 2);
+                    if uid == 0 || players.contains_key(&uid) {
+                        continue;
+                    }
+                    let rec = &ub[id * IE3_UNIT_RECORD..(id + 1) * IE3_UNIT_RECORD];
+                    let name = from_eu_text(&rec[..IE3_UNIT_NAME_LEN]);
+                    let curve_idx = rec[IE3_UNIT_CURVE_OFFSET] as usize;
+                    let curve = curves
+                        .get(curve_idx)
+                        .filter(|v| curve_idx > 0 && v.iter().any(|&x| x > 0))
+                        .cloned()
+                        .unwrap_or_default();
+                    if !name.is_empty() || !curve.is_empty() {
+                        players.insert(uid, (name, curve));
+                    }
+                }
+                if !players.is_empty() {
+                    break 'units;
+                }
+            }
+        }
+
+        // 3. Special techniques (`command.dat` 36 B/entry + `command.STR` 32 B/entry).
+        let mut techniques = Vec::new();
+        let mut valid_techniques = HashSet::new();
+        'cmds: for &lang in &langs {
+            for &tree in &trees {
+                let prefix = format!("{lang}/{tree}/data_iz/logic");
+                let Some(cmd) = read_b123_table(&b123, romfs, &format!("{prefix}/command.dat")) else { continue };
+                let Some(strs) = read_b123_table(&b123, romfs, &format!("{prefix}/command.STR")) else { continue };
+                let count = cmd.len() / IE3_COMMAND_RECORD;
+                for id in 1..count {
+                    let rec = &cmd[id * IE3_COMMAND_RECORD..(id + 1) * IE3_COMMAND_RECORD];
+                    let Some(&(_, kind_name)) = IE3_TECH_KINDS.iter().find(|(k, _)| *k == rec[0]) else { continue };
+                    let str_idx = u16_at(rec, IE3_COMMAND_NAME_IDX_OFFSET) as usize;
+                    let Some(raw_name) = strs.get(str_idx * IE3_COMMAND_STR_RECORD..(str_idx + 1) * IE3_COMMAND_STR_RECORD) else {
+                        continue;
+                    };
+                    let name = from_eu_text(raw_name);
+                    if name.trim().is_empty() {
+                        continue;
+                    }
+                    if let Ok(tid) = u16::try_from(id) {
+                        techniques.push((tid, name, kind_name.to_string()));
+                        valid_techniques.insert(tid);
+                    }
+                }
+                if !techniques.is_empty() {
+                    break 'cmds;
+                }
+            }
+        }
+
+        if players.is_empty() && techniques.is_empty() {
+            return None;
+        }
+        Some(Game {
+            items: Vec::new(),
+            players,
+            locked_items: HashSet::new(),
+            techniques,
+            valid_techniques,
+        })
+    }
+
     fn curve(&self, uid: u16) -> Option<&[u32]> {
-        self.players.get(&uid).map(|p| p.1.as_slice())
+        self.players.get(&uid).map(|p| p.1.as_slice()).filter(|c| c.len() == LEVELS)
     }
 
     fn level(&self, uid: u16, xp: u32) -> Option<u8> {
@@ -325,6 +612,25 @@ pub struct ItemCount {
     pub locked: bool,
 }
 
+/// Verified IE3 3DS per-player trained bonuses (`ina3{O,B,S}_save.dat`, 0x6C-byte player slot).
+/// Named fields prevent any confusion with IE3's non-display byte order at `+0x4F..=+0x55`:
+///   +0x18 fp_bonus (u16), +0x1A tp_bonus (u16),
+///   +0x4F kick, +0x50 body, +0x51 guard (NOT control), +0x52 control (NOT guard),
+///   +0x53 speed, +0x54 guts (NOT stamina), +0x55 stamina (NOT guts).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Ie3PlayerStats {
+    pub fp_bonus: u16,
+    pub tp_bonus: u16,
+    pub kick: u8,
+    pub body: u8,
+    pub guard: u8,
+    pub control: u8,
+    pub speed: u8,
+    pub guts: u8,
+    pub stamina: u8,
+}
+
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerLevel {
@@ -338,9 +644,15 @@ pub struct PlayerLevel {
     pub editable: bool,
     /// Learned special techniques (`command.dat` IDs, 0 = empty; 6 slots at record +0x38).
     pub techniques: [u16; P_TECH_SLOTS],
+    /// IE3 3DS move evolution usage counters (`u8[6]` at record +0x44); omitted for DS saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub move_evolution_uses: Option<[u8; P_TECH_SLOTS]>,
+    /// IE3 3DS trained FP/TP and 7-stat bonuses; omitted for DS saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ie3_stats: Option<Ie3PlayerStats>,
 }
 
-/// Verified read-only summary fields from the 0x40..0xC0 block (both IE1 and IE2).
+/// Verified summary fields (DS 0x40..0xC0 or IE3 3DS Body/Summary).
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveSummaryView {
@@ -351,6 +663,9 @@ pub struct SaveSummaryView {
     pub finished: bool,
     pub members: u8,
     pub play_frames: u32,
+    /// Current area / location name (IE3 3DS `0x4D8C`; empty/omitted for DS saves).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub location: String,
 }
 
 /// Verified IE1 in-game system settings (0x9CA sound output, 0x9CB B button; values 0 or 1).
@@ -366,7 +681,7 @@ pub struct Ie1Settings {
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
-    /// "ie2" or "ie1".
+    /// "ie2", "ie1", or "ie3".
     pub game: String,
     pub editable: bool,
     pub money: u32,
@@ -383,9 +698,9 @@ pub struct View {
     pub named: bool,
     /// The save's region was checked against this editor (false: shown, never changed).
     pub checked: bool,
-    /// Verified read-only summary block (0x40..0xC0).
+    /// Verified summary block.
     pub summary: SaveSummaryView,
-    /// Verified IE1 in-game system settings (0x9CA, 0x9CB); None for IE2 or if out of range.
+    /// Verified IE1 in-game system settings (0x9CA, 0x9CB); None for IE2/IE3 or if out of range.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ie1_settings: Option<Ie1Settings>,
     /// Permanent origin marks (decision 0011: modified / imported).
@@ -409,6 +724,14 @@ pub struct Edit {
     pub sound: Option<u8>,
     /// Verified IE1 B button setting (0 = run, 1 = walk, offset 0x9CB).
     pub b_button: Option<u8>,
+    /// Verified IE3 3DS player name (written to Body 0x04C8 and Summary 0x005C, max 23 encoded bytes).
+    pub player_name: Option<String>,
+    /// Verified IE3 3DS team name (written to Body 0x3C28 and Summary 0x0074, max 22 encoded bytes).
+    pub team_name: Option<String>,
+    /// Verified IE3 3DS move evolution use edits: (player uid, u8[6] at record +0x44).
+    pub move_evolution_uses: Vec<(u16, [u8; P_TECH_SLOTS])>,
+    /// Verified IE3 3DS trained FP/TP and 7-stat bonus edits: (player uid, stats).
+    pub ie3_stats: Vec<(u16, Ie3PlayerStats)>,
 }
 
 fn lineup_for(d: &[u8], g: GameKind) -> Vec<u16> {
@@ -418,10 +741,23 @@ fn lineup_for(d: &[u8], g: GameKind) -> Vec<u16> {
 
 fn record_for(d: &[u8], g: GameKind, uid: u16) -> Option<usize> {
     let base = g.players_offset();
-    (0..g.player_slots()).map(|k| base + k * PLAYER).find(|&o| u16_at(d, o + P_UID) == uid)
+    let stride = g.player_stride();
+    (0..g.player_slots()).map(|k| base + k * stride).find(|&o| u16_at(d, o + P_UID) == uid)
 }
 
-fn summary_of(d: &[u8]) -> SaveSummaryView {
+fn summary_of(d: &[u8], g: GameKind) -> SaveSummaryView {
+    if g == GameKind::Ie3 {
+        return SaveSummaryView {
+            code: "IE3".to_string(),
+            player: from_eu_text(&d[IE3_PLAYER_NAME_BODY..IE3_PLAYER_NAME_BODY + IE3_PLAYER_NAME_LEN]),
+            team: from_eu_text(&d[IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + IE3_TEAM_NAME_BODY_LEN]),
+            chapter: d[S_CHAPTER].min(10),
+            finished: d[S_CHAPTER] > 10,
+            members: d[S_MEMBERS],
+            play_frames: u32_at(d, S_FRAMES),
+            location: from_eu_text(&d[IE3_LOCATION_BODY..IE3_LOCATION_BODY + IE3_LOCATION_LEN]),
+        };
+    }
     let code = String::from_utf8_lossy(&d[0x14..0x18]).into_owned();
     SaveSummaryView {
         player: from_save_text(&d[S_USER..S_USER + 24], &code),
@@ -431,6 +767,7 @@ fn summary_of(d: &[u8]) -> SaveSummaryView {
         finished: d[S_CHAPTER] > 10,
         members: d[S_MEMBERS],
         play_frames: u32_at(d, S_FRAMES),
+        location: String::new(),
     }
 }
 
@@ -438,6 +775,26 @@ fn ie1_settings_of(d: &[u8]) -> Option<Ie1Settings> {
     let end = data_end(d);
     (end > IE1_B_BUTTON && d[IE1_SOUND] <= 1 && d[IE1_B_BUTTON] <= 1)
         .then(|| Ie1Settings { sound: d[IE1_SOUND], b_button: d[IE1_B_BUTTON] })
+}
+
+fn ie3_player_stats_at(d: &[u8], o: usize) -> Ie3PlayerStats {
+    Ie3PlayerStats {
+        fp_bonus: u16_at(d, o + IE3_P_FP_BONUS),
+        tp_bonus: u16_at(d, o + IE3_P_TP_BONUS),
+        kick: d[o + IE3_P_KICK],
+        body: d[o + IE3_P_BODY],
+        guard: d[o + IE3_P_GUARD],
+        control: d[o + IE3_P_CONTROL],
+        speed: d[o + IE3_P_SPEED],
+        guts: d[o + IE3_P_GUTS],
+        stamina: d[o + IE3_P_STAMINA],
+    }
+}
+
+fn write_zero_padded(dst: &mut [u8], src: &[u8]) {
+    dst.fill(0);
+    let n = src.len().min(dst.len().saturating_sub(1));
+    dst[..n].copy_from_slice(&src[..n]);
 }
 
 fn team_level_for(d: &[u8], g: GameKind) -> u8 {
@@ -457,7 +814,9 @@ fn team_level_for(d: &[u8], g: GameKind) -> u8 {
 /// The summary's level, as the game computes it (rounded half-up from the active lineup).
 pub fn team_level(d: &[u8]) -> u8 {
     let g = kind(d).unwrap_or_else(|_| {
-        if d.len() >= 14 && &d[4..14] == b"INAZUMA_11" {
+        if is_ie3_3ds_container(d) {
+            GameKind::Ie3
+        } else if d.len() >= 14 && &d[4..14] == b"INAZUMA_11" {
             GameKind::Ie1
         } else {
             GameKind::Ie2
@@ -468,7 +827,7 @@ pub fn team_level(d: &[u8]) -> u8 {
 
 pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
     let g = kind(d)?;
-    let summary = summary_of(d);
+    let summary = summary_of(d, g);
     let checked = g != GameKind::Ie1 || ie1_code_checked(d);
     if g == GameKind::Ie1 && !checked {
         // Unverified European IE1 region (e.g. German YEED): show read-only summary, never guess body offsets.
@@ -489,46 +848,73 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
             marks: Marks::default(),
         });
     }
-    let name_of = |id: u16| game.and_then(|g| g.items.iter().find(|i| i.0 == id)).map(|i| (i.1.clone(), i.2.clone()));
-    let items = (0..ITEM_COUNT as u16)
-        .filter(|&k| d[ITEMS + k as usize] != 0)
-        .map(|k| {
-            let (name, item_kind) = name_of(k).unwrap_or_default();
-            let locked = game.map_or_else(|| is_locked_item(k, &item_kind), |gm| gm.item_locked(k, &item_kind));
-            ItemCount { id: k, count: d[ITEMS + k as usize], locked, name, kind: item_kind }
-        })
-        .collect();
+    let items = if g == GameKind::Ie3 {
+        (0..ITEM_COUNT as u16)
+            .filter(|&k| d[IE3_ITEMS + k as usize] != 0)
+            .map(|k| ItemCount { id: k, count: d[IE3_ITEMS + k as usize], locked: false, name: String::new(), kind: String::new() })
+            .collect()
+    } else {
+        let name_of = |id: u16| game.and_then(|gm| gm.items.iter().find(|i| i.0 == id)).map(|i| (i.1.clone(), i.2.clone()));
+        (0..ITEM_COUNT as u16)
+            .filter(|&k| d[ITEMS + k as usize] != 0)
+            .map(|k| {
+                let (name, item_kind) = name_of(k).unwrap_or_default();
+                let locked = game.map_or_else(|| is_locked_item(k, &item_kind), |gm| gm.item_locked(k, &item_kind));
+                ItemCount { id: k, count: d[ITEMS + k as usize], locked, name, kind: item_kind }
+            })
+            .collect()
+    };
     let list = lineup_for(d, g);
     let base = g.players_offset();
+    let stride = g.player_stride();
     let players = (0..g.player_slots())
-        .map(|k| base + k * PLAYER)
+        .map(|k| base + k * stride)
         .filter(|&o| u16_at(d, o + P_UID) != 0)
         .map(|o| {
             let uid = u16_at(d, o + P_UID);
             let place = list.iter().position(|&u| u == uid).map(|p| p as u8 + 1).unwrap_or(0);
             let known = game.and_then(|gm| gm.players.get(&uid));
+            let has_curve = game.and_then(|gm| gm.curve(uid)).is_some();
             let techniques = std::array::from_fn(|i| u16_at(d, o + P_TECHS + i * 2));
+            let (move_evolution_uses, ie3_stats) = if g == GameKind::Ie3 {
+                (
+                    Some(std::array::from_fn(|i| d[o + IE3_P_EVO + i])),
+                    Some(ie3_player_stats_at(d, o)),
+                )
+            } else {
+                (None, None)
+            };
             PlayerLevel {
                 uid,
                 name: known.map(|p| p.0.clone()).unwrap_or_default(),
                 level: d[o + P_LEVEL],
                 xp: u32_at(d, o),
                 place,
-                editable: known.is_some(),
+                editable: has_curve,
                 techniques,
+                move_evolution_uses,
+                ie3_stats,
             }
         })
         .collect();
-    let catalog = game
-        .map(|gm| gm.items.iter().filter(|i| !gm.item_locked(i.0, &i.2)).cloned().collect())
-        .unwrap_or_default();
+    let catalog = if g == GameKind::Ie3 {
+        Vec::new()
+    } else {
+        game.map(|gm| gm.items.iter().filter(|i| !gm.item_locked(i.0, &i.2)).cloned().collect())
+            .unwrap_or_default()
+    };
     let techniques = game.map(|gm| gm.techniques.clone()).unwrap_or_default();
     let ie1_settings = if g == GameKind::Ie1 { ie1_settings_of(d) } else { None };
+    let (money, friendship) = if g == GameKind::Ie3 {
+        (u32_at(d, IE3_PRESTIGE_BODY), u32_at(d, IE3_FRIENDSHIP_BODY))
+    } else {
+        (u32_at(d, MONEY), u32_at(d, FRIENDSHIP))
+    };
     Ok(View {
         game: g.as_str().into(),
         editable: true,
-        money: u32_at(d, MONEY),
-        friendship: u32_at(d, FRIENDSHIP),
+        money,
+        friendship,
         team_level: d[S_LEVEL],
         items,
         players,
@@ -579,30 +965,95 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
             return Err(bad("bButton", v));
         }
     }
-    for (what, at, v) in [("money", MONEY, e.money), ("friendship", FRIENDSHIP, e.friendship)] {
-        if let Some(v) = v {
+
+    if g == GameKind::Ie3 {
+        // The 3DS item kinds are not read yet: story and key items cannot be told apart, so only
+        // items already owned are changed, never removed (1..=99) nor added.
+        for &(id, count) in &e.items {
+            if id as usize >= ITEM_COUNT || count == 0 || count > ITEM_MAX || d[IE3_ITEMS + id as usize] == 0 {
+                return Err(bad("item", format!("{id}={count}")));
+            }
+            out[IE3_ITEMS + id as usize] = count;
+        }
+        if let Some(v) = e.money {
             if v > MONEY_MAX {
-                return Err(bad(what, v));
+                return Err(bad("money", v));
             }
-            put32(&mut out, at, v);
-            if at == MONEY {
-                put32(&mut out, S_MONEY, v);
+            put32(&mut out, IE3_PRESTIGE_BODY, v);
+            put32(&mut out, S_MONEY, v);
+        }
+        if let Some(v) = e.friendship {
+            if v > MONEY_MAX {
+                return Err(bad("friendship", v));
             }
+            put32(&mut out, IE3_FRIENDSHIP_BODY, v);
+        }
+        if let Some(ref raw) = e.player_name {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(bad("playerName", raw));
+            }
+            let encoded = encode_eu_text(trimmed, IE3_PLAYER_NAME_MAX).ok_or_else(|| bad("playerName", raw))?;
+            let cur_body = from_eu_text(&out[IE3_PLAYER_NAME_BODY..IE3_PLAYER_NAME_BODY + IE3_PLAYER_NAME_LEN]);
+            let cur_sum = from_eu_text(&out[S_USER..S_USER + IE3_PLAYER_NAME_LEN]);
+            if trimmed != cur_body || trimmed != cur_sum {
+                write_zero_padded(&mut out[IE3_PLAYER_NAME_BODY..IE3_PLAYER_NAME_BODY + IE3_PLAYER_NAME_LEN], &encoded);
+                write_zero_padded(&mut out[S_USER..S_USER + IE3_PLAYER_NAME_LEN], &encoded);
+            }
+        }
+        if let Some(ref raw) = e.team_name {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(bad("teamName", raw));
+            }
+            let encoded = encode_eu_text(trimmed, IE3_TEAM_NAME_MAX).ok_or_else(|| bad("teamName", raw))?;
+            let cur_body = from_eu_text(&out[IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + IE3_TEAM_NAME_BODY_LEN]);
+            let cur_sum = from_eu_text(&out[S_TEAM_NAME..S_TEAM_NAME + IE3_TEAM_NAME_SUMMARY_LEN]);
+            if trimmed != cur_body || trimmed != cur_sum {
+                write_zero_padded(&mut out[IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + IE3_TEAM_NAME_BODY_LEN], &encoded);
+                // Strictly 23 bytes at 0x0074..0x008B: never touch 0x008B (team_rank_id).
+                write_zero_padded(&mut out[S_TEAM_NAME..S_TEAM_NAME + IE3_TEAM_NAME_SUMMARY_LEN], &encoded);
+            }
+        }
+    } else {
+        if let Some(ref v) = e.player_name {
+            return Err(bad("playerName", v));
+        }
+        if let Some(ref v) = e.team_name {
+            return Err(bad("teamName", v));
+        }
+        if let Some(&(uid, _)) = e.move_evolution_uses.first() {
+            return Err(bad("moveEvolutionUses", uid));
+        }
+        if let Some(&(uid, _)) = e.ie3_stats.first() {
+            return Err(bad("ie3Stats", uid));
+        }
+        for (what, at, v) in [("money", MONEY, e.money), ("friendship", FRIENDSHIP, e.friendship)] {
+            if let Some(v) = v {
+                if v > MONEY_MAX {
+                    return Err(bad(what, v));
+                }
+                put32(&mut out, at, v);
+                if at == MONEY {
+                    put32(&mut out, S_MONEY, v);
+                }
+            }
+        }
+        for &(id, count) in &e.items {
+            if id as usize >= ITEM_COUNT || count > ITEM_MAX {
+                return Err(bad("item", format!("{id}={count}")));
+            }
+            // Without the cartridge, story and key items cannot be told apart: counts are read only.
+            let gm = game.ok_or_else(|| String::from(fail("editor.noCartridge")))?;
+            match gm.item_kind(id) {
+                None => return Err(bad("item", id)),
+                Some(k) if gm.item_locked(id, k) => return Err(bad("item", id)),
+                _ => {}
+            }
+            out[ITEMS + id as usize] = count;
         }
     }
-    for &(id, count) in &e.items {
-        if id as usize >= ITEM_COUNT || count > ITEM_MAX {
-            return Err(bad("item", format!("{id}={count}")));
-        }
-        // Without the cartridge, story and key items cannot be told apart: counts are read only.
-        let gm = game.ok_or_else(|| String::from(fail("editor.noCartridge")))?;
-        match gm.item_kind(id) {
-            None => return Err(bad("item", id)),
-            Some(k) if gm.item_locked(id, k) => return Err(bad("item", id)),
-            _ => {}
-        }
-        out[ITEMS + id as usize] = count;
-    }
+
     let mut player_changed = false;
     for &(uid, level) in &e.levels {
         let gm = game.ok_or_else(|| String::from(fail("editor.noCartridge")))?;
@@ -643,6 +1094,32 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
             out[at..at + 2].copy_from_slice(&tid.to_le_bytes());
         }
     }
+    if g == GameKind::Ie3 {
+        for &(uid, uses) in &e.move_evolution_uses {
+            let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+            out[o + IE3_P_EVO..o + IE3_P_EVO + P_TECH_SLOTS].copy_from_slice(&uses);
+        }
+        for &(uid, stats) in &e.ie3_stats {
+            if stats.fp_bonus > IE3_FP_TP_BONUS_MAX {
+                return Err(bad("fpBonus", stats.fp_bonus));
+            }
+            if stats.tp_bonus > IE3_FP_TP_BONUS_MAX {
+                return Err(bad("tpBonus", stats.tp_bonus));
+            }
+            let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+            put16(&mut out, o + IE3_P_FP_BONUS, stats.fp_bonus);
+            put16(&mut out, o + IE3_P_TP_BONUS, stats.tp_bonus);
+            out[o + IE3_P_KICK] = stats.kick;
+            out[o + IE3_P_BODY] = stats.body;
+            out[o + IE3_P_GUARD] = stats.guard;
+            out[o + IE3_P_CONTROL] = stats.control;
+            out[o + IE3_P_SPEED] = stats.speed;
+            out[o + IE3_P_GUTS] = stats.guts;
+            out[o + IE3_P_STAMINA] = stats.stamina;
+        }
+        // Keep the runtime anti-tamper flag clean whenever an IE3 save is written.
+        out[IE3_ANTI_TAMPER_FLAG] = 0x00;
+    }
     if player_changed {
         out[S_LEVEL] = team_level_for(&out, g);
     }
@@ -660,8 +1137,32 @@ fn path_of(saves: &Path, id: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Resolves a 3DS edition's save folder `<saves>/<stem>/` and its `ina3{O,B,S}_save.dat` file,
+/// rejecting traversal and symlinks.
+fn ie3_paths_of(saves: &Path, stem: &str, code: &str) -> Result<(PathBuf, PathBuf), String> {
+    if !valid_name(stem) {
+        return Err(fail("saves.notASave").with("id", stem).into());
+    }
+    let folder = saves.join(stem);
+    if folder.symlink_metadata().map(|m| m.file_type().is_symlink() || !m.file_type().is_dir()).unwrap_or(true) {
+        return Err(fail("saves.notASave").with("id", stem).into());
+    }
+    let save_path = find_ie3_save_file(&folder, code).ok_or_else(|| fail("saves.notASave").with("id", stem))?;
+    Ok((folder, save_path))
+}
+
 fn game_of(cartridge: &Path) -> Option<Game> {
-    NdsFile::open(cartridge).ok().and_then(|mut nds| Game::from_nds(&mut nds))
+    if cartridge
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("3ds") || e.eq_ignore_ascii_case("cci"))
+    {
+        return Game::from_3ds_rom(cartridge);
+    }
+    NdsFile::open(cartridge)
+        .ok()
+        .and_then(|mut nds| Game::from_nds(&mut nds))
+        .or_else(|| Game::from_3ds_rom(cartridge))
 }
 
 pub fn read(saves: &Path, id: &str, cartridge: &Path) -> Result<View, String> {
@@ -669,6 +1170,26 @@ pub fn read(saves: &Path, id: &str, cartridge: &Path) -> Result<View, String> {
     let d = std::fs::read(&path).map_err(|e| fail("fs.readFailed").with("path", id).detail(e))?;
     let mut v = view(&d, game_of(cartridge).as_ref())?;
     v.marks = read_marks(&path);
+    Ok(v)
+}
+
+/// Reads an IE3 3DS edition save (`<saves>/<stem>/save/ina3{O,B,S}_save.dat`) with localized
+/// player names, XP curves, and technique catalog from the linked `.3ds` dump (when present).
+pub fn read_3ds(
+    saves: &Path,
+    stem: &str,
+    code: &str,
+    dump: Option<&Path>,
+    preferred_lang: Option<&str>,
+) -> Result<View, String> {
+    let (folder, save_path) = ie3_paths_of(saves, stem, code)?;
+    let d = std::fs::read(&save_path).map_err(|e| fail("fs.readFailed").with("path", stem).detail(e))?;
+    let gm = dump.and_then(|p| Game::from_3ds_rom_with_lang(p, preferred_lang));
+    let mut v = view(&d, gm.as_ref())?;
+    if !code.is_empty() {
+        v.summary.code = code.to_string();
+    }
+    v.marks = read_marks(&folder);
     Ok(v)
 }
 
@@ -702,6 +1223,49 @@ pub fn write(saves: &Path, backups: &Path, id: &str, cartridge: &Path, e: &Edit)
         return Err(fail("fs.writeFailed").with("path", id).detail(err).into());
     }
     mark_modified(&path)?;
+    Ok(copy)
+}
+
+/// Writes verified edits to an IE3 3DS edition save (`<saves>/<stem>/save/ina3{O,B,S}_save.dat`):
+/// creates an automatic folder backup (`backups::backup_dir`), writes atomically, permanently marks
+/// `<saves>/<stem>.marks.json` as `modified = true`, and removes any `save_secure_value_*.bin`
+/// files inside `saves/<stem>/` so the 3DS engine immediately accepts the edited save.
+pub fn write_3ds(
+    saves: &Path,
+    backups: &Path,
+    stem: &str,
+    code: &str,
+    dump: Option<&Path>,
+    preferred_lang: Option<&str>,
+    e: &Edit,
+) -> Result<Option<String>, String> {
+    let (folder, save_path) = ie3_paths_of(saves, stem, code)?;
+    let mut d = std::fs::read(&save_path).map_err(|err| fail("fs.readFailed").with("path", stem).detail(err))?;
+    let before = d.clone();
+    let gm = dump.and_then(|p| Game::from_3ds_rom_with_lang(p, preferred_lang));
+    apply(&mut d, e, gm.as_ref())?;
+    if d == before {
+        return Ok(None);
+    }
+    let copy = crate::backups::backup_dir(backups, saves, stem)?;
+    let copy = match copy {
+        Some(c) => Some(c),
+        None => crate::backups::list(backups, stem).first().map(|c| c.id.clone()),
+    };
+    if copy.is_none() {
+        return Err(fail("backups.copyFailed").with("detail", "no copy").into());
+    }
+    let tmp = save_path.with_extension("dat.tmp");
+    if let Err(err) = std::fs::write(&tmp, &d) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", stem).detail(err).into());
+    }
+    if let Err(err) = std::fs::rename(&tmp, &save_path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail("fs.writeFailed").with("path", stem).detail(err).into());
+    }
+    mark_modified(&folder)?;
+    strip_ie3_secure_values(&folder);
     Ok(copy)
 }
 
@@ -936,6 +1500,7 @@ mod tests {
                     finished: false,
                     members: 3,
                     play_frames: 266_922,
+                    location: String::new(),
                 }
             );
             assert_eq!(v.ie1_settings, Some(Ie1Settings { sound: 0, b_button: 0 }));
@@ -962,6 +1527,7 @@ mod tests {
                 techniques: vec![],
                 sound: Some(1),
                 b_button: Some(1),
+                ..Default::default()
             };
             apply(&mut edited, &e, Some(&g)).unwrap();
             assert_eq!(kind(&edited), Ok(GameKind::Ie1));
@@ -1025,6 +1591,7 @@ mod tests {
                     techniques: vec![],
                     sound: Some(0),
                     b_button: Some(0),
+                    ..Default::default()
                 },
                 Some(&g),
             )
@@ -1306,6 +1873,7 @@ mod tests {
                     techniques: vec![],
                     sound: Some(1),
                     b_button: Some(1),
+                    ..Default::default()
                 },
                 Some(&g),
             )
@@ -1369,5 +1937,586 @@ mod tests {
         assert_eq!(code_of(&apply(&mut ie2, &Edit { techniques: vec![(99, [162, 0, 0, 0, 0, 0])], ..Default::default() }, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badValue"));
         assert_eq!(code_of(&apply(&mut ie2, &Edit { techniques: vec![(1, [162, 0, 0, 0, 0, 0])], ..Default::default() }, None).unwrap_err()).as_deref(), Some("editor.noCartridge"));
         assert_eq!(ie2, snap);
+    }
+
+    /// Builds a valid synthetic Nintendo 3DS European IE3 `ina3{O,B,S}_save.dat` image (65,536 B)
+    /// with deterministic sentinels in unmapped regions so round-trip tests prove no unrelated byte
+    /// (including summary byte `0x008B` `team_rank_id`) is ever altered.
+    fn ie3_save(slot_active: u8, has_extra: bool) -> Vec<u8> {
+        let mut d = vec![0u8; SIZE];
+        // Header (0x0000..0x0040)
+        d[0x04..0x14].copy_from_slice(IE3_MAGIC);
+        put32(&mut d, 0x14, 3); // save_count
+        put32(&mut d, 0x18, IE3_SCHEMA_VERSION);
+        put32(&mut d, 0x1C, IE3_RECORD_OFFSET);
+        d[0x24] = slot_active;
+        d[0x25] = u8::from(has_extra);
+        for (i, b) in d.iter_mut().enumerate().take(0x40).skip(0x28) {
+            *b = ((i * 7 + 1) & 0xFF) as u8;
+        }
+        // Summary (0x0040..0x00C8)
+        put32(&mut d, 0x48, IE3_FORMAT_MAGIC);
+        put32(&mut d, DATA_SIZE, IE3_SUMMARY_PLUS_BODY_SIZE);
+        put32(&mut d, S_FRAMES, 180_000);
+        d[S_CHAPTER] = 3;
+        d[S_LEVEL] = 3; // (3 + 2) / 2 = 2.5 -> 3 (bench Lv 50 ignored)
+        d[0x56] = 2; // active_party_count
+        d[S_MEMBERS] = 3;
+        put32(&mut d, S_MONEY, 1200);
+        d[S_USER..S_USER + 4].copy_from_slice(b"Mark");
+        d[S_TEAM_NAME..S_TEAM_NAME + 6].copy_from_slice(b"Raimon");
+        // Byte 0x008B is team_rank_id right after the 23-byte summary team_name; must stay untouched.
+        d[0x8B] = 0x25;
+        put32(&mut d, IE3_EXTRA_SIZE_OFFSET, IE3_EXTRA_SIZE);
+
+        // Deterministic sentinels in unmapped Body regions.
+        for (i, b) in d.iter_mut().enumerate().take(0x11F0).skip(0x4F0) {
+            *b = ((i * 13 + 3) & 0xFF) as u8;
+        }
+        // Inventory (0x00C8 + item number): 9 of item 1, 99 of item 3, 1 of item 151.
+        d[IE3_ITEMS + 1] = 9;
+        d[IE3_ITEMS + 3] = 99;
+        d[IE3_ITEMS + 151] = 1;
+        for (i, b) in d.iter_mut().enumerate().take(0x4D80).skip(0x4000) {
+            *b = ((i * 17 + 9) & 0xFF) as u8;
+        }
+
+        // Body masters
+        d[IE3_PLAYER_NAME_BODY..IE3_PLAYER_NAME_BODY + 4].copy_from_slice(b"Mark");
+        put32(&mut d, IE3_PRESTIGE_BODY, 1200);
+        put32(&mut d, IE3_FRIENDSHIP_BODY, 300);
+        d[IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + 6].copy_from_slice(b"Raimon");
+        d[IE3_LOCATION_BODY..IE3_LOCATION_BODY + 11].copy_from_slice(b"Raimon Gate");
+
+        // 3 recruited players at 0x11F8 (stride 0x6C): uid 1 (Lv 3), uid 7 (Lv 2) active; uid 9 (Lv 50) bench.
+        let roster: &[(u16, u32, u8, [u16; 6], [u8; 6], Ie3PlayerStats)] = &[
+            (
+                1,
+                45,
+                3,
+                [422, 162, 0, 0, 0, 0],
+                [20, 5, 0, 0, 0, 0],
+                Ie3PlayerStats { fp_bonus: 10, tp_bonus: 12, kick: 1, body: 2, guard: 3, control: 4, speed: 5, guts: 6, stamina: 7 },
+            ),
+            (
+                7,
+                10,
+                2,
+                [143, 0, 0, 0, 0, 0],
+                [6, 0, 0, 0, 0, 0],
+                Ie3PlayerStats { fp_bonus: 4, tp_bonus: 8, kick: 2, body: 1, guard: 0, control: 3, speed: 4, guts: 1, stamina: 2 },
+            ),
+            (
+                9,
+                10 * 49 * 49,
+                50,
+                [265, 0, 0, 0, 0, 0],
+                [40, 0, 0, 0, 0, 0],
+                Ie3PlayerStats::default(),
+            ),
+        ];
+        for (slot, &(uid, xp, level, moves, evos, stats)) in roster.iter().enumerate() {
+            let o = IE3_PLAYERS + slot * IE3_PLAYER_STRIDE;
+            put32(&mut d, o, xp);
+            put16(&mut d, o + P_UID, uid);
+            put16(&mut d, o + 0x10, 151); // equip_boots sentinel
+            put16(&mut d, o + 0x12, 201); // equip_acc1 sentinel
+            put16(&mut d, o + 0x14, 202); // equip_acc2 sentinel
+            put16(&mut d, o + IE3_P_FP_BONUS, stats.fp_bonus);
+            put16(&mut d, o + IE3_P_TP_BONUS, stats.tp_bonus);
+            put16(&mut d, o + 0x34, 80); // current_fp sentinel
+            put16(&mut d, o + 0x36, 95); // current_tp sentinel
+            for (i, &mid) in moves.iter().enumerate() {
+                put16(&mut d, o + P_TECHS + i * 2, mid);
+            }
+            d[o + IE3_P_EVO..o + IE3_P_EVO + P_TECH_SLOTS].copy_from_slice(&evos);
+            d[o + P_LEVEL] = level;
+            d[o + IE3_P_KICK] = stats.kick;
+            d[o + IE3_P_BODY] = stats.body;
+            d[o + IE3_P_GUARD] = stats.guard;
+            d[o + IE3_P_CONTROL] = stats.control;
+            d[o + IE3_P_SPEED] = stats.speed;
+            d[o + IE3_P_GUTS] = stats.guts;
+            d[o + IE3_P_STAMINA] = stats.stamina;
+        }
+        // Story lineup at 0x3C74: [1, 7].
+        put16(&mut d, IE3_LINEUP, 1);
+        put16(&mut d, IE3_LINEUP + 2, 7);
+
+        // Extra region (0x5A68..0xFC70) sentinels.
+        if has_extra {
+            for (i, b) in d.iter_mut().enumerate().take(IE3_EXTRA_END).skip(IE3_EXTRA_OFFSET) {
+                *b = ((i * 23 + 7) & 0xFF) as u8;
+            }
+        }
+        fix_crcs_ie3(&mut d);
+        d
+    }
+
+    #[test]
+    fn ie3_round_trip_body_summary_sync_7stats_moves_and_4crc() {
+        let g = game();
+        for has_extra in [true, false] {
+            let mut orig = ie3_save(1, has_extra);
+            // Set anti-tamper flag dirty to verify apply() clears 0x11F1 -> 0x00 cleanly.
+            orig[IE3_ANTI_TAMPER_FLAG] = 0x01;
+            fix_crcs_ie3(&mut orig);
+
+            let v = view(&orig, Some(&g)).unwrap();
+            assert_eq!(v.game, "ie3");
+            assert!(v.editable && v.checked && v.named);
+            assert_eq!((v.money, v.friendship, v.team_level), (1200, 300, 3));
+            assert_eq!(v.summary.player, "Mark");
+            assert_eq!(v.summary.team, "Raimon");
+            assert_eq!(v.summary.location, "Raimon Gate");
+            assert!(v.catalog.is_empty() && v.ie1_settings.is_none());
+            assert_eq!(v.items.iter().map(|i| (i.id, i.count, i.locked)).collect::<Vec<_>>(), [(1, 9, false), (3, 99, false), (151, 1, false)]);
+            assert_eq!(v.players.len(), 3);
+            assert_eq!(v.players[0].move_evolution_uses, Some([20, 5, 0, 0, 0, 0]));
+            assert_eq!(
+                v.players[0].ie3_stats,
+                Some(Ie3PlayerStats { fp_bonus: 10, tp_bonus: 12, kick: 1, body: 2, guard: 3, control: 4, speed: 5, guts: 6, stamina: 7 })
+            );
+
+            // Edit every IE3 field in one atomic apply: Prestige, Friendship, Player/Team names with 'ß' + accents,
+            // level, 6 special techniques + 6 evolution uses, FP/TP bonus, and all 7 stats with distinct values.
+            let new_stats = Ie3PlayerStats {
+                fp_bonus: 250,
+                tp_bonus: 340,
+                kick: 11,
+                body: 22,
+                guard: 33,
+                control: 44,
+                speed: 55,
+                guts: 66,
+                stamina: 77,
+            };
+            let new_moves = [422, 162, 182, 143, 265, 146];
+            let new_evos = [90, 60, 40, 20, 15, 5];
+            let mut edited = orig.clone();
+            apply(
+                &mut edited,
+                &Edit {
+                    money: Some(54_321),
+                    friendship: Some(9_876),
+                    player_name: Some("Groß Éric".into()),
+                    team_name: Some("Raimon Test".into()),
+                    items: vec![(1, 42)],
+                    levels: vec![(7, 10)],
+                    techniques: vec![(1, new_moves)],
+                    move_evolution_uses: vec![(1, new_evos)],
+                    ie3_stats: vec![(1, new_stats)],
+                    ..Default::default()
+                },
+                Some(&g),
+            )
+            .unwrap();
+
+            // Verify all 4 IEEE CRC32s and saves::read_ie3 acceptance.
+            assert_eq!(kind(&edited), Ok(GameKind::Ie3));
+            assert_eq!(u32_at(&edited, 0x00), crc32fast::hash(&edited[0x04..0x40]));
+            assert_eq!(u32_at(&edited, 0x40), crc32fast::hash(&edited[0x44..IE3_SUMMARY_END]));
+            assert_eq!(u32_at(&edited, 0x44), crc32fast::hash(&edited[IE3_BODY_OFFSET..IE3_BODY_END]));
+            if has_extra {
+                assert_eq!(u32_at(&edited, IE3_EXTRA_CRC), crc32fast::hash(&edited[IE3_EXTRA_OFFSET..IE3_EXTRA_END]));
+            }
+            let sum = crate::saves::read_ie3(&edited);
+            assert!(sum.valid && !sum.empty && !sum.unknown);
+            assert_eq!((sum.player.as_str(), sum.team.as_str(), sum.level), ("Groß Éric", "Raimon Test", 7));
+
+            // Verify Body Master AND Summary Mirror exact sync!
+            assert_eq!(u32_at(&edited, IE3_PRESTIGE_BODY), 54_321);
+            assert_eq!(u32_at(&edited, S_MONEY), 54_321);
+            assert_eq!(u32_at(&edited, IE3_FRIENDSHIP_BODY), 9_876);
+            assert_eq!(from_eu_text(&edited[IE3_PLAYER_NAME_BODY..IE3_PLAYER_NAME_BODY + 24]), "Groß Éric");
+            assert_eq!(from_eu_text(&edited[S_USER..S_USER + 24]), "Groß Éric");
+            // Verify 'ß' was encoded strictly as 0x7B in both Body and Summary!
+            assert_eq!(edited[IE3_PLAYER_NAME_BODY + 3], 0x7B);
+            assert_eq!(edited[S_USER + 3], 0x7B);
+            assert_eq!(from_eu_text(&edited[IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + 32]), "Raimon Test");
+            assert_eq!(from_eu_text(&edited[S_TEAM_NAME..S_TEAM_NAME + 23]), "Raimon Test");
+            // Byte 0x008B (team_rank_id) MUST stay untouched!
+            assert_eq!(edited[0x8B], 0x25);
+            // Anti-tamper flag 0x11F1 cleared to 0x00!
+            assert_eq!(edited[IE3_ANTI_TAMPER_FLAG], 0x00);
+            assert_eq!(edited[IE3_ITEMS + 1], 42);
+
+            // Verify EXACT 7-stat byte order on slot 0 (uid 1):
+            // +0x4F kick, +0x50 body, +0x51 guard (NOT control!), +0x52 control (NOT guard!),
+            // +0x53 speed, +0x54 guts (NOT stamina!), +0x55 stamina (NOT guts!).
+            let p0 = IE3_PLAYERS;
+            assert_eq!(u16_at(&edited, p0 + IE3_P_FP_BONUS), 250);
+            assert_eq!(u16_at(&edited, p0 + IE3_P_TP_BONUS), 340);
+            assert_eq!(edited[p0 + 0x4F], 11, "kick @ +0x4F");
+            assert_eq!(edited[p0 + 0x50], 22, "body @ +0x50");
+            assert_eq!(edited[p0 + 0x51], 33, "guard @ +0x51");
+            assert_eq!(edited[p0 + 0x52], 44, "control @ +0x52");
+            assert_eq!(edited[p0 + 0x53], 55, "speed @ +0x53");
+            assert_eq!(edited[p0 + 0x54], 66, "guts @ +0x54");
+            assert_eq!(edited[p0 + 0x55], 77, "stamina @ +0x55");
+            // Equipment and current FP/TP untouched.
+            assert_eq!((u16_at(&edited, p0 + 0x10), u16_at(&edited, p0 + 0x12), u16_at(&edited, p0 + 0x14)), (151, 201, 202));
+            assert_eq!((u16_at(&edited, p0 + 0x34), u16_at(&edited, p0 + 0x36)), (80, 95));
+
+            // Player 7 leveled to 10 (XP = 810), team_level = (3 + 10) / 2 = 6.5 -> 7.
+            let p1 = IE3_PLAYERS + IE3_PLAYER_STRIDE;
+            assert_eq!((u32_at(&edited, p1), edited[p1 + P_LEVEL]), (810, 10));
+            assert_eq!(edited[S_LEVEL], 7);
+            assert_eq!(team_level(&edited), 7);
+
+            // Re-read through view() and confirm full parity.
+            let v2 = view(&edited, Some(&g)).unwrap();
+            assert_eq!((v2.money, v2.friendship, v2.team_level), (54_321, 9_876, 7));
+            assert_eq!((v2.summary.player.as_str(), v2.summary.team.as_str()), ("Groß Éric", "Raimon Test"));
+            assert_eq!(v2.players[0].techniques, new_moves);
+            assert_eq!(v2.players[0].move_evolution_uses, Some(new_evos));
+            assert_eq!(v2.players[0].ie3_stats, Some(new_stats));
+            assert_eq!((v2.players[1].level, v2.players[1].xp), (10, 810));
+
+            // Verify NO unrelated byte anywhere in the 64 KiB image changed.
+            for i in 0..SIZE {
+                let allowed = (0x40..0x48).contains(&i)
+                    || i == S_LEVEL
+                    || (S_MONEY..S_MONEY + 4).contains(&i)
+                    || (S_USER..S_USER + 24).contains(&i)
+                    || (S_TEAM_NAME..S_TEAM_NAME + 23).contains(&i)
+                    || (IE3_PLAYER_NAME_BODY..IE3_PLAYER_NAME_BODY + 24).contains(&i)
+                    || (IE3_PRESTIGE_BODY..IE3_PRESTIGE_BODY + 4).contains(&i)
+                    || (IE3_FRIENDSHIP_BODY..IE3_FRIENDSHIP_BODY + 4).contains(&i)
+                    || i == IE3_ANTI_TAMPER_FLAG
+                    || i == IE3_ITEMS + 1
+                    || (p0 + IE3_P_FP_BONUS..p0 + IE3_P_TP_BONUS + 2).contains(&i)
+                    || (p0 + P_TECHS..p0 + P_TECHS + 12).contains(&i)
+                    || (p0 + IE3_P_EVO..p0 + IE3_P_EVO + 6).contains(&i)
+                    || (p0 + IE3_P_KICK..=p0 + IE3_P_STAMINA).contains(&i)
+                    || (p1..p1 + 4).contains(&i)
+                    || i == p1 + P_LEVEL
+                    || (IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + 32).contains(&i);
+                if !allowed {
+                    assert_eq!(edited[i], orig[i], "unexpected IE3 byte diff at {i:#x} (has_extra={has_extra})");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ie3_refuses_slot_active_zero_bad_crcs_and_invalid_values() {
+        let g = game();
+
+        // slot_active == 0 (empty slot): strictly refused with saves.empty on both view and apply.
+        let mut empty = ie3_save(0, true);
+        assert_eq!(code_of(&view(&empty, Some(&g)).unwrap_err()).as_deref(), Some("saves.empty"));
+        assert_eq!(code_of(&apply(&mut empty, &Edit { money: Some(10), ..Default::default() }, Some(&g)).unwrap_err()).as_deref(), Some("saves.empty"));
+
+        // slot_active == 2 (corrupt): strictly refused with saveEdit.badChecksum.
+        let corrupt_slot = ie3_save(2, true);
+        assert_eq!(code_of(&view(&corrupt_slot, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badChecksum"));
+
+        // Corrupting header, summary, body, or extra region fails checksum check.
+        for flip in [0x28usize, 0x55, 0x300, IE3_EXTRA_OFFSET + 16] {
+            let mut bad_crc = ie3_save(1, true);
+            bad_crc[flip] ^= 1;
+            assert_eq!(code_of(&view(&bad_crc, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badChecksum"), "flip {flip:#x}");
+        }
+
+        // Wrong extra_size when has_extra == 1 fails checksum check.
+        let mut bad_esz = ie3_save(1, true);
+        put32(&mut bad_esz, IE3_EXTRA_SIZE_OFFSET, 0x100);
+        fix_crcs_ie3(&mut bad_esz);
+        assert_eq!(code_of(&view(&bad_esz, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badChecksum"));
+
+        // Invalid values are atomically refused without mutating a single byte.
+        let orig = ie3_save(1, true);
+        for bad_edit in [
+            Edit { money: Some(MONEY_MAX + 1), ..Default::default() },
+            Edit { friendship: Some(MONEY_MAX + 1), ..Default::default() },
+            Edit { player_name: Some("   ".into()), ..Default::default() },
+            Edit { player_name: Some("A".repeat(24)), ..Default::default() },
+            Edit { player_name: Some("Bad\nLine".into()), ..Default::default() },
+            Edit { team_name: Some("".into()), ..Default::default() },
+            Edit { team_name: Some("B".repeat(23)), ..Default::default() },
+            // Inventory: never added (item 2 not owned), never removed (0), at most 99, ids below 1024.
+            Edit { items: vec![(2, 5)], ..Default::default() },
+            Edit { items: vec![(1, 0)], ..Default::default() },
+            Edit { items: vec![(1, 100)], ..Default::default() },
+            Edit { items: vec![(1024, 1)], ..Default::default() },
+            Edit { sound: Some(1), ..Default::default() },
+            Edit { b_button: Some(1), ..Default::default() },
+            Edit { levels: vec![(1, 0)], ..Default::default() },
+            Edit { levels: vec![(1, 100)], ..Default::default() },
+            Edit { levels: vec![(999, 10)], ..Default::default() },
+            Edit { techniques: vec![(1, [999, 0, 0, 0, 0, 0])], ..Default::default() },
+            Edit { move_evolution_uses: vec![(999, [1, 0, 0, 0, 0, 0])], ..Default::default() },
+            Edit { ie3_stats: vec![(1, Ie3PlayerStats { fp_bonus: 1000, ..Default::default() })], ..Default::default() },
+            Edit { ie3_stats: vec![(1, Ie3PlayerStats { tp_bonus: 1000, ..Default::default() })], ..Default::default() },
+            Edit { ie3_stats: vec![(999, Ie3PlayerStats::default())], ..Default::default() },
+            // Atomic rollback when a valid edit is paired with an invalid one.
+            Edit { money: Some(5000), team_name: Some("TooLongTeamNameExceeding22Bytes".into()), ..Default::default() },
+        ] {
+            let mut d = orig.clone();
+            assert_eq!(code_of(&apply(&mut d, &bad_edit, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badValue"), "{bad_edit:?}");
+            assert_eq!(d, orig);
+        }
+
+        // DS saves strictly refuse IE3-only fields.
+        for ie3_only in [
+            Edit { player_name: Some("Mark".into()), ..Default::default() },
+            Edit { team_name: Some("Raimon".into()), ..Default::default() },
+            Edit { move_evolution_uses: vec![(1, [5, 0, 0, 0, 0, 0])], ..Default::default() },
+            Edit { ie3_stats: vec![(1, Ie3PlayerStats::default())], ..Default::default() },
+        ] {
+            let mut ds = save();
+            assert_eq!(code_of(&apply(&mut ds, &ie3_only, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.badValue"));
+            assert_eq!(ds, save());
+        }
+
+        // Without cartridge (None): Prestige, Friendship, names, FP/TP bonus, 7 stats, and move uses STILL edit cleanly;
+        // levels/XP/techniques require the cartridge.
+        let mut no_rom = orig.clone();
+        apply(
+            &mut no_rom,
+            &Edit {
+                money: Some(777),
+                friendship: Some(888),
+                player_name: Some("Mark2".into()),
+                team_name: Some("Test XI".into()),
+                items: vec![(3, 50), (151, 2)],
+                move_evolution_uses: vec![(1, [30, 10, 0, 0, 0, 0])],
+                ie3_stats: vec![(1, Ie3PlayerStats { fp_bonus: 50, tp_bonus: 60, kick: 9, body: 8, guard: 7, control: 6, speed: 5, guts: 4, stamina: 3 })],
+                ..Default::default()
+            },
+            None,
+        )
+        .unwrap();
+        assert_eq!(kind(&no_rom), Ok(GameKind::Ie3));
+        assert_eq!((no_rom[IE3_ITEMS + 3], no_rom[IE3_ITEMS + 151]), (50, 2));
+        assert_eq!(code_of(&apply(&mut no_rom.clone(), &Edit { levels: vec![(1, 5)], ..Default::default() }, None).unwrap_err()).as_deref(), Some("editor.noCartridge"));
+        assert_eq!(code_of(&apply(&mut no_rom.clone(), &Edit { techniques: vec![(1, [162, 0, 0, 0, 0, 0])], ..Default::default() }, None).unwrap_err()).as_deref(), Some("editor.noCartridge"));
+    }
+
+    #[test]
+    fn ie3_slot_100_boundary() {
+        assert_eq!(IE3_PLAYERS + IE3_PLAYER_SLOTS * IE3_PLAYER_STRIDE, IE3_TEAM_NAME_BODY);
+        let g = game();
+        let mut d = ie3_save(1, true);
+        let o99 = IE3_PLAYERS + 99 * IE3_PLAYER_STRIDE;
+        put32(&mut d, o99, 10);
+        put16(&mut d, o99 + P_UID, 12);
+        d[o99 + P_LEVEL] = 2;
+        fix_crcs_ie3(&mut d);
+        let team_before = d[IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + 32].to_vec();
+
+        let v = view(&d, Some(&g)).unwrap();
+        assert_eq!(v.players.len(), 4);
+        assert_eq!(v.players[3].uid, 12);
+        apply(&mut d, &Edit { levels: vec![(12, 5)], ..Default::default() }, Some(&g)).unwrap();
+        assert_eq!((d[o99 + P_LEVEL], u32_at(&d, o99)), (5, 160));
+        assert_eq!(&d[IE3_TEAM_NAME_BODY..IE3_TEAM_NAME_BODY + 32], team_before.as_slice());
+    }
+
+    #[test]
+    fn ie3_file_backup_marks_and_secure_value_strip() {
+        let root = std::env::temp_dir().join(format!("ie-save-edit-ie3-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (saves, backups) = (root.join("saves"), root.join("backups"));
+        let folder = saves.join("ie3ogre");
+        let save_dir = folder.join("save");
+        std::fs::create_dir_all(&save_dir).unwrap();
+        let orig = ie3_save(1, true);
+        let save_file = save_dir.join("ina3O_save.dat");
+        std::fs::write(&save_file, &orig).unwrap();
+        std::fs::write(folder.join("save_secure_value_0.bin"), b"old-secure-0").unwrap();
+        std::fs::write(folder.join("save_secure_value_1.bin"), b"old-secure-1").unwrap();
+
+        // No-op edit: no backup, no mark, secure values untouched.
+        assert_eq!(
+            write_3ds(&saves, &backups, "ie3ogre", "AXGP", None, Some("en"), &Edit { money: Some(1200), ..Default::default() }).unwrap(),
+            None
+        );
+        assert_eq!(read_3ds(&saves, "ie3ogre", "AXGP", None, Some("en")).unwrap().marks, Marks::default());
+        assert!(folder.join("save_secure_value_0.bin").is_file());
+
+        // Real edit: backup_dir created, atomic write, permanent modified mark set, and ALL save_secure_value_*.bin stripped!
+        let copy = write_3ds(
+            &saves,
+            &backups,
+            "ie3ogre",
+            "AXGP",
+            None,
+            Some("en"),
+            &Edit {
+                money: Some(99_999),
+                friendship: Some(4_321),
+                team_name: Some("Raimon Test".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert!(backups.join(&copy).join("save/ina3O_save.dat").is_file());
+        assert_eq!(std::fs::read(backups.join(&copy).join("save/ina3O_save.dat")).unwrap(), orig);
+        assert!(!folder.join("save_secure_value_0.bin").exists(), "save_secure_value_0.bin must be stripped");
+        assert!(!folder.join("save_secure_value_1.bin").exists(), "save_secure_value_1.bin must be stripped");
+
+        let after = read_3ds(&saves, "ie3ogre", "AXGP", None, Some("en")).unwrap();
+        assert_eq!((after.money, after.friendship, after.summary.team.as_str(), after.summary.code.as_str()), (99_999, 4_321, "Raimon Test", "AXGP"));
+        assert_eq!(after.marks, Marks { modified: true, imported: false });
+
+        // Restoring backup restores original bytes while keeping permanent modified mark intact.
+        crate::backups::restore(&backups, &saves, &copy).unwrap();
+        let restored = read_3ds(&saves, "ie3ogre", "AXGP", None, Some("en")).unwrap();
+        assert_eq!((restored.money, restored.friendship, restored.summary.team.as_str()), (1200, 300, "Raimon"));
+        assert_eq!(restored.marks, Marks { modified: true, imported: false });
+        assert_eq!(std::fs::read(&save_file).unwrap(), orig);
+
+        // Traversal is refused.
+        assert!(read_3ds(&saves, "../ie3ogre", "AXGP", None, Some("en")).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn ie3_from_3ds_romfs_localized_and_graceful_fallback() {
+        use crate::cartridge_3ds::tests::{synthetic_3ds_with_romfs, synthetic_b123};
+
+        let mut lvup = vec![0u8; 7 * LEVELS * 4];
+        for c in 1..7 {
+            for lv in 0..LEVELS {
+                let xp = ((lv + 1) as u32) * ((lv + 1) as u32) * (c as u32);
+                put32(&mut lvup, (c * LEVELS + lv) * 4, xp);
+            }
+        }
+        let make_unitbase = |mark: &[u8]| {
+            let mut ub = vec![0u8; 2 * IE3_UNIT_RECORD];
+            let rec = &mut ub[IE3_UNIT_RECORD..2 * IE3_UNIT_RECORD];
+            rec[..mark.len()].copy_from_slice(mark);
+            rec[IE3_UNIT_CURVE_OFFSET] = 6;
+            ub
+        };
+        let mut uno = vec![0u8; 4];
+        put16(&mut uno, 2, 1);
+
+        let make_cmd = |name_en: &[u8]| {
+            let mut cmd = vec![0u8; 2 * IE3_COMMAND_RECORD];
+            let rec = &mut cmd[IE3_COMMAND_RECORD..2 * IE3_COMMAND_RECORD];
+            rec[0] = 8; // catch
+            put16(rec, IE3_COMMAND_NAME_IDX_OFFSET, 1);
+            let mut strs = vec![0u8; 2 * IE3_COMMAND_STR_RECORD];
+            strs[IE3_COMMAND_STR_RECORD..IE3_COMMAND_STR_RECORD + name_en.len()].copy_from_slice(name_en);
+            (cmd, strs)
+        };
+        let (cmd_en, strs_en) = make_cmd(b"Fist of Justice");
+        let (cmd_fr, strs_fr) = make_cmd(b"Poing de la justice");
+        let (cmd_de, strs_de) = make_cmd(b"Gro{er Schlag"); // 0x7B -> ß
+        let ub_en = make_unitbase(b"Mark Evans");
+
+        let b123 = synthetic_b123(&[
+            ("inazuma3_ogre/data_iz/logic/lvup_exp.dat", &lvup),
+            ("en/inazuma3_ogre/data_iz/logic/unitbase.dat", &ub_en),
+            ("en/inazuma3_ogre/data_iz/logic/unitno.dat", &uno),
+            ("en/inazuma3_ogre/data_iz/logic/command.dat", &cmd_en),
+            ("en/inazuma3_ogre/data_iz/logic/command.STR", &strs_en),
+            ("fr/inazuma3_ogre/data_iz/logic/unitbase.dat", &ub_en),
+            ("fr/inazuma3_ogre/data_iz/logic/unitno.dat", &uno),
+            ("fr/inazuma3_ogre/data_iz/logic/command.dat", &cmd_fr),
+            ("fr/inazuma3_ogre/data_iz/logic/command.STR", &strs_fr),
+            ("de/inazuma3_ogre/data_iz/logic/command.dat", &cmd_de),
+            ("de/inazuma3_ogre/data_iz/logic/command.STR", &strs_de),
+        ]);
+        let img = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &b123)]);
+
+        let mut r_en = RomFs3ds::from_bytes(&img).unwrap();
+        let g_en = Game::from_3ds_romfs(&mut r_en, Some("en")).unwrap();
+        assert_eq!(g_en.players.get(&1).map(|p| p.0.as_str()), Some("Mark Evans"));
+        assert_eq!(g_en.first_xp(1, 2), Some(6));
+        assert_eq!(g_en.techniques, vec![(1, "Fist of Justice".into(), "catch".into())]);
+
+        let mut r_fr = RomFs3ds::from_bytes(&img).unwrap();
+        let g_fr = Game::from_3ds_romfs(&mut r_fr, Some("fr")).unwrap();
+        assert_eq!(g_fr.techniques, vec![(1, "Poing de la justice".into(), "catch".into())]);
+
+        // German 0x7B -> 'ß' decoding in command.STR, plus fallback to EN unitbase when DE lacks unitbase!
+        let mut r_de = RomFs3ds::from_bytes(&img).unwrap();
+        let g_de = Game::from_3ds_romfs(&mut r_de, Some("de")).unwrap();
+        assert_eq!(g_de.players.get(&1).map(|p| p.0.as_str()), Some("Mark Evans"));
+        assert_eq!(g_de.techniques, vec![(1, "Großer Schlag".into(), "catch".into())]);
+
+        // Unsupported language (e.g. "ja") falls back cleanly to English.
+        let mut r_ja = RomFs3ds::from_bytes(&img).unwrap();
+        let g_ja = Game::from_3ds_romfs(&mut r_ja, Some("ja")).unwrap();
+        assert_eq!(g_ja.techniques, vec![(1, "Fist of Justice".into(), "catch".into())]);
+
+        // Missing tables never panic: empty B123 returns None.
+        let empty_b123 = synthetic_b123(&[("en/inazuma3_ogre/other.bin", b"noop")]);
+        let empty_img = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &empty_b123)]);
+        let mut r_empty = RomFs3ds::from_bytes(&empty_img).unwrap();
+        assert!(Game::from_3ds_romfs(&mut r_empty, Some("en")).is_none());
+    }
+
+    /// Live verification against a real local IE3 `.3ds` ROM and a temporary copy of an IE3 `.dat` save:
+    ///   IE3_ROM=... IE3_SAVE=... cargo test --manifest-path src-tauri/Cargo.toml --lib save_edit::tests::real_ie3_3ds -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_ie3_3ds() {
+        let Ok(rom_path) = std::env::var("IE3_ROM") else { return };
+        let g_en = Game::from_3ds_rom_with_lang(Path::new(&rom_path), Some("en")).expect("load EN 3DS tables");
+        println!("IE3 3DS ROM (EN): {} players, {} techniques", g_en.players.len(), g_en.techniques.len());
+        assert!(g_en.players.len() >= 2000);
+        assert!(g_en.techniques.len() >= 300);
+        assert_eq!(g_en.players.get(&1).map(|p| p.0.as_str()), Some("Mark Evans"));
+        assert_eq!(g_en.players.get(&2).map(|p| p.0.as_str()), Some("Nathan Swift"));
+        assert_eq!(g_en.first_xp(1, 2), Some(3));
+        assert_eq!(g_en.first_xp(1, 5), Some(30));
+        assert!(g_en.techniques.iter().any(|(id, name, kind)| *id == 422 && name == "Fist of Justice" && kind == "catch"));
+        assert!(g_en.techniques.iter().any(|(id, name, kind)| *id == 120 && name == "The Wall" && kind == "block"));
+
+        let g_fr = Game::from_3ds_rom_with_lang(Path::new(&rom_path), Some("fr")).expect("load FR 3DS tables");
+        assert!(g_fr.techniques.iter().any(|(id, name, _)| *id == 422 && name == "Poing de la justice"));
+
+        let Ok(sav_path) = std::env::var("IE3_SAVE") else { return };
+        let orig = std::fs::read(&sav_path).unwrap();
+        let v = view(&orig, Some(&g_en)).unwrap();
+        println!(
+            "IE3 save: prestige={} friendship={} team_level={} players={} team={:?} loc={:?}",
+            v.money, v.friendship, v.team_level, v.players.len(), v.summary.team, v.summary.location
+        );
+        assert_eq!(v.game, "ie3");
+        assert_eq!(v.players[0].uid, 1);
+        assert_eq!(v.players[0].name, "Mark Evans");
+        assert_eq!(v.players[1].name, "Nathan Swift");
+        for p in &v.players {
+            assert!(p.editable);
+            assert_eq!(g_en.level(p.uid, p.xp), Some(p.level), "curve match for {} (uid {})", p.name, p.uid);
+        }
+
+        // Round-trip edit on an in-memory copy and check all 4 CRCs + saves::read_ie3.
+        let mut edited = orig.clone();
+        apply(
+            &mut edited,
+            &Edit {
+                money: Some(77_777),
+                friendship: Some(8_888),
+                player_name: Some("Mark".into()),
+                team_name: Some("Raimon Test".into()),
+                levels: vec![(1, 25), (2, 20)],
+                techniques: vec![(1, [422, 162, 120, 0, 0, 0])],
+                move_evolution_uses: vec![(1, [60, 20, 10, 0, 0, 0])],
+                ie3_stats: vec![(1, Ie3PlayerStats { fp_bonus: 30, tp_bonus: 40, kick: 5, body: 6, guard: 7, control: 8, speed: 9, guts: 10, stamina: 11 })],
+                ..Default::default()
+            },
+            Some(&g_en),
+        )
+        .unwrap();
+        assert_eq!(kind(&edited), Ok(GameKind::Ie3));
+        let sum = crate::saves::read_ie3(&edited);
+        assert!(sum.valid && !sum.empty && !sum.unknown);
+        assert_eq!((sum.player.as_str(), sum.team.as_str()), ("Mark", "Raimon Test"));
+        let v2 = view(&edited, Some(&g_en)).unwrap();
+        assert_eq!((v2.money, v2.friendship, v2.players[0].level, v2.players[1].level), (77_777, 8_888, 25, 20));
+        assert_eq!(v2.players[0].techniques, [422, 162, 120, 0, 0, 0]);
+        assert_eq!(v2.players[0].move_evolution_uses, Some([60, 20, 10, 0, 0, 0]));
+        assert_eq!(
+            v2.players[0].ie3_stats,
+            Some(Ie3PlayerStats { fp_bonus: 30, tp_bonus: 40, kick: 5, body: 6, guard: 7, control: 8, speed: 9, guts: 10, stamina: 11 })
+        );
     }
 }

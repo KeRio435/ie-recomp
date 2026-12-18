@@ -708,11 +708,23 @@ async fn list_backups(save: String) -> Vec<backups::Copy> {
     blocking_or_default(move || backups::list(&dirs().backups(), &save)).await
 }
 
-/// The save editor's view of a save (save_edit.rs): money, items, players' levels.
+/// The 3DS version whose save folder `id` is (its stem), when the active version is a 3DS one.
+fn save_3ds(id: &str) -> Option<&'static cartridge::Version> {
+    let v = game::version();
+    (v.is_3ds() && v.game == "ie3" && id == v.stem).then_some(v)
+}
+
+/// The save editor's view of a save (save_edit.rs): money, items, players' levels. `lang` is the
+/// interface's language: an IE3 cartridge holds several, its names are read in that one if it can.
 #[tauri::command]
-async fn save_edit_read(id: String) -> Result<save_edit::View, String> {
+async fn save_edit_read(id: String, lang: Option<String>) -> Result<save_edit::View, String> {
     blocking(move || {
         let d = dirs();
+        if let Some(v) = save_3ds(&id) {
+            // Every European IE3 cartridge shares the checked layout (docs/IE3-SAVE.md of the 3DS engine).
+            let dump = cartridge_3ds::resolve_dump(&d, v);
+            return save_edit::read_3ds(&d.saves(), v.stem, v.code, dump.as_deref(), lang.as_deref());
+        }
         let mut view = save_edit::read(&d.saves(), &id, &cartridge_file(&d))?;
         // A save of a region whose layout is not checked is shown, never changed.
         if !save_checked(&d, &id) {
@@ -736,12 +748,16 @@ fn save_checked(d: &paths::Paths, id: &str) -> bool {
 /// Writes the save editor's changes, after a safety copy; returns the copy's id. Not while the
 /// game runs: it would write the save again.
 #[tauri::command]
-async fn save_edit_write(id: String, edit: save_edit::Edit) -> Result<Option<String>, String> {
+async fn save_edit_write(id: String, edit: save_edit::Edit, lang: Option<String>) -> Result<Option<String>, String> {
     blocking(move || {
         if game_running() {
             return Err(fail("saveEdit.closeGame").into());
         }
         let d = dirs();
+        if let Some(v) = save_3ds(&id) {
+            let dump = cartridge_3ds::resolve_dump(&d, v);
+            return save_edit::write_3ds(&d.saves(), &d.backups(), v.stem, v.code, dump.as_deref(), lang.as_deref(), &edit);
+        }
         if !save_checked(&d, &id) {
             return Err(fail("saveEdit.regionNotChecked").into());
         }

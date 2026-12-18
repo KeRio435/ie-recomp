@@ -1208,7 +1208,31 @@
     "restore": "Restaurar versión anterior",
     "restored": "Versión anterior restaurada",
     "safety": "Antes de cada cambio, el lanzador copia la partida en la carpeta de copias de seguridad y la marca permanentemente como Modificada. Solo se muestran los campos verificados con certeza.",
-    "region": "Las partidas de este cartucho aún no se pueden editar: su formato todavía no está verificado para esta región. Se juegan con normalidad."
+    "region": "Las partidas de este cartucho aún no se pueden editar: su formato todavía no está verificado para esta región. Se juegan con normalidad.",
+    "ie3": {
+      "location": "Lugar",
+      "noCartridge": "No se encontró tu dump de IE3: los jugadores aparecen con su número y los niveles y las supertécnicas quedan en solo lectura. Aun así puedes cambiar los puntos, los nombres, los objetos y el entrenamiento.",
+      "playerName": "Nombre del jugador",
+      "playerNameHint": "Se muestra en la pantalla Continuar y en el juego. Hasta {{max}} caracteres.",
+      "teamName": "Nombre del equipo",
+      "teamNameHint": "Hasta {{max}} caracteres.",
+      "moneyHint": "La moneda de las tiendas, que se gana en los partidos.",
+      "friendshipHint": "La segunda moneda, la que sirve para fichar jugadores.",
+      "itemsHint": "De 1 a {{max}} de cada objeto que tengas. No se añade ni se quita ningún objeto: los objetos de la historia y las llaves aún no se distinguen.",
+      "statsTitle": "Bonificaciones de entrenamiento",
+      "statsHint": "Puntos que el entrenamiento suma a las estadísticas base del jugador. PE y PT: de 0 a 999; las demás: de 0 a 255.",
+      "stats": {
+        "fpBonus": "PE",
+        "tpBonus": "PT",
+        "kick": "Tiro",
+        "body": "Físico",
+        "guard": "Defensa",
+        "control": "Control",
+        "speed": "Velocidad",
+        "guts": "Agallas",
+        "stamina": "Aguante"
+      }
+    }
   },
   "errors": {
     "fs": {

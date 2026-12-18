@@ -1,5 +1,6 @@
 // The save editor's data and pure diff/serialization helpers (Rust side: src-tauri/src/save_edit.rs).
-// In the browser, realistic IE2 and European IE1 saves with 6-slot learnt techniques are provided.
+// In the browser, realistic IE2, European IE1 and European IE3 (3DS) saves with 6-slot learnt
+// techniques are provided (synthetic data, no real save).
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../lib/backend";
 import { foldQuery } from "../lib/virtualList";
@@ -13,13 +14,33 @@ export type TechniqueSlots = [number, number, number, number, number, number];
 export type TechniqueEntry = [number, string, string];
 
 export interface ItemCount { id: number; count: number; name: string; kind: string; locked: boolean }
+/** IE3 (3DS) trained bonuses of a player: FP/TP (u16, record +0x18/+0x1A) and 7 stats (u8, +0x4F..+0x55). */
+export interface Ie3PlayerStats {
+  fpBonus: number; tpBonus: number;
+  kick: number; body: number; guard: number; control: number; speed: number; guts: number; stamina: number;
+}
+export type Ie3StatKey = keyof Ie3PlayerStats;
+/** The order shown in the editor (the save's byte order is kick, body, guard, control, speed, guts, stamina). */
+export const IE3_STAT_KEYS: readonly Ie3StatKey[] = ["fpBonus", "tpBonus", "kick", "body", "guard", "control", "speed", "guts", "stamina"];
+/** The limits the Rust side checks too: FP/TP bonuses 0..999, each stat 0..255. */
+export const IE3_FP_TP_MAX = 999, IE3_STAT_MAX = 255;
+export const ie3StatMax = (k: Ie3StatKey): number => (k === "fpBonus" || k === "tpBonus" ? IE3_FP_TP_MAX : IE3_STAT_MAX);
+/** IE3 names: at most 23 (player) and 22 (team) encoded bytes; the Rust side checks the exact encoding. */
+export const IE3_PLAYER_NAME_MAX = 23, IE3_TEAM_NAME_MAX = 22;
+
 export interface PlayerLevel {
   uid: number; name: string; level: number; xp: number; place: number; editable: boolean;
   /** Six learned special technique slots (`command.dat` IDs, 0 = empty; record +0x38). */
   techniques?: TechniqueSlots;
+  /** IE3 only: move evolution use counters (u8[6] at record +0x44). */
+  moveEvolutionUses?: number[];
+  /** IE3 only: trained FP/TP and 7-stat bonuses. */
+  ie3Stats?: Ie3PlayerStats;
 }
 export interface SaveSummaryView {
   code: string; player: string; team: string; chapter: number; finished: boolean; members: number; playFrames: number;
+  /** IE3 only: the current area. */
+  location?: string;
 }
 /** Verified IE1 in-game system settings (0x9CA sound output, 0x9CB B button; values 0 or 1). */
 export interface Ie1Settings {
@@ -27,7 +48,7 @@ export interface Ie1Settings {
   bButton: number;
 }
 export interface SaveView {
-  game: "ie2" | "ie1"; editable: boolean;
+  game: "ie2" | "ie1" | "ie3"; editable: boolean;
   /** The save's region was checked against the editor (false: shown, never changed; older launchers send none). */
   checked?: boolean; money: number; friendship: number; teamLevel: number;
   items: ItemCount[]; players: PlayerLevel[]; catalog: [number, string, string][];
@@ -45,6 +66,10 @@ export interface SaveEdit {
   /** Optional learned-technique edits: (player uid, 6 `command.dat` technique IDs, 0 = empty). */
   techniques?: [number, TechniqueSlots][];
   sound?: number; bButton?: number;
+  /** IE3 only: player and team names (written to the save's body and to its summary). */
+  playerName?: string; teamName?: string;
+  /** IE3 only: trained bonus edits (player uid, all 9 values). */
+  ie3Stats?: [number, Ie3PlayerStats][];
 }
 
 export interface SaveEditDraft {
@@ -55,7 +80,29 @@ export interface SaveEditDraft {
   techniques: Readonly<Record<number, TechniqueSlots>>;
   sound: number | null;
   bButton: number | null;
+  /** IE3 only. */
+  playerName?: string;
+  teamName?: string;
+  /** IE3 only: per player uid, the 9 trained bonus values as text. */
+  stats?: Readonly<Record<number, Readonly<Record<Ie3StatKey, string>>>>;
 }
+
+/** Builds the initial IE3 trained bonus draft from a loaded `SaveView` (players without stats are skipped). */
+export function initialStatsDraft(players: readonly PlayerLevel[]): Record<number, Record<Ie3StatKey, string>> {
+  const out: Record<number, Record<Ie3StatKey, string>> = {};
+  for (const p of players) {
+    if (!p.ie3Stats) continue;
+    const s = p.ie3Stats;
+    out[p.uid] = Object.fromEntries(IE3_STAT_KEYS.map((k) => [k, String(s[k])])) as Record<Ie3StatKey, string>;
+  }
+  return out;
+}
+
+/** True when the trimmed name is not empty and fits (in characters; the Rust side checks the bytes). */
+export const nameOk = (v: string, max: number): boolean => {
+  const n = [...v.trim()].length;
+  return n > 0 && n <= max && !/[\u0000-\u001f\u007f]/.test(v);
+};
 
 /** The limits the Rust side checks too. */
 export const MONEY_MAX = 999999, ITEM_MAX = 99, LEVEL_MAX = 99;
@@ -150,7 +197,7 @@ export function diffPlayerTechniques(
 
 /**
  * Computes the serialized `SaveEdit` payload, validation status, and dirty flag (`hasChanges`)
- * matching `src-tauri/src/save_edit.rs` rules for both IE2 and European IE1 saves.
+ * matching `src-tauri/src/save_edit.rs` rules for IE2, European IE1 and European IE3 (3DS) saves.
  */
 export function buildSaveEdit(
   view: SaveView | null,
@@ -165,14 +212,35 @@ export function buildSaveEdit(
       if (+draft.money !== view.money) edit.money = +draft.money;
       if (+draft.friendship !== view.friendship) edit.friendship = +draft.friendship;
     }
-    if (view.named) {
+    const ie3 = view.game === "ie3";
+    // IE3 items need no cartridge but are never removed nor added (1..99, owned ones only).
+    if (view.named || ie3) {
       const itemsById = new Map(view.items.map((i) => [i.id, i]));
       for (const [id, v] of Object.entries(draft.items)) {
         const existing = itemsById.get(+id);
-        if (existing?.locked) continue;
-        if (!inRange(v, ITEM_MAX)) { valid = false; continue; }
+        if (existing?.locked || (ie3 && !existing)) continue;
+        if (!inRange(v, ITEM_MAX, ie3 ? 1 : 0)) { valid = false; continue; }
         if (+v !== (existing?.count ?? 0)) edit.items.push([+id, +v]);
       }
+    }
+    if (ie3) {
+      if (draft.playerName !== undefined && draft.playerName.trim() !== (view.summary?.player ?? "")) {
+        if (nameOk(draft.playerName, IE3_PLAYER_NAME_MAX)) edit.playerName = draft.playerName.trim(); else valid = false;
+      }
+      if (draft.teamName !== undefined && draft.teamName.trim() !== (view.summary?.team ?? "")) {
+        if (nameOk(draft.teamName, IE3_TEAM_NAME_MAX)) edit.teamName = draft.teamName.trim(); else valid = false;
+      }
+      const stats: [number, Ie3PlayerStats][] = [];
+      for (const p of view.players) {
+        const d = draft.stats?.[p.uid];
+        if (!p.ie3Stats || !d) continue;
+        if (!IE3_STAT_KEYS.every((k) => inRange(d[k], ie3StatMax(k)))) { valid = false; continue; }
+        const next = Object.fromEntries(IE3_STAT_KEYS.map((k) => [k, +d[k]])) as unknown as Ie3PlayerStats;
+        if (IE3_STAT_KEYS.some((k) => next[k] !== p.ie3Stats![k])) stats.push([p.uid, next]);
+      }
+      if (stats.length > 0) edit.ie3Stats = stats;
+    }
+    if (view.named) {
       const playersByUid = new Map(view.players.map((p) => [p.uid, p]));
       for (const [uid, v] of Object.entries(draft.levels)) {
         const existing = playersByUid.get(+uid);
@@ -199,7 +267,10 @@ export function buildSaveEdit(
     || edit.levels.length > 0
     || (edit.techniques?.length ?? 0) > 0
     || edit.sound !== undefined
-    || edit.bButton !== undefined;
+    || edit.bButton !== undefined
+    || edit.playerName !== undefined
+    || edit.teamName !== undefined
+    || (edit.ie3Stats?.length ?? 0) > 0;
   return { edit, valid, hasChanges };
 }
 
@@ -297,10 +368,54 @@ const mockIe1: SaveView = {
   marks: { modified: false, imported: false },
 };
 
-/** "?ie1" or "?game=YEEF|YEEP|YEEI|YEES" in the address shows an Inazuma Eleven 1 save (screenshots). */
+const mockTechniquesIe3: TechniqueEntry[] = [
+  [120, "The Wall", "block"],
+  [143, "Fire Tornado", "shoot"],
+  [146, "Majin The Hand", "catch"],
+  [162, "God Hand", "catch"],
+  [182, "Heat Tackle", "dribble"],
+  [265, "Eternal Blizzard", "shoot"],
+  [310, "Savings", "skill"],
+  [422, "Fist of Justice", "catch"],
+];
+
+const ie3Stats = (fpBonus: number, tpBonus: number, s: number[]): Ie3PlayerStats => ({
+  fpBonus, tpBonus, kick: s[0], body: s[1], guard: s[2], control: s[3], speed: s[4], guts: s[5], stamina: s[6],
+});
+
+const mockIe3: SaveView = {
+  game: "ie3", editable: true, checked: true, money: 12400, friendship: 860, teamLevel: 31, named: true,
+  items: [
+    { id: 1, count: 12, name: "", kind: "", locked: false },
+    { id: 3, count: 4, name: "", kind: "", locked: false },
+    { id: 151, count: 1, name: "", kind: "", locked: false },
+    { id: 640, count: 2, name: "", kind: "", locked: false },
+  ],
+  players: [
+    { uid: 1, name: "Mark Evans", level: 32, xp: 9610, place: 1, editable: true, techniques: [422, 162, 146, 0, 0, 0],
+      moveEvolutionUses: [40, 12, 3, 0, 0, 0], ie3Stats: ie3Stats(24, 10, [2, 6, 8, 4, 3, 7, 5]) },
+    { uid: 2, name: "Nathan Swift", level: 30, xp: 8410, place: 2, editable: true, techniques: [182, 0, 0, 0, 0, 0],
+      moveEvolutionUses: [9, 0, 0, 0, 0, 0], ie3Stats: ie3Stats(8, 16, [3, 2, 1, 6, 9, 2, 4]) },
+    { uid: 10, name: "Axel Blaze", level: 33, xp: 10240, place: 3, editable: true, techniques: [143, 0, 0, 0, 0, 0],
+      moveEvolutionUses: [55, 0, 0, 0, 0, 0], ie3Stats: ie3Stats(12, 20, [9, 4, 1, 3, 5, 6, 2]) },
+    { uid: 7, name: "Jack Wallside", level: 29, xp: 7840, place: 4, editable: true, techniques: [120, 0, 0, 0, 0, 0],
+      moveEvolutionUses: [18, 0, 0, 0, 0, 0], ie3Stats: ie3Stats(30, 0, [1, 9, 7, 2, 1, 4, 8]) },
+    { uid: 2337, name: "Shawn Froste", level: 24, xp: 5290, place: 0, editable: true, techniques: [265, 0, 0, 0, 0, 0],
+      moveEvolutionUses: [0, 0, 0, 0, 0, 0], ie3Stats: ie3Stats(0, 0, [0, 0, 0, 0, 0, 0, 0]) },
+  ],
+  catalog: [],
+  techniques: mockTechniquesIe3,
+  summary: { code: "AXGP", player: "Mark", team: "Inazuma Japan", chapter: 4, finished: false, members: 18,
+    playFrames: 612 * 3600, location: "Liocott Island" },
+  marks: { modified: false, imported: false },
+};
+
+/** "?ie1" or "?game=YEEF|YEEP|YEEI|YEES" in the address shows an Inazuma Eleven 1 save, "?ie3" or
+ * "?game=AXGP|AXGZ|AXBP|AXBZ|AXSP|AXSZ" an Inazuma Eleven 3 (3DS) save (screenshots). */
 const query = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
 const mockCode = query.get("game")?.toUpperCase();
 const mockIsIe1 = query.has("ie1") || mockCode === "IE1" || (mockCode?.startsWith("YEE") ?? false);
+const mockIsIe3 = query.has("ie3") || mockCode === "IE3" || (mockCode?.startsWith("AX") ?? false);
 
 function applyMockEdit(target: SaveView, edit: SaveEdit): boolean {
   let changed = false;
@@ -323,6 +438,12 @@ function applyMockEdit(target: SaveView, edit: SaveEdit): boolean {
       changed = true;
     }
   }
+  for (const [uid, stats] of edit.ie3Stats ?? []) {
+    const p = target.players.find((x) => x.uid === uid);
+    if (p) { p.ie3Stats = { ...stats }; changed = true; }
+  }
+  if (target.summary && edit.playerName !== undefined) { target.summary.player = edit.playerName; changed = true; }
+  if (target.summary && edit.teamName !== undefined) { target.summary.team = edit.teamName; changed = true; }
   if (target.ie1Settings) {
     if (edit.sound !== undefined && edit.sound !== target.ie1Settings.sound) { target.ie1Settings.sound = edit.sound; changed = true; }
     if (edit.bButton !== undefined && edit.bButton !== target.ie1Settings.bButton) { target.ie1Settings.bButton = edit.bButton; changed = true; }
@@ -333,8 +454,14 @@ function applyMockEdit(target: SaveView, edit: SaveEdit): boolean {
   return changed;
 }
 
-export async function readSave(id: string): Promise<SaveView> {
+/** Reads a save; `lang` (the interface's language) picks the names of a cartridge holding several (IE3). */
+export async function readSave(id: string, lang?: string): Promise<SaveView> {
   if (!inTauri) {
+    if (mockIsIe3) {
+      const view = structuredClone(mockIe3);
+      if (mockCode && mockCode.length === 4 && view.summary) view.summary.code = mockCode;
+      return view;
+    }
     if (mockIsIe1) {
       const checked = !mockCode || mockCode === "IE1" || ["YEEF", "YEEP", "YEEI", "YEES"].includes(mockCode);
       const view = structuredClone(mockIe1);
@@ -348,14 +475,14 @@ export async function readSave(id: string): Promise<SaveView> {
     }
     return structuredClone(mock);
   }
-  return invoke<SaveView>("save_edit_read", { id });
+  return invoke<SaveView>("save_edit_read", { id, lang: lang ?? null });
 }
 
 /** Writes the changes after a safety copy; returns the copy's id (for "Restore the previous version"). */
-export async function writeSave(id: string, edit: SaveEdit): Promise<string | null> {
+export async function writeSave(id: string, edit: SaveEdit, lang?: string): Promise<string | null> {
   if (!inTauri) {
-    const changed = applyMockEdit(mockIsIe1 ? mockIe1 : mock, edit);
-    return changed ? "mock/1765000000000.sav" : null;
+    const changed = applyMockEdit(mockIsIe3 ? mockIe3 : mockIsIe1 ? mockIe1 : mock, edit);
+    return changed ? (mockIsIe3 ? "ie3ogre/1765000000000" : "mock/1765000000000.sav") : null;
   }
-  return invoke<string | null>("save_edit_write", { id, edit });
+  return invoke<string | null>("save_edit_write", { id, edit, lang: lang ?? null });
 }
