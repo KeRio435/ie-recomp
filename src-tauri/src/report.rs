@@ -13,8 +13,9 @@
 
 use crate::error::fail;
 use serde::{Deserialize, Serialize};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The project's bot, set by the CI (`IE_REPORT_URL`, its public base address): reports go to
@@ -62,6 +63,9 @@ const KEPT_LOGS: usize = 10;
 const MAX_LOG_BYTES: usize = 4 * 1024 * 1024;
 /// The log shown in the logs window: its end, at most.
 pub const SHOWN_LOG_BYTES: usize = 512 * 1024;
+/// Bounded read chunk size used when streaming and redacting exported logs.
+const EXPORT_CHUNK_BYTES: usize = 64 * 1024;
+static EXPORT_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// The engine's detailed logs asked in diagnostic mode (runtime: `getenv("NTR_...")`). Only logs:
 /// frame pacing and the audio queue every second, the 3D counters once a second, the wireless
@@ -144,7 +148,7 @@ pub fn list(dir: &Path) -> Vec<LogFile> {
 /// A log of the folder, by its name (nothing else: no path).
 fn log_path(dir: &Path, name: &str) -> Result<PathBuf, String> {
     let path = dir.join(name);
-    if name.contains(['/', '\\']) || parse_name(name).is_none() || !path.is_file() {
+    if name.contains(['/', '\\']) || parse_name(name).is_none() || !path.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) {
         return Err(fail("logs.notALog").with("name", name).into());
     }
     Ok(path)
@@ -186,7 +190,23 @@ pub fn header(launcher: &str, kit: Option<&str>, v: &crate::cartridge::Version, 
 }
 
 fn is_path_boundary(b: u8) -> bool {
-    b == b'/' || b == b'\\' || b.is_ascii_whitespace() || matches!(b, b'"' | b'\'' | b')' | b']' | b'}' | b',' | b';' | b':' | b'>' | b'<')
+    b == b'/'
+        || b == b'\\'
+        || b.is_ascii_whitespace()
+        || b.is_ascii_control()
+        || matches!(b, b'"' | b'\'' | b')' | b']' | b'}' | b',' | b';' | b':' | b'>' | b'<')
+}
+
+fn windows_sep_prefix(s: &str) -> Option<&'static str> {
+    if s.starts_with("\\\\") {
+        Some("\\\\")
+    } else if s.starts_with('\\') {
+        Some("\\")
+    } else if s.starts_with('/') {
+        Some("/")
+    } else {
+        None
+    }
 }
 
 /// Replaces occurrences of `needle` in `text` (at path boundaries) with `replacement`.
@@ -212,34 +232,58 @@ fn replace_home(text: &str, needle: &str, replacement: &str, case_insensitive: b
     out
 }
 
-/// Redacts user home/profile paths (`$HOME`, `%USERPROFILE%`, `/home/<name>`, `/Users/<name>`,
-/// `<Drive>:\Users\<name>`) so personal usernames are not exposed in logs or bug reports.
-fn redact_paths_with(text: &str, env_homes: &[&str]) -> String {
+fn prepare_homes(env_homes: &[&str]) -> Vec<(String, &'static str, bool)> {
     let mut homes: Vec<(String, &'static str, bool)> = Vec::new();
+    let mut push = |candidate: String, repl: &'static str, ci: bool| {
+        if !homes.iter().any(|(h, _, _)| if ci { h.eq_ignore_ascii_case(&candidate) } else { h == &candidate }) {
+            homes.push((candidate, repl, ci));
+        }
+    };
     for raw in env_homes {
         let trimmed = raw.trim_end_matches(['/', '\\']);
         if trimmed.len() < 2 {
             continue;
         }
         let is_win = trimmed.as_bytes().len() >= 2 && trimmed.as_bytes()[0].is_ascii_alphabetic() && trimmed.as_bytes()[1] == b':';
-        let repl = if is_win { "%USERPROFILE%" } else { "~" };
-        if !homes.iter().any(|(h, _, _)| h == trimmed) {
-            homes.push((trimmed.to_string(), repl, is_win));
+        if is_win && !trimmed[2..].contains(['/', '\\']) {
+            // Never treat a bare drive root (e.g. `C:\` -> `C:`) as a user profile path.
+            continue;
         }
-        if is_win && trimmed.contains('\\') {
-            let slash = trimmed.replace('\\', "/");
-            if !homes.iter().any(|(h, _, _)| h == &slash) {
-                homes.push((slash, repl, true));
-            }
+        let repl = if is_win { "%USERPROFILE%" } else { "~" };
+        push(trimmed.to_string(), repl, is_win);
+        if is_win {
+            let backslash = trimmed.replace('/', "\\");
+            let slash = backslash.replace('\\', "/");
+            let escaped = backslash.replace('\\', "\\\\");
+            push(backslash, repl, true);
+            push(slash, repl, true);
+            push(escaped, repl, true);
         }
     }
     homes.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    homes
+}
+
+fn env_home_values() -> Vec<String> {
+    let mut env_vals = Vec::new();
+    for key in ["HOME", "USERPROFILE"] {
+        if let Ok(v) = std::env::var(key) {
+            if !v.is_empty() {
+                env_vals.push(v);
+            }
+        }
+    }
+    env_vals
+}
+
+fn redact_with_homes(text: &str, homes: &[(String, &'static str, bool)]) -> String {
     let mut current = text.to_string();
-    for (home, repl, ci) in &homes {
+    for (home, repl, ci) in homes {
         current = replace_home(&current, home, repl, *ci);
     }
 
-    // Generic fallback for paths from any user profile (/home/<name>, /Users/<name>, C:\Users\<name>).
+    // Generic fallback for paths from any user profile (/home/<name>, /Users/<name>,
+    // <Drive>:\Users\<name>, <Drive>:/Users/<name>, including JSON-escaped and mixed slashes).
     let bytes = current.as_bytes();
     let mut out = String::with_capacity(current.len());
     let mut i = 0;
@@ -267,28 +311,21 @@ fn redact_paths_with(text: &str, env_homes: &[&str]) -> String {
         }
         if bytes[i].is_ascii_alphabetic() && bytes.get(i + 1) == Some(&b':') && (i == 0 || !bytes[i - 1].is_ascii_alphabetic()) {
             let after_colon = &current[i + 2..];
-            let sep = if after_colon.starts_with("\\\\") {
-                Some("\\\\")
-            } else if after_colon.starts_with('\\') {
-                Some("\\")
-            } else if after_colon.starts_with('/') {
-                Some("/")
-            } else {
-                None
-            };
-            if let Some(sep) = sep {
-                let u = i + 2 + sep.len();
-                if current.get(u..u + 5).is_some_and(|s| s.eq_ignore_ascii_case("users")) && current[u + 5..].starts_with(sep) {
-                    let name_start = u + 5 + sep.len();
-                    let mut end = name_start;
-                    while end < bytes.len() && !is_path_boundary(bytes[end]) {
-                        end += 1;
-                    }
-                    if end > name_start && &current[name_start..end] != "<user>" {
-                        out.push_str(&current[i..name_start]);
-                        out.push_str("<user>");
-                        i = end;
-                        continue;
+            if let Some(sep1) = windows_sep_prefix(after_colon) {
+                let u = i + 2 + sep1.len();
+                if current.get(u..u + 5).is_some_and(|s| s.eq_ignore_ascii_case("users")) {
+                    if let Some(sep2) = windows_sep_prefix(&current[u + 5..]) {
+                        let name_start = u + 5 + sep2.len();
+                        let mut end = name_start;
+                        while end < bytes.len() && !is_path_boundary(bytes[end]) {
+                            end += 1;
+                        }
+                        if end > name_start && &current[name_start..end] != "<user>" {
+                            out.push_str(&current[i..name_start]);
+                            out.push_str("<user>");
+                            i = end;
+                            continue;
+                        }
                     }
                 }
             }
@@ -300,17 +337,61 @@ fn redact_paths_with(text: &str, env_homes: &[&str]) -> String {
     out
 }
 
+/// Redacts user home/profile paths (`$HOME`, `%USERPROFILE%`, `/home/<name>`, `/Users/<name>`,
+/// `<Drive>:\Users\<name>`, `<Drive>:/Users/<name>`) so personal usernames are not exposed in logs
+/// or bug reports.
+fn redact_paths_with(text: &str, env_homes: &[&str]) -> String {
+    let homes = prepare_homes(env_homes);
+    redact_with_homes(text, &homes)
+}
+
 pub fn redact_paths(text: &str) -> String {
-    let mut env_vals = Vec::new();
-    for key in ["HOME", "USERPROFILE"] {
-        if let Ok(v) = std::env::var(key) {
-            if !v.is_empty() {
-                env_vals.push(v);
+    let env_vals = env_home_values();
+    let refs: Vec<&str> = env_vals.iter().map(String::as_str).collect();
+    redact_paths_with(text, &refs)
+}
+
+/// Streams a log through path redaction line-by-line (in bounded chunks for huge single lines),
+/// preserving all content and line endings without loading the whole file into memory.
+fn redact_stream<R: BufRead, W: Write>(reader: &mut R, writer: &mut W, homes: &[(String, &'static str, bool)]) -> std::io::Result<()> {
+    let mut buf = Vec::new();
+    let min_tail = homes.iter().map(|(h, _, _)| h.len()).max().unwrap_or(0).clamp(256, 4096);
+    loop {
+        let read = reader.by_ref().take(EXPORT_CHUNK_BYTES as u64).read_until(b'\n', &mut buf)?;
+        if read == 0 {
+            if !buf.is_empty() {
+                let redacted = redact_with_homes(&String::from_utf8_lossy(&buf), homes);
+                writer.write_all(redacted.as_bytes())?;
+                buf.clear();
+            }
+            break;
+        }
+        if buf.ends_with(b"\n") {
+            let redacted = redact_with_homes(&String::from_utf8_lossy(&buf), homes);
+            writer.write_all(redacted.as_bytes())?;
+            buf.clear();
+        } else if buf.len() >= EXPORT_CHUNK_BYTES {
+            let max_cut = buf.len().saturating_sub(min_tail);
+            if max_cut > 0 {
+                let cut = buf[..max_cut]
+                    .iter()
+                    .rposition(|b| b.is_ascii_whitespace())
+                    .map(|p| p + 1)
+                    .filter(|&c| buf.len() - c <= 8192)
+                    .unwrap_or_else(|| {
+                        let mut c = max_cut;
+                        while c > 0 && (buf[c] & 0xC0) == 0x80 {
+                            c -= 1;
+                        }
+                        if c == 0 { max_cut } else { c }
+                    });
+                let redacted = redact_with_homes(&String::from_utf8_lossy(&buf[..cut]), homes);
+                writer.write_all(redacted.as_bytes())?;
+                buf.drain(..cut);
             }
         }
     }
-    let refs: Vec<&str> = env_vals.iter().map(String::as_str).collect();
-    redact_paths_with(text, &refs)
+    writer.flush()
 }
 
 #[derive(Debug, Serialize)]
@@ -367,13 +448,51 @@ fn check_export_target(to: &Path, allowed_exts: &[&str]) -> Result<(), &'static 
     Ok(())
 }
 
-/// Copies a log where the player chose (`.log` or `.txt` only).
-pub fn export(dir: &Path, name: &str, to: &Path) -> Result<(), String> {
+fn export_with_homes(dir: &Path, name: &str, to: &Path, env_homes: &[&str]) -> Result<(), String> {
     let path = log_path(dir, name)?;
+    let export_err = |detail: &dyn std::fmt::Display| -> String { fail("logs.exportFailed").with("path", to.display()).detail(detail).into() };
     if let Err(reason) = check_export_target(to, &["log", "txt"]) {
-        return Err(fail("logs.exportFailed").with("path", to.display()).detail(reason).into());
+        return Err(export_err(&reason));
     }
-    std::fs::copy(&path, to).map(|_| ()).map_err(|e| fail("logs.exportFailed").with("path", to.display()).detail(e).into())
+    let homes = prepare_homes(env_homes);
+    let src = std::fs::File::open(&path).map_err(|e| export_err(&e))?;
+    let mut reader = BufReader::new(src);
+    let seq = EXPORT_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = to.with_file_name(format!(".ie-log-export.{}.{seq}.tmp", std::process::id()));
+    let dst = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(|e| export_err(&e))?;
+    let write_res = {
+        let mut writer = BufWriter::new(dst);
+        redact_stream(&mut reader, &mut writer, &homes)
+    };
+    if let Err(e) = write_res {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(export_err(&e));
+    }
+    if let Err(reason) = check_export_target(to, &["log", "txt"]) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(export_err(&reason));
+    }
+    match std::fs::rename(&tmp, to) {
+        Ok(()) => Ok(()),
+        Err(_) if cfg!(windows) && to.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) => {
+            let _ = std::fs::remove_file(to);
+            std::fs::rename(&tmp, to).map_err(|e| {
+                let _ = std::fs::remove_file(&tmp);
+                export_err(&e)
+            })
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(export_err(&e))
+        }
+    }
+}
+
+/// Exports a log where the player chose (`.log` or `.txt` only), redacting user home paths.
+pub fn export(dir: &Path, name: &str, to: &Path) -> Result<(), String> {
+    let env_vals = env_home_values();
+    let refs: Vec<&str> = env_vals.iter().map(String::as_str).collect();
+    export_with_homes(dir, name, to, &refs)
 }
 
 /// Puts a log's text on the clipboard.
@@ -931,19 +1050,43 @@ mod tests {
         let raw = "Opening /home/alice/.local/share/IE Recomp/ie2.pak\n\
                    macOS /Users/bob/Library/Application Support/IE Recomp\n\
                    Win C:\\Users\\Charlie\\AppData\\Roaming\\IE Recomp\n\
+                   WinSlash C:/Users/Administrator/AppData/Local/IE Recomp/ie3.log\n\
+                   WinLower c:/users/loweradmin/AppData/Local/ie3.log\n\
+                   WinJson \"C:\\\\Users\\\\Dave\\\\AppData\\\\Local\\\\ie3.log\"\n\
+                   WinMix1 C:\\Users/Eve/AppData/Local/ie3.log\n\
+                   WinMix2 C:/Users\\Frank\\AppData\\Local\\ie3.log\n\
                    WinSpace C:\\Users\\Jean Dupont\\AppData\\Roaming\\IE Recomp\n\
+                   WinSpaceSlash C:/Users/Jean Dupont/AppData/Local/IE Recomp\n\
+                   WinSpaceJson \"C:\\\\Users\\\\Jean Dupont\\\\AppData\\\\Local\\\\IE Recomp\"\n\
+                   WinSlashEnv D:\\Users\\Anne Marie\\Documents\\ie3.3ds\n\
+                   SysPath C:\\Windows\\System32\\kernel32.dll\n\
+                   Ansi \x1b[32m/home/ansiuser\x1b[0m\n\
                    Custom /var/home/diana/saves/mark-1.sav\n\
                    Adjacent /var/home/diana_2/file\n";
-        let got = redact_paths_with(raw, &["/var/home/diana", r"C:\Users\Jean Dupont"]);
+        let env = ["/var/home/diana", r"C:\Users\Jean Dupont", "D:/Users/Anne Marie/", r"C:\"];
+        let got = redact_paths_with(raw, &env);
         assert!(got.contains("/home/<user>/.local/share/IE Recomp/ie2.pak"), "{got}");
         assert!(got.contains("/Users/<user>/Library/Application Support/IE Recomp"), "{got}");
         assert!(got.contains(r"C:\Users\<user>\AppData\Roaming\IE Recomp"), "{got}");
+        assert!(got.contains("C:/Users/<user>/AppData/Local/IE Recomp/ie3.log"), "{got}");
+        assert!(got.contains("c:/users/<user>/AppData/Local/ie3.log"), "{got}");
+        assert!(got.contains(r#""C:\\Users\\<user>\\AppData\\Local\\ie3.log""#), "{got}");
+        assert!(got.contains(r"C:\Users/<user>/AppData/Local/ie3.log"), "{got}");
+        assert!(got.contains(r"C:/Users\<user>\AppData\Local\ie3.log"), "{got}");
         assert!(got.contains(r"%USERPROFILE%\AppData\Roaming\IE Recomp"), "{got}");
+        assert!(got.contains("%USERPROFILE%/AppData/Local/IE Recomp"), "{got}");
+        assert!(got.contains(r#""%USERPROFILE%\\AppData\\Local\\IE Recomp""#), "{got}");
+        assert!(got.contains(r"%USERPROFILE%\Documents\ie3.3ds"), "{got}");
+        assert!(got.contains(r"C:\Windows\System32\kernel32.dll"), "{got}");
+        assert!(got.contains("\x1b[32m/home/<user>\x1b[0m"), "{got}");
         assert!(got.contains("~/saves/mark-1.sav"), "{got}");
         assert!(got.contains("/var/home/<user>/file"), "{got}");
-        for secret in ["alice", "bob", "Charlie", "Jean Dupont", "diana"] {
+        for secret in ["alice", "bob", "Charlie", "Administrator", "loweradmin", "Dave", "Eve", "Frank", "Jean", "Dupont", "Anne", "Marie", "ansiuser", "diana"] {
             assert!(!got.contains(secret), "leaked {secret} in:\n{got}");
         }
+        // Redaction is idempotent.
+        assert_eq!(redact_paths_with(&got, &env), got);
+
         // Bug report log attachments are also redacted.
         let d = temp("redact");
         let logs = logs_dir(&d);
@@ -953,6 +1096,120 @@ mod tests {
         r.log = Some("ie2firestorm-2026-12-10_14-03-22.log".into());
         let attached = files(&r, &logs).unwrap();
         assert_eq!(String::from_utf8_lossy(&attached[0].bytes), "path=/home/<user>/ie2.nds\n");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn export_redacts_paths_and_enforces_safety() {
+        let d = temp("export-redact");
+        let logs = logs_dir(&d);
+        let out_dir = d.join("out");
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        let log_name = "ie3ogre-2026-12-18_12-00-00.log";
+        let raw_log = concat!(
+            "Linux: /home/linuxplayer/.local/share/IE Recomp/ie3.log\n",
+            "macOS: /Users/macplayer/Library/Application Support/IE Recomp/ie3.log\n",
+            "WinBS: C:\\Users\\WinPlayer\\AppData\\Local\\IE Recomp\\ie3.log\r\n",
+            "WinFS: C:/Users/Administrator/AppData/Local/IE Recomp/ie3.log\r\n",
+            "WinJson: \"C:\\\\Users\\\\JsonPlayer\\\\AppData\\\\Local\\\\ie3.log\"\n",
+            "WinMix: C:\\Users/MixPlayer/AppData/Local/ie3.log\n",
+            "WinMix2: C:/Users\\MixPlayer2\\AppData\\Local\\ie3.log\n",
+        );
+        std::fs::write(logs.join(log_name), raw_log).unwrap();
+
+        // Both `.log` and `.txt` exports redact every OS path format and preserve line endings.
+        for file_name in ["exported.log", "exported.txt"] {
+            let dest = out_dir.join(file_name);
+            export(&logs, log_name, &dest).unwrap();
+            let got = std::fs::read_to_string(&dest).unwrap();
+            assert!(got.contains("Linux: /home/<user>/.local/share/IE Recomp/ie3.log\n"), "{got}");
+            assert!(got.contains("macOS: /Users/<user>/Library/Application Support/IE Recomp/ie3.log\n"), "{got}");
+            assert!(got.contains("WinBS: C:\\Users\\<user>\\AppData\\Local\\IE Recomp\\ie3.log\r\n"), "{got}");
+            assert!(got.contains("WinFS: C:/Users/<user>/AppData/Local/IE Recomp/ie3.log\r\n"), "{got}");
+            assert!(got.contains("WinJson: \"C:\\\\Users\\\\<user>\\\\AppData\\\\Local\\\\ie3.log\"\n"), "{got}");
+            assert!(got.contains("WinMix: C:\\Users/<user>/AppData/Local/ie3.log\n"), "{got}");
+            assert!(got.contains("WinMix2: C:/Users\\<user>\\AppData\\Local\\ie3.log\n"), "{got}");
+            for secret in ["linuxplayer", "macplayer", "WinPlayer", "Administrator", "JsonPlayer", "MixPlayer", "MixPlayer2"] {
+                assert!(!got.contains(secret), "leaked {secret} in {file_name}:\n{got}");
+            }
+        }
+
+        // Custom `$HOME` / spaced `%USERPROFILE%` (including forward-slash and JSON-escaped forms).
+        let spaced_name = "ie2firestorm-2026-12-18_12-01-00.log";
+        let spaced_raw = "A=/var/home/diana/rom.nds\n\
+                          B=C:\\Users\\Jean Dupont\\AppData\\Local\\ie2.log\n\
+                          C=C:/Users/Jean Dupont/AppData/Local/ie2.log\n\
+                          D=\"C:\\\\Users\\\\Jean Dupont\\\\AppData\\\\Local\\\\ie2.log\"\n";
+        std::fs::write(logs.join(spaced_name), spaced_raw).unwrap();
+        let spaced_dest = out_dir.join("spaced.log");
+        // Overwriting an existing regular file succeeds atomically.
+        std::fs::write(&spaced_dest, "stale content").unwrap();
+        export_with_homes(&logs, spaced_name, &spaced_dest, &["/var/home/diana", r"C:\Users\Jean Dupont"]).unwrap();
+        let spaced_got = std::fs::read_to_string(&spaced_dest).unwrap();
+        assert_eq!(
+            spaced_got,
+            "A=~/rom.nds\n\
+             B=%USERPROFILE%\\AppData\\Local\\ie2.log\n\
+             C=%USERPROFILE%/AppData/Local/ie2.log\n\
+             D=\"%USERPROFILE%\\\\AppData\\\\Local\\\\ie2.log\"\n"
+        );
+
+        // Huge single line (> 64 KiB without `\n`) with non-UTF-8 bytes and a path straddling the chunk edge.
+        let huge_name = "ie1-2026-12-18_12-02-00.log";
+        let mut huge_bytes = vec![b'x'; EXPORT_CHUNK_BYTES - 10];
+        huge_bytes.extend_from_slice(b" C:/Users/BoundaryUser/AppData/Local/ie1.log ");
+        huge_bytes.extend_from_slice(&[0xFF, 0xFE]);
+        huge_bytes.extend_from_slice(b" /home/tailuser/ie1.nds");
+        std::fs::write(logs.join(huge_name), &huge_bytes).unwrap();
+        let huge_dest = out_dir.join("huge.log");
+        export(&logs, huge_name, &huge_dest).unwrap();
+        let huge_got = std::fs::read_to_string(&huge_dest).unwrap();
+        assert!(huge_got.len() > EXPORT_CHUNK_BYTES, "full log must not be truncated");
+        assert!(huge_got.contains(" C:/Users/<user>/AppData/Local/ie1.log "), "boundary path not redacted");
+        assert!(huge_got.contains(" /home/<user>/ie1.nds"), "tail path not redacted");
+        assert!(!huge_got.contains("BoundaryUser"));
+        assert!(!huge_got.contains("tailuser"));
+
+        // Reject invalid extensions, path traversal, empty path, and directory targets with `logs.exportFailed`.
+        let dir_target = out_dir.join("folder.log");
+        std::fs::create_dir_all(&dir_target).unwrap();
+        for bad in [out_dir.join("x.exe"), out_dir.join("x.json"), out_dir.join("noext"), out_dir.join("../escape.log"), PathBuf::new(), dir_target] {
+            let err = export(&logs, log_name, &bad).unwrap_err();
+            assert_eq!(crate::error::code_of(&err).as_deref(), Some("logs.exportFailed"), "for {}", bad.display());
+        }
+
+        // Reject symlink destinations (both existing and dangling) and symlinked source logs.
+        #[cfg(unix)]
+        {
+            let victim = out_dir.join("victim.log");
+            std::fs::write(&victim, "untouched").unwrap();
+            let link_existing = out_dir.join("link.log");
+            std::os::unix::fs::symlink(&victim, &link_existing).unwrap();
+            let err = export(&logs, log_name, &link_existing).unwrap_err();
+            assert_eq!(crate::error::code_of(&err).as_deref(), Some("logs.exportFailed"));
+            assert_eq!(std::fs::read_to_string(&victim).unwrap(), "untouched");
+
+            let link_dangling = out_dir.join("dangling.txt");
+            std::os::unix::fs::symlink(out_dir.join("does-not-exist.txt"), &link_dangling).unwrap();
+            let err = export(&logs, log_name, &link_dangling).unwrap_err();
+            assert_eq!(crate::error::code_of(&err).as_deref(), Some("logs.exportFailed"));
+
+            let src_link_name = "ie1-2026-12-18_12-03-00.log";
+            std::os::unix::fs::symlink(&victim, logs.join(src_link_name)).unwrap();
+            let err = export(&logs, src_link_name, &out_dir.join("from-link.log")).unwrap_err();
+            assert_eq!(crate::error::code_of(&err).as_deref(), Some("logs.notALog"));
+        }
+
+        // Verify no temporary export files were left behind.
+        let leftovers: Vec<_> = std::fs::read_dir(&out_dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "leftover temp files: {leftovers:?}");
+
         std::fs::remove_dir_all(&d).unwrap();
     }
 
