@@ -25,13 +25,13 @@ const MAX_IMPORT_BYTES: u64 = 4 * 1024 * 1024;
 #[derive(Debug, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
-    /// An IE2 save.
+    /// A recognised Inazuma Eleven save container.
     pub valid: bool,
     /// Valid, but the game was never saved.
     pub empty: bool,
     /// Valid, but unreadable (wrong checksum).
     pub unknown: bool,
-    /// The game code of the version that made it (`BEEF`, `BEBF`).
+    /// The game code of the version that made it (`BEEF`, `BEBF`, `YEEF`, `AXGP`…).
     pub code: String,
     pub play_frames: u32,
     pub chapter: u8,
@@ -40,13 +40,24 @@ pub struct Summary {
     pub members: u8,
     pub player: String,
     pub team: String,
+    /// Current area / location name (populated for IE3 3DS saves at `0x4D8C`; empty for DS saves).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub location: String,
+}
+
+fn u16le(d: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([d[at], d[at + 1]])
 }
 
 fn u32le(d: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([d[at], d[at + 1], d[at + 2], d[at + 3]])
 }
 
-/// European IE1/IE2 1-byte letters (`0xA1`–`0xDF`, matching `config/ie2fr/charset.tsv` and
+fn i32le(d: &[u8], at: usize) -> i32 {
+    i32::from_le_bytes([d[at], d[at + 1], d[at + 2], d[at + 3]])
+}
+
+/// European IE1/IE2/IE3 1-byte letters (`0xA1`–`0xDF`, matching `config/ie2fr/charset.tsv` and
 /// `NTR_CHARSET_HIGH`). Slot `0xB0` has no glyph in `FONT12` (`None`).
 const EU_CHARSET_HIGH: [Option<char>; 63] = [
     Some('Ù'), Some('Ú'), Some('Û'), Some('Ü'), Some('¿'), Some('Í'), Some('Ï'), Some('Ð'), // A1..A8
@@ -88,15 +99,18 @@ pub(crate) fn from_sjis(raw: &[u8]) -> String {
     normalize_fullwidth(&text)
 }
 
-/// Decodes a European DS save string: ASCII, 1-byte `0xA1`–`0xDF` European letters
-/// (`EU_CHARSET_HIGH`), and 2-byte Shift-JIS sequences (e.g. full-width ASCII letters).
+/// Decodes a European IE save string: ASCII (`0x7B` maps to `'ß'`), 1-byte `0xA1`–`0xDF` European
+/// letters (`EU_CHARSET_HIGH`), and 2-byte Shift-JIS sequences (e.g. full-width letters/punctuation).
 fn from_eu_text(raw: &[u8]) -> String {
     let bytes = &raw[..raw.iter().position(|&b| b == 0).unwrap_or(raw.len())];
     let mut out = String::new();
     let mut i = 0;
     while i < bytes.len() {
         let b = bytes[i];
-        if b < 0x80 {
+        if b == 0x7B {
+            out.push('ß');
+            i += 1;
+        } else if b < 0x80 {
             out.push(b as char);
             i += 1;
         } else if (0xA1..=0xDF).contains(&b) {
@@ -137,6 +151,117 @@ const YEEJ_SAVE_COUNT: usize = 0x54;
 const YEEJ_TEAM_LEN: usize = 32;
 const EU_TEAM_LEN: usize = 16;
 
+/// Nintendo 3DS European IE3 (`ina3{O,B,S}_save.dat`, 65,536 B, unencrypted, single slot).
+const IE3_MAGIC: &[u8; 16] = b"INAZUMA_ELEVEN3\0";
+const IE3_SCHEMA_VERSION: u32 = 0x24;
+const IE3_RECORD_OFFSET: u32 = 0x40;
+const IE3_SUMMARY_OFFSET: usize = 0x40;
+const IE3_SUMMARY_SIZE: usize = 0x88;
+const IE3_RECORD_SIZE: u32 = 0x5A28;
+const IE3_BODY_OFFSET: usize = 0xC8;
+const IE3_BODY_END: usize = 0x5A68;
+const IE3_EXTRA_OFFSET: usize = 0x5A68;
+const IE3_EXTRA_END: usize = 0xFC70;
+const IE3_TEAM_LEN: usize = 23;
+const IE3_EXTRA_CRC_OFFSET: usize = 0x94;
+const IE3_BATTLES_4V4_OFFSET: usize = 0x0568;
+const IE3_MATCHES_11V11_OFFSET: usize = 0x0608;
+const IE3_LOCATION_OFFSET: usize = 0x4D8C;
+const IE3_LOCATION_LEN: usize = 64;
+const IE3_STORY_STEP_OFFSET: usize = 0x54B4;
+
+/// Additional verified fields extracted from an active IE3 3DS `ina3{O,B,S}_save.dat` body.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Ie3Stats {
+    pub save_count: u32,
+    pub active_party_count: u8,
+    pub prestige: u32,
+    pub battles_4v4_won: u32,
+    pub matches_11v11_won: u16,
+    pub story_step: i32,
+}
+
+/// Expected save file name inside `<data>/saves/<stem>/save/` for a European IE3 3DS edition.
+pub fn ie3_save_filename(code: &str) -> Option<&'static str> {
+    match code {
+        "AXGP" | "AXGZ" => Some("ina3O_save.dat"),
+        "AXBP" | "AXBZ" => Some("ina3B_save.dat"),
+        "AXSP" | "AXSZ" => Some("ina3S_save.dat"),
+        _ => None,
+    }
+}
+
+/// Returns true when `data` matches the 3DS IE3 container header (`INAZUMA_ELEVEN3\0`,
+/// `schema_version == 0x24`, `record_offset == 0x40`), distinguishing it from DS IE3 (`BOEJ`).
+fn is_ie3_3ds_container(data: &[u8]) -> bool {
+    data.len() >= SAVE_SIZE
+        && &data[0x04..0x14] == IE3_MAGIC
+        && u32le(data, 0x18) == IE3_SCHEMA_VERSION
+        && u32le(data, 0x1C) == IE3_RECORD_OFFSET
+}
+
+/// Reads and verifies a Nintendo 3DS IE3 `ina3{O,B,S}_save.dat` container (all 4 IEEE CRC32s).
+pub fn read_ie3(data: &[u8]) -> Summary {
+    read_ie3_detailed(data).0
+}
+
+pub(crate) fn read_ie3_detailed(data: &[u8]) -> (Summary, Ie3Stats) {
+    let mut s = Summary { empty: true, ..Default::default() };
+    let mut stats = Ie3Stats::default();
+    if !is_ie3_3ds_container(data) {
+        return (s, stats);
+    }
+    s.valid = true;
+    s.code = "IE3".to_string();
+
+    if u32le(data, 0x00) != crc32fast::hash(&data[0x04..0x40]) {
+        s.unknown = true;
+        return (s, stats);
+    }
+
+    let slot_active = data[0x24];
+    if slot_active == 0 {
+        return (s, stats);
+    }
+    if slot_active != 1 {
+        s.unknown = true;
+        return (s, stats);
+    }
+
+    let has_extra = data[0x25] != 0;
+    let summary_ok = u32le(data, 0x48) == SAVE_VERSION
+        && u32le(data, 0x4C) == IE3_RECORD_SIZE
+        && u32le(data, IE3_SUMMARY_OFFSET) == crc32fast::hash(&data[IE3_SUMMARY_OFFSET + 4..IE3_SUMMARY_OFFSET + IE3_SUMMARY_SIZE]);
+    let body_ok = u32le(data, 0x44) == crc32fast::hash(&data[IE3_BODY_OFFSET..IE3_BODY_END]);
+    let extra_ok = !has_extra || u32le(data, IE3_EXTRA_CRC_OFFSET) == crc32fast::hash(&data[IE3_EXTRA_OFFSET..IE3_EXTRA_END]);
+    if !(summary_ok && body_ok && extra_ok) {
+        s.unknown = true;
+        return (s, stats);
+    }
+
+    s.empty = false;
+    s.unknown = false;
+    s.play_frames = u32le(data, 0x50);
+    let raw_chapter = data[0x54];
+    s.chapter = raw_chapter.min(10);
+    s.finished = raw_chapter > 10;
+    s.level = data[0x55];
+    s.members = data[0x57];
+    s.player = from_eu_text(&data[0x5C..0x5C + 24]);
+    s.team = from_eu_text(&data[0x74..0x74 + IE3_TEAM_LEN]);
+    s.location = from_eu_text(&data[IE3_LOCATION_OFFSET..IE3_LOCATION_OFFSET + IE3_LOCATION_LEN]);
+
+    stats = Ie3Stats {
+        save_count: u32le(data, 0x14),
+        active_party_count: data[0x56],
+        prestige: u32le(data, 0x58),
+        battles_4v4_won: u32le(data, IE3_BATTLES_4V4_OFFSET),
+        matches_11v11_won: u16le(data, IE3_MATCHES_11V11_OFFSET),
+        story_step: i32le(data, IE3_STORY_STEP_OFFSET),
+    };
+    (s, stats)
+}
+
 fn populate_summary(s: &mut Summary, block: &[u8], team_len: usize) {
     s.empty = false;
     s.unknown = false;
@@ -150,6 +275,9 @@ fn populate_summary(s: &mut Summary, block: &[u8], team_len: usize) {
 }
 
 pub fn read(data: &[u8]) -> Summary {
+    if is_ie3_3ds_container(data) {
+        return read_ie3(data);
+    }
     let mut s = Summary { empty: true, ..Default::default() };
     if data.len() < SAVE_SIZE {
         return s;
@@ -367,27 +495,133 @@ fn read_3ds_achievements(folder: &Path) -> Vec<String> {
     unlocked
 }
 
+/// Finds an IE3 3DS save file (`ina3{O,B,S}_save.dat`) in `<folder>/save/` (preferred) or `<folder>/`.
+/// Never follows symlinks.
+fn find_ie3_save_file(folder: &Path, code: &str) -> Option<std::path::PathBuf> {
+    let mut names: Vec<&str> = Vec::with_capacity(3);
+    if let Some(preferred) = ie3_save_filename(code) {
+        names.push(preferred);
+    }
+    for fallback in ["ina3O_save.dat", "ina3B_save.dat", "ina3S_save.dat"] {
+        if !names.contains(&fallback) {
+            names.push(fallback);
+        }
+    }
+    for dir in [folder.join("save"), folder.to_path_buf()] {
+        for name in &names {
+            let p = dir.join(name);
+            if p.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+/// Merges story and battle achievements provably earned by a verified IE3 3DS save into `unlocked`,
+/// deduplicating while preserving entries already loaded from `saves/<stem>/achievements.json`.
+fn merge_ie3_save_achievements(unlocked: &mut Vec<String>, summary: &Summary, stats: &Ie3Stats) {
+    if !summary.valid || summary.empty || summary.unknown {
+        return;
+    }
+    let mut push_unique = |id: &str| {
+        if !unlocked.iter().any(|existing| existing == id) {
+            unlocked.push(id.to_string());
+        }
+    };
+    push_unique("first_save");
+    push_unique("kickoff_story");
+    if stats.battles_4v4_won >= 1 {
+        push_unique("first_4v4_win");
+    }
+    if stats.matches_11v11_won >= 1 {
+        push_unique("first_11v11_win");
+    }
+    let reached = if summary.finished { 10 } else { summary.chapter };
+    for n in 2..=10u8 {
+        if reached >= n {
+            push_unique(&format!("chapter_{n:02}"));
+        }
+    }
+    if summary.finished {
+        push_unique("story_finished");
+    }
+}
+
 /// The saves of a version (its game code): those of every version with the same save layout
 /// (`Version::saves`), or a single summary entry when a 3DS version's save folder has files.
 pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
     if let Some(v) = crate::cartridge::version_of(code).filter(|v| v.is_3ds()) {
         let folder = dir.join(v.stem);
         let Some(modified) = folder_modified(&folder) else { return Vec::new() };
-        let unlocked_achievements = read_3ds_achievements(&folder);
-        return vec![SaveFile {
-            id: v.stem.to_string(),
-            modified,
-            label: read_label(&folder),
-            marks: read_marks(&folder),
-            unlocked_achievements,
-            summary: Summary {
+        let mut unlocked_achievements = read_3ds_achievements(&folder);
+        let summary = if let Some(dat_path) = find_ie3_save_file(&folder, v.code) {
+            let data = std::fs::metadata(&dat_path)
+                .ok()
+                .filter(|m| m.len() <= MAX_IMPORT_BYTES)
+                .and_then(|_| std::fs::read(&dat_path).ok());
+            match data {
+                Some(bytes) if bytes.iter().all(|&b| b == 0) => Summary {
+                    valid: true,
+                    empty: true,
+                    unknown: false,
+                    code: v.code.to_string(),
+                    ..Default::default()
+                },
+                Some(bytes) => {
+                    let (mut s, stats) = read_ie3_detailed(&bytes);
+                    s.code = v.code.to_string();
+                    if s.valid && !s.empty && !s.unknown {
+                        merge_ie3_save_achievements(&mut unlocked_achievements, &s, &stats);
+                        s
+                    } else if s.valid {
+                        // Formatted empty (slot_active == 0) or corrupt (unknown == true): never fake metadata.
+                        s
+                    } else {
+                        Summary {
+                            valid: true,
+                            empty: true,
+                            unknown: true,
+                            code: v.code.to_string(),
+                            ..Default::default()
+                        }
+                    }
+                }
+                None => Summary {
+                    valid: true,
+                    empty: true,
+                    unknown: true,
+                    code: v.code.to_string(),
+                    ..Default::default()
+                },
+            }
+        } else if folder_modified(&folder.join("save")).is_some() {
+            // Generic non-ina3 files inside saves/<stem>/save/: preserve folder summary fallback.
+            Summary {
                 valid: true,
                 empty: false,
                 unknown: false,
                 code: v.code.to_string(),
                 player: v.title.to_string(),
                 ..Default::default()
-            },
+            }
+        } else {
+            // Only achievements.json or metadata exists in saves/<stem>/ (no in-game save yet).
+            Summary {
+                valid: true,
+                empty: true,
+                unknown: false,
+                code: v.code.to_string(),
+                ..Default::default()
+            }
+        };
+        return vec![SaveFile {
+            id: v.stem.to_string(),
+            modified,
+            label: read_label(&folder),
+            marks: read_marks(&folder),
+            unlocked_achievements,
+            summary,
         }];
     }
     // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
@@ -541,15 +775,82 @@ fn has_strippable_trailer(data: &[u8]) -> bool {
 
 /// Imports a save chosen by the player and permanently marks it as imported (decision 0011).
 /// Refuses non-saves, empty/never-saved chips, damaged checksums, and (when `expected_code` is
-/// given) saves belonging to a different game or save layout (e.g. EU IE1 vs JP IE1, or IE1 vs IE2).
+/// given) saves belonging to a different game or save layout (e.g. EU IE1 vs JP IE1, IE1 vs IE2,
+/// or DS vs IE3 3DS). For 3DS editions, places the validated `.dat` inside `<saves>/<stem>/save/`.
 pub fn import_for(dir: &Path, from: &Path, expected_code: Option<&str>) -> Result<String, String> {
     let meta = std::fs::metadata(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
     if !meta.is_file() || meta.len() > MAX_IMPORT_BYTES {
         return Err(fail("saves.notIe2").into());
     }
     let data = std::fs::read(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
+
+    if let Some(cur_v) = expected_code.and_then(crate::cartridge::version_of).filter(|v| v.is_3ds()) {
+        if data.len() == SAVE_SIZE && data.iter().all(|&b| b == 0) {
+            return Err(fail("saves.empty").into());
+        }
+        let ie3 = read_ie3(&data);
+        if !ie3.valid {
+            let ds = read(&data);
+            if ds.valid {
+                if let Some(imported_v) = crate::cartridge::version_of_save(&ds.code) {
+                    return Err(fail("saves.otherGame")
+                        .with("game", imported_v.title)
+                        .with("region", imported_v.region)
+                        .with("code", &ds.code)
+                        .into());
+                }
+            }
+            return Err(fail("saves.notIe2").into());
+        }
+        if ie3.unknown {
+            return Err(fail("saves.corrupt").into());
+        }
+        if ie3.empty {
+            return Err(fail("saves.empty").into());
+        }
+        if data.len() > SAVE_SIZE && !has_strippable_trailer(&data) {
+            return Err(fail("saves.notIe2").into());
+        }
+        let Some(filename) = ie3_save_filename(cur_v.code) else {
+            return Err(fail("saves.notIe2").into());
+        };
+        let folder = dir.join(cur_v.stem);
+        let save_dir = folder.join("save");
+        std::fs::create_dir_all(&save_dir).map_err(|e| fail("saves.copyFailed").detail(e))?;
+        // Remove console secure values so the 3DS engine loads the imported save without rejection.
+        if let Ok(entries) = std::fs::read_dir(&folder) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with("save_secure_value_")
+                    && entry.file_type().is_ok_and(|ft| ft.is_file())
+                {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+        std::fs::write(save_dir.join(filename), &data[..SAVE_SIZE])
+            .map_err(|e| fail("saves.copyFailed").detail(e))?;
+        mark_imported(&folder)?;
+        return Ok(cur_v.stem.to_string());
+    }
+
     let s = read(&data);
     if !s.valid {
+        return Err(fail("saves.notIe2").into());
+    }
+    if is_ie3_3ds_container(&data) {
+        if s.unknown {
+            return Err(fail("saves.corrupt").into());
+        }
+        if s.empty {
+            return Err(fail("saves.empty").into());
+        }
+        if expected_code.is_some() {
+            return Err(fail("saves.otherGame")
+                .with("game", "Inazuma Eleven 3")
+                .with("region", "EU")
+                .with("code", "IE3")
+                .into());
+        }
         return Err(fail("saves.notIe2").into());
     }
     let Some(imported_v) = crate::cartridge::version_of_save(&s.code) else {
@@ -1270,5 +1571,330 @@ mod tests {
         assert_eq!(std::fs::metadata(dir.join(&dsv_id)).unwrap().len(), SAVE_SIZE as u64);
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Builds a synthetic 64 KiB IE3 3DS (`ina3{O,B,S}_save.dat`) container with all 4 IEEE CRC32s.
+    #[allow(clippy::too_many_arguments)]
+    fn make_ie3_save(
+        slot_active: u8,
+        has_extra: bool,
+        play_frames: u32,
+        chapter: u8,
+        level: u8,
+        members: u8,
+        player: &[u8],
+        team: &[u8],
+        location: &[u8],
+        battles_4v4_won: u32,
+        matches_11v11_won: u16,
+        story_step: i32,
+    ) -> Vec<u8> {
+        let mut d = vec![0u8; SAVE_SIZE];
+        d[0x04..0x14].copy_from_slice(IE3_MAGIC);
+        d[0x14..0x18].copy_from_slice(&4u32.to_le_bytes()); // save_count
+        d[0x18..0x1C].copy_from_slice(&IE3_SCHEMA_VERSION.to_le_bytes());
+        d[0x1C..0x20].copy_from_slice(&IE3_RECORD_OFFSET.to_le_bytes());
+        d[0x24] = slot_active;
+        d[0x25] = u8::from(has_extra);
+        let hcrc = crc32fast::hash(&d[0x04..0x40]);
+        d[0x00..0x04].copy_from_slice(&hcrc.to_le_bytes());
+
+        if slot_active == 0 {
+            return d;
+        }
+
+        // Body fields
+        d[IE3_BATTLES_4V4_OFFSET..IE3_BATTLES_4V4_OFFSET + 4].copy_from_slice(&battles_4v4_won.to_le_bytes());
+        d[IE3_MATCHES_11V11_OFFSET..IE3_MATCHES_11V11_OFFSET + 2].copy_from_slice(&matches_11v11_won.to_le_bytes());
+        let loc_len = location.len().min(IE3_LOCATION_LEN);
+        d[IE3_LOCATION_OFFSET..IE3_LOCATION_OFFSET + loc_len].copy_from_slice(&location[..loc_len]);
+        d[IE3_STORY_STEP_OFFSET..IE3_STORY_STEP_OFFSET + 4].copy_from_slice(&story_step.to_le_bytes());
+
+        // Extra region sample byte + CRC
+        if has_extra {
+            d[IE3_EXTRA_OFFSET] = 0x5A;
+            let ecrc = crc32fast::hash(&d[IE3_EXTRA_OFFSET..IE3_EXTRA_END]);
+            d[IE3_EXTRA_CRC_OFFSET..IE3_EXTRA_CRC_OFFSET + 4].copy_from_slice(&ecrc.to_le_bytes());
+        }
+
+        // Summary fields
+        let bcrc = crc32fast::hash(&d[IE3_BODY_OFFSET..IE3_BODY_END]);
+        d[0x44..0x48].copy_from_slice(&bcrc.to_le_bytes());
+        d[0x48..0x4C].copy_from_slice(&SAVE_VERSION.to_le_bytes());
+        d[0x4C..0x50].copy_from_slice(&IE3_RECORD_SIZE.to_le_bytes());
+        d[0x50..0x54].copy_from_slice(&play_frames.to_le_bytes());
+        d[0x54] = chapter;
+        d[0x55] = level;
+        d[0x56] = 11; // active_party_count
+        d[0x57] = members;
+        d[0x58..0x5C].copy_from_slice(&500u32.to_le_bytes()); // prestige
+        let plen = player.len().min(24);
+        d[0x5C..0x5C + plen].copy_from_slice(&player[..plen]);
+        let tlen = team.len().min(IE3_TEAM_LEN);
+        d[0x74..0x74 + tlen].copy_from_slice(&team[..tlen]);
+        // Byte 0x8B is team_rank_id and must NEVER bleed into team_name even if team fills 23 bytes.
+        d[0x8B] = b'!';
+
+        let scrc = crc32fast::hash(&d[IE3_SUMMARY_OFFSET + 4..IE3_SUMMARY_OFFSET + IE3_SUMMARY_SIZE]);
+        d[IE3_SUMMARY_OFFSET..IE3_SUMMARY_OFFSET + 4].copy_from_slice(&scrc.to_le_bytes());
+        d
+    }
+
+    #[test]
+    fn ie3_3ds_read_metadata_four_crcs_and_german_eszett() {
+        // 0x7B => 'ß' in EU text decoding alongside Shift-JIS right single quote (0x81 0x66).
+        assert_eq!(from_eu_text(b"Gro\x7B Stra\x7Be"), "Groß Straße");
+        assert_eq!(from_eu_text(b"Mark\x81fs Street"), "Mark’s Street");
+
+        // Full 23-byte team name verifies byte 0x8B (team_rank_id = '!') is excluded.
+        let team_23 = b"Inazuma Japan All Stars";
+        assert_eq!(team_23.len(), 23);
+        let valid = make_ie3_save(
+            1,
+            true,
+            2_682_000, // 745 min at 60 FPS
+            4,
+            28,
+            22,
+            b"Gro\x7B",
+            team_23,
+            b"Mark\x81fs Street",
+            3,
+            2,
+            10_400,
+        );
+        let (s, stats) = read_ie3_detailed(&valid);
+        assert!(s.valid && !s.empty && !s.unknown);
+        assert_eq!(s.code, "IE3");
+        assert_eq!((s.play_frames, s.chapter, s.finished, s.level, s.members), (2_682_000, 4, false, 28, 22));
+        assert_eq!(s.player, "Groß");
+        assert_eq!(s.team, "Inazuma Japan All Stars");
+        assert_eq!(s.location, "Mark’s Street");
+        assert_eq!((stats.battles_4v4_won, stats.matches_11v11_won, stats.story_step, stats.prestige), (3, 2, 10_400, 500));
+        // saves::read() also dispatches valid 3DS IE3 saves cleanly.
+        assert_eq!(read(&valid), s);
+
+        // Chapter > 10 clamps chapter to 10 and sets finished = true.
+        let cleared = make_ie3_save(1, true, 500_000, 11, 55, 40, b"Mark", b"Inazuma Japan", b"Titanic Stadium", 10, 8, 99_999);
+        let sc = read_ie3(&cleared);
+        assert!(sc.valid && !sc.empty && !sc.unknown);
+        assert_eq!((sc.chapter, sc.finished), (10, true));
+
+        // slot_active == 0: valid but empty.
+        let empty = make_ie3_save(0, true, 0, 0, 0, 0, b"", b"", b"", 0, 0, 0);
+        let se = read_ie3(&empty);
+        assert!(se.valid && se.empty && !se.unknown);
+
+        // slot_active == 2: flagged corrupt.
+        let corrupt_slot = make_ie3_save(2, true, 1000, 1, 1, 1, b"Mark", b"Raimon", b"Raimon Gate", 0, 0, 10_040);
+        let scs = read_ie3(&corrupt_slot);
+        assert!(scs.valid && scs.empty && scs.unknown);
+
+        // has_extra == 0 ignores extra region bytes.
+        let mut no_extra = make_ie3_save(1, false, 7200, 2, 10, 11, b"Mark", b"Raimon", b"Shopping Area", 1, 0, 10_200);
+        no_extra[IE3_EXTRA_OFFSET + 10] ^= 0xFF;
+        let sne = read_ie3(&no_extra);
+        assert!(sne.valid && !sne.empty && !sne.unknown);
+
+        // Corrupting any of the 4 CRC-protected regions marks the save unknown/corrupt.
+        for flip_offset in [0x14usize, 0x55, 0x0568, IE3_EXTRA_OFFSET + 4] {
+            let mut bad = valid.clone();
+            bad[flip_offset] ^= 0x01;
+            let sb = read_ie3(&bad);
+            assert!(sb.valid && sb.empty && sb.unknown, "flip at 0x{flip_offset:x} should fail CRC");
+        }
+    }
+
+    #[test]
+    fn ie3_3ds_folder_metadata_empty_and_merged_achievements() {
+        let dir = std::env::temp_dir().join(format!("ie-saves-ie3-meta-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let ogre_save = dir.join("ie3ogre/save");
+        std::fs::create_dir_all(&ogre_save).unwrap();
+
+        // 1. Pre-allocated zero-filled ina3O_save.dat must be marked empty (not a fake save).
+        std::fs::write(ogre_save.join("ina3O_save.dat"), vec![0u8; SAVE_SIZE]).unwrap();
+        let zeroed = list_for(&dir, "AXGP");
+        assert_eq!(zeroed.len(), 1);
+        assert!(zeroed[0].summary.valid && zeroed[0].summary.empty && !zeroed[0].summary.unknown);
+        assert!(zeroed[0].unlocked_achievements.is_empty());
+
+        // 2. Formatted empty save (slot_active == 0) is also marked empty while preserving achievements.json.
+        let ach_json = r#"{
+  "version": 1,
+  "achievements": [
+    {"id": "first_launch", "unlocked": true},
+    {"id": "first_save", "unlocked": true},
+    {"id": "photographer", "unlocked": true}
+  ]
+}"#;
+        std::fs::write(dir.join("ie3ogre/achievements.json"), ach_json).unwrap();
+        std::fs::write(ogre_save.join("ina3O_save.dat"), make_ie3_save(0, true, 0, 0, 0, 0, b"", b"", b"", 0, 0, 0)).unwrap();
+        let formatted_empty = list_for(&dir, "AXGP");
+        assert_eq!(formatted_empty.len(), 1);
+        assert!(formatted_empty[0].summary.empty && !formatted_empty[0].summary.unknown);
+        assert_eq!(formatted_empty[0].unlocked_achievements, vec!["first_launch", "first_save", "photographer"]);
+
+        // 3. Active Chapter 11 (finished) save with 4v4 + 11v11 wins merges & deduplicates achievements.
+        let active = make_ie3_save(
+            1,
+            true,
+            1_080_000,
+            11,
+            48,
+            32,
+            b"Mark",
+            b"Inazuma Japan",
+            b"Raimon Gate",
+            5,
+            3,
+            40_000,
+        );
+        std::fs::write(ogre_save.join("ina3O_save.dat"), &active).unwrap();
+        let got = list_for(&dir, "AXGP");
+        assert_eq!(got.len(), 1);
+        let s = &got[0];
+        assert_eq!(s.id, "ie3ogre");
+        assert_eq!(s.summary.code, "AXGP");
+        assert!(!s.summary.empty && !s.summary.unknown && s.summary.finished);
+        assert_eq!((s.summary.chapter, s.summary.level, s.summary.members, s.summary.play_frames), (10, 48, 32, 1_080_000));
+        assert_eq!((s.summary.player.as_str(), s.summary.team.as_str(), s.summary.location.as_str()), ("Mark", "Inazuma Japan", "Raimon Gate"));
+        // first_save appears once (deduplicated between achievements.json and derived list).
+        assert_eq!(s.unlocked_achievements.iter().filter(|a| a.as_str() == "first_save").count(), 1);
+        for want in [
+            "first_launch", "photographer", "first_save", "kickoff_story",
+            "first_4v4_win", "first_11v11_win",
+            "chapter_02", "chapter_03", "chapter_04", "chapter_05", "chapter_06",
+            "chapter_07", "chapter_08", "chapter_09", "chapter_10", "story_finished",
+        ] {
+            assert!(s.unlocked_achievements.iter().any(|a| a == want), "missing derived achievement {want}");
+        }
+
+        // 4. Fallback directly inside saves/<stem>/ina3B_save.dat (without save/ subfolder) works too.
+        let bomb_dir = dir.join("ie3bomb");
+        std::fs::create_dir_all(&bomb_dir).unwrap();
+        let ch3 = make_ie3_save(1, true, 360_000, 3, 19, 16, b"Axel", b"Inazuma Japan", b"Shopping Area", 1, 0, 12_000);
+        std::fs::write(bomb_dir.join("ina3B_save.dat"), &ch3).unwrap();
+        let bomb = list_for(&dir, "AXBP");
+        assert_eq!(bomb.len(), 1);
+        assert_eq!((bomb[0].summary.player.as_str(), bomb[0].summary.chapter, bomb[0].summary.location.as_str()), ("Axel", 3, "Shopping Area"));
+        assert!(bomb[0].unlocked_achievements.contains(&"first_4v4_win".to_string()));
+        assert!(!bomb[0].unlocked_achievements.contains(&"first_11v11_win".to_string()));
+        assert!(bomb[0].unlocked_achievements.contains(&"chapter_03".to_string()));
+        assert!(!bomb[0].unlocked_achievements.contains(&"chapter_04".to_string()));
+
+        // 5. Corrupt .dat is marked unknown + empty and derives zero achievements.
+        let mut corrupt = ch3;
+        corrupt[0x0568] ^= 0xFF;
+        std::fs::write(bomb_dir.join("ina3B_save.dat"), &corrupt).unwrap();
+        let bad = list_for(&dir, "AXBP");
+        assert_eq!(bad.len(), 1);
+        assert!(bad[0].summary.empty && bad[0].summary.unknown);
+        assert!(bad[0].unlocked_achievements.is_empty());
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn ie3_3ds_import_validation_and_placement() {
+        let root = std::env::temp_dir().join(format!("ie-import-3ds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let valid = make_ie3_save(1, true, 180_000, 2, 14, 15, b"Mark", b"Inazuma Japan", b"Raimon Gate", 1, 1, 12_000);
+        let src_ok = root.join("external_ie3.dat");
+        std::fs::write(&src_ok, &valid).unwrap();
+
+        // Pre-existing secure value in saves/ie3ogre/ must be cleared on import so the 3DS engine accepts the save.
+        std::fs::create_dir_all(dir.join("ie3ogre")).unwrap();
+        std::fs::write(dir.join("ie3ogre/save_secure_value_0.bin"), b"stale").unwrap();
+
+        assert_eq!(import_for(&dir, &src_ok, Some("AXGP")).unwrap(), "ie3ogre");
+        assert!(dir.join("ie3ogre/save/ina3O_save.dat").is_file());
+        assert!(!dir.join("ie3ogre/save_secure_value_0.bin").exists());
+        assert_eq!(read_marks(&dir.join("ie3ogre")), Marks { modified: false, imported: true });
+
+        // Edition-specific filenames for Bomb Blast (AXBP) and Lightning Bolt (AXSZ).
+        assert_eq!(import_for(&dir, &src_ok, Some("AXBP")).unwrap(), "ie3bomb");
+        assert!(dir.join("ie3bomb/save/ina3B_save.dat").is_file());
+        assert_eq!(import_for(&dir, &src_ok, Some("AXSZ")).unwrap(), "ie3spark-esit");
+        assert!(dir.join("ie3spark-esit/save/ina3S_save.dat").is_file());
+
+        // Reject zero-filled, formatted-empty, corrupt, garbage, and DS saves on 3DS import.
+        let src_zero = root.join("zero.dat");
+        std::fs::write(&src_zero, vec![0u8; SAVE_SIZE]).unwrap();
+        assert_eq!(code_of(&import_for(&dir, &src_zero, Some("AXGP")).unwrap_err()).as_deref(), Some("saves.empty"));
+
+        let src_empty = root.join("empty.dat");
+        std::fs::write(&src_empty, make_ie3_save(0, true, 0, 0, 0, 0, b"", b"", b"", 0, 0, 0)).unwrap();
+        assert_eq!(code_of(&import_for(&dir, &src_empty, Some("AXGP")).unwrap_err()).as_deref(), Some("saves.empty"));
+
+        let mut bad = valid.clone();
+        bad[0x50] ^= 1;
+        let src_corrupt = root.join("corrupt.dat");
+        std::fs::write(&src_corrupt, &bad).unwrap();
+        assert_eq!(code_of(&import_for(&dir, &src_corrupt, Some("AXGP")).unwrap_err()).as_deref(), Some("saves.corrupt"));
+
+        let src_junk = root.join("junk.dat");
+        std::fs::write(&src_junk, b"not a save").unwrap();
+        assert_eq!(code_of(&import_for(&dir, &src_junk, Some("AXGP")).unwrap_err()).as_deref(), Some("saves.notIe2"));
+
+        let src_ds = root.join("ie2.sav");
+        std::fs::write(&src_ds, save(Some(3), true)).unwrap();
+        assert_eq!(code_of(&import_for(&dir, &src_ds, Some("AXGP")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+
+        // Reject IE3 3DS saves when importing into a DS edition.
+        assert_eq!(code_of(&import_for(&dir, &src_ok, Some("BEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+        assert_eq!(code_of(&import_for(&dir, &src_ok, Some("YEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Live read-only smoke test against local IE3 3DS milestones (outside the repository).
+    #[test]
+    #[ignore]
+    fn real_ie3_3ds_nine_milestones_smoke() {
+        let milestones_dir = std::env::var_os("IE3_MILESTONES_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(std::env::var_os("HOME").expect("HOME set"))
+                    .join(".cache/ie3-play/milestones")
+            });
+        let mut files: Vec<_> = std::fs::read_dir(&milestones_dir)
+            .expect("milestones dir present")
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "dat"))
+            .collect();
+        files.sort();
+        assert_eq!(files.len(), 9, "expected 9 milestone .dat files");
+
+        let tmp = std::env::temp_dir().join(format!("ie3-milestones-smoke-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let save_dir = tmp.join("ie3ogre/save");
+        std::fs::create_dir_all(&save_dir).unwrap();
+
+        for path in &files {
+            let bytes = std::fs::read(path).unwrap();
+            let (s, stats) = read_ie3_detailed(&bytes);
+            assert!(s.valid && !s.empty && !s.unknown, "{path:?} failed 4-CRC32 check");
+            assert!(s.chapter >= 1 && s.play_frames > 0 && !s.location.is_empty(), "{path:?} missing metadata: {s:?}");
+            // Verify Mark's Street Shift-JIS apostrophe decodes cleanly.
+            if path.file_name().is_some_and(|n| n == "ch1_marks_street.dat") {
+                assert_eq!(s.location, "Mark’s Street");
+            }
+            // Also smoke-test list_for & derived achievements without leaving files in /tmp.
+            std::fs::write(save_dir.join("ina3O_save.dat"), &bytes).unwrap();
+            let listed = list_for(&tmp, "AXGP");
+            assert_eq!(listed.len(), 1);
+            assert!(!listed[0].summary.empty && !listed[0].summary.unknown);
+            assert!(listed[0].unlocked_achievements.contains(&"first_save".to_string()));
+            assert!(listed[0].unlocked_achievements.contains(&"kickoff_story".to_string()));
+            assert_eq!(listed[0].unlocked_achievements.contains(&"first_4v4_win".to_string()), stats.battles_4v4_won >= 1);
+            assert_eq!(listed[0].unlocked_achievements.contains(&"first_11v11_win".to_string()), stats.matches_11v11_won >= 1);
+        }
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
