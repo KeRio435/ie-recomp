@@ -5,11 +5,14 @@
 Current published launcher version: {{VERSION}}.
 
 Key facts:
-- Supported DS games: Inazuma Eleven (FR story & post-game complete; EU-EN and IT tested; ES and JP Preview next release) and Inazuma Eleven 2 Firestorm & Blizzard (FR story & post-game complete; EU-EN tested; IT and ES next release).
-- In development (not released yet): Inazuma Eleven 3 (Nintendo 3DS Europe — Team Ogre Attacks!, Bomb Blast, Lightning Bolt; 6 editions via ie-recomp-engine-3ds, MIT), optional encrypted cloud saves, IE1 online multiplayer, and a unified Android launcher app.
+- 19 verified cartridges detected automatically with Region · Language badges (13 Nintendo DS + 6 Nintendo 3DS EU Preview):
+  - Inazuma Eleven (5 DS cartridges: FR YEEF story & post-game complete; EU-EN YEEP and IT YEEI tested; ES YEES and JP YEEJ Preview next release).
+  - Inazuma Eleven 2 Firestorm & Blizzard (8 DS cartridges: FR BEEF/BEBF story & post-game complete; EU-EN BEEP/BEBP tested; IT BEEI/BEBI and ES BEES/BEBS next release).
+  - Inazuma Eleven 3 (6 Nintendo 3DS EU Preview cartridges: Team Ogre Attacks! AXGP/AXGZ, Bomb Blast AXBP/AXBZ, Lightning Bolt AXSP/AXSZ via ie-recomp-engine-3ds, MIT — in active development, not published yet).
+- Upcoming milestones (not released yet): optional encrypted cloud saves, IE1 online multiplayer, and a unified Android launcher app.
 - Desktop platforms: Windows 10/11 (64-bit), Linux & Steam Deck (AppImage / tar.xz, system g++), macOS 11+ (universal .dmg, Apple Silicon tested, Apple Command Line Tools).
 - iOS / iPadOS: not on the App Store and deferred after Android v1 and IE3 (3DS); future target is a Mac-compiled sideloaded .ipa only.
-- Static recompilation (not an emulator): ARM code translated to native C++ for HD 3D up to ×10 (near 4K), Auto / 16:9 / 16:10 / 21:9 widescreen, 60 fps 3D, SMAA / FXAA / AMD FSR 1, HD text, controller with rumble, quick saves, rewind, built-in Save & Mod Editors, achievements, and Discord Rich Presence.
+- Static recompilation (not an emulator): ARM code translated to native C++ for HD 3D up to ×10 (near 4K), Auto / 16:9 / 16:10 / 21:9 widescreen, 60 fps 3D, SMAA / FXAA / AMD FSR 1, HD text, controller with rumble, quick saves, rewind, built-in Save Editor (including all 6 learned special technique slots per player) & Mod Editor, achievements, and Discord Rich Presence.
 - 6 full languages everywhere: English (en), Français (fr), Español (es), Italiano (it), Deutsch (de), 日本語 (ja).
 - Not the same as Inazuma Eleven Re, LEVEL-5's official remake.
 

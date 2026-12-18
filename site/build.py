@@ -29,8 +29,6 @@ if str(HERE) not in sys.path:
 
 from i18n import PAGES, TEXTS  # noqa: E402
 from svg_art import (  # noqa: E402
-    compare_after_svg,
-    compare_before_svg,
     favicon_svg,
     hero_backdrop_svg,
     icon,
@@ -38,6 +36,7 @@ from svg_art import (  # noqa: E402
 )
 
 MEDIA = HERE.parent / "docs" / "media"
+SITE_MEDIA = HERE / "media"
 DEFAULT_OUT = HERE / "dist"
 DEFAULT_URL = "https://ierecomp.com/"
 
@@ -50,13 +49,20 @@ DECOMPBUDDY = "https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-d
 RECOMPLAUNCHER = "https://recomplauncher.com/game/ie-recomp"
 MODS_GUIDE = ENGINE + "/blob/main/docs/modding/MODS.md#your-first-mod-in-5-minutes"
 
-# Only clean brand logo and engine before/after captures (never promotional artwork or owner saves).
+# Only clean brand logo from docs/media (all before/after gameplay captures live in site/media/).
 PICTURES = [
     "logo.png",
-    "compare-field-ds.png",
-    "compare-field-recomp.webp",
-    "compare-match-recomp.webp",
 ]
+
+# Real aligned before/after gameplay captures stored under site/media/ (< 250 KB each).
+SITE_MEDIA_FILES = (
+    "compare-ds-field-before.webp",
+    "compare-ds-field-after.webp",
+    "compare-ds-match-before.webp",
+    "compare-ds-match-after.webp",
+    "compare-ie3-field-before.webp",
+    "compare-ie3-field-after.webp",
+)
 
 NAV_ORDER = ("games", "download", "guide", "mods", "faq", "discord")
 
@@ -159,10 +165,11 @@ def structured_data(lang: str, page_key: str, slug: str, url: str, version: str)
                 "license": "https://opensource.org/licenses/MIT",
                 "isAccessibleForFree": True,
                 "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
-                "image": url + "media/compare-field-recomp.webp",
+                "image": url + "media/compare-ds-field-after.webp",
                 "screenshot": [
-                    url + "media/compare-field-recomp.webp",
-                    url + "media/compare-match-recomp.webp",
+                    url + "media/compare-ds-field-after.webp",
+                    url + "media/compare-ds-match-after.webp",
+                    url + "media/compare-ie3-field-after.webp",
                 ],
                 "inLanguage": list(TEXTS.keys()),
                 "gamePlatform": ["PC", "Windows", "Linux", "macOS"],
@@ -366,6 +373,42 @@ def render_home(lang: str, slug: str, version: str, *, absolute_root: bool, url:
     )
     ver_chip = format_version_chip(version)
 
+    scenes = cmp["scenes"]
+    first_scene_id = scenes[0]["id"]
+    compare_tabs_html = "".join(
+        f'<button type="button" id="compare-tab-{e(sc["id"])}" class="compare-tab" role="tab" '
+        f'aria-selected="{"true" if idx == 0 else "false"}" '
+        f'tabindex="{"0" if idx == 0 else "-1"}" '
+        f'aria-controls="compare-stage" data-compare-tab="{e(sc["id"])}">'
+        f'<span class="compare-tab-badge is-{e(sc["badge_kind"])}">{e(sc["badge"])}</span>'
+        f'<span>{e(sc["tab"])}</span></button>'
+        for idx, sc in enumerate(scenes)
+    )
+    compare_layers_html = []
+    compare_legends_html = []
+    compare_captions_html = []
+    for idx, sc in enumerate(scenes):
+        sid = e(sc["id"])
+        hidden_cls = "" if idx == 0 else " is-hidden"
+        prio = ' fetchpriority="high"' if idx == 0 else ""
+        compare_layers_html.append(
+            f'<div class="compare-layer{hidden_cls}" data-compare-mode="{sid}">'
+            f'<img src="{root}media/{e(sc["after_img"])}" width="1280" height="720" '
+            f'alt="{e(sc["after_alt"])}"{prio}></div>'
+            f'<div class="compare-layer compare-before{hidden_cls}" data-compare-mode="{sid}">'
+            f'<img src="{root}media/{e(sc["before_img"])}" width="1280" height="720" '
+            f'alt="{e(sc["before_alt"])}"{prio}></div>'
+        )
+        compare_legends_html.append(
+            f'<div class="compare-legend{hidden_cls}" data-compare-mode="{sid}">'
+            f'<span class="compare-pill compare-pill-before">{e(sc["before_label"])}</span>'
+            f'<span class="compare-pill compare-pill-after">{e(sc["after_label"])}</span>'
+            f'</div>'
+        )
+        compare_captions_html.append(
+            f'<span data-compare-mode="{sid}"{(" class=\"is-hidden\"" if idx > 0 else "")}>{e(sc["caption"])}</span>'
+        )
+
     return f"""<section class="hero">
   <div class="hero-bg">{hero_backdrop_svg()}</div>
   <div class="container hero-inner">
@@ -381,7 +424,7 @@ def render_home(lang: str, slug: str, version: str, *, absolute_root: bool, url:
   </div>
 </section>
 
-<section class="section">
+<section id="compare" class="section">
   <div class="container">
     <div class="section-head">
       <div>
@@ -392,26 +435,18 @@ def render_home(lang: str, slug: str, version: str, *, absolute_root: bool, url:
     <div class="glass-panel compare-shell">
       <div class="compare-bar">
         <div class="compare-tabs" role="tablist" aria-label="{e(cmp['heading'])}">
-          <button type="button" class="compare-tab" role="tab" aria-selected="true" data-compare-tab="svg">{e(cmp['tab_svg'])}</button>
-          <button type="button" class="compare-tab" role="tab" aria-selected="false" data-compare-tab="real">{e(cmp['tab_real'])}</button>
+          {compare_tabs_html}
         </div>
-        <span class="compare-hint">{e(cmp['hint'])}</span>
+        <span class="compare-hint">{icon("sliders")} {e(cmp['hint'])}</span>
       </div>
-      <div id="compare-stage" class="compare-stage">
-        <div class="compare-layer" data-compare-mode="svg">{compare_after_svg(cmp['svg_labels'])}</div>
-        <div class="compare-layer compare-before" data-compare-mode="svg">{compare_before_svg(cmp['svg_labels'])}</div>
-        <div class="compare-layer is-hidden" data-compare-mode="real">
-          <img src="{root}media/compare-field-recomp.webp" width="1280" height="720" alt="{e(cmp['caption_real'])}" loading="lazy">
-        </div>
-        <div class="compare-layer compare-before is-ds-shot is-hidden" data-compare-mode="real">
-          <img src="{root}media/compare-field-ds.png" width="512" height="768" alt="{e(cmp['svg_labels']['ds_badge'])}" loading="lazy">
-        </div>
+      <div id="compare-stage" class="compare-stage" role="tabpanel" aria-labelledby="compare-tab-{e(first_scene_id)}">
+        {"".join(compare_layers_html)}
         <div class="compare-divider" aria-hidden="true"><span class="compare-knob">&harr;</span></div>
-        <input id="compare-range" class="compare-range" type="range" min="8" max="92" value="52" aria-label="{e(cmp['range_aria'])}">
+        <input id="compare-range" class="compare-range" type="range" min="5" max="95" value="50" aria-label="{e(cmp['range_aria'])}" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50" aria-valuetext="50%">
       </div>
+      {"".join(compare_legends_html)}
       <div class="compare-caption">
-        <span data-compare-mode="svg">{e(cmp['caption_svg'])}</span>
-        <span data-compare-mode="real" class="is-hidden">{e(cmp['caption_real'])}</span>
+        {"".join(compare_captions_html)}
         <span>{e(cmp['caption_right'])}</span>
       </div>
     </div>
@@ -479,6 +514,8 @@ def render_games(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
     e = html.escape
     g = TEXTS[lang]["games"]
     filters = g["filters"]
+    root = root_prefix(lang, slug, absolute_root=absolute_root, url=url)
+    compare_href = href_for(lang, slug, lang, "", absolute_root=absolute_root, url=url, anchor="compare")
 
     filter_btns = [
         ("all", filters["all"], "true"),
@@ -520,6 +557,19 @@ def render_games(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
             f"</article>"
         )
 
+    gallery_html = "".join(
+        f'<article class="glass-card capture-card">'
+        f'<div class="capture-thumb">'
+        f'<img src="{root}media/{e(cap["img"])}" width="1280" height="720" alt="{e(cap["alt"])}">'
+        f'</div>'
+        f'<div class="capture-body">'
+        f'<div class="badges"><span class="badge badge-{e(cap["badge_kind"])}">{e(cap["badge"])}</span></div>'
+        f'<h3>{e(cap["title"])}</h3>'
+        f'<p>{e(cap["caption"])}</p>'
+        f'</div></article>'
+        for cap in g["gallery_cards"]
+    )
+
     th_html = "".join(f"<th>{e(col)}</th>" for col in g["matrix_cols"])
     rows_html = "".join(
         "<tr>" + "".join(f"<td>{e(cell)}</td>" for cell in row) + "</tr>"
@@ -541,6 +591,19 @@ def render_games(lang: str, slug: str, *, absolute_root: bool, url: str) -> str:
     <div style="display:flex;flex-direction:column;gap:22px">
       {"".join(cards_html)}
     </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <h2>{e(g['gallery_h'])}</h2>
+        <p>{e(g['gallery_sub'])}</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{compare_href}">{e(g['gallery_cta'])} {icon("arrow-right")}</a>
+    </div>
+    <div class="grid-3">{gallery_html}</div>
   </div>
 </section>
 
@@ -1107,6 +1170,8 @@ def build_site(out: Path, url: str, version: str = "") -> int:
 
     for p in PICTURES:
         shutil.copy2(MEDIA / p, out / "media" / p)
+    for p in SITE_MEDIA_FILES:
+        shutil.copy2(SITE_MEDIA / p, out / "media" / p)
     og = HERE / "og.png"
     if og.exists():
         shutil.copy2(og, out / "media" / "og.png")

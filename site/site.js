@@ -42,27 +42,78 @@
     }
   });
 
-  // 3. Interactive Before / After comparison slider & mode switcher
+  // 3. Interactive Before / After comparison slider & 3-scene tab switcher
   var stage = document.getElementById("compare-stage");
   var range = document.getElementById("compare-range");
   if (stage && range) {
     var syncRange = function () {
-      stage.style.setProperty("--pos", range.value + "%");
+      var val = range.value;
+      stage.style.setProperty("--pos", val + "%");
+      range.setAttribute("aria-valuenow", val);
+      range.setAttribute("aria-valuetext", val + "%");
     };
     range.addEventListener("input", syncRange);
+    range.addEventListener("change", syncRange);
+    range.addEventListener("keydown", function (ev) {
+      var step = ev.shiftKey ? 1 : 5;
+      var cur = Number(range.value);
+      var min = Number(range.min || 5);
+      var max = Number(range.max || 95);
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
+        ev.preventDefault();
+        range.value = String(Math.max(min, cur - step));
+        syncRange();
+      } else if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        range.value = String(Math.min(max, cur + step));
+        syncRange();
+      } else if (ev.key === "Home") {
+        ev.preventDefault();
+        range.value = String(min);
+        syncRange();
+      } else if (ev.key === "End") {
+        ev.preventDefault();
+        range.value = String(max);
+        syncRange();
+      }
+    });
     syncRange();
 
-    var tabs = document.querySelectorAll("[data-compare-tab]");
+    var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-compare-tab]"));
     var panels = document.querySelectorAll("[data-compare-mode]");
-    tabs.forEach(function (btn) {
+    var activateTab = function (btn, focusTab) {
+      var mode = btn.getAttribute("data-compare-tab");
+      tabs.forEach(function (t) {
+        var active = t === btn;
+        t.setAttribute("aria-selected", active ? "true" : "false");
+        t.setAttribute("tabindex", active ? "0" : "-1");
+      });
+      if (btn.id) {
+        stage.setAttribute("aria-labelledby", btn.id);
+      }
+      panels.forEach(function (p) {
+        p.classList.toggle("is-hidden", p.getAttribute("data-compare-mode") !== mode);
+      });
+      if (focusTab) {
+        btn.focus();
+      }
+    };
+
+    tabs.forEach(function (btn, idx) {
       btn.addEventListener("click", function () {
-        var mode = btn.getAttribute("data-compare-tab");
-        tabs.forEach(function (t) {
-          t.setAttribute("aria-selected", t === btn ? "true" : "false");
-        });
-        panels.forEach(function (p) {
-          p.classList.toggle("is-hidden", p.getAttribute("data-compare-mode") !== mode);
-        });
+        activateTab(btn, false);
+      });
+      btn.addEventListener("keydown", function (ev) {
+        if (!tabs.length) return;
+        var nextIdx = -1;
+        if (ev.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+        else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (ev.key === "Home") nextIdx = 0;
+        else if (ev.key === "End") nextIdx = tabs.length - 1;
+        if (nextIdx !== -1) {
+          ev.preventDefault();
+          activateTab(tabs[nextIdx], true);
+        }
       });
     });
   }
