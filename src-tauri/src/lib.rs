@@ -738,32 +738,55 @@ fn background() -> Option<String> {
     ["png", "jpg", "webp"].iter().map(|ext| dir.join(format!("{stem}.{ext}"))).find(|p| p.is_file()).map(|p| p.display().to_string())
 }
 
-/// The cartridge copy of a game (`ie2`, `ie1`) for the launcher's music: the version played when
-/// it is of that game and its cartridge is there, else the first of its versions given (the
-/// European ones before the Japanese: the track list is theirs).
-fn game_cartridge(d: &paths::Paths, game: &str) -> Option<PathBuf> {
-    if !game::version().is_3ds() && game::version().game == game {
-        if let Some(own) = Some(cartridge_file(d)).filter(|p| p.is_file()) {
-            return Some(own);
+/// The cartridge copy (DS) or linked dump (3DS) of a game (`ie2`, `ie1`, `ie3`) for the launcher's
+/// music: `active` when it belongs to that game and its cartridge is present, else the first
+/// version of that game present.
+fn game_cartridge_for(d: &paths::Paths, active: &cartridge::Version, game: &str) -> Option<PathBuf> {
+    if active.game == game {
+        let own = if active.is_3ds() {
+            cartridge_3ds::resolve_dump(d, active)
+        } else {
+            Some(prepare::cartridge_copy(d, active)).filter(|p| p.is_file())
+        };
+        if own.is_some() {
+            return own;
         }
     }
-    cartridge::versions().iter().filter(|v| !v.is_3ds() && v.game == game).map(|v| prepare::cartridge_copy(d, v)).find(|p| p.is_file())
+    cartridge::versions().iter().filter(|v| v.game == game).find_map(|v| {
+        if v.is_3ds() {
+            cartridge_3ds::resolve_dump(d, v)
+        } else {
+            Some(prepare::cartridge_copy(d, v)).filter(|p| p.is_file())
+        }
+    })
 }
 
-/// The tracks of the launcher's music found on the cartridges, IE2's then IE1's (music.rs).
+fn game_cartridge(d: &paths::Paths, game: &str) -> Option<PathBuf> {
+    game_cartridge_for(d, game::version(), game)
+}
+
+/// The tracks of the launcher's music found on the cartridges, IE2's then IE1's then IE3's (music.rs).
 #[tauri::command]
 async fn music_list() -> Result<Vec<music::Entry>, String> {
     let d = dirs();
-    tauri::async_runtime::spawn_blocking(move || music::list(&|g| game_cartridge(&d, g))).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let lang = account::launcher_language(&d.data);
+        music::list_with_lang(&|g| game_cartridge(&d, g), Some(lang))
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// A track of the launcher's music, decoded from its game's cartridge (music.rs); `None` without one.
 #[tauri::command]
 async fn music_track(id: String) -> Result<Option<String>, String> {
     let d = dirs();
-    tauri::async_runtime::spawn_blocking(move || music::track(&|g| game_cartridge(&d, g), &d.music(), &id))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let lang = account::launcher_language(&d.data);
+        music::track_with_lang(&|g| game_cartridge(&d, g), &d.music(), &id, Some(lang))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Whether the launcher plays its music itself (player.rs: Linux) rather than the interface.
@@ -782,7 +805,8 @@ async fn player_load(id: String, volume: f32) -> Result<bool, String> {
         if player::loaded().as_deref() == Some(id.as_str()) && !player::status().ended {
             return Ok(true);
         }
-        let Some(path) = music::track(&|g| game_cartridge(&d, g), &d.music(), &id)? else { return Ok(false) };
+        let lang = account::launcher_language(&d.data);
+        let Some(path) = music::track_with_lang(&|g| game_cartridge(&d, g), &d.music(), &id, Some(lang))? else { return Ok(false) };
         player::load(&id, std::path::Path::new(&path), volume).map(|_| true)
     })
     .await
@@ -1355,6 +1379,33 @@ mod status_tests {
             assert!(icon_paths.insert(expected), "{code}: duplicate art_of icon path");
         }
         assert_eq!(icon_paths.len(), 6);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn game_cartridge_for_resolves_3ds_dumps_and_prefers_active_edition() {
+        let dir = std::env::temp_dir().join(format!("ie-lib-3ds-music-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = paths::Paths::single(dir.clone());
+        let ie2 = cartridge::version_of("BEEF").unwrap();
+        let ogre = cartridge::version_of("AXGP").unwrap();
+        let bomb = cartridge::version_of("AXBP").unwrap();
+
+        assert!(game_cartridge_for(&p, ie2, "ie3").is_none());
+
+        let ogre_dump = dir.join("ogre.3ds");
+        let bomb_dump = dir.join("bomb.3ds");
+        std::fs::write(&ogre_dump, b"ogre").unwrap();
+        std::fs::write(&bomb_dump, b"bomb").unwrap();
+        cartridge_3ds::save_dump_path(&p.data, ogre, &ogre_dump).unwrap();
+        cartridge_3ds::save_dump_path(&p.data, bomb, &bomb_dump).unwrap();
+
+        // Active DS game falls back to the first installed IE3 edition (AXGP).
+        assert_eq!(game_cartridge_for(&p, ie2, "ie3").unwrap(), std::fs::canonicalize(&ogre_dump).unwrap());
+        // Active Bomb Blast (AXBP) prefers its own dump over Ogre.
+        assert_eq!(game_cartridge_for(&p, bomb, "ie3").unwrap(), std::fs::canonicalize(&bomb_dump).unwrap());
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

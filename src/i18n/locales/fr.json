@@ -1441,7 +1441,7 @@
   },
   "music": {
     "title": "Musique",
-    "sub": "Lue dans votre cartouche",
+    "sub": "Lue sur ta cartouche",
     "play": "Lecture",
     "pause": "Pause",
     "previous": "Précédent",
@@ -1456,7 +1456,7 @@
     "all": "Tout cocher",
     "none": "Tout décocher",
     "queued": "{{count}} / {{total}} dans la file",
-    "empty": "Aucune musique : préparez le jeu avec votre cartouche.",
+    "empty": "Aucune musique : prépare le jeu avec ta cartouche.",
     "names": {
       "TITLE": "Thème principal",
       "op00": "Ouverture",
