@@ -277,6 +277,32 @@ class SiteBuildTests(unittest.TestCase):
         for forbidden in ("ワイド画面", "ゲームパッド", "ステートセーブ", "まだ未対応", "オート"):
             self.assertNotIn(forbidden, corpus)
 
+    def test_ie3_highlights_mods_and_no_stale_d3d12_across_all_languages(self) -> None:
+        stale_d3d12 = re.compile(r"\b(?:d3d12|direct3d\s*12)\b", re.IGNORECASE)
+        llms_raw = (ROOT / "site" / "llms.txt").read_text(encoding="utf-8")
+        self.assertNotRegex(llms_raw, stale_d3d12, "llms.txt must not mention Direct3D 12 on 3DS")
+        for lang, t in site_build.TEXTS.items():
+            full_corpus = "\n".join(_flatten_strings(t))
+            self.assertNotRegex(full_corpus, stale_d3d12, f"{lang}: must not contain stale D3D12 reference")
+            ie3_card = t["games"]["cards"][2]
+            self.assertEqual(ie3_card["platform_key"], "3ds")
+            self.assertEqual(ie3_card["status_key"], "dev", f"{lang}: IE3 3DS card must stay Preview/dev")
+            ie3_text = "\n".join(_flatten_strings(ie3_card))
+            for token in ("335", "20", "26", "ina3{O,B,S}_save.dat", "Vulkan", "D3D11", "OpenGL", "Metal", "Discord"):
+                self.assertIn(token, ie3_text, f"{lang}: IE3 card missing {token}")
+            self.assertRegex(ie3_text, r"67[\s-]ms", f"{lang}: IE3 card missing 67 ms audio highlight")
+            mods_text = "\n".join(_flatten_strings(t["mods"]))
+            for token in ("hd/textures/", "textures/", ".zip"):
+                self.assertIn(token, mods_text, f"{lang}: mods page missing {token}")
+            faq_perf = next(
+                item["a"]
+                for grp in t["faq"]["groups"]
+                for item in grp["items"]
+                if item.get("id") == "performance"
+            )
+            for api in ("Vulkan", "Direct3D 11", "OpenGL", "Metal"):
+                self.assertIn(api, faq_perf, f"{lang}: FAQ performance answer missing 3DS renderer {api}")
+
     def test_full_cli_build_outputs_48_valid_pages_seo_sitemap_and_zero_broken_links(self) -> None:
         base_url = "https://ierecomp.com/"
         version = "0.1.32"
