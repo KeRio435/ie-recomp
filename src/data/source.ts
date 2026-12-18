@@ -4,6 +4,7 @@ import { inTauri } from "../lib/backend";
 import i18n from "../i18n";
 import * as mock from "./mock";
 import { defaults as keyDefaults } from "../lib/keys";
+import { cartridgeTitle } from "../lib/cartridges";
 
 // In the browser, "?empty" in the address shows the screens without data (for screenshots).
 const none = typeof location !== "undefined" && new URLSearchParams(location.search).has("empty");
@@ -445,8 +446,15 @@ const versionArt: Record<string, Game["art"]> = {
   ogre: "a25", bomb: "a12", spark: "a02",
 };
 /** In the browser, `?game=ie1` shows Inazuma Eleven 1 as the game played (its editor's music);
- *  `?game=ie3` shows IE3 Team Ogre Attacks!; `?game=<code>` (BEEP, YEEI, AXBP...) any other version. */
-const mockGameParam = typeof location !== "undefined" ? new URLSearchParams(location.search).get("game") : null;
+ *  `?game=ie3` shows IE3 Team Ogre Attacks!; `?game=<code>` (BEEP, YEEI, AXBP...) any other version;
+ *  `?demo=multi` populates a rich multi-region cartridge set (IE1 FR/EN/JP, IE2 FR/EN/ES/IT, IE3 6 editions). */
+const mockParams = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+const mockDemo = mockParams.get("demo");
+if (mockDemo === "multi") {
+  const owned = new Set(["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEEI", "YEEF", "YEEP", "YEEJ", "AXGP", "AXBP", "AXSP", "AXGZ", "AXBZ"]);
+  mock.games.forEach((g) => { g.ready = owned.has(g.id); });
+}
+const mockGameParam = mockParams.get("game");
 const mockCode = mockGameParam === "ie1" ? "YEEF" : mockGameParam === "ie3" ? "AXGP" : mockGameParam?.toUpperCase();
 const mockIe1 = mockCode?.startsWith("YEE") ?? false;
 if (mockCode && mock.games.some((g) => g.id === mockCode)) mock.games.forEach((g) => { g.current = g.id === mockCode; g.ready = g.ready || g.current; });
@@ -464,11 +472,11 @@ const fallbackLanguages: Record<string, string[]> = {
 /** The versions last read (`loadGames`): names and regions of game codes, stems of screenshots. */
 let knownGames: Game[] = mock.games;
 
-/** The games and versions (IE2 Fire Storm and Blizzard, IE1, IE3 3DS; each in its regions): which
+/** The games and versions (IE2 Firestorm and Blizzard, IE1, IE3 3DS; each in its regions): which
  *  cartridges were given, which is played. */
 export async function loadGames(): Promise<Game[]> {
   // "?empty": no cartridge given yet (the first run).
-  if (!inTauri) return (knownGames = none ? mock.games.map((g) => ({ ...g, ready: false })) : mock.games);
+  if (!inTauri) return (knownGames = mock.games.map((g) => (none ? { ...g, ready: false } : { ...g })));
   knownGames = (await invoke<VersionInfo[]>("versions")).map((v) => ({
     id: v.code, nameKey: `games.${v.id}`, game: v.game, platform: v.platform ?? (v.game === "ie3" ? "3ds" : "nds"),
     region: v.region ?? regionOfCode(v.code), title: v.title, stem: v.stem,
@@ -493,10 +501,10 @@ export function regionOfCode(code: string): string {
 /** The version of a game code, when the launcher knows it. */
 export const gameOfCode = (code: string): Game | undefined => knownGames.find((g) => g.id === code);
 
-/** A version's name in the interface ("Firestorm", "Tempête de Feu"): its translation, else its
- *  title from the cartridge (a version added by the kit). */
+/** A version's original cartridge name in its own language ("Firestorm", "Tempête de Feu",
+ *  "イナズマイレブン", "Team Ogre Attacks!"), regardless of the launcher's UI language. */
 export function gameName(t: (key: string, o?: Record<string, unknown>) => string, g: Pick<Game, "nameKey" | "title" | "id">): string {
-  return t(g.nameKey, { defaultValue: g.title ?? g.id });
+  return cartridgeTitle(g, "short", t);
 }
 
 /** The name of a game code with its region, in one line ("Firestorm · EU"); the code itself if unknown. */

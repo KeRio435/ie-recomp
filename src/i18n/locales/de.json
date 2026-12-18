@@ -115,7 +115,17 @@
     },
     "ogre": "Team Oger greift an!",
     "bomb": "Explosion",
-    "spark": "Kettenblitz"
+    "spark": "Kettenblitz",
+    "edition": {
+      "ie1": "Inazuma Eleven",
+      "fire": "Feuersturm",
+      "ice": "Eissturm",
+      "ogre": "Team Oger greift an!",
+      "bomb": "Explosion",
+      "spark": "Kettenblitz"
+    },
+    "preview": "Vorschau",
+    "previewHint": "Spielbare Vorschau: Die vollständige Geschichte wurde noch nicht von Hand getestet."
   },
   "languages": {
     "title": "Launcher-Sprache",
@@ -1464,7 +1474,11 @@
     "filedAs": "Das ist kein Modul für {{asked}}: Es ist {{game}} und wird daher als {{game}} hinzugefügt.",
     "switchTo": "{{game}}: {{region}}-Modul spielen",
     "cancelled": "Abgebrochen: Das Modul wurde nicht hinzugefügt.",
-    "busy": "Ein Modul wird gerade vorbereitet: Verfolge es hier oder brich ab."
+    "busy": "Ein Modul wird gerade vorbereitet: Verfolge es hier oder brich ab.",
+    "browse": "Module nach Region anzeigen",
+    "editionMissing": "{{edition}} ({{region}}) — Modul noch nicht hinzugefügt",
+    "notGiven": "Hinzufügen",
+    "addedProgress": "Hinzugefügt: {{have}}/{{total}}"
   },
   "account": {
     "title": "IE-Recomp-Konto",

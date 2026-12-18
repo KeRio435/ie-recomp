@@ -240,6 +240,7 @@ const source = await import("../src/data/source.ts");
 const achievements = await import("../src/data/achievements.ts");
 const virtualList = await import("../src/lib/virtualList.ts");
 const cartridges = await import("../src/lib/cartridges.ts");
+const search = await import("../src/lib/search.ts");
 const keys = await import("../src/lib/keys.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
@@ -327,7 +328,7 @@ describe("src/lib/errors.ts", () => {
     });
     const rendered = errors.errorText(otherVersion, t);
     assert.match(rendered, /Firestorm · EU/);
-    assert.match(rendered, /Fire Storm · FR/);
+    assert.match(rendered, /Tempête de Feu · FR/);
 
     const unknownWithFallback = JSON.stringify({
       code: "future.untranslated",
@@ -2399,3 +2400,240 @@ describe("IE3 3DS achievements (src/data/achievements.ts & locales)", () => {
     }
   });
 });
+
+// ---------- 18. Cartridge UX, original + translated titles, strict Fire/Ice switching, YEEJ preview & dual-name search ----------
+
+describe("cartridge UX, title rule, strict Fire/Ice switching, YEEJ preview & Ctrl K dual-name search", () => {
+  const makeT = (loc) => {
+    const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+    return (key, params = {}) => {
+      let cur = cat;
+      for (const p of key.split(".")) {
+        if (!cur || typeof cur !== "object") { cur = undefined; break; }
+        cur = cur[p];
+      }
+      if (typeof cur !== "string") return params.defaultValue !== undefined ? String(params.defaultValue) : key;
+      return cur.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => (k in params ? String(params[k]) : `{{${k}}}`));
+    };
+  };
+
+  test("switchTo strictly preserves Fire/Ice and 3DS editions and never silently flips halves across regions", async () => {
+    const mock = await import("../src/data/mock.ts");
+    // Player owns Fire FR (BEEF), Ice FR (BEBF), and ONLY Fire EU (BEEP) — Ice EU (BEBP) is NOT added.
+    const partial = mock.games.map((g) => ({
+      ...g,
+      ready: ["BEEF", "BEBF", "BEEP", "BEES", "AXGP", "AXBZ"].includes(g.id),
+      current: g.id === "BEBF", // currently on Ice FR (Tempête de Glace)
+    }));
+
+    // On Ice FR: clicking EU (which only has Fire EU ready) MUST return undefined — NEVER flip to Fire EU!
+    assert.equal(cartridges.switchTo(partial, "ie2", "EU"), undefined);
+    // Same for ES (which only has Fire ES ready): MUST return undefined!
+    assert.equal(cartridges.switchTo(partial, "ie2", "ES"), undefined);
+    // Explicit non-strict fallback remains opt-in.
+    assert.equal(cartridges.switchTo(partial, "ie2", "EU", { strictEdition: false })?.id, "BEEP");
+
+    // On Fire FR: EU and ES BOTH have Fire ready, so switching lands strictly on Fire EU / Fire ES.
+    const onFireFr = partial.map((g) => ({ ...g, current: g.id === "BEEF" }));
+    assert.equal(cartridges.switchTo(onFireFr, "ie2", "EU")?.id, "BEEP");
+    assert.equal(cartridges.switchTo(onFireFr, "ie2", "ES")?.id, "BEES");
+
+    // Vice versa: when EU only owns Ice EU (BEBP), switching from Fire FR to EU MUST return undefined!
+    const onlyIceEu = mock.games.map((g) => ({
+      ...g,
+      ready: ["BEEF", "BEBF", "BEBP"].includes(g.id),
+      current: g.id === "BEEF",
+    }));
+    assert.equal(cartridges.switchTo(onlyIceEu, "ie2", "EU"), undefined);
+    const onIceFr = onlyIceEu.map((g) => ({ ...g, current: g.id === "BEBF" }));
+    assert.equal(cartridges.switchTo(onIceFr, "ie2", "EU")?.id, "BEBP");
+
+    // When all 4 (Fire FR, Ice FR, Fire EU, Ice EU) are ready, Fire stays Fire and Ice stays Ice.
+    const allFour = mock.games.map((g) => ({
+      ...g,
+      ready: ["BEEF", "BEBF", "BEEP", "BEBP"].includes(g.id),
+      current: g.id === "BEEP",
+    }));
+    assert.equal(cartridges.switchTo(allFour, "ie2", "FR")?.id, "BEEF");
+    const onIceEu = allFour.map((g) => ({ ...g, current: g.id === "BEBP" }));
+    assert.equal(cartridges.switchTo(onIceEu, "ie2", "FR")?.id, "BEBF");
+
+    // 3DS: on Team Ogre Attacks! (AXGP), EU:en,es,it only has Bomb Blast (AXBZ) ready -> MUST NOT flip to Bomb!
+    const onOgre = partial.map((g) => ({ ...g, current: g.id === "AXGP" }));
+    assert.equal(cartridges.switchTo(onOgre, "ie3", "EU:en,es,it"), undefined);
+
+    // hasEditionInRegion matches strict switching exactly for Home disabled buttons.
+    const ie2Regs = cartridges.regionsOf(partial, "ie2");
+    const euReg = ie2Regs.find((r) => r.key === "EU");
+    assert.equal(cartridges.hasEditionInRegion(euReg, "fire"), true);
+    assert.equal(cartridges.hasEditionInRegion(euReg, "ice"), false);
+    assert.equal(cartridges.regionOfGame(partial, "ie2", "BEBF"), "FR");
+    assert.equal(cartridges.regionOfGame(partial, "ie1", "BEBF"), null);
+  });
+
+  test("cartridgeTitle keeps original cartridge title in all 6 UI languages and cartridgeSubtitle hides duplicates", async () => {
+    const mock = await import("../src/data/mock.ts");
+    const byId = (id) => mock.games.find((g) => g.id === id);
+    const translators = Object.fromEntries(["en", "fr", "it", "ja", "es", "de"].map((l) => [l, makeT(l)]));
+
+    // Original cartridge titles are invariant across all 6 UI languages.
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const tr = translators[loc];
+      assert.equal(cartridges.cartridgeTitle(byId("BEEF"), "short", tr), "Tempête de Feu");
+      assert.equal(cartridges.cartridgeTitle(byId("BEEF"), "full", tr), "Inazuma Eleven 2 - Tempête de Feu");
+      assert.equal(cartridges.cartridgeTitle(byId("BEEP"), "short", tr), "Firestorm");
+      assert.equal(cartridges.cartridgeTitle(byId("BEEP"), "full", tr), "Inazuma Eleven 2: Firestorm");
+      assert.equal(cartridges.cartridgeTitle(byId("BEEI"), "short", tr), "Tempesta di Fuoco");
+      assert.equal(cartridges.cartridgeTitle(byId("BEES"), "short", tr), "Tormenta de Fuego");
+      assert.equal(cartridges.cartridgeTitle(byId("BEBS"), "short", tr), "Ventisca Eterna");
+      assert.equal(cartridges.cartridgeTitle(byId("BEBI"), "short", tr), "Bufera di Neve");
+      assert.equal(cartridges.cartridgeTitle(byId("YEEJ"), "short", tr), "イナズマイレブン");
+      assert.equal(cartridges.cartridgeTitle(byId("AXGP"), "short", tr), "Team Ogre Attacks!");
+      assert.equal(cartridges.cartridgeTitle(byId("AXGP"), "full", tr), "Inazuma Eleven 3: Team Ogre Attacks!");
+      assert.equal(source.gameName(tr, byId("BEEF")), "Tempête de Feu");
+      assert.equal(source.gameName(tr, byId("BEEP")), "Firestorm");
+    }
+
+    // French UI subtitles: shown when different, hidden (null) when identical.
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("BEEP")), "Tempête de Feu");
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("BEBP")), "Tempête de Glace");
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("BEEF")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("BEBF")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("YEEF")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("YEEP")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("YEEJ")), "Inazuma Eleven");
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("AXGP")), "Les Ogres attaquent !");
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("AXBP")), "Feu Explosif");
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, byId("AXSP")), "Foudre Céleste");
+
+    // English UI subtitles.
+    assert.equal(cartridges.cartridgeSubtitle(translators.en, byId("BEEF")), "Firestorm");
+    assert.equal(cartridges.cartridgeSubtitle(translators.en, byId("BEEP")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.en, byId("AXGP")), null);
+
+    // Japanese, Italian, Spanish, and German UI subtitles.
+    assert.equal(cartridges.cartridgeSubtitle(translators.ja, byId("BEEF")), "ファイア");
+    assert.equal(cartridges.cartridgeSubtitle(translators.ja, byId("BEBF")), "ブリザード");
+    assert.equal(cartridges.cartridgeSubtitle(translators.ja, byId("YEEJ")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.ja, byId("YEEF")), "イナズマイレブン");
+    assert.equal(cartridges.cartridgeSubtitle(translators.ja, byId("AXGP")), "ジ・オーガ");
+    assert.equal(cartridges.cartridgeSubtitle(translators.it, byId("BEEI")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.it, byId("BEEP")), "Tempesta di Fuoco");
+    assert.equal(cartridges.cartridgeSubtitle(translators.es, byId("BEES")), null);
+    assert.equal(cartridges.cartridgeSubtitle(translators.es, byId("BEBF")), "Ventisca Eterna");
+    assert.equal(cartridges.cartridgeSubtitle(translators.de, byId("BEEF")), "Feuersturm");
+    assert.equal(cartridges.cartridgeSubtitle(translators.de, byId("AXBP")), "Explosion");
+
+    // Future kit cartridge fallback uses cartridge title cleanly.
+    const futureDe = { id: "BEED", nameKey: "games.fireDe", game: "ie2", region: "DE", title: "Inazuma Eleven 2: Feuersturm" };
+    assert.equal(cartridges.cartridgeTitle(futureDe, "short", translators.fr), "Feuersturm");
+    assert.equal(cartridges.cartridgeTitle(futureDe, "full", translators.fr), "Inazuma Eleven 2: Feuersturm");
+    assert.equal(cartridges.cartridgeSubtitle(translators.fr, futureDe), "Tempête de Feu");
+    assert.equal(cartridges.cartridgeSubtitle(translators.de, futureDe), null);
+  });
+
+  test("Ctrl K search matches BOTH original cartridge title and UI-translated edition name", async () => {
+    const mock = await import("../src/data/mock.ts");
+    const buildItems = (loc) => {
+      const tr = makeT(loc);
+      return mock.games.map((v) => ({
+        id: `game:${v.id}`,
+        group: tr("search.groups.games"),
+        label: [cartridges.cartridgeTitle(v, "short", tr), v.region, format.cartridgeLanguages(v.languages)].filter(Boolean).join(" · "),
+        hint: [cartridges.cartridgeSubtitle(tr, v), cartridges.cartridgeTitle(v, "full", tr), tr(`regions.${v.region}`), v.id].filter(Boolean).join(" · "),
+        keywords: cartridges.cartridgeSearchText(tr, v, format.cartridgeLanguages(v.languages)),
+      }));
+    };
+
+    // French UI: searching "Tempête de Feu" finds BOTH BEEF (original) AND BEEP (translated edition name)!
+    const frItems = buildItems("fr");
+    const byFrTranslated = search.filterItems(frItems, "Tempête de Feu").map((i) => i.id);
+    assert.ok(byFrTranslated.includes("game:BEEF"));
+    assert.ok(byFrTranslated.includes("game:BEEP"));
+    assert.ok(byFrTranslated.includes("game:BEES"));
+    assert.ok(byFrTranslated.includes("game:BEEI"));
+    assert.ok(!byFrTranslated.includes("game:BEBP"));
+
+    // French UI: searching "Firestorm" finds BEEP by its original cartridge title.
+    const byOriginalEn = search.filterItems(frItems, "Firestorm").map((i) => i.id);
+    assert.ok(byOriginalEn.includes("game:BEEP"));
+
+    // French UI: searching "Les Ogres" finds AXGP/AXGZ even though their original title is "Team Ogre Attacks!".
+    const byFrOgre = search.filterItems(frItems, "Les Ogres").map((i) => i.id);
+    assert.ok(byFrOgre.includes("game:AXGP"));
+    assert.ok(byFrOgre.includes("game:AXGZ"));
+    const byOrigOgre = search.filterItems(frItems, "Team Ogre").map((i) => i.id);
+    assert.ok(byOrigOgre.includes("game:AXGP"));
+
+    // Japanese UI: searching "ファイア" finds French BEEF; searching "Tempete" (accent-folded) also finds BEEF.
+    const jaItems = buildItems("ja");
+    assert.ok(search.filterItems(jaItems, "ファイア").some((i) => i.id === "game:BEEF"));
+    assert.ok(search.filterItems(jaItems, "Tempete").some((i) => i.id === "game:BEEF"));
+    // French UI: searching "Inazuma Eleven" AND "イナズマイレブン" both find YEEJ.
+    assert.ok(search.filterItems(frItems, "Inazuma Eleven").some((i) => i.id === "game:YEEJ"));
+    assert.ok(search.filterItems(frItems, "イナズマイレブン").some((i) => i.id === "game:YEEJ"));
+  });
+
+  test("Decision Q2=B: YEEJ is marked Preview while European IE1 and all IE2/IE3 cartridges are not", async () => {
+    const mock = await import("../src/data/mock.ts");
+    assert.equal(cartridges.isPreview(mock.games.find((g) => g.id === "YEEJ")), true);
+    for (const id of ["YEEF", "YEEP", "YEEI", "YEES", "BEEF", "BEBF", "BEEP", "BEBP", "AXGP", "AXBZ"]) {
+      assert.equal(cartridges.isPreview(mock.games.find((g) => g.id === id)), false, `${id} must not be marked Preview`);
+    }
+    const expectedPreview = { en: "Preview", fr: "Aperçu", it: "Anteprima", ja: "プレビュー", es: "Vista previa", de: "Vorschau" };
+    for (const [loc, label] of Object.entries(expectedPreview)) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      assert.equal(cat.games.preview, label, `${loc}.json games.preview mismatch`);
+      assert.equal(typeof cat.games.previewHint, "string");
+      assert.ok(cat.games.previewHint.length > 0);
+    }
+  });
+
+  test("regionStatus computes exact per-edition completion states so partial regions never appear fully Added", async () => {
+    const mock = await import("../src/data/mock.ts");
+    const sample = mock.games.map((g) => ({
+      ...g,
+      ready: ["BEEF", "BEBF", "BEEP", "AXGP", "AXBP", "YEEF"].includes(g.id),
+    }));
+    const ie2 = Object.fromEntries(cartridges.regionsOf(sample, "ie2").map((r) => [r.key, cartridges.regionStatus(r)]));
+    assert.equal(ie2.FR.state, "full");
+    assert.equal(ie2.FR.ownedCount, 2);
+    assert.equal(ie2.FR.totalCount, 2);
+    assert.equal(ie2.EU.state, "partial");
+    assert.equal(ie2.EU.ownedCount, 1);
+    assert.equal(ie2.EU.totalCount, 2);
+    assert.equal(ie2.ES.state, "none");
+    assert.equal(ie2.ES.ownedCount, 0);
+
+    const ie3 = Object.fromEntries(cartridges.regionsOf(sample, "ie3").map((r) => [r.key, cartridges.regionStatus(r)]));
+    assert.equal(ie3["EU:en,fr,de"].state, "partial");
+    assert.equal(ie3["EU:en,fr,de"].ownedCount, 2);
+    assert.equal(ie3["EU:en,fr,de"].totalCount, 3);
+    assert.equal(ie3["EU:en,es,it"].state, "none");
+
+    const unsupported = cartridges.regionStatus({
+      key: "KR", region: "KR", languages: ["ko"], supported: false, owned: false,
+      versions: [{ id: "YEEK", nameKey: "games.ie1Kr", game: "ie1", region: "KR", art: "a12", ready: false, supported: false }],
+    });
+    assert.equal(unsupported.state, "unsupported");
+  });
+
+  test("UI components wire local browse tabs, original/subtitle titles, YEEJ preview, and per-edition Compatible", () => {
+    const menusSrc = readFileSync(join(srcDir, "components", "Menus.tsx"), "utf8");
+    const fireIceSrc = readFileSync(join(srcDir, "components", "FireIce.tsx"), "utf8");
+    const titleBarSrc = readFileSync(join(srcDir, "components", "TitleBar.tsx"), "utf8");
+    const homeSrc = readFileSync(join(srcDir, "pages", "Home.tsx"), "utf8");
+    const savesSrc = readFileSync(join(srcDir, "pages", "Saves.tsx"), "utf8");
+    const cartSrc = readFileSync(join(srcDir, "components", "Cartridges.tsx"), "utf8");
+
+    assert.ok(menusSrc.includes("setBrowsed"), "GameMenu must browse region tabs locally");
+    assert.ok(!menusSrc.includes("switchTo("), "GameMenu region tabs must not hijack active game via switchTo");
+    assert.ok(menusSrc.includes("isPreview("), "GameMenu must render YEEJ Preview pill");
+    assert.ok(fireIceSrc.includes("cartridgeSubtitle("), "FireIce must render translated subtitle when different");
+    assert.ok(titleBarSrc.includes("cartridgeSubtitle(") && titleBarSrc.includes("isPreview("), "TitleBar must apply title rule and Preview pill");
+    assert.ok(homeSrc.includes("edition={editionOf(game)}") && homeSrc.includes("isPreview("), "Home must keep RegionSwitch edition-safe and show Preview pill");
+    assert.ok(savesSrc.includes("cartridgeSubtitle(") && savesSrc.includes("isPreview("), "Saves must show translated subtitle and Preview pill");
+    assert.ok(cartSrc.includes("regionStatus(") && cartSrc.includes("compat-ed"), "Compatible must render per-edition pills and exact ratios");
+  });
+});
+

@@ -11,6 +11,7 @@ import { gameName, openFolder } from "../data/source";
 import { Region } from "../components/ui";
 import { SaveEditButton } from "../components/SaveEditor";
 import { AccountCloud } from "../components/AccountCloud";
+import { cartridgeSubtitle, isPreview } from "../lib/cartridges";
 
 type Sort = "recent" | "chapter" | "level";
 const sorters: Record<Sort, (a: Save, b: Save) => number> = {
@@ -32,6 +33,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   const when = (x: Save) => ago(t, x.lastPlayed, i18n.language);
   const name = (x: Save) => saveName(t, x);
   const origin = (x: Save) => saveOrigin(t, x.code, game.id);
+  const sub = cartridgeSubtitle(t, game);
   const sorted = [...saves].sort(sorters[sort]);
   const step = (d: number) => { const i = sorted.findIndex((x) => x.id === s.id); onPick(sorted[Math.min(sorted.length - 1, Math.max(0, i + d))].id); };
   usePageKeys({ a: onPlay, x: () => actions.onDuplicate(s.id), up: () => step(-1), down: () => step(1) });
@@ -44,7 +46,15 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   );
   return (
     <>
-      <div className="ttl"><h1>{t("saves.title")}</h1><span>{t("saves.count", { count: saves.length, game: gameName(t, game) })} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} /></span></div>
+      <div className="ttl">
+        <h1>{t("saves.title")}</h1>
+        <span className="ttl-game">
+          {t("saves.count", { count: saves.length, game: gameName(t, game) })}
+          {sub && <span className="sub-ed-inline">({sub})</span>}
+          <Region code={game.region} title={[t(`regions.${game.region}`, { defaultValue: game.region }), cartridgeLanguages(game.languages)].filter(Boolean).join(" · ")} lang={cartridgeLanguages(game.languages)} />
+          {isPreview(game) && <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>}
+        </span>
+      </div>
       <div className="tools">
         {(["recent", "chapter", "level"] as Sort[]).map((k) => (
           <Sk key={k} size="sm" icon={k === "recent" ? "clock" : undefined} on={sort === k} onClick={() => setSort(k)}>{t(`saves.${k}`)}</Sk>
@@ -103,10 +113,18 @@ export function Saves3ds({ game, save, running, onPlay, onBackups }: {
 }) {
   const { t, i18n } = useTranslation();
   const when = save ? ago(t, save.lastPlayed, i18n.language) : null;
+  const sub = cartridgeSubtitle(t, game);
   usePageKeys({ a: onPlay });
   return (
     <>
-      <div className="ttl"><h1>{t("saves.title")}</h1><span>{gameName(t, game)} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} /></span></div>
+      <div className="ttl">
+        <h1>{t("saves.title")}</h1>
+        <span className="ttl-game">
+          {gameName(t, game)}
+          {sub && <span className="sub-ed-inline">({sub})</span>}
+          <Region code={game.region} title={[t(`regions.${game.region}`, { defaultValue: game.region }), cartridgeLanguages(game.languages)].filter(Boolean).join(" · ")} lang={cartridgeLanguages(game.languages)} />
+        </span>
+      </div>
       <div className="tools">
         <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
         {save && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}

@@ -1,19 +1,129 @@
-// The games as the player sees them: one entry per game (Inazuma Eleven, Inazuma Eleven 2), whatever
-// the regions of its cartridges. A version (Game) is one cartridge of one region; the game menu,
-// the search and the home page show the region in use of each game, which follows the cartridge
-// the player gave (the Rust side recognises it by its SHA-1 and game code, cartridge.rs).
+// The games as the player sees them: one entry per game (Inazuma Eleven, Inazuma Eleven 2,
+// Inazuma Eleven 3), whatever the regions of its cartridges. A version (Game) is one cartridge of
+// one region; the game menu, the search and the home page show its original cartridge title, its
+// translated edition subtitle underneath when different, and its exact region + language badge.
 import type { Game } from "../data/types";
 
 export type Side = "fire" | "ice";
+export type Edition = "ie1" | "fire" | "ice" | "ogre" | "bomb" | "spark";
+type Translate = (key: string, o?: Record<string, unknown>) => string;
 
-/** The game a version is of: "ie2" (Fire Storm, Blizzard), "ie1" or "ie3". */
-export const family = (g: Game) => g.game ?? "ie2";
+/** The game a version is of: "ie2" (Firestorm, Blizzard), "ie1" or "ie3". */
+export const family = (g: Pick<Game, "game">) => g.game ?? "ie2";
 
 /** Whether a version runs on Nintendo 3DS. */
 export const is3ds = (g?: Pick<Game, "platform" | "game">) => g?.platform === "3ds" || g?.game === "ie3";
 
-/** Inazuma Eleven 2's half of a version: Fire Storm (BEE?) or Blizzard (BEB?); none for IE1/IE3. */
-export const sideOf = (g: Game): Side | null => (family(g) !== "ie2" ? null : g.id[2] === "B" ? "ice" : "fire");
+/** Inazuma Eleven 2's half of a version: Firestorm (BEE?) or Blizzard (BEB?); none for IE1/IE3. */
+export const sideOf = (g: Pick<Game, "id" | "game">): Side | null => (family(g) !== "ie2" ? null : g.id[2] === "B" ? "ice" : "fire");
+
+/** Canonical edition across all regions of a game, used to keep Fire/Ice and 3DS editions
+ *  strictly separated when switching regions and to resolve the translated edition subtitle. */
+export function editionOf(g: Pick<Game, "id" | "game" | "nameKey" | "platform">): Edition {
+  const f = family(g);
+  if (f === "ie1") return "ie1";
+  if (f === "ie3" || is3ds(g)) {
+    if (g.nameKey === "games.bomb" || g.id.startsWith("AXB")) return "bomb";
+    if (g.nameKey === "games.spark" || g.id.startsWith("AXS")) return "spark";
+    return "ogre";
+  }
+  return g.id[2] === "B" ? "ice" : "fire";
+}
+
+/** Decision Q2=B (2026-12-17): IE1 Japan (YEEJ) stays labelled "Preview" until manually verified;
+ *  European IE1 cartridges (YEEF, YEEP, YEEI, YEES) have completed story coverage. */
+export const isPreview = (g?: Pick<Game, "id">): boolean => g?.id === "YEEJ";
+
+/** Original retail titles in each cartridge's own language (never translated into the UI language). */
+const ORIGINAL_TITLES: Record<string, { short: string; full: string }> = {
+  BEEF: { short: "Tempête de Feu", full: "Inazuma Eleven 2 - Tempête de Feu" },
+  BEBF: { short: "Tempête de Glace", full: "Inazuma Eleven 2 - Tempête de Glace" },
+  BEEP: { short: "Firestorm", full: "Inazuma Eleven 2: Firestorm" },
+  BEBP: { short: "Blizzard", full: "Inazuma Eleven 2: Blizzard" },
+  BEES: { short: "Tormenta de Fuego", full: "Inazuma Eleven 2: Tormenta de Fuego" },
+  BEBS: { short: "Ventisca Eterna", full: "Inazuma Eleven 2: Ventisca Eterna" },
+  BEEI: { short: "Tempesta di Fuoco", full: "Inazuma Eleven 2: Tempesta di Fuoco" },
+  BEBI: { short: "Bufera di Neve", full: "Inazuma Eleven 2: Bufera di Neve" },
+  YEEF: { short: "Inazuma Eleven", full: "Inazuma Eleven" },
+  YEEP: { short: "Inazuma Eleven", full: "Inazuma Eleven" },
+  YEEI: { short: "Inazuma Eleven", full: "Inazuma Eleven" },
+  YEES: { short: "Inazuma Eleven", full: "Inazuma Eleven" },
+  YEEJ: { short: "イナズマイレブン", full: "イナズマイレブン" },
+  AXGP: { short: "Team Ogre Attacks!", full: "Inazuma Eleven 3: Team Ogre Attacks!" },
+  AXGZ: { short: "Team Ogre Attacks!", full: "Inazuma Eleven 3: Team Ogre Attacks!" },
+  AXBP: { short: "Bomb Blast", full: "Inazuma Eleven 3: Bomb Blast" },
+  AXBZ: { short: "Bomb Blast", full: "Inazuma Eleven 3: Bomb Blast" },
+  AXSP: { short: "Lightning Bolt", full: "Inazuma Eleven 3: Lightning Bolt" },
+  AXSZ: { short: "Lightning Bolt", full: "Inazuma Eleven 3: Lightning Bolt" },
+};
+
+const stripSeriesPrefix = (title: string) =>
+  title.replace(/^Inazuma Eleven(?:\s+[123])?\s*[:\-–—]\s*/i, "").trim() || title;
+
+const normalizeTitle = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** A cartridge's original title in its own language, regardless of the launcher's UI language.
+ *  `mode = "short"` gives the edition title ("Firestorm", "Tempête de Feu", "Team Ogre Attacks!");
+ *  `mode = "full"` gives the full retail title ("Inazuma Eleven 2: Firestorm"). */
+export function cartridgeTitle(
+  g: Pick<Game, "id" | "title" | "nameKey">,
+  mode: "short" | "full" = "short",
+  t?: Translate,
+): string {
+  const known = ORIGINAL_TITLES[g.id];
+  if (known) return known[mode];
+  if (g.title) return mode === "full" ? g.title : stripSeriesPrefix(g.title);
+  if (t && g.nameKey) {
+    const key = mode === "full" ? g.nameKey.replace("games.", "games.full.") : g.nameKey;
+    return t(key, { defaultValue: g.id });
+  }
+  return g.id;
+}
+
+/** The edition name translated into the current launcher UI language ("Tempête de Feu", "ファイア"…). */
+export function editionName(t: Translate, g: Pick<Game, "id" | "game" | "nameKey" | "platform">): string {
+  const ed = editionOf(g);
+  return t(`games.edition.${ed}`, { defaultValue: cartridgeTitle(g, "short", t) });
+}
+
+/** Small grey subtitle under the original cartridge title: the same edition translated into the
+ *  launcher's UI language, or `null` whenever it would duplicate the original title. */
+export function cartridgeSubtitle(t: Translate, g: Pick<Game, "id" | "game" | "nameKey" | "platform" | "title">): string | null {
+  const original = cartridgeTitle(g, "short", t);
+  const translated = editionName(t, g);
+  if (!translated || normalizeTitle(translated) === normalizeTitle(original)) return null;
+  return translated;
+}
+
+/** Searchable keywords for Ctrl K so typing either the original cartridge title or the UI-translated
+ *  edition name (or region / language / game code) always finds the cartridge. */
+export function cartridgeSearchText(
+  t: Translate,
+  g: Pick<Game, "id" | "game" | "nameKey" | "platform" | "title" | "region">,
+  languagesLabel = "",
+): string {
+  const f = family(g);
+  return [
+    cartridgeTitle(g, "short", t),
+    cartridgeTitle(g, "full", t),
+    editionName(t, g),
+    t(`games.family.${f}`, { defaultValue: f }),
+    g.region,
+    t(`regions.${g.region}`, { defaultValue: g.region }),
+    languagesLabel,
+    g.id,
+  ].filter(Boolean).join(" ");
+}
+
+/** Original Fire/Ice pair titles for a region (used by the Home game info popover). */
+export function ie2PairNames(region: string): { fire: string; ice: string } {
+  const suffix = ({ FR: "F", EU: "P", ES: "S", IT: "I" } as Record<string, string>)[region] ?? "P";
+  return {
+    fire: ORIGINAL_TITLES[`BEE${suffix}`]?.short ?? "Firestorm",
+    ice: ORIGINAL_TITLES[`BEB${suffix}`]?.short ?? "Blizzard",
+  };
+}
 
 const familyOrder: Record<string, number> = { ie1: 0, ie2: 1, ie3: 2 };
 
@@ -52,6 +162,26 @@ export function regionsOf(games: Game[], f: string): RegionOf[] {
 /** The regions of a game whose cartridge the player gave. */
 export const ownedRegions = (games: Game[], f: string) => regionsOf(games, f).filter((r) => r.owned);
 
+/** Per-edition completion status of a region (used by Compatible so 1/2 IE2 or 1/3 IE3 never
+ *  displays as a blanket "Added" on the whole region). */
+export interface RegionStatus {
+  region: RegionOf;
+  ownedCount: number;
+  totalCount: number;
+  state: "full" | "partial" | "none" | "unsupported";
+}
+
+export function regionStatus(r: RegionOf): RegionStatus {
+  const supported = r.versions.filter((v) => v.supported !== false);
+  if (!r.supported || supported.length === 0) {
+    return { region: r, ownedCount: 0, totalCount: r.versions.length, state: "unsupported" };
+  }
+  const ownedCount = supported.filter((v) => v.ready).length;
+  const totalCount = supported.length;
+  const state = ownedCount === 0 ? "none" : ownedCount === totalCount ? "full" : "partial";
+  return { region: r, ownedCount, totalCount, state };
+}
+
 const remembered = (f: string) => { try { return localStorage.getItem(`ie.region.${f}`); } catch { return null; } };
 
 /** Remembers the region last played of a version's game: the menu shows it while another game is played. */
@@ -76,20 +206,49 @@ export function regionInUse(games: Game[], f: string): string | null {
   return owned.find((r) => r.key === last || r.region === last)?.key ?? owned[0]?.key ?? null;
 }
 
-/** A game's version in a region: for Inazuma Eleven 2, the given half (Fire Storm, Blizzard). */
+/** The region key of a specific game id within family `f`, or null if `id` belongs to another game. */
+export function regionOfGame(games: Game[], f: string, id: string): string | null {
+  const g = games.find((v) => v.id === id && family(v) === f);
+  return g ? regionKey(g) : null;
+}
+
+/** A game's version in a region: for Inazuma Eleven 2, the given half (Firestorm, Blizzard). */
 export function versionIn(games: Game[], f: string, region: string, side: Side | null = null): Game | undefined {
   return games.find((g) => family(g) === f && (regionKey(g) === region || g.region === region) && (side === null || sideOf(g) === side));
 }
 
-/** The version to play when the player switches a game to another region: the same half or 3DS
- *  edition as the one played when its cartridge was given, else any version of that region that was. */
-export function switchTo(games: Game[], f: string, region: string): Game | undefined {
+export interface SwitchOptions {
+  /** Keep the exact IE2 half (fire/ice) or IE3 edition (ogre/bomb/spark); defaults to true when an
+   *  edition is active so clicking a region never silently flips Fire ↔ Ice or Ogre ↔ Bomb. */
+  strictEdition?: boolean;
+  /** Explicit edition to preserve instead of inferring from `current`. */
+  edition?: Edition | null;
+}
+
+/** The version to play when the player switches a game to another region: strictly preserves the
+ *  current IE2 half (Fire/Ice) or 3DS edition (Ogre/Bomb/Spark) when ready in that region, and
+ *  returns `undefined` instead of silently jumping to the opposite half when not owned. */
+export function switchTo(games: Game[], f: string, region: string, opts: SwitchOptions = {}): Game | undefined {
   const current = games.find((g) => g.current);
-  const side = current && family(current) === f ? sideOf(current) : null;
-  const edition = current && family(current) === f && is3ds(current) ? current.nameKey : null;
+  const targetEdition: Edition | null = opts.edition !== undefined
+    ? opts.edition
+    : current && family(current) === f
+      ? editionOf(current)
+      : null;
+  const strict = opts.strictEdition ?? true;
   const ready = games.filter((g) => family(g) === f && (regionKey(g) === region || g.region === region) && g.ready && g.supported !== false);
-  if (edition) return ready.find((g) => g.nameKey === edition) ?? ready[0];
-  return ready.find((g) => sideOf(g) === side) ?? ready[0];
+  if (targetEdition !== null) {
+    const exact = ready.find((g) => editionOf(g) === targetEdition);
+    if (exact) return exact;
+    return strict ? undefined : ready[0];
+  }
+  return ready[0];
+}
+
+/** Whether `region` has a ready cartridge matching `edition` (so a Home region switch button is
+ *  safely clickable without flipping Fire ↔ Ice or 3DS editions). */
+export function hasEditionInRegion(r: RegionOf, edition: Edition): boolean {
+  return r.versions.some((v) => editionOf(v) === edition && v.ready && v.supported !== false);
 }
 
 /** What the add-cartridge dialog was opened for: a game (none: any game) and, for Inazuma Eleven

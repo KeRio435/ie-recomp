@@ -9,10 +9,18 @@ import { gameName, openFolder } from "../data/source";
 import { errorText } from "../lib/errors";
 import { useModalClose, usePageKeys } from "../lib/nav";
 import { RegionSwitch } from "../components/Cartridges";
-import { regionKey, type RegionOf } from "../lib/cartridges";
+import {
+  cartridgeSubtitle,
+  cartridgeTitle,
+  editionOf,
+  ie2PairNames,
+  isPreview,
+  regionKey,
+  type RegionOf,
+} from "../lib/cartridges";
 
 /** What the game played is, in a few lines: Inazuma Eleven 1, 2 or 3, and for 2 what differs
- *  between Fire Storm and Blizzard (the names of the region played). The story's differences
+ *  between Firestorm and Blizzard (the names of the region played). The story's differences
  *  stay hidden until the player asks for them. */
 export function GameInfo({ game, onClose }: { game: Game; onClose: () => void }) {
   const { t } = useTranslation();
@@ -21,10 +29,7 @@ export function GameInfo({ game, onClose }: { game: Game; onClose: () => void })
   const f = game.game ?? "ie2";
   const ie2 = f === "ie2";
   const ie3 = f === "ie3";
-  const suffix = game.nameKey.match(/(Eu|Es|It)$/)?.[1] ?? "";
-  const fireKey = suffix === "Eu" ? "games.fireEu" : suffix === "Es" ? "games.fireEs" : suffix === "It" ? "games.fireIt" : "games.fire";
-  const iceKey = suffix === "Eu" ? "games.iceEu" : suffix === "Es" ? "games.iceEs" : suffix === "It" ? "games.iceIt" : "games.ice";
-  const names = { fire: t(fireKey), ice: t(iceKey) };
+  const names = ie2PairNames(game.region);
   return (
     <>
       <div className="veil clear" onClick={onClose} />
@@ -65,6 +70,36 @@ export function GameInfo({ game, onClose }: { game: Game; onClose: () => void })
   );
 }
 
+/** Shared cartridge heading on Home and Home3ds: original cartridge title in large, exact
+ *  Region · Language badge always visible, small grey translated edition subtitle underneath when
+ *  different, Preview pill on YEEJ, and edition-safe region switcher when multiple regions are owned. */
+function GameHeading({ game, regions, onRegion, info, onToggleInfo }: {
+  game: Game; regions: RegionOf[]; onRegion?: (region: string) => void; info: boolean; onToggleInfo: () => void;
+}) {
+  const { t } = useTranslation();
+  const title = cartridgeTitle(game, "full", t);
+  const sub = cartridgeSubtitle(t, game);
+  const fullLangs = cartridgeLanguages(game.languages);
+  const regionTip = [t(`regions.${game.region}`, { defaultValue: game.region }), fullLangs].filter(Boolean).join(" · ");
+  const hasSwitch = regions.length > 1 && !!onRegion;
+  return (
+    <div className="gname">
+      <div className="gname-row">
+        <span className="gname-main">{title}</span>
+        <Region code={game.region} title={regionTip} lang={fullLangs} />
+        {isPreview(game) && <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>}
+        <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={onToggleInfo}><Icon name="info" /></button>
+      </div>
+      {(sub || hasSwitch) && (
+        <div className="gname-meta">
+          {sub && <span className="gname-sub">{sub}</span>}
+          {hasSwitch && <RegionSwitch regions={regions} current={regionKey(game)} edition={editionOf(game)} onPick={onRegion} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Home for 3DS games (Inazuma Eleven 3): launches directly without requiring a DS .sav file. */
 export function Home3ds({ game, regions = [], onRegion, save, running, error, onPlay, onBackups }: {
   game: Game; regions?: RegionOf[]; onRegion?: (region: string) => void;
@@ -72,14 +107,12 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
 }) {
   const { t, i18n } = useTranslation();
   const when = save ? ago(t, save.lastPlayed, i18n.language) : null;
-  usePageKeys({ a: onPlay });
   const [info, setInfo] = useState(false);
+  usePageKeys({ a: onPlay, back: () => { if (!info) return false; setInfo(false); return true; } });
   return (
     <>
       <div className={`hero${info ? " raised" : ""}`}>
-        <div className="gname">{gameName(t, game)} {regions.length > 1 && onRegion ? <RegionSwitch regions={regions} current={regionKey(game)} onPick={onRegion} />
-          : <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />}
-          <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={() => setInfo((v) => !v)}><Icon name="info" /></button></div>
+        <GameHeading game={game} regions={regions} onRegion={onRegion} info={info} onToggleInfo={() => setInfo((v) => !v)} />
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
         <div className="label">{when ? t("home.lastPlayed", { when }) : t("home.ie3Ready")}</div>
         <div className="logo">IE <span>RECOMP</span></div>
@@ -109,7 +142,7 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
 export function Home({ game, regions = [], onRegion, save, count, running, error, menuOpen, onChange, onPlay, onNew, onImport }: {
   /** The version played: its name and region above the logo. */
   game: Game;
-  /** The regions of its game whose cartridge was given: with several, a small switch in place of the badge. */
+  /** The regions of its game whose cartridge was given: with several, a small switch beside the badge. */
   regions?: RegionOf[]; onRegion?: (region: string) => void;
   save: Save; count: number; running: boolean; error: unknown; menuOpen: boolean; onChange: () => void; onPlay: () => void;
   /** A new game in a new save file (the others are kept). */
@@ -122,9 +155,7 @@ export function Home({ game, regions = [], onRegion, save, count, running, error
   return (
     <>
       <div className={`hero${info ? " raised" : ""}`}>
-        <div className="gname">{gameName(t, game)} {regions.length > 1 && onRegion ? <RegionSwitch regions={regions} current={regionKey(game)} onPick={onRegion} />
-          : <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />}
-          <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={() => setInfo((v) => !v)}><Icon name="info" /></button></div>
+        <GameHeading game={game} regions={regions} onRegion={onRegion} info={info} onToggleInfo={() => setInfo((v) => !v)} />
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
         <div className="label">{t("home.lastPlayed", { when: when })}</div>
         <div className="logo">IE <span>RECOMP</span></div>

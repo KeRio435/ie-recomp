@@ -12,7 +12,7 @@ import type { Game } from "../data/types";
 import { Region } from "./ui";
 import { cartridgeLanguages } from "../lib/format";
 import { Compatible } from "./Cartridges";
-import { otherThanAsked } from "../lib/cartridges";
+import { cartridgeTitle, otherThanAsked } from "../lib/cartridges";
 import type { Prep, PrepActions } from "../lib/preparation";
 import { gameName, gameOfCode, openFolder, pickCartridge, type PrepStep, type Readiness } from "../data/source";
 
@@ -157,7 +157,7 @@ export function Preparation({ visible, state, game, asks, cartridges = [], prep,
           <div className={`prep-found${otherThanAsked(asked, found) ? " other" : ""}`}>
             <Icon name={otherThanAsked(asked, found) ? "info" : "check"} />
             <div className="tx">
-              <b>{t("cartridges.recognised", { game: t(found.nameKey.replace("games.", "games.full."), { defaultValue: found.title ?? gameName(t, found) }) })} <Region code={found.region} lang={cartridgeLanguages(found.languages)} /></b>
+              <b>{t("cartridges.recognised", { game: cartridgeTitle(found, "full", t) })} <Region code={found.region} lang={cartridgeLanguages(found.languages)} /></b>
               {otherThanAsked(asked, found) && <p>{t("cartridges.filedAs", { asked: askedName, game: gameName(t, found) })}</p>}
             </div>
           </div>

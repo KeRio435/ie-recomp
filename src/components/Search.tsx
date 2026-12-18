@@ -5,22 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, LineIcon, type FilledName } from "../icons/Icon";
 import { useModalClose } from "../lib/nav";
+import { filterItems, type SearchableItem } from "../lib/search";
 
-export type SearchItem = { id: string; group: string; label: string; hint?: string; icon: FilledName; run: () => void };
-
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** The items that match every word of the query, the ones whose label starts with it first. */
-export function filterItems(items: SearchItem[], query: string, max = 40): SearchItem[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return items.filter((i) => i.id.startsWith("action:") || i.id.startsWith("page:")).slice(0, max);
-  const scored = items.flatMap((item) => {
-    const label = fold(item.label), all = `${label} ${fold(item.group)} ${fold(item.hint ?? "")}`;
-    if (!words.every((w) => all.includes(w))) return [];
-    return [{ item, score: (label.startsWith(words[0]) ? 0 : label.includes(words[0]) ? 1 : 2) }];
-  });
-  return scored.sort((a, b) => a.score - b.score).map((s) => s.item).slice(0, max);
-}
+export { filterItems };
+export type SearchItem = SearchableItem & { icon: FilledName; run: () => void };
 
 export function Search({ items, onClose }: { items: SearchItem[]; onClose: () => void }) {
   const { t } = useTranslation();

@@ -46,8 +46,8 @@
     "play": "{{h}} h {{m}}"
   },
   "games": {
-    "fire": "Fire Storm",
-    "ice": "Blizzard",
+    "fire": "Tempesta di Fuoco",
+    "ice": "Bufera di Neve",
     "ie1": "Inazuma Eleven",
     "family": {
       "ie2": "Inazuma Eleven 2",
@@ -70,8 +70,8 @@
     "ie1Es": "Inazuma Eleven",
     "ie1Jp": "イナズマイレブン",
     "full": {
-      "fire": "Inazuma Eleven 2 - Fire Storm",
-      "ice": "Inazuma Eleven 2 - Blizzard",
+      "fire": "Inazuma Eleven 2: Tempesta di Fuoco",
+      "ice": "Inazuma Eleven 2: Bufera di Neve",
       "fireEu": "Inazuma Eleven 2: Firestorm",
       "iceEu": "Inazuma Eleven 2: Blizzard",
       "fireEs": "Inazuma Eleven 2: Tormenta de Fuego",
@@ -115,7 +115,17 @@
     },
     "ogre": "Ogre all’attacco!",
     "bomb": "Fuoco Esplosivo",
-    "spark": "Lampo Folgorante"
+    "spark": "Lampo Folgorante",
+    "edition": {
+      "ie1": "Inazuma Eleven",
+      "fire": "Tempesta di Fuoco",
+      "ice": "Bufera di Neve",
+      "ogre": "Ogre all’attacco!",
+      "bomb": "Fuoco Esplosivo",
+      "spark": "Lampo Folgorante"
+    },
+    "preview": "Anteprima",
+    "previewHint": "Anteprima giocabile: la storia completa non è ancora stata testata a mano."
   },
   "languages": {
     "title": "Lingua del launcher",
@@ -1464,7 +1474,11 @@
     "filedAs": "Non è una cartuccia di {{asked}}: è {{game}}, quindi viene aggiunta come {{game}}.",
     "switchTo": "{{game}}: gioca la cartuccia {{region}}",
     "cancelled": "Annullato: la cartuccia non è stata aggiunta.",
-    "busy": "Una cartuccia è in preparazione: seguila qui, oppure annullala."
+    "busy": "Una cartuccia è in preparazione: seguila qui, oppure annullala.",
+    "browse": "Sfoglia le cartucce per regione",
+    "editionMissing": "{{edition}} ({{region}}) — cartuccia non ancora aggiunta",
+    "notGiven": "Da aggiungere",
+    "addedProgress": "Aggiunte: {{have}}/{{total}}"
   },
   "account": {
     "title": "Account IE Recomp",

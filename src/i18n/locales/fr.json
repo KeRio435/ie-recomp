@@ -115,7 +115,17 @@
     },
     "ogre": "Les Ogres attaquent !",
     "bomb": "Feu Explosif",
-    "spark": "Foudre Céleste"
+    "spark": "Foudre Céleste",
+    "edition": {
+      "ie1": "Inazuma Eleven",
+      "fire": "Tempête de Feu",
+      "ice": "Tempête de Glace",
+      "ogre": "Les Ogres attaquent !",
+      "bomb": "Feu Explosif",
+      "spark": "Foudre Céleste"
+    },
+    "preview": "Aperçu",
+    "previewHint": "Aperçu jouable : l’histoire complète n’a pas encore été testée à la main."
   },
   "languages": {
     "title": "Langue du launcher",
@@ -1464,7 +1474,11 @@
     "filedAs": "Ce n'est pas une cartouche {{asked}} : c'est {{game}}, elle est donc ajoutée en tant que {{game}}.",
     "switchTo": "{{game}} : jouer la cartouche {{region}}",
     "cancelled": "Annulé : la cartouche n’a pas été ajoutée.",
-    "busy": "Une cartouche est en cours de préparation : suis-la ici, ou annule-la."
+    "busy": "Une cartouche est en cours de préparation : suis-la ici, ou annule-la.",
+    "browse": "Parcourir les cartouches par région",
+    "editionMissing": "{{edition}} ({{region}}) — cartouche pas encore ajoutée",
+    "notGiven": "À ajouter",
+    "addedProgress": "Ajoutées : {{have}}/{{total}}"
   },
   "account": {
     "title": "Compte IE Recomp",

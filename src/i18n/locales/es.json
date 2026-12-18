@@ -115,7 +115,17 @@
     },
     "ogre": "¡La amenaza del Ogro!",
     "bomb": "Fuego Explosivo",
-    "spark": "Rayo Celeste"
+    "spark": "Rayo Celeste",
+    "edition": {
+      "ie1": "Inazuma Eleven",
+      "fire": "Tormenta de Fuego",
+      "ice": "Ventisca Eterna",
+      "ogre": "¡La amenaza del Ogro!",
+      "bomb": "Fuego Explosivo",
+      "spark": "Rayo Celeste"
+    },
+    "preview": "Vista previa",
+    "previewHint": "Vista previa jugable: la historia completa aún no se ha probado a mano."
   },
   "languages": {
     "title": "Idioma del lanzador",
@@ -1464,7 +1474,11 @@
     "filedAs": "No es un cartucho de {{asked}}: es {{game}}, así que se añade como {{game}}.",
     "switchTo": "{{game}}: jugar con el cartucho {{region}}",
     "cancelled": "Cancelado: no se ha añadido el cartucho.",
-    "busy": "Se está preparando un cartucho: sigue su progreso aquí o cancélalo."
+    "busy": "Se está preparando un cartucho: sigue su progreso aquí o cancélalo.",
+    "browse": "Explorar cartuchos por región",
+    "editionMissing": "{{edition}} ({{region}}) — cartucho aún no añadido",
+    "notGiven": "Por añadir",
+    "addedProgress": "Añadidos: {{have}}/{{total}}"
   },
   "account": {
     "title": "Cuenta de IE Recomp",
