@@ -8,7 +8,7 @@ The launcher uses [Tauri 2](https://tauri.app) (Rust) and React + TypeScript. Th
 
 | Repository | Role |
 |---|---|
-| [`NassCT/ie-recomp`](https://github.com/NassCT/ie-recomp) (this repo, MIT) | Desktop launcher, game catalog archives, releases (the website lives in [`NassCT/ierecomp-site`](https://github.com/NassCT/ierecomp-site)) |
+| [`NassCT/ie-recomp`](https://github.com/NassCT/ie-recomp) (this repo, MIT) | Desktop launcher, game catalog archives, releases (the website lives in [`NassCT/ie-recomp-site`](https://github.com/NassCT/ie-recomp-site)) |
 | [`NassCT/ie-recomp-engine`](https://github.com/NassCT/ie-recomp-engine) (public, MIT) | Nintendo DS recompilation engine and runtime (*Inazuma Eleven* and *Inazuma Eleven 2*) |
 | [`NassCT/ie-recomp-engine-3ds`](https://github.com/NassCT/ie-recomp-engine-3ds) (public, MIT) | Nintendo 3DS engine (*Inazuma Eleven 3* Europe, all 6 editions `AXGP`/`AXGZ`, `AXBP`/`AXBZ`, `AXSP`/`AXSZ`, in progress for the next release) |
 | [`NassCT/ie-recomp-bot`](https://github.com/NassCT/ie-recomp-bot) | Discord bot (TypeScript) receiving launcher bug reports (`IE_REPORT_URL`) |
