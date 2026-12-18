@@ -20,7 +20,7 @@ export function notifySavesChanged() {
 }
 
 export type SignInProvider = "password" | "discord" | "google";
-export type CloudGroup = "ie2-eu" | "ie1-eu";
+export type CloudGroup = "ie2-eu" | "ie1-eu" | "ie3-eu";
 export type ConflictChoice = "keep_local" | "keep_remote" | "keep_both";
 export type LegalDocKind = "terms" | "privacy";
 export type SanctionKind = "warn" | "mute" | "trade_ban" | "suspend" | "ban";
@@ -586,9 +586,12 @@ export function summarizeTradeOffer(offer: unknown): TradeOfferSummary {
   return { items: offer.length, totalQty };
 }
 
-/** Returns the solo cloud save group for a game version, or null when unsupported (IE3 3DS, JP DS). */
+/** Returns the solo cloud save group for a game version, or null when unsupported (JP DS/3DS). */
 export function cloudGroupForGame(game: Game): CloudGroup | null {
-  if (game.platform === "3ds" || game.id === "YEEJ" || game.id.endsWith("J")) return null;
+  if (game.id === "YEEJ" || game.id.endsWith("J")) return null;
+  if (game.platform === "3ds") {
+    return (game.game ?? "") === "ie3" && game.region !== "JP" ? "ie3-eu" : null;
+  }
   const fam = game.game ?? "ie2";
   if (fam === "ie2") return "ie2-eu";
   if (fam === "ie1") return "ie1-eu";

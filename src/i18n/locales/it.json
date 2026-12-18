@@ -1632,7 +1632,7 @@
   "cloud": {
     "title": "Salvataggi cloud",
     "slotsUsage": "{{used}} / {{max}} slot · {{size}} / {{quota}}",
-    "unsupportedGame": "I salvataggi cloud sono disponibili per le cartucce europee di Inazuma Eleven 1 e 2.",
+    "unsupportedGame": "I salvataggi cloud sono disponibili per le cartucce europee di Inazuma Eleven 1, 2 e 3.",
     "signedOutHint": "Accedi per sincronizzare fino a 3 salvataggi in singolo per gioco tra i dispositivi.",
     "syncNow": "Sincronizza ora",
     "uploadSelected": "Carica salvataggio selezionato",
@@ -1682,7 +1682,7 @@
       "invalidLocalSave": "Nome del file di salvataggio locale non valido.",
       "readFailed": "Impossibile leggere il salvataggio locale: {{detail}}",
       "storageFailed": "Impossibile salvare i dati locali di sincronizzazione: {{detail}}",
-      "unsupportedGame": "I salvataggi cloud sono disponibili per le cartucce europee di Inazuma Eleven 1 e 2.",
+      "unsupportedGame": "I salvataggi cloud sono disponibili per le cartucce europee di Inazuma Eleven 1, 2 e 3.",
       "wrongGroup": "Questo salvataggio appartiene a un altro gioco.",
       "badSaveId": "Identificatore di salvataggio cloud non valido.",
       "badChecksum": "Checksum non valido restituito dal server.",

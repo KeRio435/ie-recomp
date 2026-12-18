@@ -157,6 +157,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
             <p className="note" style={{ fontSize: 12, color: "#9fb4dc", margin: "4px 6px 0", lineHeight: 1.45 }}>
               {t("saves.ie3FolderNote", { folder })}
             </p>
+            <AccountCloud game={game} saves={save ? [save] : []} selected={save} running={running} />
           </div>
           <div className="vp detail">
             <Art id={save.art} className="img">
@@ -196,6 +197,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
               {hasSave && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
               <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
             </div>} />
+          <AccountCloud game={game} saves={hasSave ? [save] : []} selected={undefined} running={running} />
         </div>
       )}
     </>

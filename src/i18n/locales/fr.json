@@ -1632,7 +1632,7 @@
   "cloud": {
     "title": "Sauvegardes cloud",
     "slotsUsage": "{{used}} / {{max}} emplacements · {{size}} / {{quota}}",
-    "unsupportedGame": "Les sauvegardes cloud concernent les cartouches européennes d’Inazuma Eleven 1 et 2.",
+    "unsupportedGame": "Les sauvegardes cloud concernent les cartouches européennes d’Inazuma Eleven 1, 2 et 3.",
     "signedOutHint": "Connecte-toi pour synchroniser jusqu’à 3 sauvegardes solo par jeu sur tes appareils.",
     "syncNow": "Synchroniser",
     "uploadSelected": "Envoyer cette sauvegarde",
@@ -1682,7 +1682,7 @@
       "invalidLocalSave": "Nom de fichier de sauvegarde locale invalide.",
       "readFailed": "Impossible de lire la sauvegarde locale : {{detail}}",
       "storageFailed": "Impossible d’enregistrer l’état local de synchronisation : {{detail}}",
-      "unsupportedGame": "Les sauvegardes cloud concernent les cartouches européennes d’Inazuma Eleven 1 et 2.",
+      "unsupportedGame": "Les sauvegardes cloud concernent les cartouches européennes d’Inazuma Eleven 1, 2 et 3.",
       "wrongGroup": "Cette sauvegarde appartient à un autre jeu.",
       "badSaveId": "Identifiant de sauvegarde cloud invalide.",
       "badChecksum": "Empreinte invalide renvoyée par le serveur.",
