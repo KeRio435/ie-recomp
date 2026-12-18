@@ -1812,27 +1812,34 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     assert.match(settingsSrc, /accountSt\?\.configured/);
   });
 
-  test("isOnlineIe1Game includes YEES and cloudGroupForGame covers all 13 DS and 6 3DS codes", async () => {
+  test("isOnlineIe1Game includes YEES and cloudGroupForGame covers all 13 DS and 6 EU 3DS codes", async () => {
     const cloud = await import("../src/lib/cloud.ts");
-    const mk = (id, game, platform = "nds") => ({ id, game, platform, nameKey: "games.ie1", region: "EU", art: "a12", ready: true });
+    const mk = (id, game, platform = "nds", region = "EU") => ({ id, game, platform, nameKey: "games.ie1", region, art: "a12", ready: true });
 
     for (const id of ["YEEF", "YEEP", "YEEI", "YEES"]) {
       assert.equal(cloud.isOnlineIe1Game(mk(id, "ie1")), true, `online IE1 must allow ${id}`);
       assert.equal(cloud.cloudGroupForGame(mk(id, "ie1")), "ie1-eu", `cloud group for ${id}`);
     }
-    assert.equal(cloud.isOnlineIe1Game(mk("YEEJ", "ie1")), false, "YEEJ must stay excluded from EU online");
-    assert.equal(cloud.cloudGroupForGame(mk("YEEJ", "ie1")), null, "YEEJ must stay excluded from EU cloud");
+    assert.equal(cloud.isOnlineIe1Game(mk("YEEJ", "ie1", "nds", "JP")), false, "YEEJ must stay excluded from EU online");
+    assert.equal(cloud.cloudGroupForGame(mk("YEEJ", "ie1", "nds", "JP")), null, "YEEJ must stay excluded from EU cloud");
 
     for (const id of ["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEBS", "BEEI", "BEBI"]) {
       assert.equal(cloud.isOnlineIe1Game(mk(id, "ie2")), false, `IE2 ${id} is not IE1 online`);
       assert.equal(cloud.cloudGroupForGame(mk(id, "ie2")), "ie2-eu", `cloud group for ${id}`);
     }
-    assert.equal(cloud.cloudGroupForGame(mk("BEEJ", "ie2")), null);
+    assert.equal(cloud.cloudGroupForGame(mk("BEEJ", "ie2", "nds", "JP")), null);
 
     for (const id of ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"]) {
       assert.equal(cloud.isOnlineIe1Game(mk(id, "ie3", "3ds")), false);
-      assert.equal(cloud.cloudGroupForGame(mk(id, "ie3", "3ds")), null, `3DS ${id} excluded from DS cloud`);
+      assert.equal(cloud.cloudGroupForGame(mk(id, "ie3", "3ds")), "ie3-eu", `EU 3DS ${id} maps to ie3-eu cloud`);
     }
+    assert.equal(cloud.cloudGroupForGame(mk("AXGJ", "ie3", "3ds", "JP")), null, "JP 3DS excluded from EU cloud");
+    assert.equal(cloud.cloudGroupForGame(mk("BOEJ", "ie3", "nds", "JP")), null, "JP DS IE3 excluded from EU cloud");
+
+    // Saves3ds wires AccountCloud (strictly gated behind status?.configured) in both active and empty states.
+    const savesSrc = readFileSync(join(srcDir, "pages", "Saves.tsx"), "utf8");
+    const saves3dsSrc = savesSrc.slice(savesSrc.indexOf("export function Saves3ds"));
+    assert.equal((saves3dsSrc.match(/<AccountCloud\b/g) ?? []).length, 2, "Saves3ds should render AccountCloud in active and empty views");
   });
 });
 

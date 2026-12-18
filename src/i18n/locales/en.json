@@ -1632,7 +1632,7 @@
   "cloud": {
     "title": "Cloud saves",
     "slotsUsage": "{{used}} / {{max}} slots · {{size}} / {{quota}}",
-    "unsupportedGame": "Cloud saves are available for European Inazuma Eleven 1 and 2 saves.",
+    "unsupportedGame": "Cloud saves are available for European Inazuma Eleven 1, 2, and 3 saves.",
     "signedOutHint": "Sign in to sync up to 3 solo saves per game across devices.",
     "syncNow": "Sync now",
     "uploadSelected": "Upload selected save",
@@ -1682,7 +1682,7 @@
       "invalidLocalSave": "Invalid local save file name.",
       "readFailed": "Could not read the local save file: {{detail}}",
       "storageFailed": "Could not write local cloud sync data: {{detail}}",
-      "unsupportedGame": "Cloud saves are available for European Inazuma Eleven 1 and 2 saves.",
+      "unsupportedGame": "Cloud saves are available for European Inazuma Eleven 1, 2, and 3 saves.",
       "wrongGroup": "This save belongs to another game.",
       "badSaveId": "Invalid cloud save identifier.",
       "badChecksum": "Invalid checksum returned by the server.",

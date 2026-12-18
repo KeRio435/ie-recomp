@@ -1632,7 +1632,7 @@
   "cloud": {
     "title": "Guardado en la nube",
     "slotsUsage": "{{used}} / {{max}} ranuras · {{size}} / {{quota}}",
-    "unsupportedGame": "El guardado en la nube está disponible para las partidas europeas de Inazuma Eleven 1 y 2.",
+    "unsupportedGame": "El guardado en la nube está disponible para las partidas europeas de Inazuma Eleven 1, 2 y 3.",
     "signedOutHint": "Inicia sesión para sincronizar hasta 3 partidas en solitario por juego entre dispositivos.",
     "syncNow": "Sincronizar ahora",
     "uploadSelected": "Subir partida seleccionada",
@@ -1682,7 +1682,7 @@
       "invalidLocalSave": "Nombre de archivo de partida local no válido.",
       "readFailed": "No se pudo leer el archivo de partida local: {{detail}}",
       "storageFailed": "No se pudieron guardar los datos locales de sincronización en la nube: {{detail}}",
-      "unsupportedGame": "El guardado en la nube está disponible para las partidas europeas de Inazuma Eleven 1 y 2.",
+      "unsupportedGame": "El guardado en la nube está disponible para las partidas europeas de Inazuma Eleven 1, 2 y 3.",
       "wrongGroup": "Esta partida pertenece a otro juego.",
       "badSaveId": "Identificador de partida en la nube no válido.",
       "badChecksum": "Suma de comprobación no válida devuelta por el servidor.",

@@ -1,14 +1,15 @@
 //! Cloud solo saves synchronisation engine (decision 0011; server contract: `ie-recomp-server`).
 //!
 //! Guarantees:
-//! - Strictly solo saves (`ie2-eu`, `ie1-eu`); online multiplayer saves live in a separate schema
-//!   and are never touched here.
+//! - Strictly solo saves (`ie2-eu`, `ie1-eu`, `ie3-eu`); online multiplayer saves live in a
+//!   separate schema and are never touched here.
 //! - Maximum 3 synced saves per game group.
 //! - Permanent `modified` and `imported` marks (`saves::read_marks` / `saves::write_marks`) are
 //!   monotonic: once set locally or remotely, they are propagated and never cleared.
 //! - Never silently overwrites: every local overwrite creates a safety copy via
-//!   `backups::backup_save` first, and any 3-way divergence returns an explicit `SyncConflict`
-//!   so the player chooses `keep_local`, `keep_remote`, or `keep_both`.
+//!   `backups::backup_save` (DS) or `backups::backup_dir` (3DS) first, and any 3-way divergence
+//!   returns an explicit `SyncConflict` so the player chooses `keep_local`, `keep_remote`, or
+//!   `keep_both`.
 
 use crate::account::{
     api_err, api_err_with, authed_send, map_http_error, now_ms, parse_server_error, sha256_hex, valid_path_id,
@@ -28,11 +29,27 @@ pub const MAX_ACHIEVEMENTS_BYTES: usize = 64 * 1024;
 pub const MAX_LABEL_BYTES: usize = 4 * 1024;
 
 const SYNC_STATE_FILE: &str = "cloud-sync.json";
+const IE3_EXTRA_SIZE: u32 = 0xA208;
+const IE3_CANONICAL_STEMS: [&str; 6] = [
+    "ie3ogre",
+    "ie3bomb",
+    "ie3spark",
+    "ie3ogre-esit",
+    "ie3bomb-esit",
+    "ie3spark-esit",
+];
 
-/// Cloud save group for a cartridge version (`ie2-eu` or `ie1-eu`).
-/// Japanese IE1 (`YEEJ`) and 3DS games (`ie3`) are excluded.
+fn is_3ds_group(group: &str) -> bool {
+    group == "ie3-eu"
+}
+
+/// Cloud save group for a cartridge version (`ie2-eu`, `ie1-eu`, or `ie3-eu`).
+/// Japanese builds (`YEEJ`, JP IE2/IE3) are excluded (decision 0011).
 pub fn group_for_version(v: &cartridge::Version) -> Option<&'static str> {
     if v.is_3ds() {
+        if v.game == "ie3" && v.region != "JP" && !v.code.ends_with('J') {
+            return Some("ie3-eu");
+        }
         return None;
     }
     match v.saves {
@@ -42,21 +59,30 @@ pub fn group_for_version(v: &cartridge::Version) -> Option<&'static str> {
     }
 }
 
-/// Cloud save group for a save's 4-letter game code (`BEEF`, `BEBF`, `BEEP`, `BEBP`,
-/// `BEES`, `BEBS`, `BEEI`, `BEBI`, `YEEF`, `YEEP`, `YEEI`, `YEES`…).
-/// Matches `ie-recomp-server`'s `ie-save::group_of`: European IE2 -> `ie2-eu`,
-/// European IE1 -> `ie1-eu`; Japanese (`YEEJ`, `BEEJ`, `BEBJ`), 3DS (`AX*`), and
-/// malformed codes return `None`.
+/// Cloud save group for a save's game code (`BEEF`, `BEBF`, `BEEP`, `BEBP`,
+/// `BEES`, `BEBS`, `BEEI`, `BEBI`, `YEEF`, `YEEP`, `YEEI`, `YEES`…, EU 3DS
+/// `AXGP`, `AXGZ`, `AXBP`, `AXBZ`, `AXSP`, `AXSZ`, or synthetic 3DS summary
+/// code `"IE3"`).
+/// Matches `ie-recomp-server`'s `ie-save`: European IE2 -> `ie2-eu`,
+/// European IE1 -> `ie1-eu`, European IE3 3DS -> `ie3-eu`; Japanese (`YEEJ`,
+/// `BEEJ`, `BEBJ`, `AXGJ`, `BOEJ`) and malformed codes return `None`.
 pub fn group_for_save_code(code: &str) -> Option<&'static str> {
+    if code == "IE3" {
+        return Some("ie3-eu");
+    }
     let bytes = code.as_bytes();
     if bytes.len() != 4 || !bytes.iter().all(|b| b.is_ascii_uppercase()) {
         return None;
     }
-    cartridge::version_of_save(code).and_then(group_for_version)
+    let v = cartridge::version_of_save(code)?;
+    if v.is_3ds() && v.code != code {
+        return None;
+    }
+    group_for_version(v)
 }
 
 fn valid_group(group: &str) -> bool {
-    matches!(group, "ie2-eu" | "ie1-eu")
+    matches!(group, "ie2-eu" | "ie1-eu" | "ie3-eu")
 }
 
 // ---------- local sync state (`<data>/cloud-sync.json`) ----------
@@ -74,7 +100,8 @@ pub struct SyncState {
 #[serde(rename_all = "camelCase")]
 pub struct SyncLink {
     pub group: String,
-    /// Local filename inside `<data>/saves/` (e.g. `mark-1.sav`).
+    /// Local entry inside `<data>/saves/`: filename for DS (e.g. `mark-1.sav`) or edition folder
+    /// stem for 3DS (e.g. `ie3ogre`).
     pub local_id: String,
     /// Remote cloud save UUID on `ie-recomp-server`.
     pub remote_id: String,
@@ -514,7 +541,264 @@ pub struct SyncAllResult {
     pub overview: CloudOverview,
 }
 
-// ---------- local file inspection helpers ----------
+// ---------- local file inspection & 3DS folder helpers ----------
+
+fn ie3_version_for_stem(stem: &str) -> Option<&'static cartridge::Version> {
+    cartridge::versions()
+        .iter()
+        .find(|v| v.is_3ds() && v.game == "ie3" && v.stem == stem)
+}
+
+fn ie3_preferred_filename_for_stem(stem: &str) -> Option<&'static str> {
+    if let Some(v) = ie3_version_for_stem(stem) {
+        return saves::ie3_save_filename(v.code);
+    }
+    let lower = stem.to_ascii_lowercase();
+    if lower.starts_with("ie3ogre") {
+        Some("ina3O_save.dat")
+    } else if lower.starts_with("ie3bomb") {
+        Some("ina3B_save.dat")
+    } else if lower.starts_with("ie3spark") {
+        Some("ina3S_save.dat")
+    } else {
+        None
+    }
+}
+
+fn ie3_target_filename(folder: &Path, local_id: &str) -> &'static str {
+    if let Some(preferred) = ie3_preferred_filename_for_stem(local_id) {
+        return preferred;
+    }
+    for candidate in ["ina3O_save.dat", "ina3B_save.dat", "ina3S_save.dat"] {
+        if folder
+            .join("save")
+            .join(candidate)
+            .symlink_metadata()
+            .is_ok_and(|m| m.file_type().is_file())
+        {
+            return candidate;
+        }
+    }
+    "ina3O_save.dat"
+}
+
+/// Locates an IE3 3DS `ina3{O,B,S}_save.dat` inside `<folder>/save/` (preferred) or `<folder>/`.
+/// Never follows symlinks.
+fn find_ie3_dat_file(folder: &Path, local_id: &str) -> Option<PathBuf> {
+    if !folder.symlink_metadata().is_ok_and(|m| m.file_type().is_dir()) {
+        return None;
+    }
+    let mut names: Vec<&str> = Vec::with_capacity(3);
+    if let Some(preferred) = ie3_preferred_filename_for_stem(local_id) {
+        names.push(preferred);
+    }
+    for fallback in ["ina3O_save.dat", "ina3B_save.dat", "ina3S_save.dat"] {
+        if !names.contains(&fallback) {
+            names.push(fallback);
+        }
+    }
+    for dir in [folder.join("save"), folder.to_path_buf()] {
+        for name in &names {
+            let p = dir.join(name);
+            if p.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+fn local_save_exists(group: &str, saves_dir: &Path, local_id: &str) -> bool {
+    if !saves::valid_name(local_id) {
+        return false;
+    }
+    if is_3ds_group(group) {
+        find_ie3_dat_file(&saves_dir.join(local_id), local_id).is_some()
+    } else {
+        saves_dir
+            .join(local_id)
+            .symlink_metadata()
+            .is_ok_and(|m| m.file_type().is_file())
+    }
+}
+
+/// Removes console secure-value anti-tamper markers so the 3DS engine loads cloud-synced saves cleanly.
+fn strip_3ds_secure_values(folder: &Path) {
+    if let Ok(entries) = std::fs::read_dir(folder) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with("save_secure_value_")
+                && entry.file_type().is_ok_and(|ft| ft.is_file())
+            {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
+fn backup_local_save(
+    group: &str,
+    backups_dir: &Path,
+    saves_dir: &Path,
+    local_id: &str,
+) -> Result<Option<String>, String> {
+    if !saves::valid_name(local_id) {
+        return Err(api_err("cloud.errors.invalidLocalSave", "Invalid save file name"));
+    }
+    if is_3ds_group(group) {
+        backups::backup_dir(backups_dir, saves_dir, local_id)
+    } else {
+        backups::backup_save(backups_dir, saves_dir, local_id)
+    }
+}
+
+fn free_3ds_folder_name(saves_dir: &Path, base: &str) -> String {
+    (1..)
+        .map(|n| format!("{base}-{n}"))
+        .find(|name| !saves_dir.join(name).exists())
+        .unwrap()
+}
+
+fn copy_regular_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    let mut stack = vec![PathBuf::new()];
+    while let Some(rel) = stack.pop() {
+        let cur = if rel.as_os_str().is_empty() {
+            from.to_path_buf()
+        } else {
+            from.join(&rel)
+        };
+        for entry in std::fs::read_dir(&cur)? {
+            let entry = entry?;
+            let ft = entry.file_type()?;
+            if ft.is_symlink() {
+                continue;
+            }
+            let child_rel = rel.join(entry.file_name());
+            if ft.is_dir() {
+                std::fs::create_dir_all(to.join(&child_rel))?;
+                stack.push(child_rel);
+            } else if ft.is_file() {
+                let dst = to.join(&child_rel);
+                if let Some(parent) = dst.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::copy(entry.path(), dst)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Duplicates a 3DS save folder (`saves/<stem>/` plus sibling marks and label) for `keep_both`.
+fn duplicate_3ds_folder(saves_dir: &Path, local_id: &str) -> Result<String, String> {
+    if !saves::valid_name(local_id) {
+        return Err(api_err("cloud.errors.invalidLocalSave", "Invalid save file name"));
+    }
+    let from = saves_dir.join(local_id);
+    if !from.symlink_metadata().is_ok_and(|m| m.file_type().is_dir()) {
+        return Err(api_err("cloud.errors.invalidLocalSave", "Local 3DS save folder does not exist"));
+    }
+    let copy_id = free_3ds_folder_name(saves_dir, local_id);
+    let to = saves_dir.join(&copy_id);
+    copy_regular_tree(&from, &to).map_err(|e| {
+        let _ = std::fs::remove_dir_all(&to);
+        api_err_with("cloud.errors.storageFailed", &[("detail", e.to_string())], &e.to_string())
+    })?;
+    let marks = saves::read_marks(&from);
+    if !marks.is_empty() {
+        let _ = saves::write_marks(&to, marks);
+    }
+    let lbl = from.with_extension("label.json");
+    if lbl.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) {
+        let _ = std::fs::copy(&lbl, to.with_extension("label.json"));
+    }
+    Ok(copy_id)
+}
+
+fn duplicate_local_save(group: &str, saves_dir: &Path, local_id: &str) -> Result<String, String> {
+    if is_3ds_group(group) {
+        duplicate_3ds_folder(saves_dir, local_id)
+    } else {
+        saves::duplicate(saves_dir, local_id)
+    }
+}
+
+fn is_3ds_edition_installed(data_dir: &Path, stem: &str) -> bool {
+    let cart_dir = data_dir.join("cartridge");
+    data_dir.join(format!("{stem}.ini")).is_file()
+        || cart_dir.join(format!("{stem}.3ds")).is_file()
+        || cart_dir.join(format!("{stem}.3ds.path")).is_file()
+}
+
+fn choose_3ds_local_id(
+    data_dir: &Path,
+    saves_dir: &Path,
+    state: &SyncState,
+    remote: &RemoteSave,
+    preferred: Option<&str>,
+) -> String {
+    let is_unlinked = |stem: &str| {
+        state
+            .link_for_local(&remote.group, stem)
+            .is_none_or(|l| l.remote_id == remote.id)
+    };
+    if let Some(stem) = preferred.filter(|s| saves::valid_name(s) && ie3_version_for_stem(s).is_some()) {
+        if is_unlinked(stem) {
+            return stem.to_string();
+        }
+    }
+    let trimmed_label = remote.label.trim();
+    if ie3_version_for_stem(trimmed_label).is_some() && is_unlinked(trimmed_label) {
+        return trimmed_label.to_string();
+    }
+    if let Some(&stem) = IE3_CANONICAL_STEMS
+        .iter()
+        .find(|&&s| is_3ds_edition_installed(data_dir, s) && is_unlinked(s))
+    {
+        return stem.to_string();
+    }
+    if let Some(&stem) = IE3_CANONICAL_STEMS.iter().find(|&&s| is_unlinked(s)) {
+        return stem.to_string();
+    }
+    free_3ds_folder_name(saves_dir, preferred.unwrap_or("ie3ogre"))
+}
+
+/// Validates IE3 3DS container flags and extra block size to match `ie-recomp-server`'s `ie-save::ie3`.
+fn validate_ie3_cloud_container(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() != saves::SAVE_SIZE {
+        return Err(api_err_with(
+            "cloud.errors.invalidFile",
+            &[("detail", "bad_size".into())],
+            "Only 64 KiB save files can be synced to the cloud",
+        ));
+    }
+    let has_extra = bytes[0x25];
+    if has_extra > 1 {
+        return Err(api_err_with(
+            "cloud.errors.invalidFile",
+            &[("detail", "bad_container".into())],
+            "This save cannot be synced (invalid container flags)",
+        ));
+    }
+    if has_extra == 1 {
+        let extra_size = u32::from_le_bytes([bytes[0x98], bytes[0x99], bytes[0x9A], bytes[0x9B]]);
+        if extra_size != 0 && extra_size != IE3_EXTRA_SIZE {
+            return Err(api_err_with(
+                "cloud.errors.invalidFile",
+                &[("detail", "bad_container".into())],
+                "This save cannot be synced (invalid extra block size)",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn read_regular_file_if_present(path: &Path) -> Option<Vec<u8>> {
+    if !path.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) {
+        return None;
+    }
+    std::fs::read(path).ok()
+}
 
 struct LocalSaveBundle {
     sav_bytes: Vec<u8>,
@@ -527,12 +811,37 @@ struct LocalSaveBundle {
     label_name: Option<String>,
 }
 
-fn read_local_bundle(saves_dir: &Path, local_id: &str) -> Result<LocalSaveBundle, String> {
+fn read_local_bundle(group: &str, saves_dir: &Path, local_id: &str) -> Result<LocalSaveBundle, String> {
     if !saves::valid_name(local_id) {
         return Err(api_err("cloud.errors.invalidLocalSave", "Invalid save file name"));
     }
-    let path = saves_dir.join(local_id);
-    let sav_bytes = std::fs::read(&path).map_err(|e| {
+    let (dat_path, marks_target, ach_path, label_path) = if is_3ds_group(group) {
+        let folder = saves_dir.join(local_id);
+        let dat = find_ie3_dat_file(&folder, local_id).ok_or_else(|| {
+            api_err_with(
+                "cloud.errors.readFailed",
+                &[("detail", "not_found".into())],
+                "Could not find an IE3 3DS save file in this edition folder",
+            )
+        })?;
+        let ach = folder.join("achievements.json");
+        let lbl = folder.with_extension("label.json");
+        (dat, folder, ach, lbl)
+    } else {
+        let path = saves_dir.join(local_id);
+        if !path.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) {
+            return Err(api_err_with(
+                "cloud.errors.readFailed",
+                &[("detail", "not_found".into())],
+                "Could not read local save file",
+            ));
+        }
+        let ach = path.with_extension("achievements.json");
+        let lbl = path.with_extension("label.json");
+        (path.clone(), path, ach, lbl)
+    };
+
+    let sav_bytes = std::fs::read(&dat_path).map_err(|e| {
         api_err_with(
             "cloud.errors.readFailed",
             &[("detail", e.to_string())],
@@ -543,43 +852,59 @@ fn read_local_bundle(saves_dir: &Path, local_id: &str) -> Result<LocalSaveBundle
         return Err(api_err_with(
             "cloud.errors.invalidFile",
             &[("detail", "bad_size".into())],
-            "Only 64 KiB DS save files can be synced to the cloud",
+            "Only 64 KiB save files can be synced to the cloud",
+        ));
+    }
+    if is_3ds_group(group) && sav_bytes.iter().all(|&b| b == 0) {
+        return Err(api_err_with(
+            "cloud.errors.invalidFile",
+            &[("detail", "never_saved".into())],
+            "This save cannot be synced (empty or invalid checksum)",
         ));
     }
     let summary = saves::read(&sav_bytes);
     if !summary.valid || summary.empty || summary.unknown {
+        let detail = if summary.valid && summary.empty && !summary.unknown {
+            "never_saved"
+        } else {
+            "invalid_save"
+        };
         return Err(api_err_with(
             "cloud.errors.invalidFile",
-            &[("detail", "invalid_save".into())],
+            &[("detail", detail.into())],
             "This save cannot be synced (empty or invalid checksum)",
         ));
     }
-    let mtime_ms = std::fs::metadata(&path)
+    if summary.code == "IE3" {
+        validate_ie3_cloud_container(&sav_bytes)?;
+    }
+    let mtime_ms = std::fs::metadata(&dat_path)
         .ok()
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
-    let marks = saves::read_marks(&path);
+    let marks = saves::read_marks(&marks_target);
     let sav_sha256 = sha256_hex(&sav_bytes);
 
-    let ach_path = path.with_extension("achievements.json");
-    let achievements = std::fs::read(&ach_path)
-        .ok()
-        .filter(|b| b.len() <= MAX_ACHIEVEMENTS_BYTES)
+    let achievements = read_regular_file_if_present(&ach_path)
+        .filter(|b| !b.is_empty() && b.len() <= MAX_ACHIEVEMENTS_BYTES)
         .filter(|b| serde_json::from_slice::<serde_json::Value>(b).is_ok_and(|v| v.is_object()))
         .map(|b| {
             let h = sha256_hex(&b);
             (b, h)
         });
 
-    let label_path = path.with_extension("label.json");
     let mut label_name = None;
-    let label = std::fs::read(&label_path)
-        .ok()
-        .filter(|b| b.len() <= MAX_LABEL_BYTES)
+    let label = read_regular_file_if_present(&label_path)
+        .filter(|b| !b.is_empty() && b.len() <= MAX_LABEL_BYTES)
         .and_then(|b| {
             let parsed: saves::Label = serde_json::from_slice(&b).ok()?;
+            if let Some(ref name) = parsed.name {
+                if name.chars().count() > 40 || name.chars().any(char::is_control) {
+                    return None;
+                }
+            }
             label_name = parsed.name.clone();
             let h = sha256_hex(&b);
             Some((b, h))
@@ -597,21 +922,35 @@ fn read_local_bundle(saves_dir: &Path, local_id: &str) -> Result<LocalSaveBundle
     })
 }
 
-fn read_local_sha_and_meta(saves_dir: &Path, local_id: &str) -> Option<(String, u64, saves::Summary, saves::Marks)> {
+fn read_local_sha_and_meta(
+    group: &str,
+    saves_dir: &Path,
+    local_id: &str,
+) -> Option<(String, u64, saves::Summary, saves::Marks)> {
     if !saves::valid_name(local_id) {
         return None;
     }
-    let path = saves_dir.join(local_id);
-    let bytes = std::fs::read(&path).ok()?;
+    let (dat_path, marks_target) = if is_3ds_group(group) {
+        let folder = saves_dir.join(local_id);
+        let dat = find_ie3_dat_file(&folder, local_id)?;
+        (dat, folder)
+    } else {
+        let path = saves_dir.join(local_id);
+        if !path.symlink_metadata().is_ok_and(|m| m.file_type().is_file()) {
+            return None;
+        }
+        (path.clone(), path)
+    };
+    let bytes = std::fs::read(&dat_path).ok()?;
     let sha = sha256_hex(&bytes);
     let summary = saves::read(&bytes);
-    let mtime_ms = std::fs::metadata(&path)
+    let mtime_ms = std::fs::metadata(&dat_path)
         .ok()
         .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
-    let marks = saves::read_marks(&path);
+    let marks = saves::read_marks(&marks_target);
     Some((sha, mtime_ms, summary, marks))
 }
 
@@ -648,7 +987,10 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// Fetches the cloud manifest for a save group (`GET /v1/cloud/manifest?group=...`).
 pub fn fetch_manifest(data_dir: &Path, base_url: &str, group: &str) -> Result<CloudManifest, String> {
     if !valid_group(group) {
-        return Err(api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"));
+        return Err(api_err(
+            "cloud.errors.unsupportedGame",
+            "Cloud saves are available for European IE1, IE2, and IE3 saves",
+        ));
     }
     let url = format!("{}/v1/cloud/manifest?group={group}", base_url.trim_end_matches('/'));
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
@@ -885,7 +1227,7 @@ fn classify_linked_save(
         return ("local_ahead", None);
     };
     let Some((local_sha, local_mtime, local_summary, local_marks)) =
-        read_local_sha_and_meta(saves_dir, &link.local_id)
+        read_local_sha_and_meta(&remote.group, saves_dir, &link.local_id)
     else {
         return ("remote_only", None);
     };
@@ -907,7 +1249,8 @@ fn classify_linked_save(
                 &link.local_id,
                 local_sha,
                 local_mtime,
-                local_summary.valid.then(|| ConflictSummary::from_local(&local_summary)),
+                (local_summary.valid && !local_summary.empty && !local_summary.unknown)
+                    .then(|| ConflictSummary::from_local(&local_summary)),
                 local_marks,
                 remote_marks,
                 head,
@@ -922,8 +1265,8 @@ fn classify_linked_save(
 
 // ---------- high-level sync operations ----------
 
-/// Returns the complete cloud sync overview for a game group (`ie2-eu`, `ie1-eu`), or an empty
-/// unconfigured status with ZERO network calls when `base_url` is `None`.
+/// Returns the complete cloud sync overview for a game group (`ie2-eu`, `ie1-eu`, `ie3-eu`),
+/// or an empty unconfigured status with ZERO network calls when `base_url` is `None`.
 pub fn cloud_overview(
     data_dir: &Path,
     base_url: Option<&str>,
@@ -983,7 +1326,9 @@ fn build_overview_from_manifest(
     let mut views = Vec::with_capacity(manifest.saves.len());
     let mut conflicts = Vec::new();
     for remote in &manifest.saves {
-        let link = state.link_for_remote(&remote.id).filter(|l| saves_dir.join(&l.local_id).is_file());
+        let link = state
+            .link_for_remote(&remote.id)
+            .filter(|l| local_save_exists(&remote.group, saves_dir, &l.local_id));
         let (status, conflict) = match link {
             Some(l) => classify_linked_save(saves_dir, remote, l),
             None => ("remote_only", None),
@@ -1028,10 +1373,13 @@ pub fn push_save(
     local_id: &str,
 ) -> Result<PushResult, String> {
     if !valid_group(group) {
-        return Err(api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"));
+        return Err(api_err(
+            "cloud.errors.unsupportedGame",
+            "Cloud saves are available for European IE1, IE2, and IE3 saves",
+        ));
     }
     let saves_dir = data_dir.join("saves");
-    let bundle = read_local_bundle(&saves_dir, local_id)?;
+    let bundle = read_local_bundle(group, &saves_dir, local_id)?;
     if group_for_save_code(&bundle.summary.code) != Some(group) {
         return Err(api_err("cloud.errors.wrongGroup", "This save belongs to another game group"));
     }
@@ -1121,7 +1469,8 @@ pub fn push_save(
             .label_name
             .as_deref()
             .filter(|s| !s.is_empty())
-            .or_else(|| (!bundle.summary.player.is_empty()).then_some(bundle.summary.player.as_str()));
+            .or_else(|| (!bundle.summary.player.is_empty()).then_some(bundle.summary.player.as_str()))
+            .or_else(|| is_3ds_group(group).then_some(local_id));
         let created_id = create_remote_save(data_dir, base_url, group, default_label)?;
         (created_id, None, saves::Marks::default())
     };
@@ -1210,7 +1559,7 @@ fn upload_bundle_blobs(data_dir: &Path, base_url: &str, bundle: &LocalSaveBundle
     Ok(())
 }
 
-/// Downloads a remote cloud save into `<data>/saves/`, backing up any existing local file first
+/// Downloads a remote cloud save into `<data>/saves/`, backing up any existing local save first
 /// and returning an explicit `SyncConflict` if both sides diverged.
 pub fn pull_save(
     data_dir: &Path,
@@ -1218,10 +1567,28 @@ pub fn pull_save(
     group: &str,
     remote_id: &str,
 ) -> Result<PullResult, String> {
+    pull_save_for(data_dir, base_url, group, remote_id, None)
+}
+
+/// Same as [`pull_save`], optionally targeting a specific 3DS edition folder stem (e.g. `"ie3bomb"`)
+/// when pulling an unlinked `"ie3-eu"` cloud save onto a device.
+pub fn pull_save_for(
+    data_dir: &Path,
+    base_url: &str,
+    group: &str,
+    remote_id: &str,
+    preferred_local_id: Option<&str>,
+) -> Result<PullResult, String> {
     if !valid_group(group) {
-        return Err(api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"));
+        return Err(api_err(
+            "cloud.errors.unsupportedGame",
+            "Cloud saves are available for European IE1, IE2, and IE3 saves",
+        ));
     }
     let remote = get_remote_save(data_dir, base_url, remote_id)?;
+    if remote.group != group {
+        return Err(api_err("cloud.errors.wrongGroup", "This save belongs to another game group"));
+    }
     let Some(head) = &remote.head else {
         return Err(api_err("cloud.errors.emptyRemote", "This cloud save has no uploaded version yet"));
     };
@@ -1235,9 +1602,9 @@ pub fn pull_save(
 
     if let Some(link) = state.link_for_remote(remote_id).cloned() {
         let local_path = saves_dir.join(&link.local_id);
-        if local_path.is_file() {
+        if local_save_exists(group, &saves_dir, &link.local_id) {
             if let Some((local_sha, local_mtime, local_summary, local_marks)) =
-                read_local_sha_and_meta(&saves_dir, &link.local_id)
+                read_local_sha_and_meta(group, &saves_dir, &link.local_id)
             {
                 if local_sha == head.sav_sha256 {
                     if !remote_marks.is_empty() {
@@ -1272,7 +1639,8 @@ pub fn pull_save(
                         &link.local_id,
                         local_sha,
                         local_mtime,
-                        local_summary.valid.then(|| ConflictSummary::from_local(&local_summary)),
+                        (local_summary.valid && !local_summary.empty && !local_summary.unknown)
+                            .then(|| ConflictSummary::from_local(&local_summary)),
                         local_marks,
                         remote_marks,
                         head,
@@ -1287,8 +1655,8 @@ pub fn pull_save(
                     });
                 }
             }
-            let backup_id = backups::backup_save(&backups_dir, &saves_dir, &link.local_id)?;
-            download_head_into(data_dir, base_url, &saves_dir, &link.local_id, head, remote_marks)?;
+            let backup_id = backup_local_save(group, &backups_dir, &saves_dir, &link.local_id)?;
+            download_head_into(group, data_dir, base_url, &saves_dir, &link.local_id, head, remote_marks)?;
             state.upsert_link(SyncLink {
                 group: remote.group.clone(),
                 local_id: link.local_id.clone(),
@@ -1311,33 +1679,43 @@ pub fn pull_save(
         }
     }
 
-    // Fresh download onto this device: download & verify first, then choose a free local name.
+    // Fresh download onto this device: download & verify first, then choose a local slot/folder.
     let sav_bytes = get_blob(data_dir, base_url, "sav", &head.sav_sha256)?;
-    if sav_bytes.len() != saves::SAVE_SIZE {
-        return Err(api_err_with(
-            "cloud.errors.invalidFile",
-            &[("detail", "bad_size".into())],
-            "Downloaded cloud save has unexpected size",
-        ));
-    }
-    let summary = saves::read(&sav_bytes);
-    let base_hint = if !summary.player.is_empty() {
-        saves::file_name_for(&summary.player)
-    } else if !remote.label.is_empty() {
-        saves::file_name_for(&remote.label)
-    } else {
-        "cloud".to_string()
-    };
+    validate_downloaded_save(group, &sav_bytes)?;
     std::fs::create_dir_all(&saves_dir).map_err(|e| {
         api_err_with("cloud.errors.storageFailed", &[("detail", e.to_string())], &e.to_string())
     })?;
-    let local_id = saves::free_name(&saves_dir, &base_hint);
-    let target = saves_dir.join(&local_id);
-    atomic_write(&target, &sav_bytes)?;
-    write_sidecar_blobs(data_dir, base_url, &target, head)?;
-    if !remote_marks.is_empty() {
-        saves::write_marks(&target, remote_marks)?;
-    }
+
+    let (local_id, backup_id) = if is_3ds_group(group) {
+        let local_id = choose_3ds_local_id(data_dir, &saves_dir, &state, &remote, preferred_local_id);
+        let backup_id = if saves_dir.join(&local_id).is_dir() {
+            backups::backup_dir(&backups_dir, &saves_dir, &local_id)?
+        } else {
+            None
+        };
+        (local_id, backup_id)
+    } else {
+        let summary = saves::read(&sav_bytes);
+        let base_hint = if !summary.player.is_empty() {
+            saves::file_name_for(&summary.player)
+        } else if !remote.label.is_empty() {
+            saves::file_name_for(&remote.label)
+        } else {
+            "cloud".to_string()
+        };
+        (saves::free_name(&saves_dir, &base_hint), None)
+    };
+
+    write_downloaded_save_and_sidecars(
+        group,
+        data_dir,
+        base_url,
+        &saves_dir,
+        &local_id,
+        &sav_bytes,
+        head,
+        remote_marks,
+    )?;
     state.upsert_link(SyncLink {
         group: remote.group.clone(),
         local_id: local_id.clone(),
@@ -1354,12 +1732,77 @@ pub fn pull_save(
         save_id: remote.id,
         local_id,
         version_id: Some(head.id.clone()),
-        backup_id: None,
+        backup_id,
         conflict: None,
     })
 }
 
+fn validate_downloaded_save(group: &str, sav_bytes: &[u8]) -> Result<(), String> {
+    if sav_bytes.len() != saves::SAVE_SIZE {
+        return Err(api_err_with(
+            "cloud.errors.invalidFile",
+            &[("detail", "bad_size".into())],
+            "Downloaded cloud save has unexpected size",
+        ));
+    }
+    if is_3ds_group(group) {
+        let summary = saves::read_ie3(sav_bytes);
+        if !summary.valid || summary.empty || summary.unknown {
+            return Err(api_err_with(
+                "cloud.errors.invalidFile",
+                &[("detail", "invalid_save".into())],
+                "Downloaded IE3 3DS cloud save is empty or invalid",
+            ));
+        }
+        validate_ie3_cloud_container(sav_bytes)?;
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_downloaded_save_and_sidecars(
+    group: &str,
+    data_dir: &Path,
+    base_url: &str,
+    saves_dir: &Path,
+    local_id: &str,
+    sav_bytes: &[u8],
+    head: &CloudVersion,
+    remote_marks: saves::Marks,
+) -> Result<(), String> {
+    if is_3ds_group(group) {
+        let folder = saves_dir.join(local_id);
+        let filename = ie3_target_filename(&folder, local_id);
+        let target_dat = folder.join("save").join(filename);
+        atomic_write(&target_dat, sav_bytes)?;
+        // Strip stale 3DS secure values so the engine loads the cloud-synced save without rejection.
+        strip_3ds_secure_values(&folder);
+        if let Some(ach_sha) = &head.achievements_sha256 {
+            let bytes = get_blob(data_dir, base_url, "achievements", ach_sha)?;
+            atomic_write(&folder.join("achievements.json"), &bytes)?;
+        }
+        if let Some(lbl_sha) = &head.label_sha256 {
+            let bytes = get_blob(data_dir, base_url, "label", lbl_sha)?;
+            atomic_write(&folder.with_extension("label.json"), &bytes)?;
+        }
+        // Permanent marks are monotonic: never clear existing local marks when pulling remote.
+        if !remote_marks.is_empty() {
+            saves::write_marks(&folder, remote_marks)?;
+        }
+        return Ok(());
+    }
+    let target = saves_dir.join(local_id);
+    atomic_write(&target, sav_bytes)?;
+    write_sidecar_blobs(data_dir, base_url, &target, head)?;
+    // Permanent marks are monotonic: never clear existing local marks when pulling remote.
+    if !remote_marks.is_empty() {
+        saves::write_marks(&target, remote_marks)?;
+    }
+    Ok(())
+}
+
 fn download_head_into(
+    group: &str,
     data_dir: &Path,
     base_url: &str,
     saves_dir: &Path,
@@ -1368,21 +1811,17 @@ fn download_head_into(
     remote_marks: saves::Marks,
 ) -> Result<(), String> {
     let sav_bytes = get_blob(data_dir, base_url, "sav", &head.sav_sha256)?;
-    if sav_bytes.len() != saves::SAVE_SIZE {
-        return Err(api_err_with(
-            "cloud.errors.invalidFile",
-            &[("detail", "bad_size".into())],
-            "Downloaded cloud save has unexpected size",
-        ));
-    }
-    let target = saves_dir.join(local_id);
-    atomic_write(&target, &sav_bytes)?;
-    write_sidecar_blobs(data_dir, base_url, &target, head)?;
-    // Permanent marks are monotonic: never clear existing local marks when pulling remote.
-    if !remote_marks.is_empty() {
-        saves::write_marks(&target, remote_marks)?;
-    }
-    Ok(())
+    validate_downloaded_save(group, &sav_bytes)?;
+    write_downloaded_save_and_sidecars(
+        group,
+        data_dir,
+        base_url,
+        saves_dir,
+        local_id,
+        &sav_bytes,
+        head,
+        remote_marks,
+    )
 }
 
 fn write_sidecar_blobs(
@@ -1410,6 +1849,12 @@ pub fn resolve_conflict(
     conflict: &SyncConflict,
     choice: ConflictChoice,
 ) -> Result<ResolveResult, String> {
+    if !valid_group(&conflict.group) {
+        return Err(api_err(
+            "cloud.errors.unsupportedGame",
+            "Cloud saves are available for European IE1, IE2, and IE3 saves",
+        ));
+    }
     if !valid_path_id(&conflict.save_id) {
         return Err(api_err("cloud.errors.badSaveId", "Invalid cloud save identifier"));
     }
@@ -1423,7 +1868,10 @@ pub fn resolve_conflict(
 
     match choice {
         ConflictChoice::KeepLocal => {
-            let bundle = read_local_bundle(&saves_dir, &conflict.local_id)?;
+            let bundle = read_local_bundle(&conflict.group, &saves_dir, &conflict.local_id)?;
+            if group_for_save_code(&bundle.summary.code) != Some(conflict.group.as_str()) {
+                return Err(api_err("cloud.errors.wrongGroup", "This save belongs to another game group"));
+            }
             let merged_marks = bundle.marks.merge(conflict.remote_marks);
             if !merged_marks.is_empty() {
                 saves::write_marks(&local_path, merged_marks)?;
@@ -1477,7 +1925,7 @@ pub fn resolve_conflict(
         ConflictChoice::KeepRemote => {
             // Preserve local version in cloud history (best-effort) AND in local backups/ first.
             preserve_local_conflict_snapshot(data_dir, base_url, &saves_dir, &state, conflict);
-            let backup_id = backups::backup_save(&backups_dir, &saves_dir, &conflict.local_id)?;
+            let backup_id = backup_local_save(&conflict.group, &backups_dir, &saves_dir, &conflict.local_id)?;
             let remote = get_remote_save(data_dir, base_url, &conflict.save_id)?;
             let head = remote
                 .head
@@ -1487,7 +1935,7 @@ pub fn resolve_conflict(
                 modified: remote.modified || head.modified,
                 imported: remote.imported || head.imported,
             });
-            download_head_into(data_dir, base_url, &saves_dir, &conflict.local_id, head, merged_marks)?;
+            download_head_into(&conflict.group, data_dir, base_url, &saves_dir, &conflict.local_id, head, merged_marks)?;
             state.upsert_link(SyncLink {
                 group: remote.group.clone(),
                 local_id: conflict.local_id.clone(),
@@ -1510,10 +1958,10 @@ pub fn resolve_conflict(
         }
         ConflictChoice::KeepBoth => {
             // 1. Keep local save as an independent local duplicate (with achievements, label, marks).
-            let kept_copy_id = saves::duplicate(&saves_dir, &conflict.local_id)?;
+            let kept_copy_id = duplicate_local_save(&conflict.group, &saves_dir, &conflict.local_id)?;
             // 2. Preserve local snapshot in cloud history (best-effort) and create local safety backup.
             preserve_local_conflict_snapshot(data_dir, base_url, &saves_dir, &state, conflict);
-            let backup_id = backups::backup_save(&backups_dir, &saves_dir, &conflict.local_id)?;
+            let backup_id = backup_local_save(&conflict.group, &backups_dir, &saves_dir, &conflict.local_id)?;
             // 3. Pull remote head into the linked local slot, preserving sticky marks monotonically.
             let remote = get_remote_save(data_dir, base_url, &conflict.save_id)?;
             let head = remote
@@ -1524,7 +1972,7 @@ pub fn resolve_conflict(
                 modified: remote.modified || head.modified,
                 imported: remote.imported || head.imported,
             };
-            download_head_into(data_dir, base_url, &saves_dir, &conflict.local_id, head, remote_marks)?;
+            download_head_into(&conflict.group, data_dir, base_url, &saves_dir, &conflict.local_id, head, remote_marks)?;
             state.upsert_link(SyncLink {
                 group: remote.group.clone(),
                 local_id: conflict.local_id.clone(),
@@ -1556,7 +2004,7 @@ fn preserve_local_conflict_snapshot(
     state: &SyncState,
     conflict: &SyncConflict,
 ) {
-    let Ok(bundle) = read_local_bundle(saves_dir, &conflict.local_id) else {
+    let Ok(bundle) = read_local_bundle(&conflict.group, saves_dir, &conflict.local_id) else {
         return;
     };
     if upload_bundle_blobs(data_dir, base_url, &bundle).is_err() {
@@ -1587,6 +2035,17 @@ fn preserve_local_conflict_snapshot(
 /// Synchronises all linked saves (and pulls remote-only saves) for `group`, collecting any
 /// 3-way conflicts without ever silently overwriting.
 pub fn sync_all(data_dir: &Path, base_url: &str, group: &str) -> Result<SyncAllResult, String> {
+    sync_all_for(data_dir, base_url, group, None)
+}
+
+/// Same as [`sync_all`], optionally preferring a 3DS edition folder stem when pulling unlinked
+/// `"ie3-eu"` cloud saves.
+pub fn sync_all_for(
+    data_dir: &Path,
+    base_url: &str,
+    group: &str,
+    preferred_local_id: Option<&str>,
+) -> Result<SyncAllResult, String> {
     let overview_before = cloud_overview(data_dir, Some(base_url), Some(group))?;
     let mut pushed = 0usize;
     let mut pulled = 0usize;
@@ -1618,7 +2077,7 @@ pub fn sync_all(data_dir: &Path, base_url: &str, group: &str) -> Result<SyncAllR
             }
             "remote_ahead" | "remote_only" => {
                 if item.head_version_id.is_some() {
-                    let res = pull_save(data_dir, base_url, group, &item.id)?;
+                    let res = pull_save_for(data_dir, base_url, group, &item.id, preferred_local_id)?;
                     match res.status.as_str() {
                         "downloaded" => pulled += 1,
                         "up_to_date" => up_to_date += 1,
@@ -1669,15 +2128,58 @@ mod tests {
         d
     }
 
+    fn make_ie3_save(slot_active: u8, has_extra: bool, chapter: u8, player_ascii: &str) -> Vec<u8> {
+        let mut d = vec![0u8; saves::SAVE_SIZE];
+        d[0x04..0x14].copy_from_slice(b"INAZUMA_ELEVEN3\0");
+        d[0x14..0x18].copy_from_slice(&1u32.to_le_bytes()); // save_counter
+        d[0x18..0x1C].copy_from_slice(&0x24u32.to_le_bytes()); // schema_version
+        d[0x1C..0x20].copy_from_slice(&0x40u32.to_le_bytes()); // record_offset
+        d[0x24] = slot_active;
+        d[0x25] = u8::from(has_extra);
+        let hcrc = crc32fast::hash(&d[0x04..0x40]);
+        d[0x00..0x04].copy_from_slice(&hcrc.to_le_bytes());
+        if slot_active == 0 {
+            return d;
+        }
+        // Synthetic non-zero body bytes (container test pattern, zero game data).
+        d[0x0568..0x056C].copy_from_slice(&2u32.to_le_bytes());
+        d[0x0608..0x060A].copy_from_slice(&1u16.to_le_bytes());
+        d[0x4D8C..0x4D97].copy_from_slice(b"Raimon Gate");
+        if has_extra {
+            d[0x98..0x9C].copy_from_slice(&IE3_EXTRA_SIZE.to_le_bytes());
+            d[0x5A68] = chapter.wrapping_add(0x41);
+            let ecrc = crc32fast::hash(&d[0x5A68..0xFC70]);
+            d[0x94..0x98].copy_from_slice(&ecrc.to_le_bytes());
+        }
+        let bcrc = crc32fast::hash(&d[0xC8..0x5A68]);
+        d[0x44..0x48].copy_from_slice(&bcrc.to_le_bytes());
+        d[0x48..0x4C].copy_from_slice(&0x1915_0A04u32.to_le_bytes());
+        d[0x4C..0x50].copy_from_slice(&0x5A28u32.to_le_bytes());
+        d[0x50..0x54].copy_from_slice(&360_000u32.to_le_bytes());
+        d[0x54] = chapter;
+        d[0x55] = 20 + chapter;
+        d[0x56] = 11;
+        d[0x57] = 16;
+        let b = player_ascii.as_bytes();
+        let n = b.len().min(24);
+        d[0x5C..0x5C + n].copy_from_slice(&b[..n]);
+        d[0x74..0x81].copy_from_slice(b"Inazuma Japan");
+        let scrc = crc32fast::hash(&d[0x44..0xC8]);
+        d[0x40..0x44].copy_from_slice(&scrc.to_le_bytes());
+        d
+    }
+
     #[derive(Clone)]
     struct MockVersion {
         id: String,
         save_id: String,
+        group: String,
         seq: i32,
         kind: String,
         sav_sha256: String,
         achievements_sha256: Option<String>,
         label_sha256: Option<String>,
+        summary: serde_json::Value,
         modified: bool,
         imported: bool,
         created_at: String,
@@ -1722,23 +2224,14 @@ mod tests {
             serde_json::json!({
                 "id": v.id,
                 "save_id": v.save_id,
+                "group": v.group,
                 "seq": v.seq,
                 "parent_version_id": null,
                 "kind": v.kind,
                 "sav_sha256": v.sav_sha256,
                 "achievements_sha256": v.achievements_sha256,
                 "label_sha256": v.label_sha256,
-                "summary": {
-                    "group": "ie2-eu",
-                    "code": "BEEF",
-                    "play_frames": 266922,
-                    "chapter": 5,
-                    "finished": false,
-                    "level": 7,
-                    "members": 9,
-                    "player": "MARK",
-                    "team": "Raimon"
-                },
+                "summary": v.summary,
                 "modified": v.modified,
                 "imported": v.imported,
                 "pinned": false,
@@ -1899,11 +2392,21 @@ mod tests {
             if let Some(save_id) = rest.strip_suffix("/versions") {
                 if method == "POST" {
                     let req: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                    let sav_sha = req["sav_sha256"].as_str().unwrap().to_string();
+                    let Some(raw_sav) = state.blobs.get(&("sav".to_string(), sav_sha.clone())).cloned() else {
+                        write_resp(stream, "422 Unprocessable Entity", "application/json", br#"{"error":"missing_blob"}"#);
+                        return;
+                    };
+                    let parsed_summary = saves::read(&raw_sav);
                     let next_ver = state.next_ver + 1;
                     let Some(save) = state.saves.iter_mut().find(|s| s.id == save_id) else {
                         write_resp(stream, "404 Not Found", "application/json", br#"{"error":"not_found"}"#);
                         return;
                     };
+                    if group_for_save_code(&parsed_summary.code) != Some(save.group.as_str()) {
+                        write_resp(stream, "422 Unprocessable Entity", "application/json", br#"{"error":"wrong_group"}"#);
+                        return;
+                    }
                     let base = req["base_version"].as_str().map(String::from);
                     let cur_head_id = save.head.as_ref().map(|h| h.id.clone());
                     let is_conflict = base != cur_head_id;
@@ -1924,11 +2427,23 @@ mod tests {
                     let ver = MockVersion {
                         id: format!("ver-{next_ver}"),
                         save_id: save.id.clone(),
+                        group: save.group.clone(),
                         seq,
                         kind: if is_conflict { "conflict".into() } else { "normal".into() },
-                        sav_sha256: req["sav_sha256"].as_str().unwrap().to_string(),
+                        sav_sha256: sav_sha,
                         achievements_sha256: req["achievements_sha256"].as_str().map(String::from),
                         label_sha256: req["label_sha256"].as_str().map(String::from),
+                        summary: serde_json::json!({
+                            "group": save.group,
+                            "code": parsed_summary.code,
+                            "play_frames": parsed_summary.play_frames,
+                            "chapter": parsed_summary.chapter,
+                            "finished": parsed_summary.finished,
+                            "level": parsed_summary.level,
+                            "members": parsed_summary.members,
+                            "player": parsed_summary.player,
+                            "team": parsed_summary.team
+                        }),
                         modified,
                         imported,
                         created_at: format!("2026-12-15T10:{seq:02}:00Z"),
@@ -2116,7 +2631,7 @@ mod tests {
     }
 
     #[test]
-    fn group_mapping_excludes_jp_and_3ds() {
+    fn group_mapping_covers_eu_ds_and_3ds_and_excludes_jp() {
         // All 8 European IE2 DS retail codes map to ie2-eu.
         for code in ["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEBS", "BEEI", "BEBI"] {
             assert_eq!(group_for_save_code(code), Some("ie2-eu"), "save code {code}");
@@ -2132,17 +2647,25 @@ mod tests {
         assert_eq!(group_for_save_code("BEBD"), Some("ie2-eu"));
         assert_eq!(group_for_save_code("YEED"), Some("ie1-eu"));
 
-        // Japanese DS (13th DS code YEEJ plus JP IE2 codes) and malformed codes are excluded.
+        // All 6 European Nintendo 3DS IE3 editions + synthetic "IE3" summary code map to ie3-eu.
+        assert_eq!(group_for_save_code("IE3"), Some("ie3-eu"));
+        for code in ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"] {
+            assert_eq!(group_for_save_code(code), Some("ie3-eu"), "3DS save code {code}");
+            assert_eq!(group_for_version(cartridge::version_of(code).unwrap()), Some("ie3-eu"), "3DS version {code}");
+        }
+        assert!(valid_group("ie1-eu"));
+        assert!(valid_group("ie2-eu"));
+        assert!(valid_group("ie3-eu"));
+        assert!(!valid_group("ie3-jp"));
+        assert!(!valid_group("ie1-jp"));
+
+        // Japanese DS (13th DS code YEEJ plus JP IE2/IE3) and malformed codes stay strictly excluded.
         assert_eq!(group_for_save_code("YEEJ"), None);
         assert_eq!(group_for_version(cartridge::version_of("YEEJ").unwrap()), None);
-        for bad in ["BEEJ", "BEBJ", "", "BEE", "BEE1", "beef", "BEEFX", "XXXX"] {
+        for bad in [
+            "BEEJ", "BEBJ", "AXGJ", "BOEJ", "AXGX", "IE3J", "ie3", "", "BEE", "BEE1", "beef", "BEEFX", "XXXX",
+        ] {
             assert_eq!(group_for_save_code(bad), None, "rejected code {bad}");
-        }
-
-        // All 6 European Nintendo 3DS IE3 editions are excluded from DS solo cloud groups.
-        for code in ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"] {
-            assert_eq!(group_for_save_code(code), None, "3DS save code {code}");
-            assert_eq!(group_for_version(cartridge::version_of(code).unwrap()), None, "3DS version {code}");
         }
     }
 
@@ -2188,6 +2711,7 @@ mod tests {
         seed_session(&pc2, &srv.url);
 
         assert!(push_save(&pc1, &srv.url, "ie2-eu", "../account.json").is_err());
+        assert!(push_save(&pc1, &srv.url, "ie3-eu", "../account.json").is_err());
         assert!(delete_remote_save(&pc1, &srv.url, "../evil").is_err());
 
         // Upload valid save, then corrupt the stored blob bytes on the mock server to verify client SHA-256 check.
@@ -2203,6 +2727,311 @@ mod tests {
         let err = pull_save(&pc2, &srv.url, "ie2-eu", &up.save_id).unwrap_err();
         assert!(err.contains("cloud.errors.checksumMismatch"));
         assert!(saves::list(&pc2.join("saves")).is_empty());
+
+        let _ = std::fs::remove_dir_all(&pc1);
+        let _ = std::fs::remove_dir_all(&pc2);
+    }
+
+    #[test]
+    fn ie3_3ds_upload_download_editions_limit_sticky_marks_and_secure_value_strip() {
+        let srv = MockCloudServer::start();
+        let pc1 = tmp_dir("ie3-pc1");
+        let pc2 = tmp_dir("ie3-pc2");
+        seed_session(&pc1, &srv.url);
+        seed_session(&pc2, &srv.url);
+
+        // Seed 4 EU IE3 3DS edition folders on PC1 (Ogre, Bomb, Spark, Ogre ES/IT).
+        let ogre_sav = make_ie3_save(1, true, 4, "Mark");
+        let bomb_sav = make_ie3_save(1, true, 6, "Axel");
+        let spark_sav = make_ie3_save(1, true, 8, "Jude");
+        let ogre_esit_sav = make_ie3_save(1, true, 2, "Arion");
+
+        for (stem, fname, bytes) in [
+            ("ie3ogre", "ina3O_save.dat", &ogre_sav),
+            ("ie3bomb", "ina3B_save.dat", &bomb_sav),
+            ("ie3spark", "ina3S_save.dat", &spark_sav),
+            ("ie3ogre-esit", "ina3O_save.dat", &ogre_esit_sav),
+        ] {
+            let dir = pc1.join("saves").join(stem).join("save");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(fname), bytes).unwrap();
+        }
+        let ach_json = br#"{"version":1,"achievements":[{"id":"first_launch","unlocked":true},{"id":"photographer","unlocked":true}]}"#;
+        std::fs::write(pc1.join("saves/ie3ogre/achievements.json"), ach_json).unwrap();
+        std::fs::write(pc1.join("saves/ie3ogre.label.json"), br#"{"name":"Ogre Main"}"#).unwrap();
+        saves::mark_modified(&pc1.join("saves/ie3ogre")).unwrap();
+        saves::mark_imported(&pc1.join("saves/ie3ogre")).unwrap();
+
+        // First 3 IE3 3DS editions upload cleanly; 4th hits the 3-save-per-group cap.
+        let r_ogre = push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap();
+        assert_eq!(r_ogre.status, "uploaded");
+        assert_eq!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap().status, "up_to_date");
+
+        let r_bomb = push_save(&pc1, &srv.url, "ie3-eu", "ie3bomb").unwrap();
+        assert_eq!(r_bomb.status, "uploaded");
+        let r_spark = push_save(&pc1, &srv.url, "ie3-eu", "ie3spark").unwrap();
+        assert_eq!(r_spark.status, "uploaded");
+
+        let err4 = push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre-esit").unwrap_err();
+        assert!(err4.contains("cloud.errors.saveLimit"), "expected saveLimit, got {err4}");
+
+        // On PC2, seed an older unlinked local Ogre save + stale save_secure_value_*.bin files.
+        std::fs::create_dir_all(pc2.join("saves/ie3ogre/save")).unwrap();
+        let old_pc2_ogre = make_ie3_save(1, true, 1, "Old");
+        std::fs::write(pc2.join("saves/ie3ogre/save/ina3O_save.dat"), &old_pc2_ogre).unwrap();
+        std::fs::write(pc2.join("saves/ie3ogre/save_secure_value_0.bin"), b"stale-0").unwrap();
+        std::fs::write(pc2.join("saves/ie3ogre/save_secure_value_1.bin"), b"stale-1").unwrap();
+
+        // Pull Ogre onto PC2: safety backup taken, .dat updated, secure values stripped, sidecars + sticky marks restored!
+        let pulled_ogre = pull_save_for(&pc2, &srv.url, "ie3-eu", &r_ogre.save_id, Some("ie3ogre")).unwrap();
+        assert_eq!(pulled_ogre.status, "downloaded");
+        assert_eq!(pulled_ogre.local_id, "ie3ogre");
+        assert!(pulled_ogre.backup_id.is_some(), "unlinked existing 3DS folder must be backed up before pull");
+        assert!(!backups::list(&pc2.join("backups"), "ie3ogre").is_empty());
+        assert_eq!(std::fs::read(pc2.join("saves/ie3ogre/save/ina3O_save.dat")).unwrap(), ogre_sav);
+        assert!(!pc2.join("saves/ie3ogre/save_secure_value_0.bin").exists());
+        assert!(!pc2.join("saves/ie3ogre/save_secure_value_1.bin").exists());
+        assert_eq!(std::fs::read(pc2.join("saves/ie3ogre/achievements.json")).unwrap(), ach_json);
+        assert_eq!(std::fs::read(pc2.join("saves/ie3ogre.label.json")).unwrap(), br#"{"name":"Ogre Main"}"#);
+        assert_eq!(
+            saves::read_marks(&pc2.join("saves/ie3ogre")),
+            saves::Marks { modified: true, imported: true }
+        );
+
+        // Launcher save listing reads the pulled 3DS save with real metadata, marks, and achievements.
+        let listed = saves::list_for(&pc2.join("saves"), "AXGP");
+        assert_eq!(listed.len(), 1);
+        assert_eq!((listed[0].id.as_str(), listed[0].summary.chapter, listed[0].summary.player.as_str()), ("ie3ogre", 4, "Mark"));
+        assert_eq!(listed[0].marks, saves::Marks { modified: true, imported: true });
+        assert!(listed[0].unlocked_achievements.contains(&"photographer".to_string()));
+
+        // Pull Bomb Blast and Lightning Bolt onto PC2 with their edition-specific filenames.
+        let pulled_bomb = pull_save_for(&pc2, &srv.url, "ie3-eu", &r_bomb.save_id, Some("ie3bomb")).unwrap();
+        assert_eq!(pulled_bomb.local_id, "ie3bomb");
+        assert_eq!(std::fs::read(pc2.join("saves/ie3bomb/save/ina3B_save.dat")).unwrap(), bomb_sav);
+
+        let pulled_spark = pull_save_for(&pc2, &srv.url, "ie3-eu", &r_spark.save_id, Some("ie3spark")).unwrap();
+        assert_eq!(pulled_spark.local_id, "ie3spark");
+        assert_eq!(std::fs::read(pc2.join("saves/ie3spark/save/ina3S_save.dat")).unwrap(), spark_sav);
+
+        // Overview on PC2 shows all 3 editions synced cleanly.
+        let ov = cloud_overview(&pc2, Some(&srv.url), Some("ie3-eu")).unwrap();
+        assert_eq!(ov.saves.len(), 3);
+        assert!(ov.saves.iter().all(|s| s.status == "synced"));
+        assert!(ov.conflicts.is_empty());
+
+        // Deleting one remote slot frees a slot without deleting PC1's local 3DS folder.
+        delete_remote_save(&pc1, &srv.url, &r_ogre.save_id).unwrap();
+        assert!(pc1.join("saves/ie3ogre/save/ina3O_save.dat").is_file());
+        assert_eq!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre-esit").unwrap().status, "uploaded");
+
+        let _ = std::fs::remove_dir_all(&pc1);
+        let _ = std::fs::remove_dir_all(&pc2);
+    }
+
+    #[test]
+    fn ie3_3ds_rejects_empty_zeroed_corrupt_and_wrong_group_before_hitting_server() {
+        let srv = MockCloudServer::start();
+        let pc1 = tmp_dir("ie3-reject");
+        seed_session(&pc1, &srv.url);
+
+        let save_dir = pc1.join("saves/ie3ogre/save");
+        std::fs::create_dir_all(&save_dir).unwrap();
+        let dat = save_dir.join("ina3O_save.dat");
+
+        // 1. Pre-allocated 64 KiB all-zero save file (first boot before saving).
+        std::fs::write(&dat, vec![0u8; saves::SAVE_SIZE]).unwrap();
+        let err = push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err();
+        assert!(err.contains("cloud.errors.invalidFile"), "zeroed: {err}");
+
+        // 2. Formatted empty slot (`slot_active == 0` with valid header CRC).
+        std::fs::write(&dat, make_ie3_save(0, true, 0, "")).unwrap();
+        let err = push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err();
+        assert!(err.contains("cloud.errors.invalidFile") && err.contains("never_saved"), "empty slot: {err}");
+
+        // 3. Invalid `slot_active == 2`.
+        std::fs::write(&dat, make_ie3_save(2, true, 1, "Mark")).unwrap();
+        assert!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err().contains("cloud.errors.invalidFile"));
+
+        // 4. Corrupt header, summary, body, and extra CRC32s.
+        let valid = make_ie3_save(1, true, 3, "Mark");
+        for offset in [0x14usize, 0x55, 0x0568, 0x5A68] {
+            let mut bad = valid.clone();
+            bad[offset] ^= 0x01;
+            std::fs::write(&dat, &bad).unwrap();
+            let err = push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err();
+            assert!(err.contains("cloud.errors.invalidFile"), "corrupt at 0x{offset:x}: {err}");
+        }
+
+        // 5. Invalid `has_extra == 2` (re-signed header CRC) & mismatched `extra_size`.
+        let mut bad_has_extra = valid.clone();
+        bad_has_extra[0x25] = 2;
+        let hcrc = crc32fast::hash(&bad_has_extra[0x04..0x40]);
+        bad_has_extra[0x00..0x04].copy_from_slice(&hcrc.to_le_bytes());
+        std::fs::write(&dat, &bad_has_extra).unwrap();
+        assert!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err().contains("cloud.errors.invalidFile"));
+
+        let mut bad_extra_size = valid.clone();
+        bad_extra_size[0x98..0x9C].copy_from_slice(&0x1000u32.to_le_bytes());
+        let scrc = crc32fast::hash(&bad_extra_size[0x44..0xC8]);
+        bad_extra_size[0x40..0x44].copy_from_slice(&scrc.to_le_bytes());
+        std::fs::write(&dat, &bad_extra_size).unwrap();
+        assert!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err().contains("cloud.errors.invalidFile"));
+
+        // 6. Truncated save file.
+        std::fs::write(&dat, &valid[..0x8000]).unwrap();
+        assert!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err().contains("cloud.errors.invalidFile"));
+
+        // 7. Cross-group misuse: DS IE2 save inside 3DS folder, or IE3 save pushed under ie2-eu.
+        std::fs::write(&dat, make_save(3, "MARK")).unwrap();
+        assert!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap_err().contains("cloud.errors.wrongGroup"));
+        std::fs::write(pc1.join("saves/wrong-ie3.sav"), &valid).unwrap();
+        assert!(push_save(&pc1, &srv.url, "ie2-eu", "wrong-ie3.sav").unwrap_err().contains("cloud.errors.wrongGroup"));
+
+        // All invalid saves were rejected locally BEFORE touching the server!
+        {
+            let db = srv.db.lock().unwrap();
+            assert!(db.saves.is_empty(), "server must not have created any save slot");
+            assert!(db.blobs.is_empty(), "server must not have stored any blob");
+        }
+
+        // Valid 3-CRC32 save (`has_extra == 0` with arbitrary extra region bytes) uploads cleanly!
+        let mut no_extra = make_ie3_save(1, false, 2, "Mark");
+        no_extra[0x5A68 + 16] ^= 0xA5;
+        std::fs::write(&dat, &no_extra).unwrap();
+        assert_eq!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap().status, "uploaded");
+
+        let _ = std::fs::remove_dir_all(&pc1);
+    }
+
+    #[test]
+    fn ie3_3ds_three_way_conflict_resolutions_backups_and_secure_value_strip() {
+        let srv = MockCloudServer::start();
+        let pc1 = tmp_dir("ie3-conf-pc1");
+        let pc2 = tmp_dir("ie3-conf-pc2");
+        seed_session(&pc1, &srv.url);
+        seed_session(&pc2, &srv.url);
+
+        // Base v1 synced across PC1 and PC2 (`ie3ogre`).
+        let v1 = make_ie3_save(1, true, 3, "Mark");
+        std::fs::create_dir_all(pc1.join("saves/ie3ogre/save")).unwrap();
+        std::fs::write(pc1.join("saves/ie3ogre/save/ina3O_save.dat"), &v1).unwrap();
+        let up1 = push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap();
+        let pulled = pull_save_for(&pc2, &srv.url, "ie3-eu", &up1.save_id, Some("ie3ogre")).unwrap();
+        assert_eq!(pulled.local_id, "ie3ogre");
+
+        // Diverge BOTH PCs: PC1 advances to ch 6 (+ modified mark + achievements) and pushes;
+        // PC2 advances to ch 7 locally (+ imported mark + achievements + stale secure value).
+        let v_pc1 = make_ie3_save(1, true, 6, "Mark");
+        std::fs::write(pc1.join("saves/ie3ogre/save/ina3O_save.dat"), &v_pc1).unwrap();
+        std::fs::write(pc1.join("saves/ie3ogre/achievements.json"), br#"{"version":1,"achievements":[{"id":"chapter_06","unlocked":true}]}"#).unwrap();
+        saves::mark_modified(&pc1.join("saves/ie3ogre")).unwrap();
+        assert_eq!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap().status, "uploaded");
+
+        let v_pc2 = make_ie3_save(1, true, 7, "Mark");
+        std::fs::write(pc2.join("saves/ie3ogre/save/ina3O_save.dat"), &v_pc2).unwrap();
+        std::fs::write(pc2.join("saves/ie3ogre/achievements.json"), br#"{"version":1,"achievements":[{"id":"chapter_07","unlocked":true}]}"#).unwrap();
+        std::fs::write(pc2.join("saves/ie3ogre/save_secure_value_0.bin"), b"pc2-stale").unwrap();
+        saves::mark_imported(&pc2.join("saves/ie3ogre")).unwrap();
+
+        // PC2 detects explicit 3-way conflict on overview, push, and pull — never silently overwrites!
+        let ov = cloud_overview(&pc2, Some(&srv.url), Some("ie3-eu")).unwrap();
+        assert_eq!(ov.conflicts.len(), 1);
+        let conflict = ov.conflicts[0].clone();
+        assert_eq!(conflict.local_id, "ie3ogre");
+        assert_eq!(conflict.local_sha256, sha256_hex(&v_pc2));
+        assert_eq!(conflict.remote_sha256, sha256_hex(&v_pc1));
+        assert!(conflict.local_marks.imported);
+        assert!(conflict.remote_marks.modified);
+        assert_eq!(push_save(&pc2, &srv.url, "ie3-eu", "ie3ogre").unwrap().status, "conflict");
+        assert_eq!(pull_save(&pc2, &srv.url, "ie3-eu", &up1.save_id).unwrap().status, "conflict");
+        assert_eq!(std::fs::read(pc2.join("saves/ie3ogre/save/ina3O_save.dat")).unwrap(), v_pc2);
+
+        // Resolution A: KeepBoth -> duplicates folder to ie3ogre-1, backs up via backup_dir, strips secure value, keeps marks!
+        let res_both = resolve_conflict(&pc2, &srv.url, &conflict, ConflictChoice::KeepBoth).unwrap();
+        let copy_id = res_both.kept_copy_id.expect("keep_both must keep local 3DS folder copy");
+        assert_eq!(copy_id, "ie3ogre-1");
+        assert!(res_both.backup_id.is_some(), "keep_both must create 3DS safety backup");
+        assert!(!backups::list(&pc2.join("backups"), "ie3ogre").is_empty());
+        assert_eq!(std::fs::read(pc2.join("saves/ie3ogre-1/save/ina3O_save.dat")).unwrap(), v_pc2);
+        assert!(saves::read_marks(&pc2.join("saves/ie3ogre-1")).imported);
+        assert_eq!(std::fs::read(pc2.join("saves/ie3ogre/save/ina3O_save.dat")).unwrap(), v_pc1);
+        assert!(!pc2.join("saves/ie3ogre/save_secure_value_0.bin").exists());
+        assert_eq!(
+            saves::read_marks(&pc2.join("saves/ie3ogre")),
+            saves::Marks { modified: true, imported: true }
+        );
+
+        // Diverge again -> Resolution B: KeepLocal uploads PC2's ch 9 on top of remote head while preserving sticky marks.
+        let v_pc1_b = make_ie3_save(1, true, 8, "Mark");
+        std::fs::write(pc1.join("saves/ie3ogre/save/ina3O_save.dat"), &v_pc1_b).unwrap();
+        assert_eq!(push_save(&pc1, &srv.url, "ie3-eu", "ie3ogre").unwrap().status, "uploaded");
+        let v_pc2_b = make_ie3_save(1, true, 9, "Mark");
+        std::fs::write(pc2.join("saves/ie3ogre/save/ina3O_save.dat"), &v_pc2_b).unwrap();
+        let c2 = cloud_overview(&pc2, Some(&srv.url), Some("ie3-eu")).unwrap().conflicts[0].clone();
+        let res_local = resolve_conflict(&pc2, &srv.url, &c2, ConflictChoice::KeepLocal).unwrap();
+        assert_eq!(res_local.strategy, ConflictChoice::KeepLocal);
+        assert!(cloud_overview(&pc2, Some(&srv.url), Some("ie3-eu")).unwrap().conflicts.is_empty());
+
+        // Diverge again on PC1 -> Resolution C: KeepRemote backs up PC1 via backup_dir, strips secure value, pulls v_pc2_b.
+        let v_pc1_c = make_ie3_save(1, true, 10, "Mark");
+        std::fs::write(pc1.join("saves/ie3ogre/save/ina3O_save.dat"), &v_pc1_c).unwrap();
+        std::fs::write(pc1.join("saves/ie3ogre/save_secure_value_0.bin"), b"pc1-stale").unwrap();
+        let c3 = cloud_overview(&pc1, Some(&srv.url), Some("ie3-eu")).unwrap().conflicts[0].clone();
+        let res_remote = resolve_conflict(&pc1, &srv.url, &c3, ConflictChoice::KeepRemote).unwrap();
+        assert_eq!(res_remote.strategy, ConflictChoice::KeepRemote);
+        assert!(res_remote.backup_id.is_some(), "keep_remote must create 3DS safety backup");
+        assert_eq!(std::fs::read(pc1.join("saves/ie3ogre/save/ina3O_save.dat")).unwrap(), v_pc2_b);
+        assert!(!pc1.join("saves/ie3ogre/save_secure_value_0.bin").exists());
+        assert!(!backups::list(&pc1.join("backups"), "ie3ogre").is_empty());
+        assert_eq!(
+            saves::read_marks(&pc1.join("saves/ie3ogre")),
+            saves::Marks { modified: true, imported: true }
+        );
+        assert!(srv.db.lock().unwrap().saves[0].versions.iter().any(|v| v.kind == "conflict"));
+
+        let _ = std::fs::remove_dir_all(&pc1);
+        let _ = std::fs::remove_dir_all(&pc2);
+    }
+
+    #[test]
+    fn ie3_3ds_sync_all_across_devices_and_editions() {
+        let srv = MockCloudServer::start();
+        let pc1 = tmp_dir("ie3-syncall-pc1");
+        let pc2 = tmp_dir("ie3-syncall-pc2");
+        seed_session(&pc1, &srv.url);
+        seed_session(&pc2, &srv.url);
+
+        // PC1 uploads Bomb Blast and Lightning Bolt saves.
+        let bomb_v1 = make_ie3_save(1, true, 2, "Mark");
+        let spark_v1 = make_ie3_save(1, true, 3, "Axel");
+        std::fs::create_dir_all(pc1.join("saves/ie3bomb/save")).unwrap();
+        std::fs::create_dir_all(pc1.join("saves/ie3spark/save")).unwrap();
+        std::fs::write(pc1.join("saves/ie3bomb/save/ina3B_save.dat"), &bomb_v1).unwrap();
+        std::fs::write(pc1.join("saves/ie3spark/save/ina3S_save.dat"), &spark_v1).unwrap();
+        assert_eq!(push_save(&pc1, &srv.url, "ie3-eu", "ie3bomb").unwrap().status, "uploaded");
+        assert_eq!(push_save(&pc1, &srv.url, "ie3-eu", "ie3spark").unwrap().status, "uploaded");
+
+        // PC2 has ie3bomb.ini and ie3spark.ini installed -> sync_all pulls both cleanly without colliding!
+        std::fs::write(pc2.join("ie3bomb.ini"), b"[video]\n").unwrap();
+        std::fs::write(pc2.join("ie3spark.ini"), b"[video]\n").unwrap();
+        let s1 = sync_all_for(&pc2, &srv.url, "ie3-eu", Some("ie3bomb")).unwrap();
+        assert_eq!((s1.pushed, s1.pulled, s1.conflicts.len()), (0, 2, 0));
+        assert_eq!(std::fs::read(pc2.join("saves/ie3bomb/save/ina3B_save.dat")).unwrap(), bomb_v1);
+        assert_eq!(std::fs::read(pc2.join("saves/ie3spark/save/ina3S_save.dat")).unwrap(), spark_v1);
+
+        // PC2 advances Bomb Blast locally -> sync_all pushes 1 and leaves Spark up_to_date.
+        let bomb_v2 = make_ie3_save(1, true, 5, "Mark");
+        std::fs::write(pc2.join("saves/ie3bomb/save/ina3B_save.dat"), &bomb_v2).unwrap();
+        let s2 = sync_all_for(&pc2, &srv.url, "ie3-eu", Some("ie3bomb")).unwrap();
+        assert_eq!((s2.pushed, s2.pulled, s2.up_to_date, s2.conflicts.len()), (1, 0, 1, 0));
+
+        // PC1 advances its linked Bomb Blast locally without pulling v2 -> sync_all reports conflict without overwriting.
+        let bomb_conflict = make_ie3_save(1, true, 6, "Mark");
+        std::fs::write(pc1.join("saves/ie3bomb/save/ina3B_save.dat"), &bomb_conflict).unwrap();
+        let s3 = sync_all(&pc1, &srv.url, "ie3-eu").unwrap();
+        assert_eq!((s3.pushed, s3.pulled, s3.conflicts.len()), (0, 0, 1));
+        assert_eq!(std::fs::read(pc1.join("saves/ie3bomb/save/ina3B_save.dat")).unwrap(), bomb_conflict);
 
         let _ = std::fs::remove_dir_all(&pc1);
         let _ = std::fs::remove_dir_all(&pc2);

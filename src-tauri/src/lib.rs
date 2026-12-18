@@ -1713,6 +1713,11 @@ fn cloud_group_or_current(group: Option<String>) -> Option<String> {
     group.filter(|g| !g.is_empty()).or_else(|| cloud::group_for_version(game::version()).map(String::from))
 }
 
+fn current_3ds_stem_for_group(group: &str) -> Option<&'static str> {
+    let v = game::version();
+    (group == "ie3-eu" && v.is_3ds() && v.game == "ie3").then_some(v.stem)
+}
+
 #[tauri::command]
 async fn account_status() -> account::AccountStatus {
     tauri::async_runtime::spawn_blocking(|| {
@@ -1873,7 +1878,7 @@ async fn cloud_push(local_id: String, group: Option<String>) -> Result<cloud::Pu
     tauri::async_runtime::spawn_blocking(move || {
         let base = account::require_server_url()?;
         let grp = cloud_group_or_current(group)
-            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"))?;
+            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1, IE2, and IE3 saves"))?;
         cloud::push_save(&root(), &base, &grp, &local_id)
     })
     .await
@@ -1888,8 +1893,8 @@ async fn cloud_pull(remote_id: String, group: Option<String>) -> Result<cloud::P
     tauri::async_runtime::spawn_blocking(move || {
         let base = account::require_server_url()?;
         let grp = cloud_group_or_current(group)
-            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"))?;
-        cloud::pull_save(&root(), &base, &grp, &remote_id)
+            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1, IE2, and IE3 saves"))?;
+        cloud::pull_save_for(&root(), &base, &grp, &remote_id, current_3ds_stem_for_group(&grp))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1926,8 +1931,8 @@ async fn cloud_sync_all(group: Option<String>) -> Result<cloud::SyncAllResult, S
     tauri::async_runtime::spawn_blocking(move || {
         let base = account::require_server_url()?;
         let grp = cloud_group_or_current(group)
-            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1 and IE2 saves"))?;
-        cloud::sync_all(&root(), &base, &grp)
+            .ok_or_else(|| account::api_err("cloud.errors.unsupportedGame", "Cloud saves are available for European IE1, IE2, and IE3 saves"))?;
+        cloud::sync_all_for(&root(), &base, &grp, current_3ds_stem_for_group(&grp))
     })
     .await
     .map_err(|e| e.to_string())?

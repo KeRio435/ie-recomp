@@ -1632,7 +1632,7 @@
   "cloud": {
     "title": "Cloud-Spielstände",
     "slotsUsage": "{{used}} / {{max}} Plätze · {{size}} / {{quota}}",
-    "unsupportedGame": "Cloud-Spielstände sind für europäische Spielstände von Inazuma Eleven 1 und 2 verfügbar.",
+    "unsupportedGame": "Cloud-Spielstände sind für europäische Spielstände von Inazuma Eleven 1, 2 und 3 verfügbar.",
     "signedOutHint": "Melde dich an, um bis zu 3 Solo-Spielstände pro Spiel geräteübergreifend zu synchronisieren.",
     "syncNow": "Jetzt synchronisieren",
     "uploadSelected": "Ausgewählten Spielstand hochladen",
@@ -1682,7 +1682,7 @@
       "invalidLocalSave": "Ungültiger lokaler Spielstand-Dateiname.",
       "readFailed": "Die lokale Spielstand-Datei konnte nicht gelesen werden: {{detail}}",
       "storageFailed": "Lokale Cloud-Synchronisierungsdaten konnten nicht geschrieben werden: {{detail}}",
-      "unsupportedGame": "Cloud-Spielstände sind für europäische Spielstände von Inazuma Eleven 1 und 2 verfügbar.",
+      "unsupportedGame": "Cloud-Spielstände sind für europäische Spielstände von Inazuma Eleven 1, 2 und 3 verfügbar.",
       "wrongGroup": "Dieser Spielstand gehört zu einem anderen Spiel.",
       "badSaveId": "Ungültige Cloud-Spielstand-Kennung.",
       "badChecksum": "Ungültige Prüfsumme vom Server zurückgegeben.",
