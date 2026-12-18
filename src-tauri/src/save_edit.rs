@@ -399,6 +399,25 @@ fn ie3_tree_order(product_code: &str) -> [&'static str; 2] {
     }
 }
 
+/// IE3 `item.dat`: 1,024 records of 44 bytes; the name is hidden in each record. Every name byte
+/// is stored as `rotr6(b) ^ 0xAD` (a zero byte reads 0xAD) at a shuffled offset: name position
+/// `IE3_ITEM_NAME_ORDER[j]` sits at record offset `IE3_ITEM_NAME_SLOTS[j]`. Worked out from the
+/// European cartridges (English, French, German) by matching names of every length; names are
+/// at most 25 bytes long there.
+const IE3_ITEM_RECORD: usize = 44;
+const IE3_ITEM_NAME_SLOTS: [usize; 29] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29];
+const IE3_ITEM_NAME_ORDER: [usize; 29] = [3, 0, 5, 8, 7, 2, 9, 12, 1, 10, 21, 4, 11, 6, 13, 16, 17, 18, 25, 14, 19, 22, 23, 26, 27, 28, 15, 24, 20];
+
+/// The name of one IE3 `item.dat` record, in the game's European text encoding ("" when empty).
+fn ie3_item_name(rec: &[u8]) -> String {
+    let mut name = [0u8; 29];
+    for (slot, pos) in IE3_ITEM_NAME_SLOTS.iter().zip(IE3_ITEM_NAME_ORDER) {
+        let b = rec[*slot] ^ 0xAD;
+        name[pos] = b.rotate_left(6);
+    }
+    from_eu_text(&name)
+}
+
 fn read_b123_table<R: Read + Seek>(b123: &B123Index, romfs: &mut RomFs3ds<R>, path: &str) -> Option<Vec<u8>> {
     let raw = b123.read_file(romfs, path).ok()??;
     if raw.starts_with(b"SSZL") {
@@ -568,11 +587,29 @@ impl Game {
             }
         }
 
+        // 4. Item names (`item.dat`, hidden names, see `ie3_item_name`); the record number is the
+        // inventory index of the save.
+        let mut items = Vec::new();
+        'items: for &lang in &langs {
+            for &tree in &trees {
+                let Some(raw) = read_b123_table(&b123, romfs, &format!("{lang}/{tree}/data_iz/logic/item.dat")) else { continue };
+                for (id, rec) in raw.chunks_exact(IE3_ITEM_RECORD).enumerate().take(ITEM_COUNT).skip(1) {
+                    let name = ie3_item_name(rec);
+                    if let (false, Ok(id)) = (name.trim().is_empty(), u16::try_from(id)) {
+                        items.push((id, name, String::new()));
+                    }
+                }
+                if !items.is_empty() {
+                    break 'items;
+                }
+            }
+        }
+
         if players.is_empty() && techniques.is_empty() {
             return None;
         }
         Some(Game {
-            items: Vec::new(),
+            items,
             players,
             locked_items: HashSet::new(),
             techniques,
@@ -851,7 +888,10 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
     let items = if g == GameKind::Ie3 {
         (0..ITEM_COUNT as u16)
             .filter(|&k| d[IE3_ITEMS + k as usize] != 0)
-            .map(|k| ItemCount { id: k, count: d[IE3_ITEMS + k as usize], locked: false, name: String::new(), kind: String::new() })
+            .map(|k| {
+                let name = game.and_then(|gm| gm.items.iter().find(|i| i.0 == k)).map(|i| i.1.clone()).unwrap_or_default();
+                ItemCount { id: k, count: d[IE3_ITEMS + k as usize], locked: false, name, kind: String::new() }
+            })
             .collect()
     } else {
         let name_of = |id: u16| game.and_then(|gm| gm.items.iter().find(|i| i.0 == id)).map(|i| (i.1.clone(), i.2.clone()));
@@ -2469,7 +2509,10 @@ mod tests {
         assert!(g_en.techniques.iter().any(|(id, name, kind)| *id == 422 && name == "Fist of Justice" && kind == "catch"));
         assert!(g_en.techniques.iter().any(|(id, name, kind)| *id == 120 && name == "The Wall" && kind == "block"));
 
+        assert_eq!(g_en.items.iter().find(|i| i.0 == 1).map(|i| i.1.as_str()), Some("Mineral water"));
+        assert_eq!(g_en.items.iter().find(|i| i.0 == 45).map(|i| i.1.as_str()), Some("Ticket from the Future"));
         let g_fr = Game::from_3ds_rom_with_lang(Path::new(&rom_path), Some("fr")).expect("load FR 3DS tables");
+        assert_eq!(g_fr.items.iter().find(|i| i.0 == 1).map(|i| i.1.as_str()), Some("Eau minérale"));
         assert!(g_fr.techniques.iter().any(|(id, name, _)| *id == 422 && name == "Poing de la justice"));
 
         let Ok(sav_path) = std::env::var("IE3_SAVE") else { return };
@@ -2518,6 +2561,33 @@ mod tests {
             v2.players[0].ie3_stats,
             Some(Ie3PlayerStats { fp_bonus: 30, tp_bonus: 40, kick: 5, body: 6, guard: 7, control: 8, speed: 9, guts: 10, stamina: 11 })
         );
+    }
+
+    /// Hides a name the way IE3's `item.dat` does (the inverse of `ie3_item_name`).
+    fn hide_ie3_item_name(name: &[u8]) -> Vec<u8> {
+        let mut rec = vec![0xADu8; IE3_ITEM_RECORD];
+        let mut plain = [0u8; 29];
+        plain[..name.len()].copy_from_slice(name);
+        for (slot, pos) in IE3_ITEM_NAME_SLOTS.iter().zip(IE3_ITEM_NAME_ORDER) {
+            rec[*slot] = plain[pos].rotate_right(6) ^ 0xAD;
+        }
+        rec
+    }
+
+    #[test]
+    fn ie3_item_names_are_unhidden() {
+        let mut sorted = IE3_ITEM_NAME_ORDER;
+        sorted.sort_unstable();
+        assert_eq!(sorted, std::array::from_fn::<usize, 29, _>(|i| i), "the order is a permutation");
+        assert!(!IE3_ITEM_NAME_SLOTS.contains(&28), "offset 28 holds item data, not the name");
+        for name in [&b"Mineral water"[..], b"Ticket from the Future", b"Quagmire\x81fs move manuals", b"A"] {
+            assert_eq!(ie3_item_name(&hide_ie3_item_name(name)), from_eu_text(name));
+        }
+        // A record of the real layout: "Water" hidden, byte 28 (item data) ignored.
+        let mut rec = hide_ie3_item_name(b"Water");
+        rec[28] = 0x42;
+        assert_eq!(ie3_item_name(&rec), "Water");
+        assert_eq!(ie3_item_name(&[0xAD; IE3_ITEM_RECORD]), "");
     }
 
     /// A made-up IE2 save of another European cartridge (`code` at 0x14), with `name` as the
@@ -2655,3 +2725,4 @@ mod tests {
         assert_eq!(d, orig);
     }
 }
+
