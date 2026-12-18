@@ -1370,4 +1370,139 @@ mod tests {
         assert_eq!(code_of(&apply(&mut ie2, &Edit { techniques: vec![(1, [162, 0, 0, 0, 0, 0])], ..Default::default() }, None).unwrap_err()).as_deref(), Some("editor.noCartridge"));
         assert_eq!(ie2, snap);
     }
+
+    /// A made-up IE2 save of another European cartridge (`code` at 0x14), with `name` as the
+    /// player's name in the summary (the game's one-byte European letters) and sentinel bytes in
+    /// uid 7's record (FP/TP at +0x34/+0x36, two learned techniques), so a round trip can prove
+    /// nothing else moved.
+    fn regional_save(code: &[u8; 4], name: &str) -> Vec<u8> {
+        let mut d = save();
+        d[0x14..0x18].copy_from_slice(code);
+        let raw = crate::editor::encode(name).unwrap();
+        d[S_USER..S_USER + 24].fill(0);
+        d[S_USER..S_USER + raw.len()].copy_from_slice(&raw);
+        d[S_TEAM_NAME..S_TEAM_NAME + 6].copy_from_slice(b"Raimon");
+        let o = IE2_PLAYERS + PLAYER;
+        for (at, v) in [(0x34usize, 77u16), (0x36, 88), (P_TECHS, 1), (P_TECHS + 2, 3)] {
+            d[o + at..o + at + 2].copy_from_slice(&v.to_le_bytes());
+        }
+        d[o + 0x44] = 0x5A; // first evolution counter, right after the six slots
+        fix_crcs(&mut d);
+        d
+    }
+
+    /// Bug 1.7.c-27 on the Italian and Spanish IE2 cartridges (`BEEI`, `BEBI`, `BEES`, `BEBS`):
+    /// the names come from the region's own tables (`data_iz/logic/it`, `data_iz/logic/sp`), the
+    /// player's name in the summary keeps its accents, all six learned techniques of a player are
+    /// written and read back, the checksums stay valid, no other byte changes, and putting the old
+    /// techniques back gives the original file byte for byte.
+    #[test]
+    fn ie2_italian_spanish_name_and_six_techniques_round_trip() {
+        for (code, folder, roster, user) in [
+            (*b"BEEI", "data_iz/logic/it", "Nicolò Bàrbaro", "Nicolò"),
+            (*b"BEBI", "data_iz/logic/it", "Lùcio Cortés", "Niccolò"),
+            (*b"BEES", "data_iz/logic/sp", "Íñigo Muñoz", "Íñigo"),
+            (*b"BEBS", "data_iz/logic/sp", "¿Begoña?", "Begoña"),
+        ] {
+            let tag = std::str::from_utf8(&code).unwrap();
+            let ver = crate::cartridge::version_of(tag).unwrap();
+            assert!(ver.editor && ver.game == "ie2" && ver.saves == "ie2", "{tag}: the launcher lets the save editor change it");
+
+            let mut t = crate::editor::tests::regional_tables(code, roster);
+            assert_eq!(t.logic_dir(), folder, "{tag}");
+            t.unit[UNIT + 0x40] = 1; // experience curve 1
+            let lvup: Vec<u8> = (0..2u32).flat_map(|_| (1..=LEVELS as u32).flat_map(|n| (10 * n * n).to_le_bytes())).collect();
+            let g = Game::from_tables(&t, &lvup);
+            assert_eq!(g.techniques.iter().map(|x| x.0).collect::<Vec<_>>(), [1, 2, 3, 4, 5, 6], "{tag}");
+
+            let orig = regional_save(&code, user);
+            let v = view(&orig, Some(&g)).unwrap();
+            assert!(v.editable && v.checked && v.named && v.game == "ie2", "{tag}");
+            assert_eq!((v.summary.code.as_str(), v.summary.player.as_str(), v.summary.team.as_str()), (tag, user, "Raimon"));
+            let p7 = v.players.iter().find(|p| p.uid == 7).unwrap();
+            assert_eq!((p7.name.as_str(), p7.editable, p7.techniques), (roster, true, [1, 3, 0, 0, 0, 0]), "{tag}");
+
+            let all_six = [6, 5, 4, 3, 2, 1];
+            let mut d = orig.clone();
+            apply(&mut d, &Edit { techniques: vec![(7, all_six)], ..Default::default() }, Some(&g)).unwrap();
+            assert!(crcs_ok(&d), "{tag}: valid checksums");
+            let rec = IE2_PLAYERS + PLAYER;
+            for (slot, want) in all_six.iter().enumerate() {
+                assert_eq!(u16_at(&d, rec + P_TECHS + 2 * slot), *want, "{tag}: slot {slot}");
+            }
+            for i in 0..SIZE {
+                let allowed = (0x40..0x48).contains(&i) || (rec + P_TECHS..rec + P_TECHS + 2 * P_TECH_SLOTS).contains(&i);
+                if !allowed {
+                    assert_eq!(d[i], orig[i], "{tag}: unexpected byte diff at {i:#x}");
+                }
+            }
+            assert_eq!(d[rec + 0x44], 0x5A, "{tag}: the evolution counters stay");
+            let after = view(&d, Some(&g)).unwrap();
+            assert_eq!(after.players.iter().find(|p| p.uid == 7).unwrap().techniques, all_six, "{tag}");
+            assert_eq!(after.summary, v.summary, "{tag}: the summary (name with accents) is kept");
+            let listed = crate::saves::read(&d);
+            assert!(listed.valid && !listed.empty && !listed.unknown, "{tag}");
+            assert_eq!((listed.code.as_str(), listed.player.as_str()), (tag, user));
+
+            // An unknown technique is refused and leaves the save as it was.
+            let snap = d.clone();
+            assert!(apply(&mut d, &Edit { techniques: vec![(7, [6, 5, 4, 3, 2, 7])], ..Default::default() }, Some(&g)).is_err());
+            assert_eq!(d, snap, "{tag}: nothing changes when refused");
+
+            // The old techniques back: the original file, byte for byte.
+            apply(&mut d, &Edit { techniques: vec![(7, [1, 3, 0, 0, 0, 0])], ..Default::default() }, Some(&g)).unwrap();
+            assert_eq!(d, orig, "{tag}: byte-for-byte revert");
+        }
+    }
+
+    /// Italian/Spanish IE2 through the files: the safety copy, the permanent mark and the summary
+    /// name with accents survive a write; techniques need the cartridge (refused without it).
+    #[test]
+    fn ie2_italian_spanish_file_write() {
+        let root = std::env::temp_dir().join(format!("ie-save-edit-esit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (saves, backups) = (root.join("saves"), root.join("backups"));
+        std::fs::create_dir_all(&saves).unwrap();
+        let none = root.join("no-cartridge.nds");
+        for (code, user) in [(b"BEEI", "Nicolò"), (b"BEBI", "Niccolò"), (b"BEES", "Íñigo"), (b"BEBS", "Begoña")] {
+            let id = format!("{}-1.sav", std::str::from_utf8(code).unwrap().to_ascii_lowercase());
+            let orig = regional_save(code, user);
+            std::fs::write(saves.join(&id), &orig).unwrap();
+            let err = write(&saves, &backups, &id, &none, &Edit { techniques: vec![(7, [1, 2, 3, 4, 5, 6])], ..Default::default() }).unwrap_err();
+            assert_eq!(code_of(&err).as_deref(), Some("editor.noCartridge"));
+            assert_eq!(std::fs::read(saves.join(&id)).unwrap(), orig, "refused: the file is untouched");
+            let copy = write(&saves, &backups, &id, &none, &Edit { money: Some(4321), ..Default::default() }).unwrap().unwrap();
+            assert_eq!(std::fs::read(backups.join(&copy)).unwrap(), orig);
+            let back = read(&saves, &id, &none).unwrap();
+            assert_eq!((back.money, back.summary.player.as_str(), back.marks.modified), (4321, user, true));
+            assert!(crate::saves::list_for(&saves, std::str::from_utf8(code).unwrap()).iter().any(|s| s.id == id));
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Real Italian or Spanish IE2 cartridge, local only (synthetic save over its real tables):
+    ///   IE_ROM=…/rom.nds cargo test --lib save_edit::tests::real_ie2_esit -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_ie2_esit() {
+        let Ok(rom_path) = std::env::var("IE_ROM") else { return };
+        let mut nds = NdsFile::open(Path::new(&rom_path)).unwrap();
+        let code = nds.code();
+        assert!(matches!(&code, b"BEEI" | b"BEBI" | b"BEES" | b"BEBS"), "{:?}", std::str::from_utf8(&code));
+        let g = Game::from_nds(&mut nds).unwrap();
+        assert!(g.players.len() >= 1000 && g.techniques.len() >= 300);
+        let (mark, _) = g.players.get(&1).expect("Mark Evans uid 1");
+        let six: [u16; 6] = std::array::from_fn(|i| g.techniques[i * 7].0);
+        let mut d = regional_save(&code, "Íñigo Nicolò");
+        let orig = d.clone();
+        apply(&mut d, &Edit { techniques: vec![(1, six)], ..Default::default() }, Some(&g)).unwrap();
+        let v = view(&d, Some(&g)).unwrap();
+        let p = v.players.iter().find(|p| p.uid == 1).unwrap();
+        assert_eq!((p.name.as_str(), p.techniques), (mark.as_str(), six));
+        assert_eq!(v.summary.player, "Íñigo Nicolò");
+        let names: Vec<&str> = six.iter().map(|id| g.techniques.iter().find(|t| t.0 == *id).unwrap().1.as_str()).collect();
+        println!("{}: {mark} learns {names:?}", std::str::from_utf8(&code).unwrap());
+        apply(&mut d, &Edit { techniques: vec![(1, [0; 6])], ..Default::default() }, Some(&g)).unwrap();
+        assert_eq!(d, orig);
+    }
 }

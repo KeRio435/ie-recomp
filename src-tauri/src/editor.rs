@@ -1227,7 +1227,7 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn tables() -> Tables {
@@ -1861,6 +1861,119 @@ mod tests {
 
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// IE2 Italian/Spanish tables (`BEEI`/`BEBI`, `BEES`/`BEBS`) for the editors' tests: player
+    /// record 1 (uid 7) renamed `name` (the region's accents), and six techniques (`command.dat`
+    /// 1 to 6, each with a name), so a player can hold six different learned techniques.
+    pub(crate) fn regional_tables(code: [u8; 4], name: &str) -> Tables {
+        let mut t = tables();
+        t.code = code;
+        t.command.resize(COMMAND * 7, 0);
+        t.strs.resize(32 * 7, 0);
+        for id in 2..=6usize {
+            let c = id * COMMAND;
+            t.command[c] = KINDS[(id - 2) % KINDS.len()].0;
+            t.command[c + 8] = 1 + (id % 4) as u8;
+            put16(&mut t.command, c + 4, 10 * id as u16);
+            put16(&mut t.command, c + 6, 40 + id as u16);
+            put16(&mut t.command, c + 0x14, id as u16);
+            let label = encode(&format!("Tècnica {id}")).unwrap();
+            t.strs[id * 32..id * 32 + label.len()].copy_from_slice(&label);
+        }
+        let mut p = t.player(1);
+        p.name = name.into();
+        p.short = name.into();
+        t.set_player(&p).unwrap();
+        t
+    }
+
+    /// Bug 1.7.c-27 on the Italian and Spanish cartridges: a player's name (unitbase.dat and the
+    /// player search, usearch.dat) and techniques (unitstat.dat) both reach the mod, in the
+    /// region's own folder (`data_iz/logic/it`, `data_iz/logic/sp`), for both halves of the pair.
+    #[test]
+    fn ie2_italian_spanish_player_name_and_techniques_mod() {
+        for (code, folder, list, name) in [
+            (*b"BEEI", "data_iz/logic/it", "BEEI, BEBI", "Nicolò Bàrbaro"),
+            (*b"BEBI", "data_iz/logic/it", "BEEI, BEBI", "Lùcio Cortés"),
+            (*b"BEES", "data_iz/logic/sp", "BEES, BEBS", "Íñigo Muñoz"),
+            (*b"BEBS", "data_iz/logic/sp", "BEES, BEBS", "¿Begoña?"),
+        ] {
+            let game = regional_tables(code, "Jean é");
+            assert_eq!(game.techniques().len(), 6, "{list}: six named techniques");
+            let tag = std::str::from_utf8(&code).unwrap();
+            let dir = std::env::temp_dir().join(format!("ie-editor-esit-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+
+            let mut p = game.player(1);
+            p.name = name.into();
+            p.short = name.chars().take(8).collect();
+            p.techniques = [[2, 1], [3, 5], [4, 12], [6, 20]];
+            assert_eq!(write_mod(&game, &dir, Edits { players: vec![p.clone()], ..Default::default() }).unwrap(), 1);
+            let ini = std::fs::read_to_string(dir.join("mod.ini")).unwrap();
+            assert!(ini.contains(&format!("game = {list}\n")), "{ini}");
+            assert!(!dir.join("files").join(LOGIC).exists(), "{tag}: nothing in the French folder");
+
+            let files = dir.join("files").join(folder);
+            let patch = |f: &str, src: &[u8]| bps_apply(&std::fs::read(files.join(f)).unwrap(), src).unwrap();
+            let patched = Tables {
+                unit: patch("unitbase.dat.bps", &game.unit),
+                stat: patch("unitstat.dat.bps", &game.stat),
+                usearch: patch("usearch.dat.bps", &game.usearch),
+                ..game.clone()
+            };
+            let got = patched.player(1);
+            assert_eq!((got.name.as_str(), got.short.as_str()), (name, p.short.as_str()), "{tag}");
+            assert_eq!(got.techniques, [[2, 1], [3, 5], [4, 12], [6, 20]], "{tag}");
+            assert_eq!(decode(&patched.usearch[0x10..0x10 + SEARCH_NAME]), name, "{tag}: player search follows");
+
+            let reloaded = data_of(&game, &read_edits(&dir)).unwrap();
+            let rp = reloaded.players.iter().find(|x| x.id == 1).unwrap();
+            assert_eq!((rp.name.as_str(), rp.techniques), (name, [[2, 1], [3, 5], [4, 12], [6, 20]]), "{tag}");
+            assert_eq!(reloaded.game_players.iter().find(|x| x.id == 1).unwrap().name, "Jean é", "{tag}: game values kept");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// Real Italian or Spanish IE2 cartridge (`BEEI`, `BEBI`, `BEES` or `BEBS`), local only:
+    ///   IE_TEST_ROM=…/rom.nds cargo test --lib editor::tests::real_cartridge_ie2_esit -- --ignored
+    #[test]
+    #[ignore]
+    fn real_cartridge_ie2_esit() {
+        let Some(mut nds) = std::env::var("IE_TEST_ROM").ok().and_then(|p| NdsFile::open(Path::new(&p)).ok()) else {
+            eprintln!("IE_TEST_ROM not given or not there: skipped");
+            return;
+        };
+        let t = Tables::from_nds(&mut nds).unwrap();
+        let (folder, mod_id, list) = match &t.code {
+            b"BEEI" | b"BEBI" => ("data_iz/logic/it", "editor-ie2it", "BEEI, BEBI"),
+            b"BEES" | b"BEBS" => ("data_iz/logic/sp", "editor-ie2es", "BEES, BEBS"),
+            other => panic!("expected an Italian or Spanish IE2 cartridge, got {:?}", std::str::from_utf8(other)),
+        };
+        assert_eq!((t.logic_dir(), t.mod_id(), t.mod_games()), (folder, mod_id, list.into()));
+        let mark = t.player(1);
+        assert_eq!((mark.position.as_str(), mark.element.as_str()), ("GK", "earth"));
+        assert!(t.players().len() > 1000 && t.techniques().len() > 300);
+        let mut copy = t.clone();
+        for p in t.players() {
+            copy.set_player(&p).unwrap();
+        }
+        assert!(copy.unit == t.unit && copy.stat == t.stat && copy.usearch == t.usearch, "every record reads back as it was");
+        let ids: Vec<u16> = t.techniques().iter().map(|x| x.id).take(4).collect();
+        let dir = std::env::temp_dir().join(format!("ie-editor-real-esit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut edited = mark.clone();
+        edited.name = "Íñigo Nicolò".into();
+        edited.short = "Íñigo".into();
+        edited.techniques = [[ids[0], 1], [ids[1], 1], [ids[2], 1], [ids[3], 1]];
+        assert_eq!(write_mod(&t, &dir, Edits { players: vec![edited.clone()], ..Default::default() }).unwrap(), 1);
+        let files = dir.join("files").join(folder);
+        let unit = bps_apply(&std::fs::read(files.join("unitbase.dat.bps")).unwrap(), &t.unit).unwrap();
+        let stat = bps_apply(&std::fs::read(files.join("unitstat.dat.bps")).unwrap(), &t.stat).unwrap();
+        let got = Tables { unit, stat, ..t.clone() }.player(1);
+        assert_eq!((got.name.as_str(), got.short.as_str(), got.techniques), ("Íñigo Nicolò", "Íñigo", edited.techniques));
+        eprintln!("{}: Mark = {:?}, techniques {:?} -> {:?}", list, mark.name, mark.techniques, got.techniques);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Real English IE2 cartridge (`BEEP` or `BEBP`) check:
