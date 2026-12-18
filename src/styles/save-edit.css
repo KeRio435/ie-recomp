@@ -43,3 +43,15 @@
 .save-edit .se-btns { display: flex; gap: 6px; flex: none; }
 .save-edit .sk:disabled { opacity: .45; cursor: default; filter: saturate(.6); }
 .sk.se-off { opacity: .45; filter: grayscale(1); }
+
+/* Keep the SaveEditor comfortably above the footer on compact / handheld screens (<= 1080 x 660),
+   regardless of Vite CSS bundle order relative to app.css. */
+@media (max-width: 1080px) {
+  .modal.confirm.save-edit { width: min(600px, calc(100vw - 32px)); }
+}
+@media (max-height: 660px) {
+  .modal.confirm.save-edit { top: 46px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; }
+  .modal.confirm.save-edit .bd { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+  .modal.confirm.save-edit .se-list { max-height: calc(100vh - 340px); min-height: 130px; }
+  .modal.confirm.save-edit .ft { flex: none; }
+}
