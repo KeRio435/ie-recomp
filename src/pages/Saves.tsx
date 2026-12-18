@@ -107,13 +107,16 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   );
 }
 
-/** Saves tab for Nintendo 3DS games: manages the per-edition save folder and safety backups. */
-export function Saves3ds({ game, save, running, onPlay, onBackups }: {
-  game: Game; save?: Save; running: boolean; onPlay: () => void; onBackups: (id: string) => void;
+/** Saves tab for Nintendo 3DS games: displays verified IE3 save metadata, import, and safety backups. */
+export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
+  game: Game; save?: Save; running: boolean; onPlay: () => void; onImport: () => void; onBackups: (id: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const when = save ? ago(t, save.lastPlayed, i18n.language) : null;
+  const hasSave = !!save && !save.empty;
+  const hasMetadata = hasSave && save.chapter > 0;
+  const when = hasSave ? ago(t, save.lastPlayed, i18n.language) : null;
   const sub = cartridgeSubtitle(t, game);
+  const folder = `saves/${game.stem ?? "ie3"}/`;
   usePageKeys({ a: onPlay });
   return (
     <>
@@ -126,18 +129,75 @@ export function Saves3ds({ game, save, running, onPlay, onBackups }: {
         </span>
       </div>
       <div className="tools">
+        <Sk size="sm" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
         <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
-        {save && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
+        {hasSave && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
       </div>
-      <div className="page">
-        <Empty icon="save" title={save ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("empty.savesTitle")}
-          text={when ? `${t("home.lastPlayed", { when })} · ${t("saves.ie3FolderNote", { folder: `saves/${game.stem ?? "ie3"}/` })}` : t("empty.saves3ds")}
-          action={<div className="empty-actions">
-            <Act compact label={t(running ? "home.playing" : save ? "saves.play" : "home.newGame")} busy={running} onClick={onPlay} />
-            {save && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
-            <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
-          </div>} />
-      </div>
+      {hasMetadata ? (
+        <div className="page split">
+          <div className="list">
+            <button className="row save-row picked" onClick={onPlay}>
+              <Art id={save.art} className="thumb-row" />
+              <div>
+                <b className="nm2" title={saveName(t, save)}><span>{saveNameParts(t, save)[0]}</span></b>
+                <div className="sub">
+                  {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
+                  {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
+                  {[save.team, save.location, playTime(t, save.playMinutes), when].filter(Boolean).join(" · ")}
+                </div>
+              </div>
+              <Chapters done={save.chapter} />
+              <div className="n"><small>{t("home.level")}</small>{save.level}</div>
+            </button>
+            <button className="drop" onClick={onImport}><Icon name="import" /> {t("saves.import")}</button>
+            <div className="list-tools">
+              <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
+              <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>
+            </div>
+            <p className="note" style={{ fontSize: 12, color: "#9fb4dc", margin: "4px 6px 0", lineHeight: 1.45 }}>
+              {t("saves.ie3FolderNote", { folder })}
+            </p>
+          </div>
+          <div className="vp detail">
+            <Art id={save.art} className="img">
+              <div className="nm">
+                <span>{save.location ? `${t("saves.selected")} · ${save.location}` : t("saves.selected")}</span>
+                <b>{saveName(t, save)}</b>
+                {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
+                {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
+              </div>
+            </Art>
+            <div className="stats">
+              <div><small>{t("saves.level")}</small><b>{save.level}</b></div>
+              <div><small>{t("saves.members")}</small><b>{save.members}</b></div>
+              <div><small>{t("saves.time")}</small><b>{playTime(t, save.playMinutes)}</b></div>
+              <div><small>{t("saves.achievements")}</small><b>{unlockedCount(save, game.game)}/{rulesFor(game.game).length}</b></div>
+            </div>
+            <div className="row2">
+              {t("saves.team", { team: save.team, when })}
+              <b>{t("saves.chapterOf", { chapter: save.chapter })}{save.finished ? " ★" : ""}</b>
+            </div>
+            <Chapters done={save.chapter} />
+            <div className="actions">
+              <Act compact label={t(running ? "home.playing" : "saves.play")} busy={running} onClick={onPlay} />
+              <Sk size="lg" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
+              <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => onBackups(save.id)} />
+              <Sk size="lg" icon="folder" className="icon-only" title={t("saves.openFolder")} onClick={() => void openFolder("saves")} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="page">
+          <Empty icon="save" title={hasSave ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("empty.savesTitle")}
+            text={when ? `${t("home.lastPlayed", { when })} · ${t("saves.ie3FolderNote", { folder })}` : t("empty.saves3ds")}
+            action={<div className="empty-actions">
+              <Act compact label={t(running ? "home.playing" : hasSave ? "saves.play" : "home.newGame")} busy={running} onClick={onPlay} />
+              <Sk size="sm" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
+              {hasSave && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
+              <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
+            </div>} />
+        </div>
+      )}
     </>
   );
 }

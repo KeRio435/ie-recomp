@@ -14,11 +14,15 @@ import type { Item, Match, Shop, EditorData, Game, Mod, Player, Save, SaveMarks,
 interface SaveFile {
   id: string; modified: number; playFrames: number; chapter: number; finished: boolean;
   level: number; members: number; player: string; team: string; name?: string; copy?: number;
-  /** The game code of the cartridge that made it (BEEF, BEBS…). */
+  /** The game code of the cartridge that made it (BEEF, BEBS, AXGP…). */
   code: string;
+  /** True when a 3DS edition folder exists without an active save slot. */
+  empty?: boolean;
+  /** Current area / location name read from an IE3 3DS save. */
+  location?: string;
   /** Permanent origin marks (decision 0011: modified / imported). */
   marks?: SaveMarks;
-  /** Unlocked achievement IDs read from a 3DS edition's achievements.json. */
+  /** Unlocked achievement IDs read from a 3DS edition's achievements.json and verified save. */
   unlockedAchievements?: string[];
 }
 
@@ -29,7 +33,8 @@ export function toSave(f: SaveFile): Save {
   return {
     id: f.id, player: f.player, name: f.name, copy: f.copy, team: f.team, chapter: f.chapter, finished: f.finished, level: f.level,
     members: f.members, playMinutes: Math.round(f.playFrames / 3600), lastPlayed: new Date(f.modified).toISOString(),
-    art: chapterArt[f.chapter] ?? "a18", code: f.code, marks: f.marks, unlockedAchievements: f.unlockedAchievements,
+    art: chapterArt[f.chapter] ?? "a18", code: f.code, empty: f.empty || undefined, location: f.location || undefined,
+    marks: f.marks, unlockedAchievements: f.unlockedAchievements,
   };
 }
 
@@ -160,11 +165,12 @@ export async function uninstallMod(id: string): Promise<void> {
 
 // ---------- managing saves (Rust side: src-tauri/src/saves.rs) ----------
 
-/** Asks the player for a .sav file and imports it; returns its name, or null if they cancelled. */
+/** Asks the player for a save file (.sav for DS; .dat or .sav for 3DS) and imports it; returns its id, or null if cancelled. */
 export async function importSave(): Promise<string | null> {
   if (!inTauri) return browserOnly("Import");
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const path = await open({ multiple: false, directory: false, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["sav"] }] });
+  const extensions = currentGame()?.platform === "3ds" ? ["dat", "sav"] : ["sav"];
+  const path = await open({ multiple: false, directory: false, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions }] });
   return path ? invoke<string>("import_save", { path }) : null;
 }
 
@@ -192,7 +198,14 @@ export async function deleteSave(id: string): Promise<void> {
 }
 
 export async function loadSaves(): Promise<Save[]> {
-  if (!inTauri) return none ? [] : mock.saves;
+  if (!inTauri) {
+    if (none) return [];
+    const cur = currentGame();
+    if (cur?.platform === "3ds") {
+      return [{ ...mock.ie3Save, id: cur.stem ?? "ie3ogre", code: cur.id }];
+    }
+    return mock.saves;
+  }
   return (await invoke<SaveFile[]>("list_saves")).map(toSave);
 }
 

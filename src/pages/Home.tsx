@@ -101,12 +101,14 @@ function GameHeading({ game, regions, onRegion, info, onToggleInfo }: {
 }
 
 /** Home for 3DS games (Inazuma Eleven 3): launches directly without requiring a DS .sav file. */
-export function Home3ds({ game, regions = [], onRegion, save, running, error, onPlay, onBackups }: {
+export function Home3ds({ game, regions = [], onRegion, save, running, error, onPlay, onImport, onBackups }: {
   game: Game; regions?: RegionOf[]; onRegion?: (region: string) => void;
-  save?: Save; running: boolean; error: unknown; onPlay: () => void; onBackups?: (id: string) => void;
+  save?: Save; running: boolean; error: unknown; onPlay: () => void; onImport?: () => void; onBackups?: (id: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const when = save ? ago(t, save.lastPlayed, i18n.language) : null;
+  const hasSave = !!save && !save.empty;
+  const hasMetadata = hasSave && save.chapter > 0;
+  const when = hasSave ? ago(t, save.lastPlayed, i18n.language) : null;
   const [info, setInfo] = useState(false);
   usePageKeys({ a: onPlay, back: () => { if (!info) return false; setInfo(false); return true; } });
   return (
@@ -116,21 +118,28 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
         <div className="label">{when ? t("home.lastPlayed", { when }) : t("home.ie3Ready")}</div>
         <div className="logo">IE <span>RECOMP</span></div>
-        <p>{t("home.ie3Subtitle", { game: gameName(t, game) })}</p>
-        <Act label={t(running ? "home.playing" : save ? "home.continue" : "saves.play")} busy={running} onClick={onPlay} />
+        <p>{hasMetadata ? t("home.summary", { player: save.player, team: save.team, chapter: save.chapter }) : t("home.ie3Subtitle", { game: gameName(t, game) })}</p>
+        <Act label={t(running ? "home.playing" : hasSave ? "home.continue" : "saves.play")} busy={running} onClick={onPlay} />
         {error != null && <div className="play-error">{t("home.error", { reason: errorText(error, t) })}</div>}
       </div>
       <div className="strip">
         <div className="hsave">
-          <Art id={game.art} className="hthumb" />
+          <Art id={hasMetadata ? save.art : game.art} className="hthumb" />
           <div className="in">
-            <div className="lab">{t("home.ie3SaveFolder")}</div>
-            <b>{save ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("home.ie3NoSave")}</b>
-            <small>{when ? t("home.lastPlayed", { when }) : t("home.ie3SaveHint")}</small>
+            <div className="lab">{hasMetadata ? t("home.selected") : t("home.ie3SaveFolder")}</div>
+            <b>{hasMetadata ? saveName(t, save) : hasSave ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("home.ie3NoSave")}</b>
+            <small>
+              {hasMetadata
+                ? [save.location, t("home.cardInfo", { team: save.team, members: save.members, time: playTime(t, save.playMinutes), when: when! })].filter(Boolean).join(" · ")
+                : when ? t("home.lastPlayed", { when }) : t("home.ie3SaveHint")}
+            </small>
+            {hasMetadata && <Chapters done={save.chapter} />}
           </div>
+          {hasMetadata && <div className="lv">{t("home.level")}<em>{save.level}</em></div>}
         </div>
         <div className="side2">
-          {save && onBackups && <Sk icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
+          {onImport && <Sk icon="import" onClick={onImport}>{t("home.import")}</Sk>}
+          {hasSave && onBackups && <Sk icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
           <Sk icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
         </div>
       </div>

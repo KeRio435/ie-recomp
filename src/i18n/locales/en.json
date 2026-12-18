@@ -350,6 +350,18 @@
         "name": "First Save",
         "desc": "Save your adventure for the first time."
       },
+      "first_4v4_win": {
+        "name": "Street Duelist",
+        "desc": "Win your first 4v4 battle."
+      },
+      "first_11v11_win": {
+        "name": "First Full Match",
+        "desc": "Win your first 11v11 match."
+      },
+      "story_finished": {
+        "name": "World Champions",
+        "desc": "Finish the story of Inazuma Eleven 3."
+      },
       "widescreen_match": {
         "name": "Wide Pitch",
         "desc": "Play a 3D scene in Widescreen."

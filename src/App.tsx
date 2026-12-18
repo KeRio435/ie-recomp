@@ -398,14 +398,14 @@ export default function App() {
       { id: "action:play", group: g("actions"), label: t("search.play"), icon: "ball", run: () => { setPage("home"); play(); } },
       ...(!ctr && saves?.length ? [{ id: "action:newGame", group: g("actions"), label: t("home.newFile"), icon: "ball", run: () => setConfirmNew(true) } as SearchItem] : []),
       { id: "action:updates", group: g("actions"), label: t("search.updates"), icon: "refresh", run: () => setNews(true) },
-      ...(!ctr ? [{ id: "action:importSave", group: g("actions"), label: t("search.importSave"), icon: "import", run: saveActions.onImport } as SearchItem] : []),
+      { id: "action:importSave", group: g("actions"), label: t("search.importSave"), icon: "import", run: saveActions.onImport },
       { id: "action:installMod", group: g("actions"), label: t("search.installMod"), icon: "mods", run: () => { setPage("mods"); onInstallMod(); } },
       { id: "action:shots", group: g("actions"), label: t("search.openShots"), icon: "image", run: () => void openFolder("shots") },
       { id: "action:data", group: g("actions"), label: t("search.openData"), icon: "folder", run: () => void openFolder("data") },
       ...pages.map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(`tabs.${id}`), icon, run: () => setPage(id) })),
       ...searchableSettings.map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
         hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
-      ...(saves ?? []).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
+      ...(saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
         run: () => { setSaveId(sv.id); setPage("saves"); } })),
       ...mods.map((m): SearchItem => ({ id: `mod:${m.id}`, group: g("mods"), label: m.example ? t(m.name) : m.name,
         hint: m.example ? t(m.description) : m.description, icon: "mods", run: () => setPage("mods") })),
@@ -449,8 +449,8 @@ export default function App() {
 
       {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} />}
       {ctr ? (<>
-        {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onBackups={saveActions.onBackups} />}
-        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onBackups={saveActions.onBackups} />}
+        {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
+        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
         {page === "achievements" && <Achievements game={game} list={achievementsFor(save, game.game)} menuOpen={false} />}
       </>) : save ? (<>
         {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={saveActions.onImport} />}

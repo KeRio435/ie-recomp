@@ -433,7 +433,15 @@ fn finish_play(
 /// Imports a save chosen by the player; returns its name in saves/.
 #[tauri::command]
 async fn import_save(path: String) -> Result<String, String> {
-    blocking(move || saves::import_for(&root().join("saves"), std::path::Path::new(&path), Some(game::version().code))).await
+    blocking(move || {
+        let v = game::version();
+        let saves_dir = root().join("saves");
+        if v.is_3ds() {
+            let _ = backups::backup_dir(&root().join("backups"), &saves_dir, v.stem);
+        }
+        saves::import_for(&saves_dir, std::path::Path::new(&path), Some(v.code))
+    })
+    .await
 }
 
 /// Copies a save under a new name; returns that name.

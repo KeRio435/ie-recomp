@@ -12,6 +12,34 @@ export const saves: Save[] = [
   { id: "3", player: "Mark", team: "Raimon", chapter: 1, finished: false, level: 1, members: 11, playMinutes: 12, lastPlayed: hoursAgo(24 * 38), art: "a13" },
 ];
 
+/** Sample IE3 3DS save for browser dev preview (?game=ie3 / ?game=AXGP): mirrors real ina3O_save.dat fields. */
+export const ie3Save: Save = {
+  id: "ie3ogre",
+  player: "Mark",
+  team: "Inazuma Japan",
+  chapter: 4,
+  finished: false,
+  level: 28,
+  members: 22,
+  playMinutes: 745,
+  lastPlayed: hoursAgo(1),
+  art: "a12",
+  code: "AXGP",
+  location: "Raimon Gate",
+  unlockedAchievements: [
+    "first_launch",
+    "kickoff_story",
+    "first_save",
+    "first_4v4_win",
+    "first_11v11_win",
+    "chapter_02",
+    "chapter_03",
+    "chapter_04",
+    "widescreen_match",
+    "photographer",
+  ],
+};
+
 export const mods: Mod[] = [
   { id: "wide", name: "mods.examples.wide.name", description: "mods.examples.wide.desc", example: true, version: "1.2", enabled: true, author: "IE Recomp community",
     conflicts: [{ id: "fast", name: "", files: ["data_iz/logic/gamerule.dat", "overlays/ov012.bin"], count: 2, wins: false }] },

@@ -2406,6 +2406,18 @@ describe("IE3 3DS achievements (src/data/achievements.ts & locales)", () => {
     "first_launch",
     "kickoff_story",
     "first_save",
+    "first_4v4_win",
+    "first_11v11_win",
+    "chapter_02",
+    "chapter_03",
+    "chapter_04",
+    "chapter_05",
+    "chapter_06",
+    "chapter_07",
+    "chapter_08",
+    "chapter_09",
+    "chapter_10",
+    "story_finished",
     "widescreen_match",
     "second_window_pro",
     "speed_runner",
@@ -2413,19 +2425,19 @@ describe("IE3 3DS achievements (src/data/achievements.ts & locales)", () => {
     "benchmarker",
   ];
 
-  test("rulesFor and achievementsFor handle IE3 3DS (with or without save) alongside IE1 and IE2", () => {
+  test("rulesFor and achievementsFor handle IE3 3DS 20-achievement catalog alongside IE1 and IE2", () => {
     assert.equal(achievements.rulesFor("ie2").length, 23);
     assert.equal(achievements.rulesFor("ie1").length, 22);
     assert.deepEqual(achievements.rulesFor("ie3").map((r) => r.id), ie3Ids);
 
-    // Before first launch (no save entry yet): all 8 IE3 achievements exist and are locked (0).
+    // Before first launch (no save entry yet): all 20 IE3 achievements exist and are locked (0).
     const beforeLaunch = achievements.achievementsFor(undefined, "ie3");
-    assert.equal(beforeLaunch.length, 8);
+    assert.equal(beforeLaunch.length, 20);
     assert.equal(achievements.unlockedCount(undefined, "ie3"), 0);
     assert.ok(beforeLaunch.every((a) => a.progress === 0));
 
-    // After unlocking two achievements in saves/<stem>/achievements.json, toSave forwards them.
-    const mapped = source.toSave({
+    // Empty pre-allocated 3DS folder with achievements.json still unlocks runtime achievements only.
+    const emptyFolder = source.toSave({
       id: "ie3ogre",
       modified: Date.UTC(2026, 11, 17, 12, 0, 0),
       playFrames: 0,
@@ -2433,24 +2445,69 @@ describe("IE3 3DS achievements (src/data/achievements.ts & locales)", () => {
       finished: false,
       level: 0,
       members: 0,
-      player: "Inazuma Eleven 3: Team Ogre Attacks!",
+      player: "",
       team: "",
       code: "AXGP",
+      empty: true,
       unlockedAchievements: ["first_launch", "photographer"],
     });
-    assert.deepEqual(mapped.unlockedAchievements, ["first_launch", "photographer"]);
-    const afterLaunch = achievements.achievementsFor(mapped, "ie3");
-    assert.equal(achievements.unlockedCount(mapped, "ie3"), 2);
+    assert.equal(emptyFolder.empty, true);
+    assert.deepEqual(emptyFolder.unlockedAchievements, ["first_launch", "photographer"]);
+    const afterLaunch = achievements.achievementsFor(emptyFolder, "ie3");
+    assert.equal(achievements.unlockedCount(emptyFolder, "ie3"), 2);
     assert.equal(afterLaunch.find((a) => a.id === "first_launch")?.progress, 1);
     assert.equal(afterLaunch.find((a) => a.id === "photographer")?.progress, 1);
+    assert.equal(afterLaunch.find((a) => a.id === "chapter_02")?.progress, 0);
     assert.equal(afterLaunch.find((a) => a.id === "benchmarker")?.progress, 0);
+
+    // Active IE3 save forwards location and unlocks chapter/story rules from both save fields and unlockedAchievements.
+    const active = source.toSave({
+      id: "ie3ogre",
+      modified: Date.UTC(2026, 11, 18, 11, 0, 0),
+      playFrames: 2_682_000,
+      chapter: 4,
+      finished: false,
+      level: 28,
+      members: 22,
+      player: "Mark",
+      team: "Inazuma Japan",
+      location: "Mark’s Street",
+      code: "AXGP",
+      unlockedAchievements: ["first_launch", "kickoff_story", "first_save", "first_4v4_win", "first_11v11_win"],
+    });
+    assert.equal(active.location, "Mark’s Street");
+    assert.equal(active.playMinutes, 745);
+    const activeAch = achievements.achievementsFor(active, "ie3");
+    assert.equal(achievements.unlockedCount(active, "ie3"), 8); // 5 unlocked + chapters 2..4
+    assert.equal(activeAch.find((a) => a.id === "chapter_04")?.progress, 1);
+    assert.equal(activeAch.find((a) => a.id === "chapter_05")?.progress, 0);
+    assert.equal(activeAch.find((a) => a.id === "story_finished")?.progress, 0);
+
+    // Finished story unlocks chapters 2..10 and story_finished even without unlockedAchievements listing them.
+    const finished = source.toSave({
+      id: "ie3ogre",
+      modified: Date.UTC(2026, 11, 18, 12, 0, 0),
+      playFrames: 3_600_000,
+      chapter: 10,
+      finished: true,
+      level: 60,
+      members: 40,
+      player: "Mark",
+      team: "Inazuma Japan",
+      code: "AXGP",
+      unlockedAchievements: ["first_save"],
+    });
+    assert.equal(achievements.unlockedCount(finished, "ie3"), 11); // first_save + ch 2..10 + story_finished
+    assert.equal(achievements.achievementsFor(finished, "ie3").find((a) => a.id === "story_finished")?.progress, 1);
   });
 
-  test("all 8 IE3 3DS achievements have localized name and desc in all 6 full locales", () => {
+  test("all 20 IE3 3DS achievements have localized name and desc in all 6 full locales", () => {
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       assert.equal(cat.achievements?.ie3Note, undefined, `${loc}.json should remove obsolete achievements.ie3Note`);
+      assert.ok(cat.achievements?.list?.chapter?.name && cat.achievements?.list?.chapter?.desc, `${loc}.json missing shared chapter template`);
       for (const id of ie3Ids) {
+        if (/^chapter_\d+$/.test(id)) continue; // resolved via achievements.list.chapter.{name,desc}
         const entry = cat.achievements?.ie3?.[id];
         assert.ok(entry && typeof entry.name === "string" && entry.name.trim().length > 0, `${loc}.json missing achievements.ie3.${id}.name`);
         assert.ok(entry && typeof entry.desc === "string" && entry.desc.trim().length > 0, `${loc}.json missing achievements.ie3.${id}.desc`);

@@ -350,6 +350,18 @@
         "name": "Erster Spielstand",
         "desc": "Speichere dein Abenteuer zum ersten Mal."
       },
+      "first_4v4_win": {
+        "name": "Straßenduellist",
+        "desc": "Gewinne dein erstes 4-gegen-4-Duell."
+      },
+      "first_11v11_win": {
+        "name": "Erstes großes Spiel",
+        "desc": "Gewinne dein erstes 11-gegen-11-Spiel."
+      },
+      "story_finished": {
+        "name": "Weltmeister",
+        "desc": "Beende die Geschichte von Inazuma Eleven 3."
+      },
       "widescreen_match": {
         "name": "Breites Spielfeld",
         "desc": "Spiele eine 3D-Szene im Breitbild."

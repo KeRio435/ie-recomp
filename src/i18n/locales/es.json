@@ -350,6 +350,18 @@
         "name": "Primera partida guardada",
         "desc": "Guarda tu aventura por primera vez."
       },
+      "first_4v4_win": {
+        "name": "Duelista callejero",
+        "desc": "Gana tu primer desafío 4 contra 4."
+      },
+      "first_11v11_win": {
+        "name": "Primer gran partido",
+        "desc": "Gana tu primer partido 11 contra 11."
+      },
+      "story_finished": {
+        "name": "Campeones del mundo",
+        "desc": "Termina la historia de Inazuma Eleven 3."
+      },
       "widescreen_match": {
         "name": "Campo panorámico",
         "desc": "Juega una escena 3D en pantalla panorámica."

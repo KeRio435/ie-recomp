@@ -1,6 +1,6 @@
-// The achievements, computed from a save's summary (IE2's 23, IE1's 22) or read from the 3DS
-// engine's saves/<stem>/achievements.json (IE3's 8).
-// Same rules as the engines' config/*/achievements/achievements.json (roadmap 2.1.e & 6.2.f):
+// The achievements, computed from a save's summary (IE2's 23, IE1's 22) or combined from the 3DS
+// engine's saves/<stem>/achievements.json and verified ina3*_save.dat metadata (IE3's 20).
+// Same rules as the engines' config/*/achievements/achievements.json (roadmap 2.1.e, 6.2.f & 7.1):
 // if those files change, change these lists too.
 // IE1 has the same rules as IE2 except "story finished": its save has no such mark.
 import type { Achievement, Save } from "./types";
@@ -23,6 +23,10 @@ const ie3: Rule[] = [
   { id: "first_launch", icon: "ball", field: "unlocked" },
   { id: "kickoff_story", icon: "flag", field: "unlocked" },
   { id: "first_save", icon: "save", field: "unlocked" },
+  { id: "first_4v4_win", icon: "ball", field: "unlocked" },
+  { id: "first_11v11_win", icon: "trophy", field: "unlocked" },
+  ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ id: `chapter_${String(n).padStart(2, "0")}`, icon: "flag" as const, field: "chapter" as const, value: n })),
+  { id: "story_finished", icon: "trophy", field: "finished" },
   { id: "widescreen_match", icon: "monitor", field: "unlocked" },
   { id: "second_window_pro", icon: "monitor", field: "unlocked" },
   { id: "speed_runner", icon: "bolt", field: "unlocked" },
@@ -35,14 +39,15 @@ export const rulesFor = (game?: string): Rule[] => (game === "ie3" ? ie3 : game 
 
 function current(save: Save | undefined, rule: Rule): number {
   if (!save) return 0;
+  if (save.unlockedAchievements?.includes(rule.id)) return rule.value ?? 1;
   switch (rule.field) {
     case "saved": return 1;
     case "finished": return save.finished ? 1 : 0;
-    case "chapter": return save.chapter;
+    case "chapter": return save.finished ? 10 : save.chapter;
     case "level": return save.level;
     case "members": return save.members;
     case "play_hours": return save.playMinutes / 60;
-    case "unlocked": return save.unlockedAchievements?.includes(rule.id) ? 1 : 0;
+    case "unlocked": return 0;
   }
 }
 

@@ -350,6 +350,18 @@
         "name": "Première sauvegarde",
         "desc": "Sauvegarde ton aventure pour la première fois."
       },
+      "first_4v4_win": {
+        "name": "Dueliste de rue",
+        "desc": "Remporte ton premier défi 4 contre 4."
+      },
+      "first_11v11_win": {
+        "name": "Premier grand match",
+        "desc": "Remporte ton premier match à 11 contre 11."
+      },
+      "story_finished": {
+        "name": "Champions du monde",
+        "desc": "Termine l'histoire d'Inazuma Eleven 3."
+      },
       "widescreen_match": {
         "name": "Terrain panoramique",
         "desc": "Joue une scène 3D en écran large."

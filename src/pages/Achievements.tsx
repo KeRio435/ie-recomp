@@ -22,8 +22,11 @@ const DS_POINTS: Record<string, number> = {
 };
 
 const IE3_POINTS: Record<string, number> = {
-  first_launch: 10, kickoff_story: 15, first_save: 15, widescreen_match: 15,
-  second_window_pro: 15, speed_runner: 10, photographer: 10, benchmarker: 10,
+  first_launch: 10, kickoff_story: 15, first_save: 15, first_4v4_win: 15, first_11v11_win: 20,
+  chapter_02: 15, chapter_03: 15, chapter_04: 15, chapter_05: 20,
+  chapter_06: 20, chapter_07: 20, chapter_08: 20, chapter_09: 25, chapter_10: 25,
+  story_finished: 25,
+  widescreen_match: 15, second_window_pro: 15, speed_runner: 10, photographer: 10, benchmarker: 10,
 };
 
 /** Canonical achievement point weight matching the DS and 3DS Recomp Achievements catalogs. */
@@ -75,10 +78,13 @@ export function summarizeAchievements(list: Achievement[], game?: string): Achie
 function useLabel(game?: string) {
   const { t } = useTranslation();
   return (id: string) => {
+    const m = id.match(/^(chapter|level|members|play)_(\d+)h?$/);
     if (game === "ie3") {
+      if (m) {
+        return { name: t(`achievements.list.${m[1]}.name`, { n: Number(m[2]) }), desc: t(`achievements.list.${m[1]}.desc`, { n: Number(m[2]) }) };
+      }
       return { name: t(`achievements.ie3.${id}.name`), desc: t(`achievements.ie3.${id}.desc`) };
     }
-    const m = id.match(/^(chapter|level|members|play)_(\d+)h?$/);
     const key = m ? m[1] : id;
     const n = m ? Number(m[2]) : undefined;
     return { name: t(`achievements.list.${key}.name`, { n }), desc: t(`achievements.list.${key}.desc`, { n }) };
