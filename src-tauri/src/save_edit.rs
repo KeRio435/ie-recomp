@@ -2523,15 +2523,30 @@ mod tests {
             v.money, v.friendship, v.team_level, v.players.len(), v.summary.team, v.summary.location
         );
         assert_eq!(v.game, "ie3");
-        assert_eq!(v.players[0].uid, 1);
-        assert_eq!(v.players[0].name, "Mark Evans");
-        assert_eq!(v.players[1].name, "Nathan Swift");
+        // Story saves differ: the prologue's lineup has no Mark, early chapter 1 has only him.
+        for (uid, name) in [(1, "Mark Evans"), (2, "Nathan Swift")] {
+            if let Some(p) = v.players.iter().find(|p| p.uid == uid) {
+                assert_eq!(p.name, name);
+            }
+        }
         for p in &v.players {
             assert!(p.editable);
             assert_eq!(g_en.level(p.uid, p.xp), Some(p.level), "curve match for {} (uid {})", p.name, p.uid);
         }
+        // Owned items carry their cartridge name (not "Item N").
+        for it in &v.items {
+            assert!(!it.name.trim().is_empty(), "item {} has a name", it.id);
+        }
+        println!("IE3 items: {:?}", v.items.iter().take(4).map(|i| (i.id, i.count, i.name.as_str())).collect::<Vec<_>>());
 
-        // Round-trip edit on an in-memory copy and check all 4 CRCs + saves::read_ie3.
+        // Round-trip edit on an in-memory copy of the first (and second) player of the lineup,
+        // then check all 4 CRCs + saves::read_ie3.
+        let first = v.players[0].uid;
+        let second = v.players.get(1).map(|p| p.uid);
+        let mut levels = vec![(first, 25)];
+        if let Some(s) = second {
+            levels.push((s, 20));
+        }
         let mut edited = orig.clone();
         apply(
             &mut edited,
@@ -2540,10 +2555,10 @@ mod tests {
                 friendship: Some(8_888),
                 player_name: Some("Mark".into()),
                 team_name: Some("Raimon Test".into()),
-                levels: vec![(1, 25), (2, 20)],
-                techniques: vec![(1, [422, 162, 120, 0, 0, 0])],
-                move_evolution_uses: vec![(1, [60, 20, 10, 0, 0, 0])],
-                ie3_stats: vec![(1, Ie3PlayerStats { fp_bonus: 30, tp_bonus: 40, kick: 5, body: 6, guard: 7, control: 8, speed: 9, guts: 10, stamina: 11 })],
+                levels,
+                techniques: vec![(first, [422, 162, 120, 0, 0, 0])],
+                move_evolution_uses: vec![(first, [60, 20, 10, 0, 0, 0])],
+                ie3_stats: vec![(first, Ie3PlayerStats { fp_bonus: 30, tp_bonus: 40, kick: 5, body: 6, guard: 7, control: 8, speed: 9, guts: 10, stamina: 11 })],
                 ..Default::default()
             },
             Some(&g_en),
@@ -2554,7 +2569,10 @@ mod tests {
         assert!(sum.valid && !sum.empty && !sum.unknown);
         assert_eq!((sum.player.as_str(), sum.team.as_str()), ("Mark", "Raimon Test"));
         let v2 = view(&edited, Some(&g_en)).unwrap();
-        assert_eq!((v2.money, v2.friendship, v2.players[0].level, v2.players[1].level), (77_777, 8_888, 25, 20));
+        assert_eq!((v2.money, v2.friendship, v2.players[0].level), (77_777, 8_888, 25));
+        if second.is_some() {
+            assert_eq!(v2.players[1].level, 20);
+        }
         assert_eq!(v2.players[0].techniques, [422, 162, 120, 0, 0, 0]);
         assert_eq!(v2.players[0].move_evolution_uses, Some([60, 20, 10, 0, 0, 0]));
         assert_eq!(
