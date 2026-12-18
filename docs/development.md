@@ -93,9 +93,9 @@ Each version of IE2 names the player's files after its English name; the executa
 | screenshots | `ie2firestorm-<date>.png` | `ie2blizzard-<date>.png` |
 
 Every region is its own version with its own stem across all **19 built-in retail cartridges** (`cartridge::BUILTIN`, `cartridge::KNOWN`, `cartridge_3ds::KNOWN_3DS`):
-- **Inazuma Eleven 2 (DS, 8 editions)**: `ie2firestorm` (`BEEF`), `ie2blizzard` (`BEBF`), `ie2firestorm-en` (`BEEP`), `ie2blizzard-en` (`BEBP`), `ie2firestorm-es` (`BEES`), `ie2blizzard-es` (`BEBS`), `ie2firestorm-it` (`BEEI`), `ie2blizzard-it` (`BEBI`). All 8 share the `"ie2"` save group and have `editor: true`.
-- **Inazuma Eleven 1 (DS, 5 editions)**: `ie1` (`YEEF`), `ie1en` (`YEEP`), `ie1it` (`YEEI`), `ie1es` (`YEES`) (all 4 share `"ie1"` saves with `editor: true`), and Japanese `ie1jp` (`YEEJ`, 2008, supported with its own `"ie1jp"` save group and `editor: false` read-only editors due to its distinct Japanese layout).
-- **Inazuma Eleven 3 (Nintendo 3DS, Europe, 6 editions — coming in the next release)**: `ie3ogre` (`AXGP`, EN/FR/DE), `ie3ogre-esit` (`AXGZ`, EN/ES/IT), `ie3bomb` (`AXBP`, EN/FR/DE), `ie3bomb-esit` (`AXBZ`, EN/ES/IT), `ie3spark` (`AXSP`, EN/FR/DE), and `ie3spark-esit` (`AXSZ`, EN/ES/IT). Each edition references its decrypted `.3ds` / `.cci` dump via `<data>/cartridge/<stem>.3ds.path` without duplicating 1.6 GiB files (`cartridge_3ds.rs`, `prepare_3ds.rs`), isolates its compiled module in `<local>/game/3ds-<stem>/ie3_eur.{dll,so,dylib}`, extracted code in `<local>/modules-<stem>/`, build stamp in `<local>/game-<stem>.version`, native 48 × 48 SMDH icon in `<local>/art-<stem>/icon.png`, and saves under `<data>/saves/<stem>/`.
+- **Inazuma Eleven 2 (DS, 8 editions)**: `ie2firestorm` (`BEEF`), `ie2blizzard` (`BEBF`), `ie2firestorm-en` (`BEEP`), `ie2blizzard-en` (`BEBP`), `ie2firestorm-es` (`BEES`), `ie2blizzard-es` (`BEBS`), `ie2firestorm-it` (`BEEI`), `ie2blizzard-it` (`BEBI`). All 8 share the `"ie2"` save group and have `editor: true` (including direct 6-technique Save Editor editing at `+0x38`).
+- **Inazuma Eleven 1 (DS, 5 editions)**: `ie1` (`YEEF`), `ie1en` (`YEEP`), `ie1it` (`YEEI`), `ie1es` (`YEES`) (all 4 share `"ie1"` saves with `editor: true`, including direct 6-technique Save Editor editing), and Japanese `ie1jp` (`YEEJ`, 2008, labeled **Preview** across all 6 locales, full 3-slot `0x0040`/`0x5580`/`0xAAC0` save reader in `saves.rs`, own `"ie1jp"` save group, and `editor: false` returning `saveEdit.regionNotChecked` on real `INAZUMA_ELEVEN\0` saves). Imported `.sav` and DeSmuME `.dsv` saves are validated in `saves::import_for()` against the active game layout (rejecting empty, damaged, or wrong-game saves in 6 languages) and normalized to 64 KiB.
+- **Inazuma Eleven 3 (Nintendo 3DS, Europe, 6 editions — coming in the next release, Preview)**: `ie3ogre` (`AXGP`, EN/FR/DE), `ie3ogre-esit` (`AXGZ`, EN/ES/IT), `ie3bomb` (`AXBP`, EN/FR/DE), `ie3bomb-esit` (`AXBZ`, EN/ES/IT), `ie3spark` (`AXSP`, EN/FR/DE), and `ie3spark-esit` (`AXSZ`, EN/ES/IT). Each edition references its decrypted `.3ds` / `.cci` dump via `<data>/cartridge/<stem>.3ds.path` without duplicating 1.6 GiB files (`cartridge_3ds.rs`, `prepare_3ds.rs`), isolates its compiled module in `<local>/game/3ds-<stem>/ie3_eur.{dll,so,dylib}`, extracted code in `<local>/modules-<stem>/`, build stamp in `<local>/game-<stem>.version`, staged `achievements/achievements.json` beside `clockwork`, native 48 × 48 SMDH icon in `<local>/art-<stem>/icon.png`, and saves + `achievements.json` under `<data>/saves/<stem>/`. In Settings › Display, 3DS exposes `[video] smooth_textures` (default `false`) and omits `Direct3D 12` (`rendererApis(userAgent, true)` in `src/lib/scale.ts`; legacy `video.api = d3d12` values route cleanly to `auto` in `effectiveRendererApi()` and `src-tauri/src/game_settings.rs`) to match `ie-recomp-engine-3ds` (SPIR-V and Metal MSL shaders without DXIL).
 
 Identified DS and 3DS cartridge metadata is cached in `<local>/meta.json` keyed by canonical path, size, and mtime, and NDS ROM extraction streams NitroFS/banner ranges on demand (`nds.rs`). These are the engine's names (the `stem` of each dump in its `config/<game>/dumps.json`). Each engine game builds its own executable (`ie2`, `ie2en`, `ie2es`, `ie2it`, `ie1`, `ie1en`, `ie1it`, `ie1es`, `ie1jp`…: the `stem` of its `game.txt`; its game id when two games of the kit share one, `prepare::Sdk::exe`). The table is built in (`cartridge::BUILTIN`, `KNOWN`) and the kit can change or extend it: `game.txt` `versions=CODE:stem,…` and `games/<game>/dumps.json` (`game_code`, `sha1`, `size`, `variant`, `region` as `FRA`, `EUR`, `ITA`, `ESP`, `JPN`, `stem`, `old_stem`, `title`; `cartridge::merge_kit`). A version the kit names otherwise takes the kit's name and its old files are renamed at startup; a code the launcher does not know becomes a new version of the series with the same first three letters, without the editors.
 
@@ -122,7 +122,7 @@ python3 -c "import json, jsonschema, urllib.request; s = json.load(urllib.reques
 | Picture | 3D at 60 fps | `video/interpolate_3d` | **Off**, On |
 | Picture | Texture smoothing | `video/smooth_textures` | **Off**, On |
 | Graphics card | Vsync | `video/vsync` | **Auto**, On, Off |
-| Graphics card | Renderer | `video/api` | **Auto**, Vulkan, Metal, Direct3D 12, Direct3D 11, OpenGL |
+| Graphics card | Renderer | `video/api` | **Auto**, Vulkan, Metal, Direct3D 12 *(DS on Windows)*, Direct3D 11, OpenGL |
 | Graphics card | Edge smoothing (anti-aliasing) | `video/post_aa` | **Off**, FXAA, SMAA |
 | Graphics card | Upscaling (FSR 1) | `video/upscaler` | **Off**, FSR 1 |
 | Sound | Volume | `audio/volume` | slider 0 to 100, step 5, **35** |
@@ -228,11 +228,11 @@ The Android app is private for now (the owner's choice, 2026-12-11): the page is
 Run all checks from the repository root (also executed by `.github/workflows/ci.yml`):
 
 ```bash
-npm test                                                       # i18n + log hygiene + Node 22 frontend tests + tsc -b + release notes
+npm test                                                       # i18n + log hygiene + Node 22 frontend & comfort tests + tsc -b + release notes
 node scripts/check-i18n.mjs --strict-orphans                   # 3-way i18n check (locale parity, error.rs bijection, static t() keys, 0 orphans)
 node scripts/check-version-notes.mjs                           # release notes presence and cross-language bullet/subsection parity
 node scripts/check-log-hygiene.mjs                             # blocks RecompLauncher Troubleshoot trigger words in normal log lines
-python3 -m unittest discover -s scripts/tests -p 'test_*.py'   # Python helper tests (VirusTotal scanner & 6-language static site)
+python3 -m unittest discover -s scripts/tests -p 'test_*.py'   # Python helper tests (VirusTotal scanner & 8-page × 6-language static site)
 cargo test --manifest-path src-tauri/Cargo.toml --lib          # Rust unit tests (saves, save editor, DS/3DS prep, updates, CLI, cloud)
 python3 site/build.py --out _site --url https://example.com/ --version 0.1.32   # static website build check (remove _site afterwards)
 npm run build                                                  # production interface (dist/)
@@ -243,19 +243,20 @@ npm run tauri build                                            # full applicatio
 
 | Folder / file | Contents |
 |---|---|
-| `src/styles/` | Stylesheets (`app.css` with design rules at the top, `save-edit.css`, `cloud.css`) |
+| `src/styles/` | Stylesheets (`app.css` with design rules at the top, `comfort.css`, `save-edit.css`, `cloud.css`) |
 | `src/icons/` | Icons drawn for the project |
-| `src/components/` | Top bar, tabs, footer, menus, dialogs, `SaveEditor.tsx`, `VirtualList.tsx`, building blocks (`ui.tsx`) |
+| `src/components/` | Top bar, tabs, footer, menus, dialogs (`useDialogFocus`), `SaveEditor.tsx`, `VirtualList.tsx`, building blocks (`ui.tsx`) |
 | `src/pages/` | One page per tab (`Home`, `Saves`, `Mods`, `Achievements`, `Gallery`, `Editor`, `Settings`) |
-| `src/lib/` | Formatting, errors, music playback, update cache, gamepad/modal navigation, virtual list math |
+| `src/lib/` | Cartridge/title helpers (`cartridges.ts`), dual-name search (`search.ts`), display/renderer rules (`scale.ts`), formatting, errors, music playback, update cache, gamepad/modal navigation, virtual list math |
 | `src/i18n/` | Translations (`locales/{en,fr,it,ja,es,de}.json`) and release notes (`notes/{en,fr,it,ja,es,de}.md`) |
-| `src/data/` | Data types, Tauri IPC wrappers (`source.ts`, `saveEdit.ts`), browser mocks |
+| `src/data/` | Data types, Tauri IPC wrappers (`source.ts`, `saveEdit.ts`), license inventory (`licenses.json`), browser mocks |
+| `src/comfort.test.mjs` | Automated unit tests for comfort/UX helpers, 6-technique Save Editor state, and 3DS renderer fallback (run by `npm test`) |
 | `src-tauri/` | Rust backend: folders, streaming NDS reader (`nds.rs`), DS & 3DS cartridges/prep (`cartridge.rs`, `cartridge_3ds.rs`, `prepare.rs`, `prepare_3ds.rs`), saves & save editor (`saves.rs`, `save_edit.rs`), updates (`updates.rs`), catalog CLI (`cli.rs`, `catalog.rs`), bug reports (`report.rs`) |
 | `recomplauncher.json`, `packaging/`, `scripts/catalog-package.sh` | Game catalog manifest, original catalog art, and portable archive scripts |
-| `site/build.py`, `docs/site.md` | Static website generator (6 languages: EN/FR/ES/IT/DE/JA, schema.org, `sitemap.xml`, `llms.txt`) |
+| `site/build.py`, `site/i18n/`, `site/media/`, `docs/site.md` | Static website generator (8 pages × 6 languages = 48 HTML pages: EN/FR/ES/IT/DE/JA, real WebP before/after comparator, schema.org, `sitemap.xml`, `llms.txt`) |
 | `scripts/check-i18n.mjs`, `scripts/check-version-notes.mjs`, `scripts/check-log-hygiene.mjs` | Automated i18n, release-notes parity, and log-hygiene checks |
 | `scripts/test-frontend.mjs`, `scripts/virustotal_scan.py`, `scripts/tests/` | Zero-dependency Node 22 frontend test suite, Python VirusTotal CI scanner, and static site tests |
-| `scripts/licenses.mjs` | `npm run licenses`: rewrites `src/data/licenses.json` (Settings › Credits) from `cargo metadata` and `node_modules`; run after changing a dependency |
+| `scripts/licenses.mjs`, `THIRD_PARTY_NOTICES.md` | `npm run licenses`: rewrites `src/data/licenses.json` (Settings › Credits) from `cargo metadata` and `node_modules`; root third-party notices summary |
 | `CODE_SIGNING.md`, `docs/signing.md` | Public SignPath Foundation code signing policy and setup checklist |
 
 ## Translate the launcher
