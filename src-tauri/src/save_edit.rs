@@ -159,8 +159,11 @@ fn kind(d: &[u8]) -> Result<GameKind, String> {
     }
     let game = if &d[4..13] == b"INAZUMA2_" {
         GameKind::Ie2
+    } else if &d[4..19] == b"INAZUMA_ELEVEN\0" {
+        // Real Japanese IE1 (YEEJ) uses a 3-slot container with a different layout.
+        return Err(fail("saveEdit.regionNotChecked").into());
     } else if &d[4..14] == b"INAZUMA_11" {
-        // Japanese IE1 (YEEJ) uses a different layout and is strictly refused.
+        // Synthetic or legacy YEEJ tag under the EU magic is also strictly refused.
         if &d[0x14..0x18] == b"YEEJ" {
             return Err(fail("saveEdit.regionNotChecked").into());
         }
@@ -1131,10 +1134,21 @@ mod tests {
         assert!(apply(&mut orig.clone(), &Edit { xps: vec![(1, 100)], ..Default::default() }, None).is_err());
         assert!(apply(&mut orig.clone(), &Edit { money: Some(42), friendship: Some(99), sound: Some(1), ..Default::default() }, None).is_ok());
 
-        // Japanese IE1 (YEEJ) is strictly rejected (different layout).
+        // Japanese IE1 (YEEJ) is strictly rejected (different 3-slot layout), both with real magic
+        // ("INAZUMA_ELEVEN\0\0YEEJ") and synthetic EU magic + YEEJ tag.
         let mut jp = ie1_save(b"YEEJ", 0, 0, false);
         assert_eq!(code_of(&view(&jp, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.regionNotChecked"));
         assert_eq!(code_of(&apply(&mut jp, &Edit { money: Some(1), ..Default::default() }, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.regionNotChecked"));
+
+        let mut jp_real = vec![0xFFu8; SIZE];
+        jp_real[4..0x18].copy_from_slice(b"INAZUMA_ELEVEN\0\0YEEJ");
+        assert_eq!(code_of(&view(&jp_real, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.regionNotChecked"));
+        assert_eq!(code_of(&apply(&mut jp_real, &Edit { money: Some(1), ..Default::default() }, Some(&g)).unwrap_err()).as_deref(), Some("saveEdit.regionNotChecked"));
+
+        // IE3 DS ("INAZUMA_ELEVEN3") must still be rejected as saves.notIe2, not regionNotChecked.
+        let mut ie3_ds = vec![0xFFu8; SIZE];
+        ie3_ds[4..0x14].copy_from_slice(b"INAZUMA_ELEVEN3\0");
+        assert_eq!(code_of(&view(&ie3_ds, Some(&g)).unwrap_err()).as_deref(), Some("saves.notIe2"));
 
         // Unverified European code (e.g. German YEED): read-only summary view, refused on edit.
         let mut de = ie1_save(b"YEED", 0, 0, false);
