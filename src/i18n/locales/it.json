@@ -88,6 +88,9 @@
       "spark": "Inazuma Eleven 3: Lampo Folgorante"
     },
     "waitsKit": "Cartuccia conservata · in attesa del suo kit di gioco",
+    "comingSoon": "Prossimamente",
+    "comingSoonHint": "Inazuma Eleven 3 arriverà presto in una versione tutta sua.",
+    "comingSoonReady": "Cartuccia riconosciuta · prossimamente",
     "notSupported": "Non ancora supportata",
     "about": {
       "title": "Informazioni sul gioco",
@@ -911,6 +914,7 @@
     "rebuildTitle": "Aggiornamento del gioco",
     "gameKitTitle": "{{game}}: cartuccia conservata",
     "gameKitText": "La tua cartuccia di {{game}} ({{region}}) è riconosciuta e copiata. Per giocarci serve un kit di gioco che costruisca questa versione, non ancora disponibile: il launcher la costruirà appena un aggiornamento lo porterà. Nel frattempo le tue altre versioni restano giocabili dal menu dei giochi in alto.",
+    "comingSoonText": "Inazuma Eleven 3 arriverà presto in una versione tutta sua. La tua cartuccia è riconosciuta.",
     "wait": "Solo la prima volta e dopo alcuni aggiornamenti: qualche minuto. Puoi lasciare la finestra aperta.",
     "files": "{{done}} / {{total}} file · {{threads}} core",
     "phase": {

@@ -471,6 +471,9 @@ const mockGameParam = mockParams.get("game");
 const mockCode = mockGameParam === "ie1" ? "YEEF" : mockGameParam === "ie3" ? "AXGP" : mockGameParam?.toUpperCase();
 const mockIe1 = mockCode?.startsWith("YEE") ?? false;
 if (mockCode && mock.games.some((g) => g.id === mockCode)) mock.games.forEach((g) => { g.current = g.id === mockCode; g.ready = g.ready || g.current; });
+/** "?prep=gamekit": no kit builds the cartridge shown; for Inazuma Eleven 3, no 3DS kit at all
+ *  (launcher 0.1.33): its editions are "Coming soon" (screenshots). */
+if (mockPrep === "gamekit") mock.games.forEach((g) => { if (g.platform === "3ds") g.playable = false; });
 
 /** The languages of the known cartridges, for a Rust side that does not send them (cartridge.rs). */
 const fallbackLanguages: Record<string, string[]> = {

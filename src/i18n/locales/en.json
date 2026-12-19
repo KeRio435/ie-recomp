@@ -88,6 +88,9 @@
       "spark": "Inazuma Eleven 3: Lightning Bolt"
     },
     "waitsKit": "Cartridge kept · waits for its game kit",
+    "comingSoon": "Coming soon",
+    "comingSoonHint": "Inazuma Eleven 3 arrives in its own release soon.",
+    "comingSoonReady": "Cartridge recognised · coming soon",
     "notSupported": "Not supported yet",
     "about": {
       "title": "About this game",
@@ -911,6 +914,7 @@
     "rebuildTitle": "Updating the game",
     "gameKitTitle": "{{game}}: cartridge kept",
     "gameKitText": "Your {{game}} cartridge ({{region}}) is recognised and copied. Playing it needs a game kit that builds this version, which is not available yet: the launcher builds it as soon as an update brings it. Meanwhile, your other versions stay playable from the game menu at the top.",
+    "comingSoonText": "Inazuma Eleven 3 arrives in its own release soon. Your cartridge is recognised.",
     "wait": "Only the first time and after some updates: a few minutes. You can leave the window open.",
     "files": "{{done}} / {{total}} files · {{threads}} cores",
     "phase": {

@@ -2696,10 +2696,12 @@ describe("cartridge UX, title rule, strict Fire/Ice switching, YEEJ preview & Ct
     assert.ok(search.filterItems(frItems, "イナズマイレブン").some((i) => i.id === "game:YEEJ"));
   });
 
-  test("Decision Q2=B: YEEJ is marked Preview while European IE1 and all IE2/IE3 cartridges are not", async () => {
+  test("Decision Q2=B: YEEJ and the IE3 3DS editions are marked Preview while European IE1 and IE2 cartridges are not", async () => {
     const mock = await import("../src/data/mock.ts");
-    assert.equal(cartridges.isPreview(mock.games.find((g) => g.id === "YEEJ")), true);
-    for (const id of ["YEEF", "YEEP", "YEEI", "YEES", "BEEF", "BEBF", "BEEP", "BEBP", "AXGP", "AXBZ"]) {
+    for (const id of ["YEEJ", "AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"]) {
+      assert.equal(cartridges.isPreview(mock.games.find((g) => g.id === id)), true, `${id} must be marked Preview`);
+    }
+    for (const id of ["YEEF", "YEEP", "YEEI", "YEES", "BEEF", "BEBF", "BEEP", "BEBP"]) {
       assert.equal(cartridges.isPreview(mock.games.find((g) => g.id === id)), false, `${id} must not be marked Preview`);
     }
     const expectedPreview = { en: "Preview", fr: "Aperçu", it: "Anteprima", ja: "プレビュー", es: "Vista previa", de: "Vorschau" };
@@ -2708,6 +2710,41 @@ describe("cartridge UX, title rule, strict Fire/Ice switching, YEEJ preview & Ct
       assert.equal(cat.games.preview, label, `${loc}.json games.preview mismatch`);
       assert.equal(typeof cat.games.previewHint, "string");
       assert.ok(cat.games.previewHint.length > 0);
+    }
+  });
+
+  test("Decision of 2026-12-19: IE3 without a 3DS kit is Coming soon, with Play shown but disabled", async () => {
+    const mock = await import("../src/data/mock.ts");
+    const ogre = mock.games.find((g) => g.id === "AXGP");
+    // A kit is there (developers: IE_3DS_KIT_DIR or <local>/kit-3ds): as before.
+    assert.equal(cartridges.isComingSoon({ ...ogre, playable: true }), false);
+    assert.equal(cartridges.isComingSoon({ ...ogre, playable: undefined }), false);
+    // No 3DS kit (launcher 0.1.33): every European edition is coming soon.
+    for (const g of mock.games.filter((v) => v.platform === "3ds")) {
+      assert.equal(cartridges.isComingSoon({ ...g, playable: false }), true, `${g.id} must be Coming soon without a kit`);
+    }
+    // A DS cartridge waiting for its kit keeps the generic state.
+    assert.equal(cartridges.isComingSoon({ ...mock.games.find((g) => g.id === "YEEJ"), playable: false }), false);
+
+    const prepSrc = readFileSync(join(srcDir, "components", "Preparation.tsx"), "utf8");
+    const menusSrc = readFileSync(join(srcDir, "components", "Menus.tsx"), "utf8");
+    const uiSrc = readFileSync(join(srcDir, "components", "ui.tsx"), "utf8");
+    assert.ok(prepSrc.includes("isComingSoon(game)") && prepSrc.includes("prep.comingSoonText") && /<Act [^>]*disabled/.test(prepSrc),
+      "Preparation must show the Coming soon screen with a disabled (not hidden) Play button");
+    assert.ok(menusSrc.includes("games.comingSoonReady") && menusSrc.includes("soon-tag"), "GameMenu must tag IE3 Coming soon");
+    assert.ok(uiSrc.includes("disabled={busy || disabled}"), "Act must accept disabled");
+
+    const expected = {
+      en: "Inazuma Eleven 3 arrives in its own release soon. Your cartridge is recognised.",
+      fr: "Inazuma Eleven 3 arrive bientôt dans sa propre version. Ta cartouche est reconnue.",
+    };
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      for (const v of [cat.games.comingSoon, cat.games.comingSoonHint, cat.games.comingSoonReady, cat.prep.comingSoonText]) {
+        assert.equal(typeof v, "string", `${loc}.json coming soon key missing`);
+        assert.ok(v.length > 0);
+      }
+      if (expected[loc]) assert.equal(cat.prep.comingSoonText, expected[loc]);
     }
   });
 

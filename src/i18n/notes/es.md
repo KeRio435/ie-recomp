@@ -7,6 +7,7 @@ Traducción de en.md: mismas versiones, mismas entradas y mismos títulos de sec
 ### Añadido
 - **Cinco cartuchos nuevos**: Inazuma Eleven (España), Inazuma Eleven 2 Tempesta di Fuoco y Bufera di Neve (Italia), e Inazuma Eleven 2 Tormenta de Fuego y Ventisca Eterna (España) ya se pueden jugar, cada uno con su mod de texto HD.
 - **Inazuma Eleven (Japón) en vista previa**: ya se puede jugar el cartucho japonés. Sigue marcado como «Vista previa» hasta que se pruebe más; sus partidas guardadas aparecen en la lista, pero todavía no se pueden editar.
+- **Inazuma Eleven 3 (3DS) en camino**: tu cartucho se reconoce y aparece como vista previa; el juego llegará pronto en su propia versión.
 - **Español y alemán**: el lanzador y el menú de pausa ya están también en español y en alemán, seis idiomas en total.
 - **Pantalla inferior en una segunda ventana**: el ajuste «Segunda ventana» abre la pantalla inferior en su propia ventana, para colocarla en otro monitor. F4 intercambia las dos pantallas.
 - **Límite de 30 fps**: el juego muestra un fotograma de cada dos mientras el juego, el sonido y los controles mantienen toda su velocidad. Útil con herramientas de generación de fotogramas como Lossless Scaling.

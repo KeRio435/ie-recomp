@@ -88,6 +88,9 @@
       "spark": "Inazuma Eleven 3 : Foudre Céleste"
     },
     "waitsKit": "Cartouche gardée · attend son kit du jeu",
+    "comingSoon": "Bientôt disponible",
+    "comingSoonHint": "Inazuma Eleven 3 arrive bientôt dans sa propre version.",
+    "comingSoonReady": "Cartouche reconnue · bientôt disponible",
     "notSupported": "Pas encore prise en charge",
     "about": {
       "title": "À propos de ce jeu",
@@ -911,6 +914,7 @@
     "rebuildTitle": "Mise à jour du jeu",
     "gameKitTitle": "{{game}} : cartouche conservée",
     "gameKitText": "Ta cartouche {{game}} ({{region}}) est reconnue et copiée. Pour y jouer, il faut un kit du jeu qui fabrique cette version, pas encore disponible : le launcher la fabriquera dès qu’une mise à jour l’apportera. En attendant, tes autres versions restent jouables depuis le menu des jeux en haut.",
+    "comingSoonText": "Inazuma Eleven 3 arrive bientôt dans sa propre version. Ta cartouche est reconnue.",
     "wait": "Seulement la première fois et après certaines mises à jour : quelques minutes. Tu peux laisser la fenêtre ouverte.",
     "files": "{{done}} / {{total}} fichiers · {{threads}} cœurs",
     "phase": {

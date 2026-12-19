@@ -9,6 +9,7 @@ Translations: one file per language next to this one (fr.md…), same versions a
 ### Added
 - **Five new cartridges**: Inazuma Eleven (Spain), Inazuma Eleven 2 Tempesta di Fuoco and Bufera di Neve (Italy), and Inazuma Eleven 2 Tormenta de Fuego and Ventisca Eterna (Spain) can now be played, each with its HD text mod.
 - **Inazuma Eleven (Japan) as a preview**: the Japanese cartridge can now be played. It stays labelled "Preview" until it has been tested further; its saves are listed but cannot be edited yet.
+- **Inazuma Eleven 3 (3DS) on its way**: your cartridge is recognised and shown as a preview; the game arrives in its own release soon.
 - **Spanish and German**: the launcher and the pause menu are now in Spanish and German too, six languages in all.
 - **Bottom screen in a second window**: the "Second window" setting opens the bottom screen in its own window, to place on another monitor. F4 swaps the two screens.
 - **30 fps cap**: the game shows one picture in two while the game, its sound and its controls keep their full speed. Useful with frame generation tools such as Lossless Scaling.

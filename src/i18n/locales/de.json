@@ -88,6 +88,9 @@
       "spark": "Inazuma Eleven 3: Kettenblitz"
     },
     "waitsKit": "Modul gespeichert · wartet auf sein Spiel-Kit",
+    "comingSoon": "Demnächst",
+    "comingSoonHint": "Inazuma Eleven 3 erscheint bald in einer eigenen Version.",
+    "comingSoonReady": "Modul erkannt · demnächst",
     "notSupported": "Noch nicht unterstützt",
     "about": {
       "title": "Über dieses Spiel",
@@ -911,6 +914,7 @@
     "rebuildTitle": "Spiel wird aktualisiert",
     "gameKitTitle": "{{game}}: Modul gespeichert",
     "gameKitText": "Dein Modul von {{game}} ({{region}}) wurde erkannt und kopiert. Zum Spielen wird ein Spiel-Kit benötigt, das diese Version erstellt und noch nicht verfügbar ist: Der Launcher erstellt sie automatisch, sobald ein Update es mitbringt. Bis dahin bleiben deine anderen Versionen oben im Spielemenü spielbar.",
+    "comingSoonText": "Inazuma Eleven 3 erscheint bald in einer eigenen Version. Dein Modul wurde erkannt.",
     "wait": "Nur beim ersten Mal und nach manchen Updates: einige Minuten. Du kannst das Fenster offen lassen.",
     "files": "{{done}} / {{total}} Dateien · {{threads}} Kerne",
     "phase": {

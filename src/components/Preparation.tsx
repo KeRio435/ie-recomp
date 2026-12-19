@@ -12,7 +12,7 @@ import type { Game } from "../data/types";
 import { Region } from "./ui";
 import { cartridgeLanguages } from "../lib/format";
 import { Compatible } from "./Cartridges";
-import { cartridgeTitle, otherThanAsked } from "../lib/cartridges";
+import { cartridgeTitle, isComingSoon, otherThanAsked } from "../lib/cartridges";
 import type { Prep, PrepActions } from "../lib/preparation";
 import { gameName, gameOfCode, openFolder, pickCartridge, type PrepStep, type Readiness } from "../data/source";
 
@@ -124,6 +124,22 @@ export function Preparation({ visible, state, game, asks, cartridges = [], prep,
         )}
         {kit.running ? <div className="prep-run"><UpdateProgress running={kit.running} /></div>
           : <Act label={t(kit.error ? "prep.retry" : "prep.download")} icon={kit.error ? "refresh" : "import"} onClick={kit.onDownload} />}
+      </div>
+    );
+  }
+
+  // Inazuma Eleven 3 without a 3DS kit (decision of 2026-12-19): its cartridge is recognised and
+  // kept, the game comes in its own release. The action stays visible, disabled.
+  if (state === "noGameKit" && !busy && game && isComingSoon(game)) {
+    return (
+      <div className="page prep soon" hidden={!visible}>
+        <h2 className="prep-h">{cartridgeTitle(game, "full", t)} <Region code={game.region} lang={cartridgeLanguages(game.languages)} /></h2>
+        <div className="prep-tags">
+          <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>
+          <span className="preview-tag soon-tag" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</span>
+        </div>
+        <p className="prep-sub">{t("prep.comingSoonText")}</p>
+        <Act label={t("saves.play")} disabled />
       </div>
     );
   }

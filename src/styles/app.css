@@ -755,6 +755,13 @@ i.art { display: block; font-style: normal; }
   letter-spacing: .5px; text-transform: uppercase; color: #ffe39b; border: 1px solid rgba(255, 198, 72, .58); border-radius: 2px;
   background: rgba(255, 168, 30, .14); transform: skewX(var(--skew-icon)); white-space: nowrap; flex: none; }
 .mi.on .preview-tag, .gsel.on .preview-tag { color: #fff7d6; border-color: rgba(255, 255, 255, .75); background: rgba(0, 0, 0, .2); }
+/* Inazuma Eleven 3 without its 3DS kit (0.1.33): "Coming soon", in blue beside "Preview". */
+.preview-tag.soon-tag { color: #bfe2ff; border-color: rgba(120, 190, 255, .6); background: rgba(60, 140, 255, .16); }
+.prep-tags { display: flex; gap: 8px; margin: -4px 0 2px; }
+.prep-tags .preview-tag { font-size: 12px; line-height: 20px; padding: 0 9px; }
+.act.off { cursor: not-allowed; }
+.act.off::before { filter: grayscale(.85) brightness(.7); }
+.act.off .box, .act.off b { opacity: .55; }
 .gmenu { max-height: calc(100% - 70px); overflow-y: auto; }
 .prep-for { margin: -6px 0 14px; font-family: KS; font-size: 14px; color: #cfe0ff; }
 /* The language of a version's cartridge, after its region badge, in that language. */

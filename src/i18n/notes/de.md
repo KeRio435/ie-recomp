@@ -7,6 +7,7 @@
 ### Hinzugefügt
 - **Fünf neue Module**: Inazuma Eleven (Spanien), Inazuma Eleven 2 Tempesta di Fuoco und Bufera di Neve (Italien) sowie Inazuma Eleven 2 Tormenta de Fuego und Ventisca Eterna (Spanien) sind jetzt spielbar, jeweils mit ihrer HD-Text-Mod.
 - **Inazuma Eleven (Japan) als Vorschau**: Das japanische Modul ist jetzt spielbar. Es bleibt als „Vorschau“ markiert, bis es weiter getestet ist; seine Spielstände werden angezeigt, lassen sich aber noch nicht bearbeiten.
+- **Inazuma Eleven 3 (3DS) ist unterwegs**: Dein Modul wird erkannt und als Vorschau angezeigt; das Spiel erscheint bald in einer eigenen Version.
 - **Spanisch und Deutsch**: Launcher und Pausenmenü gibt es jetzt auch auf Spanisch und Deutsch, insgesamt sechs Sprachen.
 - **Unterer Bildschirm in einem zweiten Fenster**: Die Einstellung „Zweites Fenster“ öffnet den unteren Bildschirm in einem eigenen Fenster, etwa für einen zweiten Monitor. F4 tauscht die beiden Bildschirme.
 - **30-fps-Begrenzung**: Das Spiel zeigt nur jedes zweite Bild, während Spiel, Ton und Steuerung mit voller Geschwindigkeit weiterlaufen. Praktisch mit Bildgenerierungs-Tools wie Lossless Scaling.

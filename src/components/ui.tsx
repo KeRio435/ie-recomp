@@ -17,9 +17,9 @@ export function Sk({ children, icon, on, size, red, className = "", title, type 
 }
 
 /** The main action, in orange: Continue, Play, Update. */
-export function Act({ label, icon, compact, busy, onClick }: { label: string; icon?: FilledName; compact?: boolean; busy?: boolean; onClick?: () => void }) {
+export function Act({ label, icon, compact, busy, disabled, onClick }: { label: string; icon?: FilledName; compact?: boolean; busy?: boolean; disabled?: boolean; onClick?: () => void }) {
   return (
-    <button className={`act${compact ? " compact" : ""}${busy ? " busy" : ""}`} disabled={busy} onClick={onClick}>
+    <button className={`act${compact ? " compact" : ""}${busy ? " busy" : ""}${disabled ? " off" : ""}`} disabled={busy || disabled} onClick={onClick}>
       <i className="box">{icon ? <Icon name={icon} /> : <PlayIcon />}</i><b>{label}</b>
     </button>
   );

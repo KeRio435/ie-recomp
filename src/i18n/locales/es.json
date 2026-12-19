@@ -88,6 +88,9 @@
       "spark": "Inazuma Eleven 3: Rayo Celeste"
     },
     "waitsKit": "Cartucho guardado · espera su kit del juego",
+    "comingSoon": "Próximamente",
+    "comingSoonHint": "Inazuma Eleven 3 llegará pronto en su propia versión.",
+    "comingSoonReady": "Cartucho reconocido · próximamente",
     "notSupported": "Todavía no compatible",
     "about": {
       "title": "Acerca de este juego",
@@ -911,6 +914,7 @@
     "rebuildTitle": "Actualizando el juego",
     "gameKitTitle": "{{game}}: cartucho guardado",
     "gameKitText": "Tu cartucho de {{game}} ({{region}}) se ha reconocido y copiado. Para jugarlo hace falta un kit del juego que compile esta versión y todavía no está disponible: el lanzador lo compilará en cuanto llegue una actualización. Mientras tanto, tus otras versiones siguen disponibles en el menú de juegos de arriba.",
+    "comingSoonText": "Inazuma Eleven 3 llegará pronto en su propia versión. Tu cartucho se ha reconocido.",
     "wait": "Solo la primera vez y tras algunas actualizaciones: unos minutos. Puedes dejar la ventana abierta.",
     "files": "{{done}} / {{total}} archivos · {{threads}} núcleos",
     "phase": {
