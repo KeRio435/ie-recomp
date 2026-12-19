@@ -4,6 +4,53 @@ One section per version, newest first: `## X.Y.Z`, then `### Added`, `### Change
 Each entry: `- **Short title**: one or two plain sentences on what changes for the player.`
 Translations: one file per language next to this one (fr.md…), same versions and entries.
 
+## 0.1.33
+
+### Added
+- **Five new cartridges**: Inazuma Eleven (Spain), Inazuma Eleven 2 Tempesta di Fuoco and Bufera di Neve (Italy), and Inazuma Eleven 2 Tormenta de Fuego and Ventisca Eterna (Spain) can now be played, each with its HD text mod.
+- **Inazuma Eleven (Japan) as a preview**: the Japanese cartridge can now be played. It stays labelled "Preview" until it has been tested further; its saves are listed but cannot be edited yet.
+- **Spanish and German**: the launcher and the pause menu are now in Spanish and German too, six languages in all.
+- **Bottom screen in a second window**: the "Second window" setting opens the bottom screen in its own window, to place on another monitor. F4 swaps the two screens.
+- **30 fps cap**: the game shows one picture in two while the game, its sound and its controls keep their full speed. Useful with frame generation tools such as Lossless Scaling.
+- **16:10 widescreen**: a new choice next to 16:9 and 21:9. Auto picks it on screens of that shape, like the Steam Deck.
+- **Performance test**: a button in the pause menu's Display page measures the 3D resolutions from ×1 to ×4 for about a minute and recommends the highest one your PC keeps smooth.
+- **Controls diagram**: the pause menu's Controls page shows a DS. Click a button on it, then press the key or button to bind.
+- **Achievements in RecompLauncher**: the game now sends its achievements to RecompLauncher.
+- **Discord for Inazuma Eleven**: on every Inazuma Eleven cartridge, Discord shows where you are, your match and its live score, as for Inazuma Eleven 2.
+- **Save editor for Inazuma Eleven**: European Inazuma Eleven saves can now be edited too: points, items, levels and settings.
+- **Techniques in the save editor**: change the six techniques each player has learnt, in Inazuma Eleven and Inazuma Eleven 2.
+- **Game editor on more cartridges**: the English, Italian and Spanish cartridges of Inazuma Eleven and Inazuma Eleven 2 now have the game editor.
+- **Edited and imported saves are marked**: a save changed in the save editor shows "Modified", an imported one "Imported". The mark stays for good, even after restoring a backup.
+- **Mac in RecompLauncher and Quiver**: these catalogs can now install the game on a Mac.
+- **Sharper picture on Mac**: FXAA, SMAA and AMD FSR 1 now work on Mac too.
+- **Small screens**: the launcher fits screens down to 1024 × 640, handheld PCs included.
+- **Reporting a bug**: the window now says that reports are public in the #bugs channel on Discord, and that your user name is hidden in the logs sent.
+
+### Changed
+- **Cartridge titles**: each game shows its cartridge's original title in large type, with the name of that edition in your language in small type below when it differs. The region · language label is always exact, Ctrl K finds both names, and changing region never swaps Firestorm and Blizzard.
+- **Wider widescreen**: 3D characters at the sides of the picture no longer disappear too early, and the European Inazuma Eleven cartridges get the wide touch screen and the bag in the side bands.
+- **Faster 3D at a high resolution**: from 3D ×2, the 3D is drawn on up to four processor cores; about 2.6 times faster at ×4.
+- **A lighter launcher**: it reads only the parts of a cartridge it needs and remembers what it found, and long tasks no longer freeze its window.
+- **First start in English**: the launcher opens in English until you choose your language in Settings.
+- **Backgrounds from your cartridge**: the launcher no longer has built-in backgrounds; it uses a picture from your cartridge, or your own image.
+- **Easier with a keyboard and a gamepad**: the gallery zooms and moves with the arrow keys, mods can be reordered with the keyboard and show their conflicts more clearly, and the achievements page shows your points.
+- **Save imports are checked**: an empty or broken save, or one from another game, is refused. DeSmuME saves (.dsv) and flash card saves are accepted.
+
+### Fixed
+- **Clicks in the sound** when the game caught up after a busy moment, and a longer sound delay at start.
+- **A thin line beside dialogue boxes** in widescreen.
+- **Pause menu with a gamepad**: B goes back to the list of pages instead of closing the menu; press it again to resume.
+- **False "missing file"** on RecompLauncher's Troubleshoot page.
+- **Accented names in saves**: names with letters such as ñ, é or ü in European saves are shown correctly.
+- **Folders with accents** (Windows): the game works when its folder name has accented or Japanese letters.
+- **Screens at 120 to 240 Hz**: the picture stays smooth, without tearing.
+- **Exported logs**: your user name is now hidden in the paths of exported game logs too.
+- **A game log that could fill the disk** when something went wrong in the game.
+- **Settings files** are written safely: closing the game while it saves no longer leaves a broken file.
+- **Windows over windows**: Esc and B close only the top window, and shortcuts no longer act on the page behind it.
+- **Game editor**: long lists show every row, not only the first 300.
+- **Many stability fixes** in the game and the launcher: memory, sound, background tasks and picture.
+
 ## 0.1.32
 
 ### Added

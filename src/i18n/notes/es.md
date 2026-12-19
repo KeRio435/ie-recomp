@@ -2,6 +2,53 @@
 
 Traducción de en.md: mismas versiones, mismas entradas y mismos títulos de sección (traducidos). Las versiones anteriores a la 0.1.30 solo están en inglés. Traducción nueva: las correcciones de hablantes nativos de español son bienvenidas.
 
+## 0.1.33
+
+### Añadido
+- **Cinco cartuchos nuevos**: Inazuma Eleven (España), Inazuma Eleven 2 Tempesta di Fuoco y Bufera di Neve (Italia), e Inazuma Eleven 2 Tormenta de Fuego y Ventisca Eterna (España) ya se pueden jugar, cada uno con su mod de texto HD.
+- **Inazuma Eleven (Japón) en vista previa**: ya se puede jugar el cartucho japonés. Sigue marcado como «Vista previa» hasta que se pruebe más; sus partidas guardadas aparecen en la lista, pero todavía no se pueden editar.
+- **Español y alemán**: el lanzador y el menú de pausa ya están también en español y en alemán, seis idiomas en total.
+- **Pantalla inferior en una segunda ventana**: el ajuste «Segunda ventana» abre la pantalla inferior en su propia ventana, para colocarla en otro monitor. F4 intercambia las dos pantallas.
+- **Límite de 30 fps**: el juego muestra un fotograma de cada dos mientras el juego, el sonido y los controles mantienen toda su velocidad. Útil con herramientas de generación de fotogramas como Lossless Scaling.
+- **Pantalla panorámica 16:10**: una nueva opción junto a 16:9 y 21:9. Automático la elige en pantallas con esa forma, como la Steam Deck.
+- **Prueba de rendimiento**: un botón en la página Pantalla del menú de pausa mide las resoluciones 3D de ×1 a ×4 durante un minuto aproximadamente y recomienda la más alta que tu ordenador mantiene fluida.
+- **Esquema de los controles**: la página Controles del menú de pausa muestra una DS. Haz clic en uno de sus botones y pulsa la tecla o el botón que quieras asignarle.
+- **Logros en RecompLauncher**: el juego ahora envía sus logros a RecompLauncher.
+- **Discord para Inazuma Eleven**: en todos los cartuchos de Inazuma Eleven, Discord muestra dónde estás, tu partido y su marcador en directo, como en Inazuma Eleven 2.
+- **Editor de partidas guardadas para Inazuma Eleven**: las partidas guardadas europeas de Inazuma Eleven ya se pueden editar también: puntos, objetos, niveles y ajustes.
+- **Técnicas en el editor de partidas guardadas**: cambia las seis técnicas aprendidas por cada jugador, en Inazuma Eleven e Inazuma Eleven 2.
+- **El editor del juego en más cartuchos**: los cartuchos en inglés, italiano y español de Inazuma Eleven e Inazuma Eleven 2 ya tienen el editor del juego.
+- **Partidas editadas e importadas marcadas**: una partida cambiada en el editor muestra «Modificada» y una importada, «Importada». La marca se queda para siempre, incluso tras restaurar una copia de seguridad.
+- **Mac en RecompLauncher y Quiver**: estos catálogos ya pueden instalar el juego en un Mac.
+- **Imagen más nítida en Mac**: FXAA, SMAA y AMD FSR 1 ya funcionan también en Mac.
+- **Pantallas pequeñas**: el lanzador se adapta a pantallas de hasta 1024 × 640, PC portátiles de juego incluidos.
+- **Informar de un error**: la ventana indica ahora que los informes son públicos en el canal #bugs de Discord y que tu nombre de usuario se oculta en los registros enviados.
+
+### Cambiado
+- **Títulos de los cartuchos**: cada juego muestra en grande el título original de su cartucho y, debajo y en pequeño, el nombre de esa edición en tu idioma cuando es distinto. La etiqueta región · idioma siempre es exacta, Ctrl K encuentra los dos nombres y cambiar de región nunca pasa de Firestorm a Blizzard.
+- **Una pantalla panorámica más amplia**: los personajes en 3D de los lados de la imagen ya no desaparecen demasiado pronto, y los cartuchos europeos de Inazuma Eleven tienen la pantalla táctil ampliada y la bolsa en las bandas laterales.
+- **3D más rápido a alta resolución**: desde 3D ×2, el 3D se dibuja en hasta cuatro núcleos del procesador; unas 2,6 veces más rápido en ×4.
+- **Un lanzador más ligero**: solo lee las partes del cartucho que necesita y recuerda lo que ha encontrado, y las tareas largas ya no congelan su ventana.
+- **Primer inicio en inglés**: el lanzador se abre en inglés hasta que eliges tu idioma en Ajustes.
+- **Fondos sacados de tu cartucho**: el lanzador ya no trae fondos propios; usa una imagen de tu cartucho o una imagen tuya.
+- **Más cómodo con teclado y mando**: la galería se amplía y se recorre con las flechas, los mods se reordenan con el teclado y muestran mejor sus conflictos, y la página de logros muestra tus puntos.
+- **Importación de partidas comprobada**: se rechaza una partida vacía, dañada o de otro juego. Se aceptan las partidas de DeSmuME (.dsv) y de tarjetas flash.
+
+### Corregido
+- **Chasquidos en el sonido** cuando el juego recuperaba el retraso tras un momento exigente, y un retraso del sonido más largo al arrancar.
+- **Una línea fina junto a los cuadros de diálogo** en pantalla panorámica.
+- **Menú de pausa con mando**: B vuelve a la lista de páginas en lugar de cerrar el menú; púlsalo otra vez para seguir jugando.
+- **Falso «archivo que falta»** en la página «Troubleshoot» de RecompLauncher.
+- **Nombres con acentos en las partidas guardadas**: los nombres con letras como ñ, é o ü de las partidas europeas se muestran correctamente.
+- **Carpetas con acentos** (Windows): el juego funciona cuando el nombre de su carpeta tiene letras acentuadas o japonesas.
+- **Pantallas de 120 a 240 Hz**: la imagen sigue fluida, sin cortes de imagen.
+- **Registros exportados**: tu nombre de usuario ahora se oculta también en las rutas de los registros del juego exportados.
+- **Un registro del juego que podía llenar el disco** cuando algo iba mal en el juego.
+- **Archivos de ajustes** escritos de forma segura: cerrar el juego mientras guarda ya no deja un archivo dañado.
+- **Ventanas superpuestas**: Esc y B solo cierran la ventana de arriba, y los atajos ya no actúan en la página de detrás.
+- **Editor del juego**: las listas largas muestran todas las filas, no solo las 300 primeras.
+- **Muchas correcciones de estabilidad** en el juego y en el lanzador: memoria, sonido, tareas en segundo plano e imagen.
+
 ## 0.1.32
 
 ### Añadido

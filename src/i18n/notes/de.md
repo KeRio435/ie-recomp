@@ -2,6 +2,53 @@
 
 Übersetzung von en.md: gleiche Versionen, gleiche Einträge und gleiche Abschnittsüberschriften (übersetzt). Versionen vor 0.1.30 sind nur auf Englisch verfügbar. Neue Übersetzung: Korrekturen von deutschen Muttersprachlern sind willkommen.
 
+## 0.1.33
+
+### Hinzugefügt
+- **Fünf neue Module**: Inazuma Eleven (Spanien), Inazuma Eleven 2 Tempesta di Fuoco und Bufera di Neve (Italien) sowie Inazuma Eleven 2 Tormenta de Fuego und Ventisca Eterna (Spanien) sind jetzt spielbar, jeweils mit ihrer HD-Text-Mod.
+- **Inazuma Eleven (Japan) als Vorschau**: Das japanische Modul ist jetzt spielbar. Es bleibt als „Vorschau“ markiert, bis es weiter getestet ist; seine Spielstände werden angezeigt, lassen sich aber noch nicht bearbeiten.
+- **Spanisch und Deutsch**: Launcher und Pausenmenü gibt es jetzt auch auf Spanisch und Deutsch, insgesamt sechs Sprachen.
+- **Unterer Bildschirm in einem zweiten Fenster**: Die Einstellung „Zweites Fenster“ öffnet den unteren Bildschirm in einem eigenen Fenster, etwa für einen zweiten Monitor. F4 tauscht die beiden Bildschirme.
+- **30-fps-Begrenzung**: Das Spiel zeigt nur jedes zweite Bild, während Spiel, Ton und Steuerung mit voller Geschwindigkeit weiterlaufen. Praktisch mit Bildgenerierungs-Tools wie Lossless Scaling.
+- **Breitbild 16:10**: Eine neue Auswahl neben 16:9 und 21:9. „Automatisch“ wählt sie auf Bildschirmen dieser Form, etwa beim Steam Deck.
+- **Leistungsbenchmark**: Eine Schaltfläche auf der Seite „Anzeige“ im Pausenmenü misst etwa eine Minute lang die 3D-Auflösungen von ×1 bis ×4 und empfiehlt die höchste, die dein PC flüssig hält.
+- **Steuerungsdiagramm**: Die Seite „Steuerung“ im Pausenmenü zeigt einen DS. Klicke auf eine seiner Tasten und drücke dann die Taste oder den Knopf, die du zuweisen willst.
+- **Erfolge in RecompLauncher**: Das Spiel sendet seine Erfolge jetzt an RecompLauncher.
+- **Discord für Inazuma Eleven**: Auf allen Modulen von Inazuma Eleven zeigt Discord, wo du bist, dein Spiel und den Live-Spielstand, wie bei Inazuma Eleven 2.
+- **Spielstand-Editor für Inazuma Eleven**: Europäische Spielstände von Inazuma Eleven lassen sich jetzt ebenfalls bearbeiten: Punkte, Gegenstände, Level und Einstellungen.
+- **Techniken im Spielstand-Editor**: Ändere die sechs gelernten Techniken jedes Spielers, in Inazuma Eleven und Inazuma Eleven 2.
+- **Spiel-Editor für mehr Module**: Die englischen, italienischen und spanischen Module von Inazuma Eleven und Inazuma Eleven 2 haben jetzt den Spiel-Editor.
+- **Bearbeitete und importierte Spielstände markiert**: Ein im Editor geänderter Spielstand zeigt „Bearbeitet“, ein importierter „Importiert“. Die Markierung bleibt dauerhaft, auch nach dem Wiederherstellen einer Sicherung.
+- **Mac in RecompLauncher und Quiver**: Diese Kataloge können das Spiel jetzt auf einem Mac installieren.
+- **Schärferes Bild auf dem Mac**: FXAA, SMAA und AMD FSR 1 funktionieren jetzt auch auf dem Mac.
+- **Kleine Bildschirme**: Der Launcher passt sich Bildschirmen bis 1024 × 640 an, Handheld-PCs eingeschlossen.
+- **Fehler melden**: Das Fenster sagt jetzt, dass Berichte im Kanal #bugs auf Discord öffentlich sind und dass dein Benutzername in den gesendeten Protokollen verborgen wird.
+
+### Geändert
+- **Modultitel**: Jedes Spiel zeigt groß den Originaltitel seines Moduls und darunter klein den Namen dieser Edition in deiner Sprache, wenn er abweicht. Die Kennzeichnung Region · Sprache ist immer korrekt, Strg K findet beide Namen, und ein Regionswechsel macht nie aus Firestorm Blizzard.
+- **Breiteres Breitbild**: 3D-Figuren an den Bildrändern verschwinden nicht mehr zu früh, und die europäischen Module von Inazuma Eleven bekommen den breiten Touchscreen und die Tasche in den seitlichen Bereichen.
+- **Schnelleres 3D bei hoher Auflösung**: Ab 3D ×2 wird das 3D-Bild auf bis zu vier Prozessorkernen gezeichnet; bei ×4 etwa 2,6-mal schneller.
+- **Ein schlankerer Launcher**: Er liest nur die Teile eines Moduls, die er braucht, merkt sich, was er gefunden hat, und lange Aufgaben frieren sein Fenster nicht mehr ein.
+- **Erster Start auf Englisch**: Der Launcher öffnet sich auf Englisch, bis du in den Einstellungen deine Sprache wählst.
+- **Hintergründe aus deinem Modul**: Der Launcher hat keine eingebauten Hintergründe mehr; er nutzt ein Bild aus deinem Modul oder ein eigenes Bild.
+- **Einfacher mit Tastatur und Controller**: Die Galerie zoomt und blättert mit den Pfeiltasten, Mods lassen sich per Tastatur umsortieren und zeigen ihre Konflikte klarer, und die Erfolgsseite zeigt deine Punkte.
+- **Geprüfte Spielstand-Importe**: Ein leerer, beschädigter oder fremder Spielstand wird abgelehnt. Spielstände von DeSmuME (.dsv) und von Flashkarten werden angenommen.
+
+### Behoben
+- **Knackser im Ton**, wenn das Spiel nach einem fordernden Moment aufholte, und eine längere Tonverzögerung beim Start.
+- **Eine feine Linie neben Dialogfenstern** im Breitbild.
+- **Pausenmenü mit Controller**: B kehrt zur Seitenliste zurück, statt das Menü zu schließen; ein zweites Drücken setzt das Spiel fort.
+- **Falsche Meldung „Datei fehlt“** auf der Seite „Troubleshoot“ von RecompLauncher.
+- **Namen mit Akzenten in Spielständen**: Namen mit Buchstaben wie ñ, é oder ü aus europäischen Spielständen werden richtig angezeigt.
+- **Ordner mit Akzenten** (Windows): Das Spiel läuft, auch wenn sein Ordnername akzentuierte oder japanische Zeichen enthält.
+- **Bildschirme mit 120 bis 240 Hz**: Das Bild bleibt flüssig, ohne Tearing.
+- **Exportierte Protokolle**: Dein Benutzername wird jetzt auch in den Pfaden exportierter Spielprotokolle verborgen.
+- **Ein Spielprotokoll, das die Festplatte füllen konnte**, wenn im Spiel etwas schiefging.
+- **Einstellungsdateien** werden sicher geschrieben: Wird das Spiel beim Speichern geschlossen, bleibt keine beschädigte Datei mehr zurück.
+- **Fenster übereinander**: Esc und B schließen nur das oberste Fenster, und Tastenkürzel wirken nicht mehr auf die Seite dahinter.
+- **Spiel-Editor**: Lange Listen zeigen alle Zeilen, nicht nur die ersten 300.
+- **Viele Stabilitätskorrekturen** in Spiel und Launcher: Speicher, Ton, Hintergrundaufgaben und Bild.
+
 ## 0.1.32
 
 ### Hinzugefügt

@@ -2,6 +2,53 @@
 
 Traduction de en.md : mêmes versions, mêmes entrées, mêmes titres de section (traduits).
 
+## 0.1.33
+
+### Ajouts
+- **Cinq nouvelles cartouches** : Inazuma Eleven (Espagne), Inazuma Eleven 2 Tempesta di Fuoco et Bufera di Neve (Italie), et Inazuma Eleven 2 Tormenta de Fuego et Ventisca Eterna (Espagne) se jouent maintenant, chacune avec son mod de texte HD.
+- **Inazuma Eleven (Japon) en aperçu** : la cartouche japonaise se joue maintenant. Elle reste marquée « Aperçu » le temps d'être testée davantage ; ses sauvegardes s'affichent mais ne se modifient pas encore.
+- **Espagnol et allemand** : le launcher et le menu pause existent aussi en espagnol et en allemand, soit six langues en tout.
+- **Écran du bas dans une deuxième fenêtre** : le réglage « Deuxième fenêtre » ouvre l'écran du bas dans sa propre fenêtre, à poser sur un autre moniteur. F4 inverse les deux écrans.
+- **Limite à 30 i/s** : le jeu affiche une image sur deux pendant que le jeu, le son et les commandes gardent toute leur vitesse. Pratique avec les outils de génération d'images comme Lossless Scaling.
+- **Écran large 16:10** : un nouveau choix à côté de 16:9 et 21:9. Auto le prend sur les écrans de cette forme, comme le Steam Deck.
+- **Test de performance** : un bouton de la page Affichage du menu pause mesure les résolutions 3D de ×1 à ×4 pendant environ une minute et conseille la plus haute que ton PC tient sans ralentir.
+- **Schéma des commandes** : la page Commandes du menu pause montre une DS. Clique sur un de ses boutons, puis appuie sur la touche ou le bouton à lui donner.
+- **Succès dans RecompLauncher** : le jeu envoie maintenant ses succès à RecompLauncher.
+- **Discord pour Inazuma Eleven** : sur toutes les cartouches d'Inazuma Eleven, Discord montre où tu es, ton match et son score en direct, comme pour Inazuma Eleven 2.
+- **Éditeur de sauvegarde pour Inazuma Eleven** : les sauvegardes européennes d'Inazuma Eleven se modifient aussi : points, objets, niveaux et réglages.
+- **Techniques dans l'éditeur de sauvegarde** : change les six techniques apprises par chaque joueur, dans Inazuma Eleven et Inazuma Eleven 2.
+- **L'éditeur du jeu sur plus de cartouches** : les cartouches anglaises, italiennes et espagnoles d'Inazuma Eleven et d'Inazuma Eleven 2 ont maintenant l'éditeur du jeu.
+- **Sauvegardes modifiées et importées marquées** : une sauvegarde changée dans l'éditeur affiche « Modifiée », une sauvegarde importée « Importée ». La marque reste pour toujours, même après la restauration d'une copie de sécurité.
+- **Le Mac dans RecompLauncher et Quiver** : ces catalogues peuvent maintenant installer le jeu sur Mac.
+- **Image plus nette sur Mac** : FXAA, SMAA et AMD FSR 1 marchent maintenant aussi sur Mac.
+- **Petits écrans** : le launcher s'adapte aux écrans jusqu'à 1024 × 640, PC portables de jeu compris.
+- **Signaler un bug** : la fenêtre dit maintenant que les rapports sont publics dans le salon #bugs du Discord, et que ton nom d'utilisateur est masqué dans les journaux envoyés.
+
+### Changé
+- **Titres des cartouches** : chaque jeu montre en grand le titre d'origine de sa cartouche, avec en petit dessous le nom de cette édition dans ta langue quand il est différent. L'étiquette région · langue est toujours exacte, Ctrl K trouve les deux noms, et changer de région ne fait jamais passer de Tempête de Feu à Tempête de Glace.
+- **Un écran large plus large** : les personnages en 3D sur les côtés de l'image ne disparaissent plus trop tôt, et les cartouches européennes d'Inazuma Eleven ont l'écran tactile élargi et le sac dans les bandes de côté.
+- **3D plus rapide en haute résolution** : dès la 3D ×2, la 3D est dessinée sur jusqu'à quatre cœurs du processeur ; environ 2,6 fois plus vite en ×4.
+- **Un launcher plus léger** : il ne lit que les parties de la cartouche dont il a besoin et retient ce qu'il a trouvé, et les longues tâches ne figent plus sa fenêtre.
+- **Premier démarrage en anglais** : le launcher s'ouvre en anglais jusqu'à ce que tu choisisses ta langue dans les Paramètres.
+- **Fonds tirés de ta cartouche** : le launcher n'a plus de fonds intégrés ; il prend une image de ta cartouche, ou ta propre image.
+- **Plus simple au clavier et à la manette** : la galerie zoome et se parcourt avec les flèches, les mods se réordonnent au clavier et montrent mieux leurs conflits, et la page des succès affiche tes points.
+- **Imports de sauvegardes vérifiés** : une sauvegarde vide, abîmée ou d'un autre jeu est refusée. Les sauvegardes de DeSmuME (.dsv) et de cartes flash sont acceptées.
+
+### Corrigé
+- **Clics dans le son** quand le jeu rattrapait son retard après un moment chargé, et retard du son plus long au démarrage.
+- **Trait fin à côté des boîtes de dialogue** en écran large.
+- **Menu pause à la manette** : B revient à la liste des pages au lieu de fermer le menu ; un second appui reprend la partie.
+- **Faux « fichier manquant »** dans la page Dépanner de RecompLauncher.
+- **Noms accentués dans les sauvegardes** : les noms avec des lettres comme ñ, é ou ü des sauvegardes européennes s'affichent correctement.
+- **Dossiers avec accents** (Windows) : le jeu marche quand le nom de son dossier contient des lettres accentuées ou japonaises.
+- **Écrans de 120 à 240 Hz** : l'image reste fluide, sans déchirure.
+- **Journaux exportés** : ton nom d'utilisateur est maintenant masqué aussi dans les chemins des journaux du jeu exportés.
+- **Journal du jeu qui pouvait remplir le disque** quand quelque chose tournait mal dans le jeu.
+- **Fichiers de réglages** écrits sans risque : fermer le jeu pendant un enregistrement ne laisse plus un fichier abîmé.
+- **Fenêtres les unes sur les autres** : Échap et B ne ferment que la fenêtre du dessus, et les raccourcis n'agissent plus sur la page derrière.
+- **Éditeur du jeu** : les longues listes montrent toutes les lignes, pas seulement les 300 premières.
+- **Nombreuses corrections de stabilité** dans le jeu et le launcher : mémoire, son, tâches de fond et image.
+
 ## 0.1.32
 
 ### Ajouts
