@@ -36,6 +36,7 @@
 - **Geprüfte Spielstand-Importe**: Ein leerer, beschädigter oder fremder Spielstand wird abgelehnt. Spielstände von DeSmuME (.dsv) und von Flashkarten werden angenommen.
 
 ### Behoben
+- **Modulwahl**: Ein schneller Wechsel zwischen Modulen, etwa Tempête de Feu → Tempête de Glace → Tempête de Feu, endete manchmal beim falschen. Das gewählte Modul wird jetzt immer angezeigt und gespielt.
 - **Knackser im Ton**, wenn das Spiel nach einem fordernden Moment aufholte, und eine längere Tonverzögerung beim Start.
 - **Eine feine Linie neben Dialogfenstern** im Breitbild.
 - **Pausenmenü mit Controller**: B kehrt zur Seitenliste zurück, statt das Menü zu schließen; ein zweites Drücken setzt das Spiel fort.

@@ -36,6 +36,7 @@ Traducción de en.md: mismas versiones, mismas entradas y mismos títulos de sec
 - **Importación de partidas comprobada**: se rechaza una partida vacía, dañada o de otro juego. Se aceptan las partidas de DeSmuME (.dsv) y de tarjetas flash.
 
 ### Corregido
+- **Elegir el cartucho**: cambiar rápido de un cartucho a otro, por ejemplo Tempête de Feu → Tempête de Glace → Tempête de Feu, a veces acababa en el equivocado. El cartucho que eliges es ahora siempre el que se muestra y se juega.
 - **Chasquidos en el sonido** cuando el juego recuperaba el retraso tras un momento exigente, y un retraso del sonido más largo al arrancar.
 - **Una línea fina junto a los cuadros de diálogo** en pantalla panorámica.
 - **Menú de pausa con mando**: B vuelve a la lista de páginas en lugar de cerrar el menú; púlsalo otra vez para seguir jugando.

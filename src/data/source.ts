@@ -467,6 +467,14 @@ if (mockDemo === "multi") {
   const owned = new Set(["BEEF", "BEBF", "BEEP", "BEBP", "BEES", "BEEI", "YEEF", "YEEP", "YEEJ", "AXGP", "AXBP", "AXSP", "AXGZ", "AXBZ"]);
   mock.games.forEach((g) => { g.ready = owned.has(g.id); });
 }
+/** `?owned=BEEF,BEBF,BEBS`: exactly these cartridges are given (a player's own set, for bug reports). */
+const mockOwned = mockParams.get("owned");
+if (mockOwned) {
+  const owned = new Set(mockOwned.toUpperCase().split(",").map((c) => c.trim()));
+  mock.games.forEach((g) => { g.ready = owned.has(g.id); });
+}
+/** `?latency=800`: the versions are read that late (a slow disk), as the Rust `versions` may be. */
+const mockLatency = Number(mockParams.get("latency")) || 0;
 const mockGameParam = mockParams.get("game");
 const mockCode = mockGameParam === "ie1" ? "YEEF" : mockGameParam === "ie3" ? "AXGP" : mockGameParam?.toUpperCase();
 const mockIe1 = mockCode?.startsWith("YEE") ?? false;
@@ -492,7 +500,11 @@ let knownGames: Game[] = mock.games;
  *  cartridges were given, which is played. */
 export async function loadGames(): Promise<Game[]> {
   // "?empty": no cartridge given yet (the first run).
-  if (!inTauri) return (knownGames = mock.games.map((g) => (none ? { ...g, ready: false } : { ...g })));
+  if (!inTauri) {
+    const list = mock.games.map((g) => (none ? { ...g, ready: false } : { ...g }));
+    if (mockLatency > 0) await new Promise((r) => setTimeout(r, mockLatency));
+    return (knownGames = list);
+  }
   knownGames = (await invoke<VersionInfo[]>("versions")).map((v) => ({
     id: v.code, nameKey: `games.${v.id}`, game: v.game, platform: v.platform ?? (v.game === "ie3" ? "3ds" : "nds"),
     region: v.region ?? regionOfCode(v.code), title: v.title, stem: v.stem,

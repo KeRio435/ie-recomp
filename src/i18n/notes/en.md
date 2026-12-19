@@ -38,6 +38,7 @@ Translations: one file per language next to this one (fr.md…), same versions a
 - **Save imports are checked**: an empty or broken save, or one from another game, is refused. DeSmuME saves (.dsv) and flash card saves are accepted.
 
 ### Fixed
+- **Choosing a cartridge**: switching quickly between cartridges, for example Tempête de Feu → Tempête de Glace → Tempête de Feu, sometimes ended on the wrong one. The cartridge you choose is now always the one shown and played.
 - **Clicks in the sound** when the game caught up after a busy moment, and a longer sound delay at start.
 - **A thin line beside dialogue boxes** in widescreen.
 - **Pause menu with a gamepad**: B goes back to the list of pages instead of closing the menu; press it again to resume.
