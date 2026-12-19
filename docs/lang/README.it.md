@@ -26,12 +26,16 @@
 </p>
 
 <p align="center">
-  <a href="https://recomplauncher.com/game/ie-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+  <a href="https://github.com/NassCT/ie-recomp/releases/latest#:~:text=Assets"><img src="../../assets/badges/release-github.svg" alt="Release Github" height="28"></a>
+  <a href="https://recomplauncher.com/game/ie-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="28"></picture></a>
+  <a href="https://inazuma-eleven.fr/mods/mod.html?slug=ie-recomp-inazuma-eleven-native-on-pc"><img src="../../assets/badges/inazuma-eleven-france.svg" alt="Inazuma Eleven France" height="28"></a>
+  <a href="https://quiverlauncher.com/apps/inazuma-eleven-2-firestorm-blizzard-inazuma-eleven-recomp"><img src="../../assets/badges/quiver-launcher.svg" alt="Quiver Launcher" height="28"></a>
+  <a href="https://playported.com/ports/3552-inazuma-eleven/"><img src="../../assets/badges/playported.svg" alt="PlayPorted" height="28"></a>
   <a href="https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-ds"><img src="https://decompbuddy.com/install-button.svg" alt="Installa con Decomp Buddy"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/NassCT/ie-recomp/releases/latest"><b>Scarica</b></a> ·
+  <a href="#download"><b>Scarica</b></a> ·
   <a href="#come-giocare">Come giocare</a> · <a href="../player-guide.it.md">Guida del giocatore</a> · <a href="../faq.it.md">FAQ</a> ·
   <a href="https://github.com/NassCT/ie-recomp/issues/new">Segnala un problema</a> · <a href="https://discord.gg/wWQhqh8KJU">Discord</a> ·
   <a href="https://github.com/NassCT/ie-recomp-engine">Codice del motore</a>
@@ -186,6 +190,14 @@ Nel gioco, il menu pausa (Esc) imposta l’immagine (inclusi schermo panoramico 
 </details>
 
 ## Download
+
+- [Release GitHub](https://github.com/NassCT/ie-recomp/releases/latest#:~:text=Assets)
+
+- [RecompLauncher](https://recomplauncher.com/game/ie-recomp)
+- [Inazuma Eleven France](https://inazuma-eleven.fr/mods/mod.html?slug=ie-recomp-inazuma-eleven-native-on-pc)
+- [Quiver Launcher](https://quiverlauncher.com/apps/inazuma-eleven-2-firestorm-blizzard-inazuma-eleven-recomp)
+- [PlayPorted](https://playported.com/ports/3552-inazuma-eleven/)
+- [Decomp Buddy](https://decompbuddy.com/games/inazuma-eleven-ie-recomp-nintendo-ds)
 
 Ogni versione nella [pagina delle versioni](https://github.com/NassCT/ie-recomp/releases/latest) ha un programma di installazione per Windows (consigliato: **si aggiorna da solo** con un clic), file portatili per Windows, versioni per Linux e un’app per macOS. Ogni file che il launcher scarica è controllato con i checksum SHA-256 della versione. Le note di ogni versione terminano con il rapporto VirusTotal di ogni file; come sono firmati i file Windows: [Politica di firma del codice](#politica-di-firma-del-codice-code-signing-policy).
 
