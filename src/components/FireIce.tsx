@@ -97,8 +97,11 @@ export function FireIce({ pair, current, status, onPick }: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stop = useRef<() => void>(() => {});
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The switch waiting for the end of the transition: the half lit is the one played, even when
+  // the menu closes before the end (click outside, Esc).
+  const pending = useRef<(() => void) | null>(null);
   useEffect(() => { if (!busy) setShown(side); }, [side, busy]);
-  useEffect(() => () => { stop.current(); clearTimeout(timer.current); timer.current = undefined; }, []);
+  useEffect(() => () => { stop.current(); clearTimeout(timer.current); timer.current = undefined; pending.current?.(); pending.current = null; }, []);
 
   const choose = (to: Side) => {
     if (busy) return;
@@ -108,7 +111,8 @@ export function FireIce({ pair, current, status, onPick }: {
     setShown(to);
     if (canvas.current) stop.current = playParticles(canvas.current, to);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => { timer.current = undefined; setBusy(false); onPick(g.id); }, SWITCH_MS);
+    pending.current = () => onPick(g.id);
+    timer.current = setTimeout(() => { timer.current = undefined; pending.current = null; setBusy(false); onPick(g.id); }, SWITCH_MS);
   };
 
   const half = (s: Side) => {

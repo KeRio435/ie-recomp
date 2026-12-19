@@ -1164,6 +1164,35 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// Feu FR → Glace FR → Feu FR and Feu FR → Glace ES → Feu FR (no Spanish Fire): each choice
+    /// is the version played at once and the one restored at the next start, never the other half.
+    #[test]
+    fn version_chosen_is_restored_exactly() {
+        let d = std::env::temp_dir().join(format!("ie-prep-chosen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let paths = Paths { data: d.join("data"), shots: d.join("shots"), local: d.join("local"), single: false };
+        std::fs::create_dir_all(paths.cartridge()).unwrap();
+        let (fire_fr, ice_fr, ice_es) =
+            (crate::cartridge::version_of("BEEF").unwrap(), crate::cartridge::version_of("BEBF").unwrap(), crate::cartridge::version_of("BEBS").unwrap());
+        for v in [fire_fr, ice_fr, ice_es] {
+            std::fs::write(cartridge_copy(&paths, v), b"x").unwrap();
+        }
+        let prev = game::version();
+        for path in [["BEEF", "BEBF", "BEEF"], ["BEEF", "BEBS", "BEEF"], ["BEBS", "BEBF", "BEBS"]] {
+            for code in path {
+                choose_version(&paths, crate::cartridge::version_of(code).unwrap()).unwrap();
+                assert_eq!(pick_version(&paths).code, code, "restored at the next start");
+            }
+        }
+        // A saved version whose cartridge is gone falls back to one given, never to one missing.
+        let mut conf = settings::load(&paths.data);
+        conf.version = Some("BEES".into());
+        settings::save(&paths.data, &conf).unwrap();
+        assert_ne!(pick_version(&paths).code, "BEES");
+        game::set_version(prev);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// The real preparation, from the cartridge to the ready game:
     /// IE_TEST_ROM=… IE_SDK_DIR=… IE_TEST_DIR=… cargo test --lib real_preparation -- --ignored
     #[test]

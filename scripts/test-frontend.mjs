@@ -2802,3 +2802,193 @@ describe("cartridge UX, title rule, strict Fire/Ice switching, YEEJ preview & Ct
   });
 });
 
+
+// ---------- 19. Choosing a cartridge: the version chosen is always the one shown and played ----------
+
+describe("cartridge switching: Feu FR → Glace → Feu FR always lands on the version chosen", () => {
+  // The owner's set (bug report of 2026-12-18): Tempête de Feu FR, Tempête de Glace FR and
+  // Ventisca Eterna ES (Blizzard Spain) — no Spanish Fire cartridge.
+  const ownerSet = async (current = "BEEF", owned = ["BEEF", "BEBF", "BEBS"]) => {
+    const mock = await import("../src/data/mock.ts");
+    return mock.games.map((g) => ({ ...g, ready: owned.includes(g.id), current: g.id === current }));
+  };
+
+  /** A Rust side like the real one: `set_version` answers at once, `versions` reads the version
+   *  played when it runs and answers only when the test releases it (a slow disk). */
+  const backend = (games) => {
+    const io = { rust: games.find((g) => g.current)?.id, shown: games, reads: [], sets: [] };
+    io.picker = cartridges.versionPicker({
+      load: () => {
+        const snapshot = cartridges.markCurrent(games, io.rust);
+        return new Promise((resolve) => io.reads.push(() => resolve(snapshot)));
+      },
+      set: (id) => { io.sets.push(id); io.rust = id; return Promise.resolve(); },
+      show: (update) => { io.shown = update(io.shown); },
+    });
+    io.current = () => io.shown.find((g) => g.current);
+    /** What App.pickGame does: choose, then (versionChanged) read the versions again. */
+    io.pick = async (id) => {
+      const chosen = io.picker.choose(id);
+      if (!chosen) return null;
+      const latest = await chosen;
+      void io.picker.reload();
+      return latest;
+    };
+    io.release = async (i) => { io.reads[i](); await new Promise((r) => setTimeout(r, 0)); };
+    return io;
+  };
+
+  /** The label a version shows: original title, region and cartridge language. */
+  const label = (g) => [cartridges.cartridgeTitle(g, "short"), g.region, (g.languages ?? []).join("/")].join(" · ");
+
+  test("(a) Feu FR → Glace FR → Feu FR with slow version reads, in any answer order", async () => {
+    for (const order of [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1]]) {
+      const io = backend(await ownerSet());
+      // First read at startup (no choice yet): BEEF.
+      const boot = io.picker.reload();
+      await io.release(0); await boot;
+      io.reads.length = 0;
+      assert.equal(label(io.current()), "Tempête de Feu · FR · fr");
+
+      assert.equal(await io.pick("BEBF"), true);
+      assert.equal(label(io.current()), "Tempête de Glace · FR · fr", "Glace shows at once, before the slow read");
+      // The menu opened again before the read answered: Feu must still be choosable (was a no-op).
+      assert.equal(await io.pick("BEEF"), true);
+      assert.equal(label(io.current()), "Tempête de Feu · FR · fr");
+      // A third, idle read (art-ready event) while the others are pending.
+      void io.picker.reload();
+      for (const i of order) await io.release(i);
+      assert.equal(io.rust, "BEEF", `Rust side plays Feu (order ${order})`);
+      assert.equal(io.current().id, "BEEF", `Feu is shown after every read answered (order ${order})`);
+      assert.deepEqual(io.sets, ["BEBF", "BEEF"]);
+    }
+  });
+
+  test("(a') a stale read started before a choice never puts the previous version back", async () => {
+    const io = backend(await ownerSet());
+    void io.picker.reload();            // read #0 starts while Feu is played
+    await io.pick("BEBF");              // read #1 (Glace)
+    await io.pick("BEEF");              // read #2 (Feu)
+    await io.release(1);                // Glace answers after Feu was chosen
+    assert.equal(io.current().id, "BEEF");
+    await io.release(0);
+    assert.equal(io.current().id, "BEEF");
+    await io.release(2);
+    assert.equal(io.current().id, "BEEF");
+    // Choosing the version shown again does nothing (no Rust call).
+    assert.equal(io.picker.choose("BEEF"), null);
+    assert.deepEqual(io.sets, ["BEBF", "BEEF"]);
+  });
+
+  test("(b) Feu FR → Glace ES → Feu FR: Spain has no Fire, nothing ever falls back to Glace", async () => {
+    const io = backend(await ownerSet());
+    await io.pick("BEBS");
+    assert.equal(label(io.current()), "Ventisca Eterna · ES · es");
+    // The game menu opens on the region of the version played (ES), marked with the dot.
+    assert.equal(cartridges.regionInUse(io.shown, "ie2"), "ES");
+    assert.equal(cartridges.regionOfGame(io.shown, "ie2", io.current().id), "ES");
+    // Its FR tab shows Feu FR and Glace FR; Feu FR is the one picked.
+    const fireFr = cartridges.versionIn(io.shown, "ie2", "FR", "fire");
+    assert.equal(fireFr.id, "BEEF");
+    assert.equal(cartridges.versionIn(io.shown, "ie2", "FR", "ice").id, "BEBF");
+    await io.pick(fireFr.id);
+    for (let i = 0; i < io.reads.length; i++) await io.release(i);
+    assert.equal(label(io.current()), "Tempête de Feu · FR · fr");
+    assert.equal(io.rust, "BEEF");
+    // The ES tab of the menu shows Tormenta de Fuego as "to add" (not owned), never Glace.
+    const fireEs = cartridges.versionIn(io.shown, "ie2", "ES", "fire");
+    assert.equal(fireEs.id, "BEES");
+    assert.equal(fireEs.ready, false);
+  });
+
+  test("(c) region switches keep the edition: Feu FR → ES is refused, never Glace ES", async () => {
+    const games = await ownerSet("BEEF");
+    // Home's region switch (strict edition): Spain has no Fire.
+    assert.equal(cartridges.switchTo(games, "ie2", "ES"), undefined);
+    const esRegion = cartridges.ownedRegions(games, "ie2").find((r) => r.key === "ES");
+    assert.equal(cartridges.hasEditionInRegion(esRegion, "fire"), false, "ES button disabled on Feu");
+    assert.equal(cartridges.hasEditionInRegion(esRegion, "ice"), true);
+    // From Glace FR, ES lands on Ventisca Eterna; from Glace ES, FR lands on Glace FR (the edition kept).
+    assert.equal(cartridges.switchTo(cartridges.markCurrent(games, "BEBF"), "ie2", "ES")?.id, "BEBS");
+    assert.equal(cartridges.switchTo(cartridges.markCurrent(games, "BEBS"), "ie2", "FR")?.id, "BEBF");
+    // The game menu's region tabs only browse (they never choose a version).
+    const menusSrc = readFileSync(join(srcDir, "components", "Menus.tsx"), "utf8");
+    assert.match(menusSrc, /RegionBadge regions=\{regions\} current=\{shown\} activeRegion=\{activeReg\} browse showCounts onPick=\{browseRegion\}/);
+  });
+
+  test("(d) Ctrl K, the game menu, Home's region switch and keyboard/gamepad all go through the same picker", () => {
+    const appSrc = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    assert.ok(appSrc.includes("versionPicker({ load: loadGames, set: setGame, show: setGames })"));
+    assert.ok(appSrc.includes("picker.choose(id)"), "pickGame chooses through the picker");
+    assert.ok(!/if \(id === game\.id\) return/.test(appSrc), "no comparison with a possibly stale render");
+    assert.ok(appSrc.includes("run: () => (v.ready ? pickGame(v.id)"), "Ctrl K picks the exact version");
+    assert.ok(appSrc.includes("onPick={pickGame}"), "game menu picks the exact version");
+    assert.ok(/const pickRegion = [^\n]*switchTo\(games, f, region\); if \(v\) pickGame\(v\.id\)/.test(appSrc));
+    assert.equal((appSrc.match(/\bsetGame\(/g) ?? []).length, 0, "setGame is only called by the picker");
+  });
+
+  test("(d') FireIce: a half lit during the transition is played even if the menu closes before the end", () => {
+    const src = readFileSync(join(srcDir, "components", "FireIce.tsx"), "utf8");
+    assert.match(src, /pending\.current = \(\) => onPick\(g\.id\)/);
+    assert.match(src, /useEffect\(\(\)\s*=>\s*\(\)\s*=>\s*\{[^}]*clearTimeout\(timer\.current\);[^}]*pending\.current\?\.\(\)/);
+    assert.match(src, /setTimeout\(\(\) => \{ timer\.current = undefined; pending\.current = null;/);
+  });
+
+  test("(e) after a restart, the version restored is shown with its own region, whatever the region remembered", async () => {
+    harness.resetStorage();
+    const io = backend(await ownerSet());
+    await io.pick("BEBS");
+    cartridges.rememberRegion(io.current());
+    await io.pick("BEEF");
+    cartridges.rememberRegion(io.current());
+    // Restart: the Rust side restores the version played last (launcher.json), the menu follows.
+    const restarted = backend(cartridges.markCurrent(await ownerSet(), io.rust));
+    const boot = restarted.picker.reload();
+    await restarted.release(0); await boot;
+    assert.equal(label(restarted.current()), "Tempête de Feu · FR · fr");
+    assert.equal(cartridges.regionInUse(restarted.shown, "ie2"), "FR");
+    // A region remembered from another session never overrides the version played.
+    localStorage.setItem("ie.region.ie2", "ES");
+    assert.equal(cartridges.regionInUse(restarted.shown, "ie2"), "FR");
+  });
+
+  test("(f) IE1 regions and IE3 editions go through the same picker", async () => {
+    const ie1 = backend(await ownerSet("YEEF", ["YEEF", "YEEP", "YEEJ"]));
+    await ie1.pick("YEEP");
+    await ie1.pick("YEEF");
+    await ie1.pick("YEEJ");
+    await ie1.pick("YEEF");
+    for (const i of [3, 0, 2, 1]) await ie1.release(i);
+    assert.equal(ie1.current().id, "YEEF");
+    assert.equal(ie1.rust, "YEEF");
+    assert.equal(cartridges.regionInUse(ie1.shown, "ie1"), "FR");
+
+    const ie3 = backend(await ownerSet("AXGP", ["AXGP", "AXBP", "AXSP", "AXGZ"]));
+    await ie3.pick("AXBP");
+    await ie3.pick("AXGP");
+    await ie3.pick("AXSP");
+    await ie3.pick("AXGZ");
+    await ie3.pick("AXGP");
+    for (const i of [4, 2, 0, 3, 1]) await ie3.release(i);
+    assert.equal(label(ie3.current()), "Team Ogre Attacks! · EU · en/fr/de");
+    assert.equal(ie3.rust, "AXGP");
+    assert.equal(cartridges.regionInUse(ie3.shown, "ie3"), "EU:en,fr,de");
+    // Bomb Blast (En,Fr,De) to the En,Es,It pack: no Bomb Blast there, never Team Ogre.
+    assert.equal(cartridges.switchTo(cartridges.markCurrent(ie3.shown, "AXBP"), "ie3", "EU:en,es,it"), undefined);
+  });
+
+  test("a refused choice (game running) shows the Rust side's version again", async () => {
+    const games = await ownerSet();
+    let rust = "BEEF";
+    let shown = games;
+    const picker = cartridges.versionPicker({
+      load: async () => cartridges.markCurrent(games, rust),
+      set: async () => { throw new Error("game.alreadyRunning"); },
+      show: (update) => { shown = update(shown); },
+    });
+    await picker.reload();
+    await assert.rejects(picker.choose("BEBF"), /alreadyRunning/);
+    assert.equal(shown.find((g) => g.current).id, "BEEF");
+    assert.equal(picker.shown(), "BEEF");
+  });
+});

@@ -36,6 +36,7 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 - **Importazioni dei salvataggi controllate**: un salvataggio vuoto, rovinato o di un altro gioco viene rifiutato. I salvataggi di DeSmuME (.dsv) e delle flash card sono accettati.
 
 ### Correzioni
+- **Scelta della cartuccia**: passare in fretta da una cartuccia all'altra, per esempio Tempête de Feu → Tempête de Glace → Tempête de Feu, a volte finiva su quella sbagliata. La cartuccia scelta è ora sempre quella mostrata e avviata.
 - **Clic nel suono** quando il gioco recuperava il ritardo dopo un momento pesante, e un ritardo del suono più lungo all'avvio.
 - **Una sottile linea accanto ai riquadri di dialogo** con lo schermo panoramico.
 - **Menu di pausa con il controller**: B torna all'elenco delle pagine invece di chiudere il menu; premilo di nuovo per riprendere.

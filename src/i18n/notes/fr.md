@@ -36,6 +36,7 @@ Traduction de en.md : mêmes versions, mêmes entrées, mêmes titres de section
 - **Imports de sauvegardes vérifiés** : une sauvegarde vide, abîmée ou d'un autre jeu est refusée. Les sauvegardes de DeSmuME (.dsv) et de cartes flash sont acceptées.
 
 ### Corrigé
+- **Choix de la cartouche** : passer vite d'une cartouche à l'autre, par exemple Tempête de Feu → Tempête de Glace → Tempête de Feu, finissait parfois sur la mauvaise. La cartouche choisie est maintenant toujours celle affichée et lancée.
 - **Clics dans le son** quand le jeu rattrapait son retard après un moment chargé, et retard du son plus long au démarrage.
 - **Trait fin à côté des boîtes de dialogue** en écran large.
 - **Menu pause à la manette** : B revient à la liste des pages au lieu de fermer le menu ; un second appui reprend la partie.

@@ -22,7 +22,7 @@ import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type Repor
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
 import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
-import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, type AddFor } from "./lib/cartridges";
+import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
 import { searchableSettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
@@ -92,7 +92,10 @@ export default function App() {
   const [saveId, setSaveId] = useState("");
   // The versions of the game (Tempête de Feu, Tempête de Glace) and the one played (cartridge.rs).
   const [games, setGames] = useState<Game[]>([]);
-  const reloadGames = useCallback(() => loadGames().then(setGames).catch((e) => console.error("Could not read the versions", e)), []);
+  // Choosing a version shows it at once; a slow read of the versions started before a later
+  // choice is dropped, so it can never put back the version chosen before (cartridges.ts).
+  const [picker] = useState(() => versionPicker({ load: loadGames, set: setGame, show: setGames }));
+  const reloadGames = useCallback(() => picker.reload().catch((e) => console.error("Could not read the versions", e)), [picker]);
   useEffect(() => { void reloadGames(); }, [reloadGames]);
   const music = useMusicState().playing;
   // The mods, read again each time the page opens (one may have been dropped into the folder).
@@ -209,11 +212,15 @@ export default function App() {
   // "?add=ie2") opens it (screenshots).
   const [addFor, setAddFor] = useState<AddFor | null>(() => { const a = new URLSearchParams(location.search).get("add"); return a === null ? null : { family: a || undefined }; });
   // Another version: its saves, mods, pictures and state (the preparation may have chosen it too).
+  const savesRead = useRef(0);
   const versionChanged = useCallback(() => {
     void reloadGames();
     reloadArt();
     void musicPlayer.load();
+    // Only the latest read: the saves of the version chosen before never replace the new one's.
+    const mine = ++savesRead.current;
     Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
+      if (mine !== savesRead.current) return;
       setSaves(list);
       setSaveId(list.some((s) => s.id === cur) ? cur! : list[0]?.id ?? "");
     }).catch(() => {});
@@ -252,8 +259,13 @@ export default function App() {
   const versionLabel = (v: Game) => [gameName(t, v), v.region, cartridgeLanguages(v.languages)].filter(Boolean).join(" · ");
   const pickGame = (id: string) => {
     setMenu(null);
-    if (id === game.id) return;
-    setGame(id).then(() => { versionChanged(); return readiness().then(setReady); }).then(() => setPage("home")).catch(fail);
+    // Compared with the version last chosen, not with this render's (it may be older).
+    const chosen = picker.choose(id);
+    if (!chosen) return;
+    chosen.then((latest) => {
+      versionChanged();
+      return readiness().then((r) => { if (latest && picker.shown() === id) { setReady(r); setPage("home"); } });
+    }).catch(fail);
   };
   // The region in use of each game is the one played last.
   useEffect(() => { if (game.ready && games.length) rememberRegion(game); }, [game, games.length]);
