@@ -316,6 +316,8 @@ fn old_wide(text: &str) -> Option<&'static str> {
 }
 
 /// The text with these settings changed; refuses an unknown setting or a value it does not accept.
+/// DS settings only; the app itself calls `write_text_for`, this short form is kept for the tests.
+#[cfg(test)]
 pub fn write_text(text: &str, changes: &BTreeMap<String, String>) -> Result<String, String> {
     write_text_for(text, changes, false)
 }
