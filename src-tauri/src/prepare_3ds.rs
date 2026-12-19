@@ -48,12 +48,13 @@ pub fn bundled_kit() -> Option<PathBuf> {
 }
 
 /// Locates the 3DS kit directory: `IE_3DS_KIT_DIR`, then bundled `sdk-3ds/` beside the executable,
-/// otherwise `<local>/kit-3ds/`.
+/// otherwise `<local>/kit-3ds/`, where the launcher installs the published 3DS kit
+/// (`updates::update_kit_3ds`, the `game3ds-vX.Y.Z` releases).
 pub fn sdk_dir(paths: &Paths) -> PathBuf {
     if let Some(d) = std::env::var_os(KIT_DIR_VAR).filter(|v| !v.is_empty()) {
         return PathBuf::from(d);
     }
-    bundled_kit().unwrap_or_else(|| paths.local.join("kit-3ds"))
+    bundled_kit().unwrap_or_else(|| crate::updates::kit3ds_dir(paths))
 }
 
 /// A validated 3DS engine kit containing Clockwork, `ctrx`, `recomp`, and the module SDK sources.

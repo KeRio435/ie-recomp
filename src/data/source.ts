@@ -376,7 +376,10 @@ export interface Versions { current?: string | null; latest?: string | null; not
  *  never updates itself nor asks GitHub. */
 export interface UpdateStatus { launcher: Versions; kit: Versions; error?: string | null; managed?: string | null; portable?: boolean }
 export interface UpdateStep { step: string; progress: number }
-export interface UpdateDone { target: "kit" | "launcher"; ok: boolean; version?: string | null; error?: string | null }
+export interface UpdateDone { target: "kit" | "kit3ds" | "launcher"; ok: boolean; version?: string | null; error?: string | null }
+/** The Inazuma Eleven 3 (3DS) kit (Rust `kit3ds_status`, updates.rs): installed, published as
+ *  `game3ds-vX.Y.Z` for this system, and `offer`: missing and downloadable now. */
+export interface Kit3dsStatus { current?: string | null; latest?: string | null; offer: boolean; error?: string | null }
 
 // In the browser, "?update=1" shows updates, "?devkit=1" a development kit, "?managed=1" a copy
 // installed by a game catalog, "?portable=1" a portable copy (screenshots).
@@ -403,8 +406,16 @@ export async function updateStatus(opts?: { localOnly?: boolean }): Promise<Upda
   return { launcher: { current: "0.1.0", latest: "0.1.0" }, kit: { current: "0.1.41", latest: "0.1.41" } };
 }
 
+// In the browser, "?kit3ds=1" shows a published 3DS kit to download (screenshots).
+const mockKit3ds = typeof location !== "undefined" && new URLSearchParams(location.search).has("kit3ds");
+
+export async function kit3dsStatus(): Promise<Kit3dsStatus> {
+  if (inTauri) return invoke<Kit3dsStatus>("kit3ds_status");
+  return mockKit3ds ? { current: null, latest: "0.1.0", offer: true } : { current: null, latest: null, offer: false };
+}
+
 /** Starts an update; what follows arrives through `update-step` and `update-done`. */
-export async function runUpdate(target: "kit" | "launcher"): Promise<void> {
+export async function runUpdate(target: "kit" | "kit3ds" | "launcher"): Promise<void> {
   if (!inTauri) return browserOnly("Update");
   await invoke("update", { target });
 }

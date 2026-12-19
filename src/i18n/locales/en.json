@@ -944,6 +944,8 @@
     "ready": "The game is ready",
     "kitDownloading": "The launcher is downloading the game (a few MB). Then it will ask for your cartridge.",
     "kitError": "The download did not finish",
+    "kit3dsAvailable": "The Inazuma Eleven 3 game kit ({{version}}) is available. Download it to prepare the game from your cartridge.",
+    "kit3dsDownload": "Download the game kit",
     "download": "Download the game",
     "forVersion": "Cartridge asked for: {{game}}",
     "hideAccepted": "Hide the cartridges taken",
@@ -961,7 +963,8 @@
     "running": "Updating…",
     "target": {
       "kit": "Game",
-      "launcher": "Launcher"
+      "launcher": "Launcher",
+      "kit3ds": "Inazuma Eleven 3"
     },
     "step": {
       "check": "Looking for the version…",

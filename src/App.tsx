@@ -17,12 +17,12 @@ import { Settings } from "./pages/Settings";
 import { Editor } from "./pages/Editor";
 import { useUpdates } from "./lib/updates";
 import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
-import { gameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
+import { gameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, kit3dsStatus, type Kit3dsStatus, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
 import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
 import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
-import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
+import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isComingSoon, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
 import { searchableSettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
@@ -296,6 +296,27 @@ export default function App() {
     running: upd.running, error: upd.error,
     onDownload: () => { upd.run("kit").then((ok) => { if (ok) { onRefresh(); void upd.refresh(true); } }); },
   };
+  // Inazuma Eleven 3 without its kit: is the 3DS kit published? Asked when that page shows; its
+  // download is offered, never started on its own (updates.rs, update_kit_3ds).
+  const [kit3ds, setKit3ds] = useState<Kit3dsStatus | null>(null);
+  const k3Page = ready === "noGameKit" && isComingSoon(game);
+  useEffect(() => {
+    if (!k3Page) return;
+    let alive = true;
+    kit3dsStatus().then((s) => { if (alive) setKit3ds(s); }).catch(() => {});
+    return () => { alive = false; };
+  }, [k3Page]);
+  // The last update asked from that page was the 3DS kit's: its error is shown there.
+  const [k3Asked, setK3Asked] = useState(false);
+  const kit3dsSetup = {
+    status: kit3ds,
+    running: upd.running?.target === "kit3ds" ? upd.running : null,
+    error: k3Asked && !upd.running ? upd.error : null,
+    onDownload: () => {
+      setK3Asked(true);
+      upd.run("kit3ds").then((ok) => { if (ok) { setK3Asked(false); onRefresh(); } });
+    },
+  };
   const onImportInstall = () => importInstall().then((r) => {
     if (!r) return;
     setNote({ text: t("settings.importInstall.done", { saves: r.saves, mods: r.mods, shots: r.shots }) });
@@ -459,7 +480,7 @@ export default function App() {
         hasUpdate={!!upd.available} music={music} onMenu={toggleMenu} onUpdate={() => setNews(true)} onMusic={() => toggleMenu("music")} onSearch={() => { setMenu(null); setSearch(true); }} />
       <Nav page={page} onPage={(p) => { setPage(p); setMenu(null); }} />
 
-      {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} />}
+      {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} kit3ds={kit3dsSetup} />}
       {ctr ? (<>
         {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
         {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}

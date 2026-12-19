@@ -8,6 +8,10 @@
 //! - The **kit** (tag `game-vX.Y.Z`, `ie-recomp-kit-<version>-<system>.zip`): `dsd`, `ntr-recomp`,
 //!   the C++ runtime, SDL3, the achievements. It is kept in `kit/` in the local folder; changing
 //!   the kit rebuilds the game (prepare.rs), the cartridge and the compiler stay.
+//! - The **3DS kit** (tag `game3ds-vX.Y.Z`, `ie-recomp-kit-3ds-<version>-<system>-<arch>.zip`,
+//!   published by the 3DS engine's `release.yml`): Clockwork, `ctrx`, `recomp`, the module SDK
+//!   for Inazuma Eleven 3. It is kept in `kit-3ds/` in the local folder (prepare_3ds.rs), never
+//!   mixed with the DS kit: each series has its own tags, file names and folder.
 //! - The **launcher** (tag `launcher-vX.Y.Z`): the installer
 //!   `IE-Recomp-Launcher-<version>-Windows-x64-Setup.exe`, and the single file
 //!   `IE-Recomp-Launcher-<version>-<System>-x64-Portable.exe`, replaced while it runs (the old one
@@ -47,6 +51,8 @@ pub const SETUP: &str = "ie-recomp-setup.exe";
 const LAUNCHER_PREFIX: &str = "IE-Recomp-Launcher-";
 /// The kit's files, once renamed the same way: `IE-Recomp-Game-Kit-<version>-<System>-x64.zip`.
 const KIT_PREFIX: &str = "IE-Recomp-Game-Kit-";
+/// The 3DS kit's files: `ie-recomp-kit-3ds-<version>-<system>-<arch>.zip`.
+const KIT3DS_PREFIX: &str = "ie-recomp-kit-3ds-";
 /// The system as written in the new file names.
 const OS_NAME: &str = if cfg!(windows) { "Windows" } else if cfg!(target_os = "macos") { "macOS" } else { "Linux" };
 pub const OS: &str = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" };
@@ -140,13 +146,19 @@ pub struct Asset {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Kit,
+    /// The 3DS kit (Inazuma Eleven 3), its own series.
+    Kit3ds,
     Launcher,
 }
 
 impl Kind {
+    /// Every series, for reading a tag.
+    pub const ALL: [Kind; 3] = [Kind::Kit, Kind::Kit3ds, Kind::Launcher];
+
     pub fn prefix(self) -> &'static str {
         match self {
             Kind::Kit => "game-v",
+            Kind::Kit3ds => "game3ds-v",
             Kind::Launcher => "launcher-v",
         }
     }
@@ -170,12 +182,12 @@ impl Release {
     /// "game-v0.1.42" → 0.1.42 (and which series it belongs to).
     pub fn version(&self) -> Option<semver::Version> {
         let tag = self.tag_name.trim();
-        let rest = [Kind::Kit, Kind::Launcher].iter().find_map(|k| tag.strip_prefix(k.prefix())).unwrap_or(tag);
+        let rest = Kind::ALL.iter().find_map(|k| tag.strip_prefix(k.prefix())).unwrap_or(tag);
         parse_version(rest)
     }
 
     pub fn kind(&self) -> Option<Kind> {
-        [Kind::Kit, Kind::Launcher].into_iter().find(|k| self.tag_name.starts_with(k.prefix()))
+        Kind::ALL.into_iter().find(|k| self.tag_name.trim().starts_with(k.prefix()))
     }
 
     fn asset(&self, pred: impl Fn(&str) -> bool) -> Option<&Asset> {
@@ -184,7 +196,7 @@ impl Release {
 
     /// The kit's Android add-on (android.rs): `ie-recomp-kit-<version>-android.zip`.
     pub fn android_asset(&self) -> Option<&Asset> {
-        self.asset(|n| (n.starts_with(KIT_PREFIX) || n.starts_with("ie-recomp-kit-")) && n.to_ascii_lowercase().ends_with("-android.zip"))
+        self.asset(|n| !is_kit3ds_file(n) && (n.starts_with(KIT_PREFIX) || n.starts_with("ie-recomp-kit-")) && n.to_ascii_lowercase().ends_with("-android.zip"))
     }
 
     pub fn kit_asset(&self) -> Option<&Asset> {
@@ -193,7 +205,35 @@ impl Release {
         let universal = cfg!(target_os = "macos").then(|| self.asset(|n| n.starts_with(KIT_PREFIX) && n.ends_with("-macOS-universal.zip"))).flatten();
         universal
             .or_else(|| self.asset(|n| n.starts_with(KIT_PREFIX) && n.ends_with(&new)))
-            .or_else(|| self.asset(|n| n.starts_with("ie-recomp-kit-") && n.ends_with(&format!("-{OS}.zip"))))
+            // Never a 3DS kit, whatever its name ends with.
+            .or_else(|| self.asset(|n| !is_kit3ds_file(n) && n.starts_with("ie-recomp-kit-") && n.ends_with(&format!("-{OS}.zip"))))
+    }
+
+    /// The 3DS kit for this computer (see `kit3ds_asset_for`).
+    pub fn kit3ds_asset(&self) -> Option<&Asset> {
+        self.kit3ds_asset_for(OS, std::env::consts::ARCH)
+    }
+
+    /// The 3DS kit for a system (`windows`, `linux`, `macos`) and a processor (Rust's
+    /// `std::env::consts::ARCH`: `x86_64`, `aarch64`): `ie-recomp-kit-3ds-<version>-<system>-<arch>.zip`,
+    /// the processor as `uname -m` writes it (`x86_64`, `arm64` on macOS, `aarch64` on Linux). On
+    /// macOS a universal kit (`-macos-universal.zip`) is taken first. Only from a 3DS kit release
+    /// (`game3ds-v…`), so a DS kit is never installed as a 3DS kit, nor the other way round.
+    pub fn kit3ds_asset_for(&self, os: &str, arch: &str) -> Option<&Asset> {
+        if self.kind() != Some(Kind::Kit3ds) {
+            return None;
+        }
+        let archs: &[&str] = match (os, arch) {
+            ("macos", "aarch64") => &["universal", "arm64", "aarch64"],
+            ("macos", "x86_64") => &["universal", "x86_64"],
+            (_, "x86_64") => &["x86_64", "x64", "amd64"],
+            (_, "aarch64") => &["aarch64", "arm64"],
+            _ => &[],
+        };
+        archs.iter().find_map(|a| {
+            let end = format!("-{os}-{a}.zip");
+            self.asset(|n| is_kit3ds_file(n) && n.to_ascii_lowercase().ends_with(&end))
+        })
     }
 
     /// The file that replaces this launcher: on macOS, the disk image (`…-macOS-universal.dmg`,
@@ -227,6 +267,11 @@ impl Release {
         self.asset(|n| (n.starts_with(LAUNCHER_PREFIX) || n.starts_with(KIT_PREFIX)) && n.ends_with("-SHA256.txt"))
             .or_else(|| self.asset(|n| n == SUMS))
     }
+}
+
+/// A 3DS kit file (`ie-recomp-kit-3ds-…`), which no DS lookup ever takes.
+fn is_kit3ds_file(name: &str) -> bool {
+    name.to_ascii_lowercase().starts_with(KIT3DS_PREFIX)
 }
 
 fn is_setup(name: &str) -> bool {
@@ -531,7 +576,13 @@ pub fn kit_dir(paths: &Paths) -> PathBuf {
 /// Puts the kit from a .zip into `kit/`: extracted beside it, then swapped in one go (a half-
 /// written kit is never used). The .zip's common folder (`ie-recomp-kit/`) is removed.
 pub fn install_kit(paths: &Paths, zip_path: &Path) -> Result<(), String> {
-    let fresh = paths.local.join("kit.new");
+    install_zip_into(zip_path, &kit_dir(paths), |d| d.join("version.txt").is_file())
+}
+
+/// Extracts a kit .zip beside `target` (`<target>.new`), checks it with `valid`, then swaps it in
+/// (`swap_in`). The .zip's common folder is removed.
+fn install_zip_into(zip_path: &Path, target: &Path, valid: impl Fn(&Path) -> bool) -> Result<(), String> {
+    let fresh = with_suffix(target, ".new");
     let _ = std::fs::remove_dir_all(&fresh);
     let extract = || -> Result<(), String> {
         let mut archive = zip::ZipArchive::new(std::fs::File::open(zip_path).map_err(|e| e.to_string())?).map_err(|e| fail("updates.kitUnreadable").detail(e))?;
@@ -573,30 +624,29 @@ pub fn install_kit(paths: &Paths, zip_path: &Path) -> Result<(), String> {
         let _ = std::fs::remove_dir_all(&fresh);
         return Err(e);
     }
-    swap_in(paths, &fresh)
+    swap_in(&fresh, target, valid)
 }
 
-/// The kit prepared in `kit.new` takes the place of `kit/` in one go (checked first: a kit
-/// without `version.txt` is refused and the installed one stays; if moving `fresh` in fails,
-/// `kit.old` is restored automatically).
-fn swap_in(paths: &Paths, fresh: &Path) -> Result<(), String> {
-    let kit = kit_dir(paths);
-    let old = paths.local.join("kit.old");
-    if !fresh.join("version.txt").is_file() {
+/// The kit prepared in `fresh` (`kit.new`) takes the place of `kit` (`kit/`) in one go (checked
+/// first: a kit that `valid` refuses, at least one without `version.txt`, is removed and the
+/// installed one stays; if moving `fresh` in fails, `kit.old` is restored automatically).
+fn swap_in(fresh: &Path, kit: &Path, valid: impl Fn(&Path) -> bool) -> Result<(), String> {
+    let old = with_suffix(kit, ".old");
+    if !fresh.join("version.txt").is_file() || !valid(fresh) {
         let _ = std::fs::remove_dir_all(fresh);
         return Err(fail("updates.kitIncomplete").into());
     }
     let _ = std::fs::remove_dir_all(&old);
     let had_old = kit.exists();
     if had_old {
-        if let Err(e) = std::fs::rename(&kit, &old) {
+        if let Err(e) = std::fs::rename(kit, &old) {
             let _ = std::fs::remove_dir_all(fresh);
             return Err(fail("updates.oldKitInUse").detail(e).into());
         }
     }
-    if let Err(e) = std::fs::rename(fresh, &kit) {
+    if let Err(e) = std::fs::rename(fresh, kit) {
         if had_old {
-            let _ = std::fs::rename(&old, &kit);
+            let _ = std::fs::rename(&old, kit);
         }
         let _ = std::fs::remove_dir_all(fresh);
         return Err(fail("fs.writeFailed").with("path", kit.display()).detail(e).into());
@@ -689,7 +739,7 @@ pub fn sync_dev_kit(paths: &Paths, src: &Path) -> Result<Option<String>, String>
             let _ = std::fs::remove_dir_all(&fresh);
             return Err(fail("updates.devKitFailed").detail(e).into());
         }
-        swap_in(paths, &fresh)?;
+        swap_in(&fresh, &kit_dir(paths), |_| true)?;
     } else {
         install_kit(paths, src)?;
     }
@@ -730,6 +780,98 @@ pub fn update_kit(paths: &Paths, report: &dyn Fn(Step)) -> Result<String, String
     installed?;
     let _ = std::fs::remove_file(paths.local.join(DEV_STAMP)); // a published kit again
     Ok(rel.version().map(|v| v.to_string()).unwrap_or(rel.tag_name))
+}
+
+// ---------- the 3DS kit ----------
+//
+// Inazuma Eleven 3 (3DS) is built with its own kit (prepare_3ds.rs), published as the
+// `game3ds-vX.Y.Z` releases. Same rules as the DS kit: checked against the release's
+// `sha256sums.txt`, swapped in whole, never downloaded by a copy a game catalog manages, and a
+// portable copy only downloads it when it has none yet (installing the game is not an update).
+// A kit given with `IE_3DS_KIT_DIR` (development) or bundled beside the launcher (`sdk-3ds/`)
+// is used as it is.
+
+/// The downloaded 3DS kit's folder: the one prepare_3ds.rs falls back to.
+pub fn kit3ds_dir(paths: &Paths) -> PathBuf {
+    paths.local.join("kit-3ds")
+}
+
+/// The installed 3DS kit (wherever `prepare_3ds::sdk_dir` finds it), and the latest published
+/// for this computer, for the preparation page.
+#[derive(Debug, Serialize, Clone, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Kit3dsStatus {
+    pub current: Option<String>,
+    /// The latest `game3ds-v…` version with a kit for this system; `None` when none is published.
+    pub latest: Option<String>,
+    /// The kit is missing and can be downloaded now: no kit, one published for this system, no
+    /// `IE_3DS_KIT_DIR`, not a catalog's copy.
+    pub offer: bool,
+    /// Why the published versions could not be read (offline…), if they could not.
+    pub error: Option<String>,
+}
+
+/// `kit3ds_status` without the system: the installed kit's version, whether the kit's place is
+/// fixed (`IE_3DS_KIT_DIR`, a catalog), and the published releases (read only when the kit is
+/// missing: an installed kit asks nothing).
+pub fn kit3ds_status_of(current: Option<String>, fixed: bool, releases: impl FnOnce() -> Result<Vec<Release>, String>) -> Kit3dsStatus {
+    let mut st = Kit3dsStatus { current, ..Kit3dsStatus::default() };
+    if st.current.is_some() || fixed {
+        return st;
+    }
+    match releases() {
+        Ok(list) => {
+            st.latest = latest_of(&list, Kind::Kit3ds).filter(|r| r.kit3ds_asset().is_some()).and_then(|r| r.version()).map(|v| v.to_string());
+            st.offer = st.latest.is_some();
+        }
+        Err(e) => st.error = Some(e),
+    }
+    st
+}
+
+pub fn kit3ds_status(paths: &Paths) -> Kit3dsStatus {
+    let current = crate::prepare_3ds::Sdk3ds::open(crate::prepare_3ds::sdk_dir(paths)).map(|s| s.version);
+    let fixed = crate::catalog::managed() || kit3ds_dir_given();
+    kit3ds_status_of(current, fixed, releases)
+}
+
+/// `IE_3DS_KIT_DIR` names the 3DS kit: it is never downloaded over.
+fn kit3ds_dir_given() -> bool {
+    std::env::var_os(crate::prepare_3ds::KIT_DIR_VAR).is_some_and(|v| !v.is_empty())
+}
+
+/// Downloads and installs the latest 3DS kit into `kit-3ds/`; returns its version. The game is
+/// then rebuilt (the build stamp holds the kit's version, prepare_3ds.rs).
+pub fn update_kit_3ds(paths: &Paths, report: &dyn Fn(Step)) -> Result<String, String> {
+    managed()?;
+    if kit3ds_dir_given() {
+        return Err(fail("updates.devKit").into());
+    }
+    let installed = crate::prepare_3ds::Sdk3ds::open(crate::prepare_3ds::sdk_dir(paths));
+    not_portable(installed.is_none())?;
+    if installed.is_some() && crate::prepare_3ds::bundled_kit().is_some() {
+        return Err(fail("updates.portable").into()); // the kit beside the launcher is used as it is
+    }
+    report(Step { step: "check", progress: -1.0 });
+    let rel = latest(Kind::Kit3ds)?.ok_or(fail("updates.noGameRelease"))?;
+    install_kit3ds_from(paths, &rel, report)
+}
+
+/// The download and installation of `rel`'s 3DS kit (`update_kit_3ds` once the release is known).
+fn install_kit3ds_from(paths: &Paths, rel: &Release, report: &dyn Fn(Step)) -> Result<String, String> {
+    let asset = rel.kit3ds_asset().ok_or_else(|| fail("updates.noKitForSystem").with("version", &rel.tag_name))?.clone();
+    let zip = paths.downloads().join(&asset.name);
+    fetch_checked(rel, &asset, &zip, &mut |p| report(Step { step: "download", progress: p }))?;
+    report(Step { step: "install", progress: -1.0 });
+    let installed = install_kit3ds(paths, &zip);
+    let _ = std::fs::remove_file(&zip);
+    installed?;
+    Ok(rel.version().map(|v| v.to_string()).unwrap_or(rel.tag_name.clone()))
+}
+
+/// Puts a 3DS kit .zip into `kit-3ds/` (as `install_kit`; refused unless it is a whole 3DS kit).
+pub fn install_kit3ds(paths: &Paths, zip_path: &Path) -> Result<(), String> {
+    install_zip_into(zip_path, &kit3ds_dir(paths), |d| crate::prepare_3ds::Sdk3ds::open(d.to_path_buf()).is_some())
 }
 
 // ---------- the launcher ----------
@@ -1374,5 +1516,190 @@ mod tests {
         assert_eq!(std::fs::read_to_string(kit_dir(&paths).join("version.txt")).unwrap(), "0.1.63");
 
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    // ---------- the 3DS kit ----------
+
+    fn kit3ds_release(tag: &str, version: &str, systems: &[&str]) -> Release {
+        let mut names: Vec<String> = systems.iter().map(|s| format!("ie-recomp-kit-3ds-{version}-{s}.zip")).collect();
+        names.push(SUMS.to_string());
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        release(tag, &refs)
+    }
+
+    #[test]
+    fn kit3ds_tag_series() {
+        let r = |t: &str| release(t, &[]);
+        assert_eq!(r("game3ds-v0.1.0").kind(), Some(Kind::Kit3ds));
+        assert_eq!(r("game3ds-v0.1.0").version(), Some(semver::Version::new(0, 1, 0)));
+        assert_eq!(r("game3ds-v1.2.3").version(), Some(semver::Version::new(1, 2, 3)));
+        assert_eq!(r("game-v0.1.63").kind(), Some(Kind::Kit));
+        assert_eq!(r("game-v0.1.63").version(), Some(semver::Version::new(0, 1, 63)));
+        assert_eq!(r("launcher-v0.1.33").kind(), Some(Kind::Launcher));
+        // Neither prefix is the start of another.
+        for a in Kind::ALL {
+            for b in Kind::ALL {
+                if a != b {
+                    assert!(!a.prefix().starts_with(b.prefix()), "{a:?} / {b:?}");
+                }
+            }
+        }
+        assert_eq!(r("game3ds-vX").version(), None);
+        assert_eq!(r("3ds-v0.1.0").kind(), None);
+        // Each series takes its own latest: a newer 3DS kit never stands for the DS kit, nor the other way round.
+        let list = vec![
+            r("game-v0.1.63"),
+            kit3ds_release("game3ds-v0.2.0", "0.2.0", &["linux-x86_64"]),
+            kit3ds_release("game3ds-v0.1.0", "0.1.0", &["linux-x86_64"]),
+            r("launcher-v0.1.33"),
+            r("game-v0.1.62"),
+        ];
+        assert_eq!(latest_of(&list, Kind::Kit).unwrap().tag_name, "game-v0.1.63");
+        assert_eq!(latest_of(&list, Kind::Kit3ds).unwrap().tag_name, "game3ds-v0.2.0");
+        assert_eq!(latest_of(&list, Kind::Launcher).unwrap().tag_name, "launcher-v0.1.33");
+        assert!(latest_of(&[r("game-v0.1.63")], Kind::Kit3ds).is_none());
+        let mut pre = kit3ds_release("game3ds-v0.3.0", "0.3.0", &["linux-x86_64"]);
+        pre.prerelease = true;
+        assert!(latest_of(&[pre], Kind::Kit3ds).is_none());
+    }
+
+    #[test]
+    fn kit3ds_asset_per_system() {
+        let rel = kit3ds_release("game3ds-v0.1.0", "0.1.0", &["windows-x86_64", "linux-x86_64", "macos-arm64"]);
+        let pick = |os: &str, arch: &str| rel.kit3ds_asset_for(os, arch).map(|a| a.name.clone());
+        assert_eq!(pick("windows", "x86_64").as_deref(), Some("ie-recomp-kit-3ds-0.1.0-windows-x86_64.zip"));
+        assert_eq!(pick("linux", "x86_64").as_deref(), Some("ie-recomp-kit-3ds-0.1.0-linux-x86_64.zip"));
+        assert_eq!(pick("macos", "aarch64").as_deref(), Some("ie-recomp-kit-3ds-0.1.0-macos-arm64.zip"));
+        // No kit built for these: nothing rather than another system's.
+        assert_eq!(pick("macos", "x86_64"), None);
+        assert_eq!(pick("linux", "aarch64"), None);
+        assert_eq!(pick("windows", "aarch64"), None);
+        assert_eq!(pick("freebsd", "x86_64"), None);
+        assert_eq!(pick("linux", "riscv64"), None);
+        // A universal macOS kit comes first, on both processors.
+        let mac = kit3ds_release("game3ds-v0.1.1", "0.1.1", &["macos-arm64", "macos-universal"]);
+        assert_eq!(mac.kit3ds_asset_for("macos", "aarch64").unwrap().name, "ie-recomp-kit-3ds-0.1.1-macos-universal.zip");
+        assert_eq!(mac.kit3ds_asset_for("macos", "x86_64").unwrap().name, "ie-recomp-kit-3ds-0.1.1-macos-universal.zip");
+        // Linux on ARM, once built (uname writes aarch64).
+        let arm = kit3ds_release("game3ds-v0.1.2", "0.1.2", &["linux-aarch64"]);
+        assert_eq!(arm.kit3ds_asset_for("linux", "aarch64").unwrap().name, "ie-recomp-kit-3ds-0.1.2-linux-aarch64.zip");
+        // The checksums file is the kit's (sha256sums.txt).
+        assert_eq!(rel.sums_asset().unwrap().name, SUMS);
+        // This computer's own kit.
+        let here = match (OS, std::env::consts::ARCH) {
+            ("macos", "aarch64") => "macos-arm64".to_string(),
+            (os, arch) => format!("{os}-{arch}"),
+        };
+        let mine = kit3ds_release("game3ds-v0.1.0", "0.1.0", &[&here]);
+        assert_eq!(mine.kit3ds_asset().unwrap().name, format!("ie-recomp-kit-3ds-0.1.0-{here}.zip"));
+    }
+
+    #[test]
+    fn kit3ds_never_mixed_with_the_ds_kit() {
+        // A DS kit release: no 3DS kit in it, even for a name that looks like one.
+        let ds = release("game-v0.1.63", &[SUMS, "ie-recomp-kit-0.1.63-windows.zip", "ie-recomp-kit-0.1.63-linux.zip", "ie-recomp-kit-3ds-0.1.63-linux-x86_64.zip"]);
+        for (os, arch) in [("windows", "x86_64"), ("linux", "x86_64"), ("macos", "aarch64")] {
+            assert!(ds.kit3ds_asset_for(os, arch).is_none(), "{os}");
+        }
+        // A 3DS kit release: never taken as a DS kit, nor as the Android add-on, nor as a launcher.
+        let tds = release("game3ds-v0.1.0", &[
+            SUMS,
+            "ie-recomp-kit-3ds-0.1.0-windows-x86_64.zip",
+            "ie-recomp-kit-3ds-0.1.0-linux-x86_64.zip",
+            "ie-recomp-kit-3ds-0.1.0-linux.zip",
+            "ie-recomp-kit-3ds-0.1.0-windows.zip",
+            "ie-recomp-kit-3ds-0.1.0-macos.zip",
+            "ie-recomp-kit-3ds-0.1.0-android.zip",
+        ]);
+        assert!(tds.kit_asset().is_none());
+        assert!(tds.android_asset().is_none());
+        assert!(tds.launcher_asset().is_none());
+        // The DS lookups still find the DS kit beside a 3DS-looking name.
+        assert_eq!(ds.kit_asset().map(|a| a.name.as_str()), Some(format!("ie-recomp-kit-0.1.63-{OS}.zip")).as_deref().filter(|_| OS != "macos"));
+        // A DS kit's name in a 3DS release is not a 3DS kit.
+        let wrong = release("game3ds-v0.1.0", &[SUMS, "ie-recomp-kit-0.1.0-linux-x86_64.zip", "IE-Recomp-Game-Kit-0.1.0-Linux-x64.zip"]);
+        assert!(wrong.kit3ds_asset_for("linux", "x86_64").is_none());
+        // The folders are apart.
+        let paths = Paths { data: "d".into(), shots: "s".into(), local: PathBuf::from("local"), single: false };
+        assert_ne!(kit_dir(&paths), kit3ds_dir(&paths));
+        assert_eq!(kit3ds_dir(&paths), PathBuf::from("local").join("kit-3ds"));
+    }
+
+    #[test]
+    fn kit3ds_status_offers_the_download_only_when_missing_and_published() {
+        let here = match (OS, std::env::consts::ARCH) {
+            ("macos", "aarch64") => "macos-arm64".to_string(),
+            (os, arch) => format!("{os}-{arch}"),
+        };
+        let published = || Ok(vec![release("game-v0.1.63", &[]), kit3ds_release("game3ds-v0.1.0", "0.1.0", &[&here])]);
+        // Installed, or given by IE_3DS_KIT_DIR / a catalog: GitHub is not asked.
+        let st = kit3ds_status_of(Some("0.1.0".into()), false, || panic!("asked GitHub"));
+        assert_eq!(st, Kit3dsStatus { current: Some("0.1.0".into()), ..Kit3dsStatus::default() });
+        let st = kit3ds_status_of(None, true, || panic!("asked GitHub"));
+        assert!(!st.offer && st.latest.is_none());
+        // Missing and published for this system: offered.
+        let st = kit3ds_status_of(None, false, published);
+        assert_eq!((st.latest.as_deref(), st.offer), (Some("0.1.0"), true));
+        // Only DS kits, or a 3DS kit for another system: nothing to offer.
+        let st = kit3ds_status_of(None, false, || Ok(vec![release("game-v0.1.63", &[SUMS, "ie-recomp-kit-0.1.63-linux.zip"])]));
+        assert_eq!((st.latest, st.offer), (None, false));
+        let st = kit3ds_status_of(None, false, || Ok(vec![kit3ds_release("game3ds-v0.1.0", "0.1.0", &["haiku-sparc"])]));
+        assert_eq!((st.latest, st.offer), (None, false));
+        // Offline: said, nothing offered.
+        let st = kit3ds_status_of(None, false, || Err("offline".into()));
+        assert_eq!((st.offer, st.error.as_deref()), (false, Some("offline")));
+    }
+
+    #[test]
+    fn install_kit3ds_into_its_own_folder() {
+        let d = std::env::temp_dir().join(format!("ie-update-3ds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let paths = Paths { data: d.join("data"), shots: d.join("shots"), local: d.join("local"), single: false };
+        let exe = if cfg!(windows) { ".exe" } else { "" };
+        // As tools/kit.py writes it: one folder named after the .zip.
+        let make = |version: &str, whole: bool| {
+            let zip = d.join(format!("ie-recomp-kit-3ds-{version}-linux-x86_64.zip"));
+            let top = "ie-recomp-kit-3ds-linux-x86_64";
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&zip).unwrap());
+            let o = zip::write::SimpleFileOptions::default();
+            let mut files = vec![
+                "version.txt".to_string(),
+                format!("bin/clockwork{exe}"),
+                format!("bin/ctrx{exe}"),
+                format!("bin/recomp{exe}"),
+                "sdk/recomp.h".into(),
+                "sdk/recomp_module.h".into(),
+                "sdk/module.c".into(),
+            ];
+            if whole {
+                files.push("sdk/arm_ops.c".into());
+            }
+            for f in files {
+                z.start_file(format!("{top}/{f}"), o.unix_permissions(0o755)).unwrap();
+                z.write_all(if f == "version.txt" { version.as_bytes() } else { b"x" }).unwrap();
+            }
+            z.finish().unwrap();
+            zip
+        };
+        install_kit3ds(&paths, &make("0.1.0", true)).unwrap();
+        let kit = kit3ds_dir(&paths);
+        let sdk = crate::prepare_3ds::Sdk3ds::open(kit.clone()).expect("a whole 3DS kit");
+        assert_eq!(sdk.version, "0.1.0");
+        assert!(!kit_dir(&paths).exists(), "the DS kit's folder is left alone");
+        install_kit3ds(&paths, &make("0.1.1", true)).unwrap();
+        assert_eq!(crate::prepare_3ds::Sdk3ds::open(kit.clone()).unwrap().version, "0.1.1");
+        assert!(!paths.local.join("kit-3ds.new").exists() && !paths.local.join("kit-3ds.old").exists());
+        // A kit missing a file, or a DS kit: refused, the installed one stays.
+        assert!(install_kit3ds(&paths, &make("0.1.2", false)).is_err());
+        let ds = d.join("ds.zip");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&ds).unwrap());
+        z.start_file("ie-recomp-kit/version.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(b"0.1.63").unwrap();
+        z.finish().unwrap();
+        assert!(install_kit3ds(&paths, &ds).is_err());
+        assert_eq!(crate::prepare_3ds::Sdk3ds::open(kit).unwrap().version, "0.1.1");
+        assert!(!paths.local.join("kit-3ds.new").exists());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

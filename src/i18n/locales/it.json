@@ -944,6 +944,8 @@
     "ready": "Il gioco è pronto",
     "kitDownloading": "Il launcher sta scaricando il gioco (qualche MB). Poi ti chiederà la cartuccia.",
     "kitError": "Il download non è terminato",
+    "kit3dsAvailable": "Il kit del gioco Inazuma Eleven 3 ({{version}}) è disponibile. Scaricalo per preparare il gioco dalla tua cartuccia.",
+    "kit3dsDownload": "Scarica il kit del gioco",
     "download": "Scarica il gioco",
     "forVersion": "Cartuccia richiesta: {{game}}",
     "hideAccepted": "Nascondi le cartucce accettate",
@@ -961,7 +963,8 @@
     "running": "Aggiornamento…",
     "target": {
       "kit": "Gioco",
-      "launcher": "Launcher"
+      "launcher": "Launcher",
+      "kit3ds": "Inazuma Eleven 3"
     },
     "step": {
       "check": "Ricerca della versione…",
