@@ -1989,4 +1989,186 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&tmp);
     }
+
+    /// The four European IE1 cartridges, which share one save layout (`Version::saves` "ie1").
+    const IE1_EU: [&str; 4] = ["YEEF", "YEEP", "YEEI", "YEES"];
+
+    /// A European IE1 save as the game writes it (`runtime/src/savedata.cpp`): `INAZUMA_11_EU`, the
+    /// cartridge's own code at 0x14 (the real `ie1en` and `ie1it` games write YEEP and YEEI), the
+    /// slot flag at 0x24. `None`: the chip the game formats at its first start (header only,
+    /// summary left at 0xFF: never saved); `Some((chapter, player, team))` in the game's letters.
+    fn ie1_eu_game_save(code: &str, slot: Option<(u8, &[u8], &[u8])>) -> Vec<u8> {
+        let mut d = vec![0xFFu8; SAVE_SIZE];
+        d[4..0x40].fill(0);
+        d[4..0x14].copy_from_slice(b"INAZUMA_11_EU\0\0\0");
+        d[0x14..0x18].copy_from_slice(code.as_bytes());
+        d[0x18..0x1C].copy_from_slice(&SAVE_VERSION.to_le_bytes());
+        d[0x1C..0x20].copy_from_slice(&(SUMMARY_OFFSET as u32).to_le_bytes());
+        if let Some((chapter, player, team)) = slot {
+            d[0x24] = 1;
+            d[0x40..0xC0].fill(0);
+            d[0x48..0x4C].copy_from_slice(&SAVE_VERSION.to_le_bytes());
+            d[0x50..0x54].copy_from_slice(&7_200u32.to_le_bytes());
+            d[0x54..0x58].copy_from_slice(&[chapter, 5, 1, 11]);
+            d[0x5C..0x5C + player.len()].copy_from_slice(player);
+            d[0x74..0x74 + team.len()].copy_from_slice(team);
+            let c = crc32fast::hash(&d[0x44..0xC0]);
+            d[0x40..0x44].copy_from_slice(&c.to_le_bytes());
+        }
+        let c = crc32fast::hash(&d[4..0x40]);
+        d[0..4].copy_from_slice(&c.to_le_bytes());
+        d
+    }
+
+    /// Bug 1.7.c (owner, Windows, 2026-12-17: "the IE1 save, saved in the game or imported, does
+    /// not show in the launcher"), the whole path for each European IE1 cartridge: Play with no
+    /// save picks a file and writes it to `<stem>.ini` (`[game] save`); the game reads that ini and
+    /// writes `<data>/saves/<that file>` (`arm7_card.cpp`, `default_backup_file`: checked with the
+    /// real `ie1en` game, which loaded `saves/mark-1.sav` from `ie1en.ini`); the Saves page lists
+    /// that file for this cartridge and the other European ones, never for YEEJ or IE2.
+    #[test]
+    fn ie1_eu_in_game_save_is_listed_for_every_edition() {
+        for code in IE1_EU {
+            let root = std::env::temp_dir().join(format!("ie1-in-game-{code}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("saves");
+            let v = crate::cartridge::version_of(code).unwrap();
+            assert_eq!((v.game, v.saves), ("ie1", "ie1"), "{code}");
+
+            // Play, new game: the game is told which file to write.
+            let first = crate::game::new_save_of(&root, v).unwrap();
+            assert_eq!(first, format!("{}.sav", v.stem), "{code}");
+            let ini = std::fs::read_to_string(crate::game::ini_of(&root, v)).unwrap();
+            assert_eq!(crate::game::ini_get(&ini, "game", "save").as_deref(), Some(first.as_str()), "{code}");
+
+            // First start: the game formats the chip. Not a save yet; the next new game reuses it.
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(&first), ie1_eu_game_save(code, None)).unwrap();
+            assert!(list_for(&dir, code).is_empty(), "{code}");
+            assert_eq!(crate::game::new_save_of(&root, v).unwrap(), first, "{code}");
+
+            // The player saves in the game (name with an accent: É = 0xD9).
+            std::fs::write(dir.join(&first), ie1_eu_game_save(code, Some((2, b"\xD9ric", b"Raimon")))).unwrap();
+            for cart in IE1_EU {
+                let listed = list_for(&dir, cart);
+                assert_eq!(listed.len(), 1, "{code} save under {cart}");
+                let s = &listed[0];
+                assert_eq!((s.id.as_str(), s.summary.code.as_str(), s.summary.player.as_str(), s.summary.chapter), (first.as_str(), code, "Éric", 2));
+            }
+            for other in ["YEEJ", "BEEF", "BEBP"] {
+                assert!(list_for(&dir, other).is_empty(), "{code} save under {other}");
+            }
+
+            // Another new game takes a new file; the first stays the one to continue.
+            assert_eq!(crate::game::new_save_of(&root, v).unwrap(), format!("{}-1.sav", v.stem), "{code}");
+            crate::game::choose_save_of(&root, &first, v).unwrap();
+            assert_eq!(crate::game::current_save_of(&root, v), Some(first), "{code}");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+
+    /// The same bug through Import, with the files players have: the game's `.sav`, a DeSmuME `.dsv`
+    /// (64 KiB + its footer; the owner's save is one) and a flashcard dump padded to 512 KiB, of
+    /// every European IE1 cartridge, imported under every European IE1 cartridge: listed (cut to
+    /// 64 KiB, marked imported); refused with a clear error under YEEJ and IE2.
+    #[test]
+    fn ie1_eu_import_sav_dsv_and_padded_is_listed() {
+        let root = std::env::temp_dir().join(format!("ie1-import-dsv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&root).unwrap();
+        for made_by in IE1_EU {
+            let raw = ie1_eu_game_save(made_by, Some((3, b"Mark", b"Raimon")));
+            let mut dsv = raw.clone();
+            dsv.extend_from_slice(b"|<--Snip above here to create a raw sav by excluding this DeSmuME savedata footer:");
+            dsv.resize(SAVE_SIZE + 122, 0);
+            let mut padded = raw.clone();
+            padded.resize(512 * 1024, 0xFF);
+            for (ext, bytes) in [("sav", &raw), ("dsv", &dsv), ("sav", &padded)] {
+                let src = root.join(format!("{made_by}.{ext}"));
+                std::fs::write(&src, bytes).unwrap();
+                for cart in IE1_EU {
+                    let id = import_for(&dir, &src, Some(cart)).unwrap();
+                    assert!(id.ends_with(".sav"), "{id}");
+                    assert_eq!(std::fs::read(dir.join(&id)).unwrap(), raw, "{made_by}.{ext} under {cart}: the 64 KiB chip");
+                    for shown in IE1_EU {
+                        let s = list_for(&dir, shown).into_iter().find(|s| s.id == id);
+                        let s = s.unwrap_or_else(|| panic!("{made_by}.{ext} imported under {cart}, not listed under {shown}"));
+                        assert_eq!((s.summary.code.as_str(), s.summary.chapter, s.marks.imported), (made_by, 3, true));
+                    }
+                }
+                for other in ["YEEJ", "BEEF", "BEBP"] {
+                    assert_eq!(code_of(&import_for(&dir, &src, Some(other)).unwrap_err()).as_deref(), Some("saves.otherGame"), "{made_by}.{ext} under {other}");
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The decoders against the game's own font (FONT12 of the French IE1 and European IE2
+    /// cartridges, read on 2026-12-19): 0x7B is drawn as ß, 0xA5 as ¿, 0xDF as ¡, and the one-byte
+    /// letters are the engine's `config/*/charset.tsv` (identical for IE1 and IE2, every region).
+    /// Japanese IE1 keeps Shift-JIS: full-width katakana, kanji, half-width katakana.
+    #[test]
+    fn save_names_follow_the_game_font() {
+        let table: Vec<(u8, char)> = EU_CHARSET_HIGH.iter().enumerate().filter_map(|(i, c)| c.map(|c| (0xA1 + i as u8, c))).collect();
+        assert_eq!(table.len(), 62);
+        for code in ["YEEF", "YEEP", "YEEI", "YEES", "BEEF", "BEBF", "BEEP", "BEBP", "BEEI", "BEBI", "BEES", "BEBS"] {
+            for &(b, c) in &table {
+                assert_eq!(from_save_text(&[b], code), c.to_string(), "{code} {b:#04x}");
+                assert_eq!(encode_eu_text(&c.to_string(), 1), Some(vec![b]), "{code} {c}");
+            }
+            assert_eq!(from_save_text(b"Gro\x7B", code), "Groß", "{code}");
+            assert_eq!(from_save_text(b"\xD9\xB6\xC2\xA5\xDF\xCC", code), "Éœñ¿¡ü", "{code}");
+        }
+        // The launcher's mod editor reads the same one-byte letters from the cartridge.
+        for &(b, c) in &table {
+            assert_eq!(crate::editor::decode(&[b]), c.to_string(), "editor {b:#04x}");
+        }
+        // YEEJ: イナズマ (full-width katakana), 円堂守 (kanji), ｲﾅｽﾞﾏ (half-width katakana).
+        let s = read(&make_named_yeej(&[0x83, 0x43, 0x83, 0x69, 0x83, 0x59, 0x83, 0x7D], &[0x89, 0x7E, 0x93, 0xB0, 0x8E, 0xE7]));
+        assert_eq!((s.code.as_str(), s.player.as_str(), s.team.as_str()), ("YEEJ", "イナズマ", "円堂守"));
+        assert_eq!(from_save_text(&[0xB2, 0xC5, 0xBD, 0xDE, 0xCF], "YEEJ"), "ｲﾅｽﾞﾏ");
+    }
+
+    fn make_named_yeej(player: &[u8], team: &[u8]) -> Vec<u8> {
+        make_yeej_save([(true, Some((1, 600, 1, player, team, true))), (false, None), (false, None)])
+    }
+
+    /// The owner's real European IE1 save (`.sav` or `.dsv`), local only, prints no name:
+    ///   IE_SAVE=…/save.dsv cargo test --lib saves::tests::real_ie1_eu_save -- --ignored --nocapture
+    /// Imported under every European IE1 cartridge, as is and renamed `.sav`: listed, 64 KiB,
+    /// marked imported; refused under YEEJ and IE2.
+    #[test]
+    #[ignore]
+    fn real_ie1_eu_save_import_and_listing() {
+        let Ok(path) = std::env::var("IE_SAVE") else { return };
+        let data = std::fs::read(&path).unwrap();
+        let s = read(&data);
+        assert!(s.valid && !s.empty && !s.unknown, "a European IE1 save with a valid slot");
+        assert_eq!(crate::cartridge::version_of_save(&s.code).map(|v| v.saves), Some("ie1"), "{}", s.code);
+        let root = std::env::temp_dir().join(format!("ie1-real-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&root).unwrap();
+        let ext = Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("sav").to_string();
+        for name in [format!("real.{ext}"), "real-renamed.sav".to_string()] {
+            let src = root.join(&name);
+            std::fs::write(&src, &data).unwrap();
+            for cart in IE1_EU {
+                let id = import_for(&dir, &src, Some(cart)).unwrap();
+                assert_eq!(std::fs::read(dir.join(&id)).unwrap(), data[..SAVE_SIZE], "{name} under {cart}");
+                for shown in IE1_EU {
+                    let l = list_for(&dir, shown);
+                    let got = l.iter().find(|x| x.id == id).unwrap_or_else(|| panic!("{name} imported under {cart}, not listed under {shown}"));
+                    assert!(got.marks.imported && got.summary.player == s.player && got.summary.chapter == s.chapter);
+                }
+            }
+            for other in ["YEEJ", "BEEF"] {
+                assert_eq!(code_of(&import_for(&dir, &src, Some(other)).unwrap_err()).as_deref(), Some("saves.otherGame"));
+            }
+        }
+        println!("{} ({} bytes): chapter {}, level {}, {} members: listed under {IE1_EU:?}", s.code, data.len(), s.chapter, s.level, s.members);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

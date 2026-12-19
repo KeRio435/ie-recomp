@@ -629,6 +629,12 @@ describe("src/lib/updates.ts", () => {
     harness.resetInvoke();
   });
 
+  test("the save import dialog offers .dsv emulator saves for DS cartridges (owner's IE1 .dsv, 1.7.c)", () => {
+    assert.deepEqual(source.saveImportExtensions(undefined), ["sav", "dsv"]);
+    assert.deepEqual(source.saveImportExtensions("ds"), ["sav", "dsv"]);
+    assert.deepEqual(source.saveImportExtensions("3ds"), ["dat", "sav"]);
+  });
+
   test("newer compares semantic versions and strips leading v", () => {
     assert.equal(source.newer({ current: "0.1.9", latest: "0.1.10" }), true);
     assert.equal(source.newer({ current: "0.1.10", latest: "0.1.9" }), false);

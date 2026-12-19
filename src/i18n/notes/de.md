@@ -41,6 +41,7 @@
 - **Pausenmenü mit Controller**: B kehrt zur Seitenliste zurück, statt das Menü zu schließen; ein zweites Drücken setzt das Spiel fort.
 - **Falsche Meldung „Datei fehlt“** auf der Seite „Troubleshoot“ von RecompLauncher.
 - **Namen mit Akzenten in Spielständen**: Namen mit Buchstaben wie ñ, é oder ü aus europäischen Spielständen werden richtig angezeigt.
+- **Emulator-Spielstände importieren**: Das Importfenster zeigt jetzt auch .dsv-Spielstände (DeSmuME); vorher ließen sich nur .sav-Dateien auswählen.
 - **Ordner mit Akzenten** (Windows): Das Spiel läuft, auch wenn sein Ordnername akzentuierte oder japanische Zeichen enthält.
 - **Bildschirme mit 120 bis 240 Hz**: Das Bild bleibt flüssig, ohne Tearing.
 - **Exportierte Protokolle**: Dein Benutzername wird jetzt auch in den Pfaden exportierter Spielprotokolle verborgen.

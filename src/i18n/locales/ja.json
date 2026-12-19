@@ -170,7 +170,7 @@
     "chapter": "章",
     "level": "レベル",
     "import": "インポート",
-    "importSav": "セーブをインポート (.sav)",
+    "importSav": "セーブをインポート (.sav, .dsv)",
     "selected": "選択中のセーブ",
     "members": "メンバー",
     "time": "プレイ時間",

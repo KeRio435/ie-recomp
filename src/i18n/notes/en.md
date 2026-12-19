@@ -43,6 +43,7 @@ Translations: one file per language next to this one (fr.md…), same versions a
 - **Pause menu with a gamepad**: B goes back to the list of pages instead of closing the menu; press it again to resume.
 - **False "missing file"** on RecompLauncher's Troubleshoot page.
 - **Accented names in saves**: names with letters such as ñ, é or ü in European saves are shown correctly.
+- **Importing emulator saves**: the import window now also lists .dsv saves (DeSmuME); before, only .sav files could be picked.
 - **Folders with accents** (Windows): the game works when its folder name has accented or Japanese letters.
 - **Screens at 120 to 240 Hz**: the picture stays smooth, without tearing.
 - **Exported logs**: your user name is now hidden in the paths of exported game logs too.

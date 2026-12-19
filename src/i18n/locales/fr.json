@@ -174,7 +174,7 @@
     "chapter": "Chapitre",
     "level": "Niveau",
     "import": "Importer",
-    "importSav": "Importer une sauvegarde (.sav)",
+    "importSav": "Importer une sauvegarde (.sav, .dsv)",
     "selected": "Sauvegarde choisie",
     "members": "Effectif",
     "time": "Temps",

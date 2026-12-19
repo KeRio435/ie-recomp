@@ -41,6 +41,7 @@ Traducción de en.md: mismas versiones, mismas entradas y mismos títulos de sec
 - **Menú de pausa con mando**: B vuelve a la lista de páginas en lugar de cerrar el menú; púlsalo otra vez para seguir jugando.
 - **Falso «archivo que falta»** en la página «Troubleshoot» de RecompLauncher.
 - **Nombres con acentos en las partidas guardadas**: los nombres con letras como ñ, é o ü de las partidas europeas se muestran correctamente.
+- **Importar partidas de emulador**: la ventana de importación también muestra las partidas .dsv (DeSmuME); antes solo se podían elegir archivos .sav.
 - **Carpetas con acentos** (Windows): el juego funciona cuando el nombre de su carpeta tiene letras acentuadas o japonesas.
 - **Pantallas de 120 a 240 Hz**: la imagen sigue fluida, sin cortes de imagen.
 - **Registros exportados**: tu nombre de usuario ahora se oculta también en las rutas de los registros del juego exportados.

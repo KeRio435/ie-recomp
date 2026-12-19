@@ -174,7 +174,7 @@
     "chapter": "Kapitel",
     "level": "Level",
     "import": "Importieren",
-    "importSav": "Spielstand importieren (.sav)",
+    "importSav": "Spielstand importieren (.sav, .dsv)",
     "selected": "Ausgewählter Spielstand",
     "members": "Kader",
     "time": "Spielzeit",

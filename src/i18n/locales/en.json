@@ -174,7 +174,7 @@
     "chapter": "Chapter",
     "level": "Level",
     "import": "Import",
-    "importSav": "Import a save (.sav)",
+    "importSav": "Import a save (.sav, .dsv)",
     "selected": "Selected save",
     "members": "Roster",
     "time": "Time",

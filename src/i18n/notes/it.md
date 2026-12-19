@@ -41,6 +41,7 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 - **Menu di pausa con il controller**: B torna all'elenco delle pagine invece di chiudere il menu; premilo di nuovo per riprendere.
 - **Falso «file mancante»** nella pagina «Troubleshoot» di RecompLauncher.
 - **Nomi con accenti nei salvataggi**: i nomi con lettere come ñ, é o ü dei salvataggi europei sono mostrati correttamente.
+- **Importare un salvataggio da emulatore**: la finestra di importazione mostra anche i salvataggi .dsv (DeSmuME); prima si potevano scegliere solo i file .sav.
 - **Cartelle con accenti** (Windows): il gioco funziona quando il nome della sua cartella contiene lettere accentate o giapponesi.
 - **Schermi da 120 a 240 Hz**: l'immagine resta fluida, senza tearing.
 - **Log esportati**: il tuo nome utente ora è nascosto anche nei percorsi dei log del gioco esportati.

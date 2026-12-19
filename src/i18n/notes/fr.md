@@ -41,6 +41,7 @@ Traduction de en.md : mêmes versions, mêmes entrées, mêmes titres de section
 - **Menu pause à la manette** : B revient à la liste des pages au lieu de fermer le menu ; un second appui reprend la partie.
 - **Faux « fichier manquant »** dans la page Dépanner de RecompLauncher.
 - **Noms accentués dans les sauvegardes** : les noms avec des lettres comme ñ, é ou ü des sauvegardes européennes s'affichent correctement.
+- **Importer une sauvegarde d'émulateur** : la fenêtre d'import montre aussi les sauvegardes .dsv (DeSmuME) ; avant, seuls les fichiers .sav pouvaient être choisis.
 - **Dossiers avec accents** (Windows) : le jeu marche quand le nom de son dossier contient des lettres accentuées ou japonaises.
 - **Écrans de 120 à 240 Hz** : l'image reste fluide, sans déchirure.
 - **Journaux exportés** : ton nom d'utilisateur est maintenant masqué aussi dans les chemins des journaux du jeu exportés.

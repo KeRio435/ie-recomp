@@ -174,7 +174,7 @@
     "chapter": "Capítulo",
     "level": "Nivel",
     "import": "Importar",
-    "importSav": "Importar una partida guardada (.sav)",
+    "importSav": "Importar una partida guardada (.sav, .dsv)",
     "selected": "Partida seleccionada",
     "members": "Plantilla",
     "time": "Tiempo",

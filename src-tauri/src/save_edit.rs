@@ -2742,5 +2742,102 @@ mod tests {
         apply(&mut d, &Edit { techniques: vec![(1, [0; 6])], ..Default::default() }, Some(&g)).unwrap();
         assert_eq!(d, orig);
     }
-}
 
+    /// A real DS save with its real cartridge, end to end through the files, local only (bug
+    /// 1.7.c-27, Mark's techniques on the English IE2; the European IE1 editor):
+    ///   IE_ROM=…/rom.nds IE_SAVE=…/save.dsv cargo test --lib save_edit::tests::real_save_import -- --ignored --nocapture
+    /// Import (a `.dsv` is cut to 64 KiB), then: every learnt technique already in the save is a
+    /// `command.dat` technique of the cartridge (+0x38 is the learnt list on real data); changing
+    /// the first player's six techniques changes his six slots and the checksums, nothing else;
+    /// each write (techniques, then Points, Inventory, Team and IE1 System) makes a safety copy
+    /// of the save as it was, keeps Imported and adds Modified, and the save reloads in the editor
+    /// and in the Saves page. Prints no player name of the save (only the team's characters).
+    #[test]
+    #[ignore]
+    fn real_save_import_edit_reload() {
+        let (Ok(rom), Ok(sav)) = (std::env::var("IE_ROM"), std::env::var("IE_SAVE")) else { return };
+        let rom = PathBuf::from(rom);
+        let mut nds = NdsFile::open(&rom).unwrap();
+        let code = String::from_utf8(nds.code().to_vec()).unwrap();
+        let g = Game::from_nds(&mut nds).unwrap();
+        let root = std::env::temp_dir().join(format!("ie-save-edit-real-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (saves, backups) = (root.join("saves"), root.join("backups"));
+        std::fs::create_dir_all(&saves).unwrap();
+
+        let id = crate::saves::import_for(&saves, Path::new(&sav), Some(&code)).unwrap();
+        let path = saves.join(&id);
+        let orig = std::fs::read(&path).unwrap();
+        assert_eq!(orig.len(), SIZE);
+        let v = read(&saves, &id, &rom).unwrap();
+        assert!(v.editable && v.checked && v.named, "{code}: editable with the cartridge's names");
+        assert_eq!(v.marks, Marks { modified: false, imported: true });
+        let learnt: Vec<u16> = v.players.iter().flat_map(|p| p.techniques).filter(|&t| t != 0).collect();
+        assert!(!learnt.is_empty());
+        for t in &learnt {
+            assert!(g.valid_techniques.contains(t), "{code}: learnt technique {t} is not in command.dat");
+        }
+        let first = v.players.iter().find(|p| p.place == 1).unwrap();
+        let tech_name = |id: u16| g.techniques.iter().find(|t| t.0 == id).map_or("-".to_string(), |t| t.1.clone());
+        let six: [u16; 6] = {
+            let mut it = g.techniques.iter().map(|t| t.0).filter(|t| !first.techniques.contains(t));
+            std::array::from_fn(|_| it.next().unwrap())
+        };
+        let gk = kind(&orig).unwrap();
+        let rec = record_for(&orig, gk, first.uid).unwrap();
+
+        // Techniques only: his six slots and the summary/body checksums change, nothing else.
+        let tech_edit = Edit { techniques: vec![(first.uid, six)], ..Default::default() };
+        let mut d = orig.clone();
+        apply(&mut d, &tech_edit, Some(&g)).unwrap();
+        for i in 0..SIZE {
+            if !((0x40..0x48).contains(&i) || (rec + P_TECHS..rec + P_TECHS + 2 * P_TECH_SLOTS).contains(&i)) {
+                assert_eq!(d[i], orig[i], "{code}: unexpected byte change at {i:#x}");
+            }
+        }
+        assert_eq!(std::array::from_fn::<u16, 6, _>(|k| u16_at(&d, rec + P_TECHS + 2 * k)), six);
+        let copy = write(&saves, &backups, &id, &rom, &tech_edit).unwrap().expect("a safety copy");
+        assert_eq!(std::fs::read(backups.join(&copy)).unwrap(), orig, "the copy is the save before the edit");
+        assert_eq!(std::fs::read(&path).unwrap(), d);
+        let after = read(&saves, &id, &rom).unwrap();
+        assert_eq!(after.players.iter().find(|p| p.uid == first.uid).unwrap().techniques, six);
+        assert_eq!(after.marks, Marks { modified: true, imported: true });
+        assert_eq!(after.summary, v.summary);
+        println!(
+            "{code}: {} (place 1) {:?} -> {:?}",
+            first.name,
+            first.techniques.iter().filter(|&&t| t != 0).map(|&t| tech_name(t)).collect::<Vec<_>>(),
+            six.iter().map(|&t| tech_name(t)).collect::<Vec<_>>()
+        );
+
+        // Points, Inventory, Team and (IE1) System in one write.
+        let drink = g.items.iter().find(|i| i.2 == "drink").unwrap().0;
+        let level = if first.level < LEVEL_MAX { first.level + 1 } else { first.level - 1 };
+        let e = Edit {
+            money: Some(123_456),
+            friendship: Some(6_543),
+            items: vec![(drink, 42)],
+            levels: vec![(first.uid, level)],
+            sound: v.ie1_settings.map(|s| 1 - s.sound),
+            b_button: v.ie1_settings.map(|s| 1 - s.b_button),
+            ..Default::default()
+        };
+        let before = std::fs::read(&path).unwrap();
+        let copy2 = write(&saves, &backups, &id, &rom, &e).unwrap().expect("a second safety copy");
+        assert_eq!(std::fs::read(backups.join(&copy2)).unwrap(), before);
+        let again = read(&saves, &id, &rom).unwrap();
+        assert_eq!((again.money, again.friendship), (123_456, 6_543));
+        assert_eq!(again.items.iter().find(|i| i.id == drink).map(|i| i.count), Some(42));
+        let p = again.players.iter().find(|p| p.uid == first.uid).unwrap();
+        assert_eq!((p.level, p.techniques), (level, six));
+        if let Some(s) = v.ie1_settings {
+            assert_eq!(again.ie1_settings, Some(Ie1Settings { sound: 1 - s.sound, b_button: 1 - s.b_button }));
+        }
+        assert_eq!(again.marks, Marks { modified: true, imported: true });
+        let listed = crate::saves::list_for(&saves, &code);
+        let shown = listed.iter().find(|s| s.id == id).expect("still in the Saves page");
+        assert!(!shown.summary.unknown && shown.marks == Marks { modified: true, imported: true });
+        println!("{code}: chapter {}, Points/Inventory/Team/System written, {} backups", again.summary.chapter, crate::backups::list(&backups, &id).len());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
