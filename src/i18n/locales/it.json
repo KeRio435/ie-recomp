@@ -448,7 +448,6 @@
       }
     },
     "inGameNote": "Audio, velocità dell’avanti veloce, riavvolgimento e notifiche degli obiettivi si impostano nel menu di pausa del gioco (Esc durante la partita). Lo schermo e i comandi si impostano qui o nel menu di pausa: entrambi leggono e scrivono le stesse impostazioni del gioco, come le icone dei pulsanti.",
-    "scopeNote": "Impostato solo per {{game}} (tutte le versioni), perché dipende dal tuo PC o dal gioco. Il resto vale per tutti i giochi.",
     "backups": {
       "name": "Copie di sicurezza",
       "desc": "Una copia del salvataggio prima di ogni sessione, per tornare indietro con un clic."
@@ -773,7 +772,7 @@
       "on": "Attiva",
       "off": "Disattivata"
     },
-    "forGame": "Impostazioni comuni a tutti i giochi, tranne quelle segnate ● (tenute per {{game}})",
+    "forGame": "Impostazioni per tutti i giochi e per {{game}}",
     "scopeAll": "Tutti i giochi",
     "scopeGame": "{{game}} · tutte le versioni",
     "warnOtherVersion": {

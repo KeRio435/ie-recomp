@@ -448,7 +448,6 @@
       }
     },
     "inGameNote": "Sound, fast-forward speed, rewind and achievement notifications are set in the game's pause menu (Esc during the game). The display and the controls are set here or in the pause menu: both read and write the same game settings, like the button icons.",
-    "scopeNote": "Set for {{game}} only (all versions), as it depends on your PC or the game. Everything else applies to all games.",
     "backups": {
       "name": "Backups",
       "desc": "A copy of the save before each session, to go back in one click."
@@ -773,7 +772,7 @@
       "on": "On",
       "off": "Off"
     },
-    "forGame": "Settings shared by all games, except those marked ● (kept for {{game}})",
+    "forGame": "Settings for all games and for {{game}}",
     "scopeAll": "All games",
     "scopeGame": "{{game}} · all versions",
     "warnOtherVersion": {

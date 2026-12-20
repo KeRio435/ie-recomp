@@ -448,7 +448,6 @@
       }
     },
     "inGameNote": "Ton, Vorspulgeschwindigkeit, Zurückspulen und Erfolgsbenachrichtigungen werden im Pausenmenü des Spiels eingestellt (Esc während des Spiels). Anzeige und Steuerung lassen sich hier oder im Pausenmenü einstellen: Beide lesen und schreiben dieselben Spieleinstellungen, genau wie die Tastensymbole.",
-    "scopeNote": "Nur für {{game}} eingestellt (alle Versionen), da es von deinem PC oder dem Spiel abhängt. Alles andere gilt für alle Spiele.",
     "backups": {
       "name": "Sicherungen",
       "desc": "Eine Kopie des Spielstands vor jeder Sitzung, um mit einem Klick zurückzukehren."
@@ -773,7 +772,7 @@
       "on": "Ein",
       "off": "Aus"
     },
-    "forGame": "Einstellungen für alle Spiele, außer den mit ● markierten (nur für {{game}})",
+    "forGame": "Einstellungen für alle Spiele und für {{game}}",
     "scopeAll": "Alle Spiele",
     "scopeGame": "{{game}} · alle Versionen",
     "warnOtherVersion": {

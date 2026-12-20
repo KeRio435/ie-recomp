@@ -1256,8 +1256,3 @@ button.brow { width: 100%; text-align: left; color: inherit; font: inherit; curs
 .dont-ask { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: #cfe0ff; cursor: pointer; user-select: none; }
 .dont-ask input { width: 16px; height: 16px; margin: 0; accent-color: var(--cyan); cursor: pointer; }
 
-/* Settings: a small dot marks what a game keeps for itself (all its versions); everything else is shared by all games. */
-.scope-dot { display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: #ffc648;
-  box-shadow: 0 0 0 2px rgba(255, 198, 72, .18); vertical-align: 2px; flex: none; }
-.scope-note { display: flex; align-items: center; gap: 0; }
-.scope-note .scope-dot { margin: 0 8px 0 0; }

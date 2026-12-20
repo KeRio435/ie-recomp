@@ -61,9 +61,9 @@ function ScopeTag({ scope }: { scope: "all" | "game" }) {
   const { t } = useTranslation();
   const game = useContext(GameScope);
   // Only the exceptions are marked: a small dot on what a game keeps for itself; the rest is shared.
-  if (scope === "all" || !game) return null;
-  const label = t("settings.scopeGame", { game });
-  return <i className="scope-dot" title={label} aria-label={label} />;
+  // The Display page groups settings under « All games » and the game's own heading instead.
+  void scope; void game; void t;
+  return null;
 }
 
 function Opt({ k, desc, dim, wide, scope, children }: { k: string; desc?: string; dim?: boolean; wide?: boolean; scope?: "all" | "game"; children: ReactNode }) {
@@ -101,7 +101,7 @@ export { autoWide };
 
 /** Settings > Display: the pause menu's Display page, in the same order and words; read by the
  *  game when it starts (the pause menu changes them during the game, at once). */
-function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: GameSettings) => void; ctr?: boolean }) {
+function DisplaySection({ g, save, ctr = false, family }: { g: GameSettings; save: (c: GameSettings) => void; ctr?: boolean; family: string }) {
   const { t } = useTranslation();
   const set = (id: string) => (v: string) => save({ [id]: v });
   const on = (id: string) => g[id] === "true";
@@ -128,33 +128,32 @@ function DisplaySection({ g, save, ctr = false }: { g: GameSettings; save: (c: G
   const resValue = ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) > 4 ? "2" : g["video.resolution_3d"];
   return (
     <>
-      <div className="vt binder-vt">{t("settings.display.screens")}</div>
-      <Opt k="mode" scope="all"><Pick values={["false", "true"]} labels={[t("settings.mode.window"), t("settings.mode.fullscreen")]} value={g["video.fullscreen"]} onChange={set("video.fullscreen")} /></Opt>
-      <Opt k="widescreen" scope="all"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreen} onChange={set("video.widescreen")} /></Opt>
-      <Opt k="secondWindow" scope="game">{toggle("video.second_window")}</Opt>
-      {showLayout && <Opt k="layout" scope="game"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
-      <Opt k="swap" scope="game">{toggle("video.swap_screens")}</Opt>
-      {showPip && <Opt k="pip" scope="game">{toggle("video.pip")}</Opt>}
-      {!ctr && layout === "hybrid" && <Opt k="wideSide" scope="game"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}
+      <div className="vt binder-vt">{t("settings.scopeAll")}</div>
+      <Opt k="mode"><Pick values={["false", "true"]} labels={[t("settings.mode.window"), t("settings.mode.fullscreen")]} value={g["video.fullscreen"]} onChange={set("video.fullscreen")} /></Opt>
+      <Opt k="widescreen"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreen} onChange={set("video.widescreen")} /></Opt>
       {!ctr && (layout === "stacked" || layout === "side-by-side") && <>
-        <Opt k="windowScale" scope="all"><Pick values={["1", "2", "3", "4"]} labels={["×1", "×2", "×3", "×4"]} value={g["video.window_scale"]} onChange={set("video.window_scale")} /></Opt>
-        <Opt k="integerScale" scope="all">{toggle("video.integer_scale")}</Opt>
+        <Opt k="windowScale"><Pick values={["1", "2", "3", "4"]} labels={["×1", "×2", "×3", "×4"]} value={g["video.window_scale"]} onChange={set("video.window_scale")} /></Opt>
+        <Opt k="integerScale">{toggle("video.integer_scale")}</Opt>
       </>}
-      <div className="vt binder-vt">{t("settings.display.picture")}</div>
-      <Opt k="resolution3d" scope="game" wide><Pick values={activeScales.map((s) => s.value)} value={resValue} onChange={set("video.resolution_3d")}
-        labels={activeScales.map((s) => <>{s.key ? t(s.name) : s.name}{s.n && <em className="times">×{s.n}</em>}</>)} /></Opt>
-      <Opt k="filter" scope="all" dim={fsr} desc={fsr ? t("settings.filter.fsr") : undefined}><Pick values={["nearest", "linear", "sharp", "lcd"]} disabled={fsr}
+      <Opt k="filter" dim={fsr} desc={fsr ? t("settings.filter.fsr") : undefined}><Pick values={["nearest", "linear", "sharp", "lcd"]} disabled={fsr}
         labels={["nearest", "linear", "sharp", "lcd"].map((f) => t(`settings.filter.choices.${f}`))} value={g["video.filter"]} onChange={set("video.filter")} /></Opt>
-      <Opt k="fpsCap" scope="game"><Pick values={["60", "30"]} labels={[t("settings.fpsCap.fps60"), t("settings.fpsCap.fps30")]} value={g["video.fps_cap"] ?? "60"} onChange={set("video.fps_cap")} /></Opt>
-      <Opt k="interpolate" scope="game" dim={interpOff} desc={cap30 ? t("settings.interpolate.cap30") : undefined}>{toggle("video.interpolate_3d", interpOff)}</Opt>
-      <Opt k="textures" scope="game" dim={!ctr && ds3d}>{toggle("video.smooth_textures", !ctr && ds3d)}</Opt>
-      <div className="vt binder-vt">{t("settings.display.gpu")}</div>
-      <Opt k="vsync" scope="all"><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.vsync.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
-      <Opt k="renderer" scope="game" desc={ctr ? t("settings.renderer.desc3ds") : undefined}><Pick values={apis} labels={apis.map((a) => t(`settings.renderer.choices.${a}`))} value={apiValue} onChange={set("video.api")} /></Opt>
+      <Opt k="vsync"><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.vsync.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
+      <div className="vt binder-vt">{t("settings.scopeGame", { game: family })}</div>
+      <Opt k="resolution3d" wide><Pick values={activeScales.map((s) => s.value)} value={resValue} onChange={set("video.resolution_3d")}
+        labels={activeScales.map((s) => <>{s.key ? t(s.name) : s.name}{s.n && <em className="times">×{s.n}</em>}</>)} /></Opt>
+      <Opt k="secondWindow">{toggle("video.second_window")}</Opt>
+      {showLayout && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
+      <Opt k="swap">{toggle("video.swap_screens")}</Opt>
+      {showPip && <Opt k="pip">{toggle("video.pip")}</Opt>}
+      {!ctr && layout === "hybrid" && <Opt k="wideSide"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}
+      <Opt k="fpsCap"><Pick values={["60", "30"]} labels={[t("settings.fpsCap.fps60"), t("settings.fpsCap.fps30")]} value={g["video.fps_cap"] ?? "60"} onChange={set("video.fps_cap")} /></Opt>
+      <Opt k="interpolate" dim={interpOff} desc={cap30 ? t("settings.interpolate.cap30") : undefined}>{toggle("video.interpolate_3d", interpOff)}</Opt>
+      <Opt k="textures" dim={!ctr && ds3d}>{toggle("video.smooth_textures", !ctr && ds3d)}</Opt>
+      <Opt k="renderer" desc={ctr ? t("settings.renderer.desc3ds") : undefined}><Pick values={apis} labels={apis.map((a) => t(`settings.renderer.choices.${a}`))} value={apiValue} onChange={set("video.api")} /></Opt>
       {!ctr && <>
-        <Opt k="antialiasing" scope="game" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
+        <Opt k="antialiasing" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
           value={g["video.post_aa"]} onChange={set("video.post_aa")} /></Opt>
-        <Opt k="upscaler" scope="game" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fsr1"]} labels={[t("settings.off"), "FSR 1"]} disabled={!gpu}
+        <Opt k="upscaler" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fsr1"]} labels={[t("settings.off"), "FSR 1"]} disabled={!gpu}
           value={g["video.upscaler"]} onChange={set("video.upscaler")} /></Opt>
       </>}
       <p className="opt-note">{t("settings.display.note")}</p>
@@ -505,8 +504,7 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
   let body: ReactNode = null;
   // Which file a setting goes to: the display is the version's own, the controls the whole game's.
   const family = game ? t(`games.family.${game.game}`, { defaultValue: gameName(t, game) }) : "";
-  const scopeNote = game ? <p className="opt-note scope-note"><i className="scope-dot" aria-hidden="true" /> {t("settings.scopeNote", { game: family })}</p> : null;
-  if (activeSection === "display") body = g && <>{scopeNote}<DisplaySection g={g} save={save} ctr={ctr} /></>;
+  if (activeSection === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} family={family} />;
   else if (activeSection === "saves") body = <BackupsSection onNote={onNote} />;
   else if (activeSection === "folders") body = <FoldersSection onNote={onNote} />;
   else if (activeSection === "updates") body = <UpdatesSection onNews={onNews} />;
@@ -541,7 +539,6 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       <Opt k="buttonIcons" scope="all"><Seg items={padChoices.map((c) => t(`settings.buttonIcons.choices.${c}`))} value={padChoices.indexOf(pad)}
         onChange={(i) => { setPad(padChoices[i]); setPadChoice(padChoices[i]); }} /></Opt>
       <p className="opt-note">{t("settings.inGameNote")}</p>
-      {scopeNote}
       {g && <Binder settings={g} onChange={save} is3ds={ctr} />}
       {!ctr && g && <StylusSection g={g} save={save} />}
     </>

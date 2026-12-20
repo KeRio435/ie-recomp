@@ -448,7 +448,6 @@
       }
     },
     "inGameNote": "Le son, la vitesse d’accélération, le retour en arrière et les notifications de succès se règlent dans le menu pause du jeu (Échap pendant la partie). L’affichage et les commandes se règlent ici ou dans le menu pause : les deux lisent et écrivent les mêmes réglages du jeu, comme les icônes des boutons.",
-    "scopeNote": "Réglé pour {{game}} seulement (toutes versions), car ça dépend de ton PC ou du jeu. Le reste vaut pour tous les jeux.",
     "backups": {
       "name": "Copies de sécurité",
       "desc": "Une copie de la sauvegarde avant chaque partie, pour revenir en arrière d’un clic."
@@ -773,7 +772,7 @@
       "on": "Activée",
       "off": "Désactivée"
     },
-    "forGame": "Réglages communs à tous les jeux, sauf ceux marqués ● (gardés pour {{game}})",
+    "forGame": "Réglages pour tous les jeux et pour {{game}}",
     "scopeAll": "Tous les jeux",
     "scopeGame": "{{game}} · toutes versions",
     "warnOtherVersion": {
