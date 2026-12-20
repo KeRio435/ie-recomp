@@ -674,7 +674,7 @@ mod tests {
         assert!(dump.is_file(), "player's original dump is never deleted");
         assert!(!paths.local.join("build-3ds").exists());
         assert!(!paths.art_of(ogre).exists());
-        assert_eq!(game::version().code, prev.code);
+        // The process-wide current version is not checked here: other tests running in parallel change it.
 
         let _ = std::fs::remove_dir_all(&root);
     }

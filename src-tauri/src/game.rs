@@ -143,6 +143,10 @@ pub fn new_save_of(root: &Path, v: &Version) -> Result<String, String> {
         return Ok(v.stem.to_string());
     }
     let dir = root.join("saves");
+    // A file where the saves folder should be: Windows reports the slots as « not found », so refuse here.
+    if dir.exists() && !dir.is_dir() {
+        return Err(fail("fs.readFailed").with("path", dir.display()).into());
+    }
     let free = |f: &str| -> Result<bool, String> {
         let slot = dir.join(f);
         match std::fs::read(&slot) {
