@@ -244,7 +244,9 @@
       "hint3ds": "Los guardados rápidos de la edición actual (F5 / F9 en el juego, o el menú de pausa). Van aparte del guardado del juego: borrar uno nunca toca tu progreso.",
       "thisEdition": "Esta edición"
     },
-    "ie3FolderNote": "Las partidas guardadas de 3DS se almacenan en {{folder}} y se copian automáticamente antes de cada sesión."
+    "ie3FolderNote": "Las partidas guardadas de 3DS se almacenan en {{folder}} y se copian automáticamente antes de cada sesión.",
+    "deleteText3ds": "«{{name}}» se apartará en la carpeta {{folder}} y el juego empezará una partida nueva. Puedes restaurarla desde esta página.",
+    "deletedHint3ds": "Cada edición tiene una sola partida. Las apartadas (con Borrar aquí, o sustituidas por una importación en el juego) se conservan en la carpeta {{folder}}. Si restauras una, ocupa el lugar de la partida actual, que se aparta a su vez: no se pierde nada."
   },
   "mods": {
     "title": "Mods",
@@ -1286,7 +1288,8 @@
       "marksFailed": "No se pudieron guardar las marcas de la partida: {{detail}}",
       "closeGameToDelete": "Cierra el juego antes de borrar una partida guardada",
       "notDeleted": "«{{id}}» no es una partida guardada de la carpeta saves/deleted",
-      "restoreFailed": "No se pudo restaurar {{id}}: {{detail}}"
+      "restoreFailed": "No se pudo restaurar {{id}}: {{detail}}",
+      "closeGameToRestore": "Cierra el juego antes de restaurar una partida"
     },
     "backups": {
       "sizeRange": "Las copias de seguridad pueden ocupar entre 50 MB y 1 GB, o ser ilimitadas",

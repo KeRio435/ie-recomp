@@ -13,7 +13,11 @@ import type { Mod, Save } from "../data/types";
 import { Icon } from "../icons/Icon";
 
 /** The deleted saves: each one can be put back in the list. */
-export function DeletedSaves({ list, onRestore, onClose }: { list: Save[] | null; onRestore: (s: Save) => void; onClose: () => void }) {
+export function DeletedSaves({ list, onRestore, onClose, folder3ds }: {
+  list: Save[] | null; onRestore: (s: Save) => void; onClose: () => void;
+  /** A 3DS edition (Inazuma Eleven 3): its folder of saves set aside (`saves/<stem>/save-backups/`). */
+  folder3ds?: string;
+}) {
   const { t, i18n } = useTranslation();
   useModalClose(onClose);
   return (
@@ -32,7 +36,7 @@ export function DeletedSaves({ list, onRestore, onClose }: { list: Save[] | null
             ))}
           </div>
         )}
-        <p className="hint">{t("saves.deletedHint")}</p>
+        <p className="hint">{folder3ds ? t("saves.deletedHint3ds", { folder: folder3ds }) : t("saves.deletedHint")}</p>
       </div>
       <div className="ft"><Sk size="lg" onClick={onClose}>{t("app.close")}</Sk></div>
     </div>

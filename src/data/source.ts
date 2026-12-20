@@ -233,7 +233,13 @@ export async function loadSaves(): Promise<Save[]> {
 
 /** The saves set aside in saves/deleted/ (the game played), most recent first. */
 export async function loadDeletedSaves(): Promise<Save[]> {
-  if (!inTauri) return none ? [] : mock.deletedSaves;
+  if (!inTauri) {
+    if (none) return [];
+    // An IE3 edition's saves set aside (saves/<stem>/save-backups/<when>/).
+    const cur = currentGame();
+    if (cur?.platform === "3ds") return [{ ...mock.ie3Save, id: "20261219-201500", code: cur.id, chapter: 2, level: 14, playMinutes: 310, lastPlayed: new Date(Date.now() - 26 * 3600_000).toISOString() }];
+    return mock.deletedSaves;
+  }
   return (await invoke<SaveFile[]>("list_deleted_saves")).map(toSave);
 }
 

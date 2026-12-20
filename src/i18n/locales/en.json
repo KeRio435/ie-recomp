@@ -244,7 +244,9 @@
       "hint3ds": "The quick saves of the edition played (F5 / F9 in the game, or the pause menu). They are separate from the game save: deleting one never touches your progress.",
       "thisEdition": "This edition"
     },
-    "ie3FolderNote": "3DS saves are stored in {{folder}} and backed up automatically before each session."
+    "ie3FolderNote": "3DS saves are stored in {{folder}} and backed up automatically before each session.",
+    "deleteText3ds": "“{{name}}” will be set aside in the {{folder}} folder, and the game will start a new game. You can put it back from this page.",
+    "deletedHint3ds": "Each edition has one save. The ones set aside (by Delete here, or replaced by an import in the game) are kept in the {{folder}} folder. Put one back and it takes the place of the current save, which is set aside in turn: nothing is lost."
   },
   "mods": {
     "title": "Mods",
@@ -1286,7 +1288,8 @@
       "marksFailed": "Could not save the save marks: {{detail}}",
       "closeGameToDelete": "Close the game before deleting a save",
       "notDeleted": "“{{id}}” is not a save from the saves/deleted folder",
-      "restoreFailed": "Could not put {{id}} back: {{detail}}"
+      "restoreFailed": "Could not put {{id}} back: {{detail}}",
+      "closeGameToRestore": "Close the game before putting a save back"
     },
     "backups": {
       "sizeRange": "Safety copies can use from 50 MB to 1 GB, or be unlimited",

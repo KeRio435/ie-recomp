@@ -244,7 +244,9 @@
       "hint3ds": "I salvataggi rapidi dell'edizione giocata (F5 / F9 in gioco, o il menu di pausa). Sono separati dal salvataggio del gioco: eliminarne uno non tocca mai i tuoi progressi.",
       "thisEdition": "Questa edizione"
     },
-    "ie3FolderNote": "I salvataggi 3DS sono conservati in {{folder}} e copiati automaticamente prima di ogni partita."
+    "ie3FolderNote": "I salvataggi 3DS sono conservati in {{folder}} e copiati automaticamente prima di ogni partita.",
+    "deleteText3ds": "«{{name}}» sarà messo da parte nella cartella {{folder}} e il gioco inizierà una nuova partita. Puoi ripristinarlo da questa pagina.",
+    "deletedHint3ds": "Ogni edizione ha un solo salvataggio. Quelli messi da parte (con Elimina qui, o sostituiti da un'importazione nel gioco) restano nella cartella {{folder}}. Ripristinane uno e prende il posto del salvataggio attuale, che viene messo da parte a sua volta: non si perde nulla."
   },
   "mods": {
     "title": "Mod",
@@ -1286,7 +1288,8 @@
       "marksFailed": "Impossibile salvare i contrassegni del salvataggio: {{detail}}",
       "closeGameToDelete": "Chiudi il gioco prima di eliminare un salvataggio",
       "notDeleted": "“{{id}}” non è un salvataggio della cartella saves/deleted",
-      "restoreFailed": "Impossibile ripristinare {{id}}: {{detail}}"
+      "restoreFailed": "Impossibile ripristinare {{id}}: {{detail}}",
+      "closeGameToRestore": "Chiudi il gioco prima di ripristinare un salvataggio"
     },
     "backups": {
       "sizeRange": "Le copie di sicurezza possono occupare da 50 MB a 1 GB, oppure essere illimitate",

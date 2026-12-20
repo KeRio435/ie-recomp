@@ -244,7 +244,9 @@
       "hint3ds": "Die Schnellspeicherungen der gespielten Edition (F5 / F9 im Spiel oder das Pausenmenü). Sie sind vom Spielstand getrennt: Eine zu löschen ändert nie deinen Fortschritt.",
       "thisEdition": "Diese Edition"
     },
-    "ie3FolderNote": "3DS-Spielstände werden in {{folder}} gespeichert und vor jeder Sitzung automatisch gesichert."
+    "ie3FolderNote": "3DS-Spielstände werden in {{folder}} gespeichert und vor jeder Sitzung automatisch gesichert.",
+    "deleteText3ds": "„{{name}}“ wird im Ordner {{folder}} beiseitegelegt, und das Spiel beginnt ein neues Spiel. Du kannst ihn auf dieser Seite wiederherstellen.",
+    "deletedHint3ds": "Jede Edition hat einen Spielstand. Beiseitegelegte (mit Löschen hier oder im Spiel durch einen Import ersetzt) bleiben im Ordner {{folder}}. Stellst du einen wieder her, ersetzt er den aktuellen Spielstand, der seinerseits beiseitegelegt wird: Nichts geht verloren."
   },
   "mods": {
     "title": "Mods",
@@ -1286,7 +1288,8 @@
       "marksFailed": "Die Markierungen des Spielstands konnten nicht gespeichert werden: {{detail}}",
       "closeGameToDelete": "Schließe das Spiel vor dem Löschen eines Spielstands",
       "notDeleted": "„{{id}}“ ist kein Spielstand aus dem Ordner saves/deleted",
-      "restoreFailed": "{{id}} konnte nicht wiederhergestellt werden: {{detail}}"
+      "restoreFailed": "{{id}} konnte nicht wiederhergestellt werden: {{detail}}",
+      "closeGameToRestore": "Schließe das Spiel, bevor du einen Spielstand wiederherstellst"
     },
     "backups": {
       "sizeRange": "Sicherungen können zwischen 50 MB und 1 GB nutzen oder unbegrenzt sein",

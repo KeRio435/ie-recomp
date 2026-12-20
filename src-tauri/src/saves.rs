@@ -603,7 +603,28 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
     if let Some(v) = crate::cartridge::version_of(code).filter(|v| v.is_3ds()) {
         let folder = dir.join(v.stem);
         let Some(modified) = folder_modified(&folder) else { return Vec::new() };
-        let mut unlocked_achievements = read_3ds_achievements(&folder);
+        let (summary, unlocked_achievements) = summary_3ds(&folder, v);
+        return vec![SaveFile {
+            id: v.stem.to_string(),
+            modified,
+            label: read_label(&folder),
+            marks: read_marks(&folder),
+            unlocked_achievements,
+            summary,
+        }];
+    }
+    // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
+    // story in the Blizzard game), and the European cartridges share their layout, so a save
+    // only has to be of the same game (IE2 or IE1) and not Japanese for a European cartridge.
+    let Some(group) = crate::cartridge::version_of_save(code).map(|v| v.saves) else { return Vec::new() };
+    list(dir).into_iter().filter(|s| crate::cartridge::version_of_save(&s.summary.code).is_some_and(|v| v.saves == group)).collect()
+}
+
+/// The summary and unlocked achievements of a 3DS save folder (`<folder>/save/ina3?_save.dat`
+/// and `<folder>/achievements.json`): an edition's own folder, or one set aside in `save-backups/`.
+fn summary_3ds(folder: &Path, v: &crate::cartridge::Version) -> (Summary, Vec<String>) {
+    {
+        let mut unlocked_achievements = read_3ds_achievements(folder);
         let summary = if let Some(dat_path) = find_ie3_save_file(&folder, v.code) {
             let data = std::fs::metadata(&dat_path)
                 .ok()
@@ -664,20 +685,8 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
                 ..Default::default()
             }
         };
-        return vec![SaveFile {
-            id: v.stem.to_string(),
-            modified,
-            label: read_label(&folder),
-            marks: read_marks(&folder),
-            unlocked_achievements,
-            summary,
-        }];
+        (summary, unlocked_achievements)
     }
-    // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
-    // story in the Blizzard game), and the European cartridges share their layout, so a save
-    // only has to be of the same game (IE2 or IE1) and not Japanese for a European cartridge.
-    let Some(group) = crate::cartridge::version_of_save(code).map(|v| v.saves) else { return Vec::new() };
-    list(dir).into_iter().filter(|s| crate::cartridge::version_of_save(&s.summary.code).is_some_and(|v| v.saves == group)).collect()
 }
 
 /// The game code of the save `id` of `dir` when another cartridge made it than the version
@@ -1000,6 +1009,123 @@ pub fn export_3ds(dir: &Path, v: &crate::cartridge::Version, to: &Path) -> Resul
     }
     let from = find_ie3_save_file(&dir.join(v.stem), v.code).ok_or_else(|| String::from(fail("saves.notASave").with("id", v.stem)))?;
     std::fs::copy(&from, to).map(|_| ()).map_err(|e| fail("saves.exportFailed").with("path", to.display()).detail(e).into())
+}
+
+/// Where an Inazuma Eleven 3 edition keeps the saves set aside: `saves/<stem>/save-backups/<when>/`,
+/// the 3DS engine's own place for the save an in-game import replaces (`frontend/saves.cpp`), each
+/// with its `save/` folder, its secure values and, when the launcher set it aside, its
+/// `achievements.json` and `marks.json`.
+const IE3_SET_ASIDE: &str = "save-backups";
+
+/// A set-aside folder's name: the engine's `YYYYMMDD-HHMMSS[-n]`, letters, digits and dashes only.
+fn set_aside_name_ok(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 64 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// A free `save-backups/<YYYYMMDD-HHMMSS>[-n]` folder for an edition (UTC, as the logs).
+fn free_set_aside(folder: &Path) -> std::path::PathBuf {
+    let base = folder.join(IE3_SET_ASIDE);
+    let stamp = crate::report::stamp(std::time::SystemTime::now()).replace(['_', '-'], "");
+    let stamp = format!("{}-{}", &stamp[..8.min(stamp.len())], &stamp[8.min(stamp.len())..]);
+    (1..).map(|n| if n == 1 { base.join(&stamp) } else { base.join(format!("{stamp}-{n}")) }).find(|p| !p.exists()).unwrap()
+}
+
+/// Moves an edition's current save (its `save/` folder, a save file left at the top, the secure
+/// values, `achievements.json` and the permanent marks) into `into`. False when there is no save.
+fn set_aside_3ds(folder: &Path, into: &Path) -> Result<bool, String> {
+    let save = folder.join("save");
+    let has_dir = save.symlink_metadata().is_ok_and(|m| m.is_dir()) && std::fs::read_dir(&save).is_ok_and(|mut d| d.next().is_some());
+    let loose: Vec<std::path::PathBuf> = ["ina3O_save.dat", "ina3B_save.dat", "ina3S_save.dat"]
+        .iter()
+        .map(|n| folder.join(n))
+        .filter(|p| p.symlink_metadata().is_ok_and(|m| m.file_type().is_file()))
+        .collect();
+    if !has_dir && loose.is_empty() {
+        return Ok(false);
+    }
+    let failed = |e: std::io::Error| -> String { fail("saves.deleteFailed").with("id", folder.display()).detail(e).into() };
+    std::fs::create_dir_all(into.join("save")).map_err(failed)?;
+    if has_dir {
+        std::fs::remove_dir(into.join("save")).map_err(failed)?;
+        std::fs::rename(&save, into.join("save")).map_err(failed)?;
+    }
+    for f in loose {
+        std::fs::rename(&f, into.join("save").join(f.file_name().unwrap())).map_err(failed)?;
+    }
+    let sides = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| {
+        let n = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        p.is_file() && (n.starts_with("save_secure_value_") || n == "achievements.json")
+    });
+    for side in sides.collect::<Vec<_>>() {
+        let _ = std::fs::rename(&side, into.join(side.file_name().unwrap()));
+    }
+    if marks_of(folder).is_file() {
+        let _ = std::fs::rename(marks_of(folder), into.join("marks.json"));
+    }
+    Ok(true)
+}
+
+/// Sets an Inazuma Eleven 3 edition's save aside (the Saves page's Delete): it goes to
+/// `saves/<stem>/save-backups/<when>/`, and the game starts a new game until it is put back.
+pub fn remove_3ds(dir: &Path, v: &crate::cartridge::Version) -> Result<(), String> {
+    let folder = dir.join(v.stem);
+    let into = free_set_aside(&folder);
+    if !set_aside_3ds(&folder, &into)? {
+        let _ = std::fs::remove_dir_all(&into);
+        return Err(fail("saves.notASave").with("id", v.stem).into());
+    }
+    Ok(())
+}
+
+/// The saves set aside for an Inazuma Eleven 3 edition (by the launcher or by an in-game import),
+/// most recent first. Their id is the set-aside folder's name.
+pub fn list_deleted_3ds(dir: &Path, v: &crate::cartridge::Version) -> Vec<SaveFile> {
+    let base = dir.join(v.stem).join(IE3_SET_ASIDE);
+    let mut out: Vec<SaveFile> = std::fs::read_dir(&base)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !set_aside_name_ok(&name) {
+                return None;
+            }
+            let folder = e.path();
+            let modified = folder_modified(&folder.join("save"))?;
+            let (summary, unlocked_achievements) = summary_3ds(&folder, v);
+            let marks = std::fs::read_to_string(folder.join("marks.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+            Some(SaveFile { id: name, modified, label: Label::default(), marks, unlocked_achievements, summary })
+        })
+        .collect();
+    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out
+}
+
+/// Puts a set-aside Inazuma Eleven 3 save back in its edition's place. The edition holds one save:
+/// the current one, if any, is set aside first (nothing is lost). Returns the edition's stem.
+pub fn restore_3ds(dir: &Path, v: &crate::cartridge::Version, name: &str) -> Result<String, String> {
+    let folder = dir.join(v.stem);
+    let from = folder.join(IE3_SET_ASIDE).join(name);
+    if !set_aside_name_ok(name) || from.symlink_metadata().map_or(true, |m| !m.is_dir()) || !from.join("save").is_dir() {
+        return Err(fail("saves.notASave").with("id", name).into());
+    }
+    let current = free_set_aside(&folder);
+    if !set_aside_3ds(&folder, &current)? {
+        let _ = std::fs::remove_dir_all(&current);
+    }
+    let failed = |e: std::io::Error| -> String { fail("saves.restoreFailed").with("id", name).detail(e).into() };
+    std::fs::rename(from.join("save"), folder.join("save")).map_err(failed)?;
+    if from.join("achievements.json").is_file() {
+        let _ = std::fs::rename(from.join("achievements.json"), folder.join("achievements.json"));
+    }
+    if from.join("marks.json").is_file() {
+        let _ = std::fs::rename(from.join("marks.json"), marks_of(&folder));
+    }
+    // Its old secure values stay behind: without one the game takes the save it finds.
+    strip_ie3_secure_values(&folder);
+    let _ = std::fs::remove_dir_all(&from);
+    Ok(v.stem.to_string())
 }
 
 /// Sets the save (and its achievements) aside in saves/deleted/.
@@ -1790,6 +1916,51 @@ mod tests {
         let scrc = crc32fast::hash(&d[IE3_SUMMARY_OFFSET + 4..IE3_SUMMARY_OFFSET + IE3_SUMMARY_SIZE]);
         d[IE3_SUMMARY_OFFSET..IE3_SUMMARY_OFFSET + 4].copy_from_slice(&scrc.to_le_bytes());
         d
+    }
+
+    /// Delete sets an IE3 save aside in `save-backups/`, the list shows it, and putting it back
+    /// sets the current one aside in turn (one save per edition: nothing is lost).
+    #[test]
+    fn ie3_3ds_delete_list_and_restore_swap() {
+        let dir = std::env::temp_dir().join(format!("ie-saves-3ds-aside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let v = crate::cartridge::version_of("AXGP").unwrap();
+        let folder = dir.join("ie3ogre");
+        std::fs::create_dir_all(folder.join("save")).unwrap();
+        let first = make_ie3_save(1, true, 180_000, 2, 14, 15, b"Mark", b"Raimon", b"Raimon Gate", 1, 1, 12_000);
+        std::fs::write(folder.join("save/ina3O_save.dat"), &first).unwrap();
+        std::fs::write(folder.join("save_secure_value_0.bin"), b"sv").unwrap();
+        std::fs::write(folder.join("achievements.json"), r#"{"achievements":[{"id":"first_save","unlocked":true}]}"#).unwrap();
+        write_marks(&folder, Marks { modified: true, imported: false }).unwrap();
+
+        remove_3ds(&dir, v).unwrap();
+        assert!(!folder.join("save").exists() && !folder.join("achievements.json").exists());
+        assert!(!marks_of(&folder).exists(), "the marks go with the save");
+        let now = list_for(&dir, "AXGP");
+        assert!(now[0].summary.empty, "the edition starts a new game");
+        let aside = list_deleted_3ds(&dir, v);
+        assert_eq!(aside.len(), 1);
+        assert_eq!(aside[0].summary.chapter, 2);
+        assert!(aside[0].marks.modified);
+        assert!(aside[0].unlocked_achievements.contains(&"first_save".to_string()));
+        assert!(code_of(&remove_3ds(&dir, v).unwrap_err()).as_deref() == Some("saves.notASave"), "nothing left to delete");
+
+        // A new game was saved since: putting the old one back sets the new one aside.
+        std::fs::create_dir_all(folder.join("save")).unwrap();
+        let second = make_ie3_save(1, true, 3_600, 1, 3, 11, b"Mark", b"Raimon", b"Inazuma Town", 0, 0, 10);
+        std::fs::write(folder.join("save/ina3O_save.dat"), &second).unwrap();
+        let id = aside[0].id.clone();
+        assert!(restore_3ds(&dir, v, "../x").is_err() && restore_3ds(&dir, v, "nope").is_err());
+        assert_eq!(restore_3ds(&dir, v, &id).unwrap(), "ie3ogre");
+        let back = list_for(&dir, "AXGP");
+        assert_eq!(back[0].summary.chapter, 2);
+        assert!(back[0].marks.modified);
+        assert!(!folder.join("save_secure_value_0.bin").exists());
+        let aside = list_deleted_3ds(&dir, v);
+        assert_eq!(aside.len(), 1, "the newer save is the one set aside now");
+        assert_eq!(aside[0].summary.chapter, 1);
+        assert_ne!(aside[0].id, id);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

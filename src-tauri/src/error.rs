@@ -42,6 +42,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("saves.labelFailed", "Could not save the name: {detail}"),
     ("saves.marksFailed", "Could not save the save marks: {detail}"),
     ("saves.closeGameToDelete", "Close the game before deleting a save"),
+    ("saves.closeGameToRestore", "Close the game before putting a save back"),
     ("saves.notDeleted", "“{id}” is not a save from the saves/deleted folder"),
     ("saves.restoreFailed", "Could not put {id} back: {detail}"),
     // Quick saves

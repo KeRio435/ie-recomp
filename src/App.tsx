@@ -134,6 +134,8 @@ export default function App() {
   const save = saves?.find((s) => s.id === saveId) ?? saves?.[0];
   const game = games.find((g) => g.current) ?? games[0] ?? defaultGame;
   const ctr = is3ds(game);
+  // Where an IE3 edition keeps the saves set aside (saves.rs `remove_3ds`, the 3DS engine's own place).
+  const setAside3ds = `saves/${game.stem ?? "ie3"}/save-backups/`;
   // No cartridge given yet (the first run): the game picker and the home page stay neutral
   // instead of showing the version picked by default.
   const noGame = !games.some((g) => g.ready);
@@ -488,7 +490,8 @@ export default function App() {
       {ctr ? (<>
         {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
         {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups}
-          onExport={saveActions.onExport} states={states?.length ?? 0} onStates={() => setFiles("states")} />}
+          onExport={saveActions.onExport} states={states?.length ?? 0} onStates={() => setFiles("states")}
+          onDelete={saveActions.onDelete} deleted={deletedSaves?.length ?? 0} onDeleted={() => setFiles("deleted")} />}
         {page === "achievements" && <Achievements game={game} list={achievementsFor(save, game.game)} menuOpen={false} />}
       </>) : save ? (<>
         {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={saveActions.onImport} />}
@@ -519,7 +522,8 @@ export default function App() {
       {confirmDelete && <>
         <div className="veil" onClick={() => setConfirmDelete(null)} />
         <Confirm danger title={t("saves.deleteTitle")} ok={t("saves.delete")} onOk={() => doDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)}
-          text={t("saves.deleteText", { name: saveName(t, confirmDelete) })} />
+          text={ctr ? t("saves.deleteText3ds", { name: saveName(t, confirmDelete), folder: setAside3ds })
+            : t("saves.deleteText", { name: saveName(t, confirmDelete) })} />
       </>}
       {otherSave && <>
         <div className="veil" onClick={() => setOtherSave(null)} />
@@ -534,7 +538,7 @@ export default function App() {
       </>}
       {files === "deleted" && <>
         <div className="veil" onClick={() => setFiles(null)} />
-        <DeletedSaves list={deletedSaves} onRestore={doRestore} onClose={() => setFiles(null)} />
+        <DeletedSaves list={deletedSaves} onRestore={doRestore} onClose={() => setFiles(null)} folder3ds={ctr ? setAside3ds : undefined} />
       </>}
       {files === "states" && <>
         <div className="veil" onClick={() => setFiles(null)} />

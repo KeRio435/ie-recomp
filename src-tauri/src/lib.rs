@@ -511,6 +511,10 @@ async fn delete_save(id: String) -> Result<(), String> {
         if game_running() {
             return Err(fail("saves.closeGameToDelete").into());
         }
+        let v = game::version();
+        if v.is_3ds() && id == v.stem {
+            return saves::remove_3ds(&root().join("saves"), v);
+        }
         saves::remove(&root().join("saves"), &id)
     })
     .await
@@ -519,13 +523,31 @@ async fn delete_save(id: String) -> Result<(), String> {
 /// The saves set aside in `saves/deleted/` (the version's game), most recent first.
 #[tauri::command]
 async fn list_deleted_saves() -> Vec<saves::SaveFile> {
-    blocking_or_default(|| saves::list_deleted(&root().join("saves"), game::version().code)).await
+    blocking_or_default(|| {
+        let v = game::version();
+        if v.is_3ds() {
+            return saves::list_deleted_3ds(&root().join("saves"), v);
+        }
+        saves::list_deleted(&root().join("saves"), v.code)
+    })
+    .await
 }
 
 /// Puts a deleted save back in `saves/`; returns its name there.
 #[tauri::command]
 async fn restore_save(id: String) -> Result<String, String> {
-    blocking(move || saves::restore(&root().join("saves"), &id)).await
+    blocking(move || {
+        let v = game::version();
+        if v.is_3ds() {
+            // One save per edition: the current one is set aside, so not while the game runs.
+            if game_running() {
+                return Err(fail("saves.closeGameToRestore").into());
+            }
+            return saves::restore_3ds(&root().join("saves"), v, &id);
+        }
+        saves::restore(&root().join("saves"), &id)
+    })
+    .await
 }
 
 /// The quick saves of the version played (`savestates/`, and per set of mods).
