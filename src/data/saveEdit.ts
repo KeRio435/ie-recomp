@@ -342,6 +342,8 @@ const mock: SaveView = {
     { uid: 1092, name: "Bobby Shearer", level: 24, xp: 2520, place: 4, editable: true, techniques: [220, 215, 0, 0, 0, 0] },
     { uid: 2381, name: "Darren LaChance", level: 25, xp: 4568, place: 5, editable: true, techniques: [146, 162, 0, 0, 0, 0] },
     { uid: 2, name: "Nathan Swift", level: 12, xp: 1339, place: 0, editable: true, techniques: [180, 195, 0, 0, 0, 0] },
+    // The first player of the editor's mock (uid 11), so its "techniques he knows" button opens on him.
+    { uid: 11, name: "Léo Martin", level: 14, xp: 980, place: 0, editable: true, techniques: [162, 0, 0, 0, 0, 0] },
   ],
   catalog: [[1, "Eau minérale", "drink"], [2, "Boisson de sport", "drink"], [9, "Lait", "drink"], [12, "Barre énergétique", "food"],
     [13, "Super tablette", "food"], [151, "Crampons Raimon", "boots"], [707, "Artilleur acrobatique", "manual"]],

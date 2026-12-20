@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { createPortal } from "react-dom";
 import { Empty, Region, Sk, Toggle } from "../components/ui";
+import { SaveEditor } from "../components/SaveEditor";
 import { VirtualList } from "../components/VirtualList";
 import { Icon, LineIcon } from "../icons/Icon";
 import { editorData, editorSave, gameName } from "../data/source";
-import type { EditorData, Game, Element, Item, Match, Player, Shop, Team, Technique } from "../data/types";
+import type { EditorData, Game, Element, Item, Match, Player, Save, Shop, Team, Technique } from "../data/types";
 import { errorText } from "../lib/errors";
 import { cartridgeLanguages } from "../lib/format";
 import { filterByQuery, foldQuery, resolveSelectedItem } from "../lib/virtualList";
@@ -72,7 +74,13 @@ function Place({ uid, number, names, onChange }: { uid: number; number: number; 
   );
 }
 
-export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: string; error?: boolean }) => void }) {
+export function Editor({ game, chosenSave, running = false, onNote }: {
+  game: Game;
+  /** The save chosen on the Saves page: the techniques a player already knows are changed there. */
+  chosenSave?: Save | null;
+  running?: boolean;
+  onNote: (n: { text: string; error?: boolean }) => void;
+}) {
   const { t } = useTranslation();
   // The version whose tables are edited, with its region and language ("Tempête de Feu FR Français").
   const which = (
@@ -94,6 +102,8 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
   const [items, setItems] = useState<Map<number, Item>>(new Map());
   const [shops, setShops] = useState<Map<number, Shop>>(new Map());
   const [busy, setBusy] = useState(false);
+  // The save editor opened from a player's techniques (its uid), over the whole window.
+  const [knownFor, setKnownFor] = useState<number | null>(null);
 
   const load = async (isAlive?: () => boolean) => {
     const d = await editorData();
@@ -289,6 +299,7 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
       </div>
       <div className="page split ed">
         <div className="list ed-list">
+          <div className="ed-scope" role="note"><Icon name="lock" /><div><b>{t("editor.scope")}</b><span>{t("editor.tip")}</span></div></div>
           {saveError && (
             <div className="msg-err ed-err" role="alert">
               <span>{saveError}</span>
@@ -368,7 +379,6 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
               );
             }} />
           )}
-          <div className="tip"><Icon name="lock" /> {t("editor.tip")}</div>
         </div>
         {p && (() => { const v = player(p); return (
           <div className="vp ed-detail">
@@ -408,6 +418,12 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
               <div className="ed-note">{t("editor.recruitNote", { line: v.price, count: data.players.filter((o) => o.price === v.price).length })}</div>
             </>}
             <div className="ed-sub">{t("editor.moves")}</div>
+            <div className="ed-known">
+              <span>{t("editor.knownNote", { name: v.short || v.name })}</span>
+              {chosenSave
+                ? <Sk size="sm" icon="sliders" disabled={running} onClick={() => setKnownFor(v.uid)}>{t("editor.knownEdit", { name: v.short || v.name })}</Sk>
+                : <small>{t("editor.knownNoSave")}</small>}
+            </div>
             {v.techniques.map(([id, level], i) => (
               <div key={i} className="ed-move">
                 <select value={id} onChange={(e) => editP((m) => { m.techniques[i][0] = Number(e.target.value); if (!m.techniques[i][0]) m.techniques[i][1] = 0; else if (!m.techniques[i][1]) m.techniques[i][1] = 1; })}>
@@ -532,6 +548,10 @@ export function Editor({ game, onNote }: { game: Game; onNote: (n: { text: strin
             {ie1 && <div className="ed-note">{t("editor.musicSrNote", { music: musicOf(v) })}</div>}
           </div>); })()}
       </div>
+      {knownFor !== null && chosenSave && createPortal(<>
+        <div className="veil" onClick={() => setKnownFor(null)} />
+        <SaveEditor save={chosenSave} running={running} focusUid={knownFor} onClose={() => setKnownFor(null)} />
+      </>, document.querySelector(".app") ?? document.body)}
     </>
   );
 }

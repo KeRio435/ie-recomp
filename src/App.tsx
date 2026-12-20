@@ -497,7 +497,7 @@ export default function App() {
       {page === "gallery" && <Gallery shots={shots} onNote={setNote} onChanged={() => loadShots().then(setShots).catch(fail)} />}
       {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
         deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)} />}
-      {page === "editor" && <Editor game={game} onNote={setNote} />}
+      {page === "editor" && <Editor game={game} chosenSave={ctr ? null : save} running={running} onNote={setNote} />}
       {page === "settings" && <Settings key={settingsAt?.n ?? 0} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
 

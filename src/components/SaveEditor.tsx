@@ -70,7 +70,12 @@ export function SaveEditButton({ save, running, unchecked }: { save: Save; runni
   );
 }
 
-export function SaveEditor({ save, running, onClose }: { save: Save; running: boolean; onClose: () => void }) {
+export function SaveEditor({ save, running, focusUid, onClose }: {
+  save: Save; running: boolean;
+  /** Opens on the Team tab with this player's techniques shown (from the game editor). */
+  focusUid?: number;
+  onClose: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const titleId = useId();
   const [view, setView] = useState<SaveView | null>(null);
@@ -98,6 +103,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   // Focus in the dialog: Tab stays inside, Esc / B collapses the technique panel first, then closes the dialog.
   const box = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const focused = useRef(false);
   useDialogFocus(box, true);
   useModalClose(onClose);
   useModalClose(() => setExpandedUid(null), expandedUid !== null);
@@ -108,7 +114,12 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     setItems(Object.fromEntries(v.items.map((i) => [i.id, String(i.count)])));
     setLevels(Object.fromEntries(v.players.map((p) => [p.uid, String(p.level)])));
     setTechniques(initialTechniqueDraft(v.players));
-    setExpandedUid((prev) => (prev !== null && v.players.some((p) => p.uid === prev) ? prev : null));
+    // The first time, the player asked from the game editor (when this save has him).
+    const focus = focused.current ? undefined : focusUid;
+    focused.current = true;
+    const known = focus !== undefined && v.players.some((p) => p.uid === focus);
+    if (known) setTab("team");
+    setExpandedUid((prev) => (known ? focus! : prev !== null && v.players.some((p) => p.uid === prev) ? prev : null));
     setSound(v.ie1Settings ? v.ie1Settings.sound : null);
     setBButton(v.ie1Settings ? v.ie1Settings.bButton : null);
     setPlayerName(v.summary?.player ?? ""); setTeamName(v.summary?.team ?? "");
