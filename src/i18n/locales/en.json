@@ -660,7 +660,9 @@
         "side-by-side": "Side by side",
         "single": "Single screen",
         "hybrid": "Hybrid"
-      }
+      },
+      "desc3ds": "How the two 3DS screens share the window: Hybrid with the main screen large beside both small ones, Stacked as on the 3DS, Side by side, or a single screen.",
+      "stacked3ds": "Stacked (3DS)"
     },
     "swap": {
       "name": "Swap the screens",

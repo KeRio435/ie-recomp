@@ -660,7 +660,9 @@
         "side-by-side": "Lado a lado",
         "single": "Una sola pantalla",
         "hybrid": "Híbrido"
-      }
+      },
+      "desc3ds": "Cómo comparten la ventana las dos pantallas de la 3DS: Híbrido con la pantalla principal grande junto a las dos pequeñas, Apiladas como en la 3DS, Lado a lado, o una sola pantalla.",
+      "stacked3ds": "Apiladas (3DS)"
     },
     "swap": {
       "name": "Intercambiar pantallas",

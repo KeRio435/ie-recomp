@@ -660,7 +660,9 @@
         "side-by-side": "Côte à côte",
         "single": "Un seul écran",
         "hybrid": "Hybride"
-      }
+      },
+      "desc3ds": "Comment les deux écrans de la 3DS se partagent la fenêtre : Hybride avec l’écran principal en grand à côté des deux petits, Superposés comme sur la 3DS, Côte à côte, ou un seul écran.",
+      "stacked3ds": "Superposés (3DS)"
     },
     "swap": {
       "name": "Inverser les écrans",

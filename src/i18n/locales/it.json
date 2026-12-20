@@ -660,7 +660,9 @@
         "side-by-side": "Affiancati",
         "single": "Schermo singolo",
         "hybrid": "Ibrido"
-      }
+      },
+      "desc3ds": "Come i due schermi del 3DS si dividono la finestra: Ibrido con lo schermo principale grande accanto ai due piccoli, Sovrapposti come sul 3DS, Affiancati, o Schermo singolo.",
+      "stacked3ds": "Sovrapposti (3DS)"
     },
     "swap": {
       "name": "Scambia gli schermi",

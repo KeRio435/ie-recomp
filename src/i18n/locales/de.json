@@ -660,7 +660,9 @@
         "side-by-side": "Nebeneinander",
         "single": "Einzelbildschirm",
         "hybrid": "Hybrid"
-      }
+      },
+      "desc3ds": "Wie sich die beiden 3DS-Bildschirme das Fenster teilen: Hybrid mit großem Hauptbildschirm neben beiden kleinen, Gestapelt wie auf dem 3DS, Nebeneinander oder Einzelbildschirm.",
+      "stacked3ds": "Gestapelt (3DS)"
     },
     "swap": {
       "name": "Bildschirme tauschen",
