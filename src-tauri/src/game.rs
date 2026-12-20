@@ -186,23 +186,23 @@ mod tests {
     fn new_game() {
         let d = std::env::temp_dir().join(format!("ie-new-game-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
-        assert_eq!(new_save(&d).unwrap(), "ie2firestorm.sav");
+        assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm.sav");
         assert_eq!(current_save(&d).as_deref(), Some("ie2firestorm.sav"));
         std::fs::create_dir_all(d.join("saves")).unwrap();
         // A game never saved: the file is reused.
         let mut blank = crate::saves::tests_save();
         blank[0x40..0xC0].fill(0xFF);
         std::fs::write(d.join("saves/ie2firestorm.sav"), blank).unwrap();
-        assert_eq!(new_save(&d).unwrap(), "ie2firestorm.sav");
+        assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm.sav");
         // A real save: left alone.
         std::fs::write(d.join("saves/ie2firestorm.sav"), crate::saves::tests_save()).unwrap();
-        assert_eq!(new_save(&d).unwrap(), "ie2firestorm-1.sav");
+        assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm-1.sav");
         assert_eq!(current_save(&d).as_deref(), Some("ie2firestorm-1.sav"));
         // A save with a damaged summary CRC must NOT be reused/overwritten.
         let mut bad = crate::saves::tests_save();
         bad[0x40] ^= 0xFF;
         std::fs::write(d.join("saves/ie2firestorm-1.sav"), bad).unwrap();
-        assert_eq!(new_save(&d).unwrap(), "ie2firestorm-2.sav");
+        assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm-2.sav");
         // A Japanese IE1 (YEEJ) save whose data is in Slot 2 (0x5580) must NOT be reused.
         let yeej = crate::cartridge::version_of("YEEJ").unwrap();
         let mut jp = vec![0xFFu8; crate::saves::SAVE_SIZE];
@@ -236,7 +236,7 @@ mod tests {
             std::fs::write(d.join("saves").join(f), &real).unwrap();
         }
         choose_save(&d, "mark-1.sav").unwrap();
-        assert_eq!(new_save(&d).unwrap(), "ie2firestorm-2.sav");
+        assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm-2.sav");
         assert_eq!(current_save(&d).as_deref(), Some("ie2firestorm-2.sav"));
         assert!(!d.join("saves/ie2firestorm-2.sav").exists(), "the game writes the file, not the launcher");
         for f in ["ie2firestorm.sav", "ie2firestorm-1.sav", "mark-1.sav"] {
@@ -312,7 +312,7 @@ mod tests {
         // 1. A directory at the save slot path fails fs::read with an error other than NotFound
         //    and must be propagated instead of silently skipped or treated as free.
         std::fs::create_dir_all(d.join("saves/ie2firestorm.sav")).unwrap();
-        let err = new_save(&d).unwrap_err();
+        let err = new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap_err();
         assert_eq!(crate::error::code_of(&err).as_deref(), Some("fs.readFailed"), "{err}");
         assert!(current_save(&d).is_none());
 
@@ -321,7 +321,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("saves"), b"not-a-dir").unwrap();
-        let err = new_save(&d).unwrap_err();
+        let err = new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap_err();
         assert_eq!(crate::error::code_of(&err).as_deref(), Some("fs.readFailed"), "{err}");
 
         // 3. On Unix (when not running as root), a permission-denied saves/ directory propagates
@@ -336,7 +336,7 @@ mod tests {
             std::fs::write(&slot, crate::saves::tests_save()).unwrap();
             std::fs::set_permissions(&slot, std::fs::Permissions::from_mode(0o000)).unwrap();
             if std::fs::read(&slot).is_err() {
-                let err = new_save(&d).unwrap_err();
+                let err = new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap_err();
                 assert_eq!(crate::error::code_of(&err).as_deref(), Some("fs.readFailed"), "{err}");
             }
             let _ = std::fs::set_permissions(&slot, std::fs::Permissions::from_mode(0o644));

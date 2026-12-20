@@ -258,7 +258,7 @@ mod tests {
         assert!(crate::prepare::cartridge_copy(p, fire).is_file() && crate::prepare::cartridge_copy(p, ice).is_file());
         assert!(p.cartridge().join("ie2firestorm.nds").is_file());
         assert!(p.game().join("ie2firestorm.pak").is_file() && !p.game().join("ie2.pak").exists());
-        assert!(game::exe(&p.game()).is_file()); // the executable keeps its name
+        assert!(game::exe_of(&p.game(), fire).is_file()); // the executable keeps its name
         assert!(p.art_of(fire).join("ready").is_file() && p.art_of(ice).join("ready").is_file());
         assert!(p.local.join("art-ie2firestorm").is_dir() && !p.local.join("art").exists());
         assert!(p.shots.join("ie2-20261206-101500.png").is_file()); // screenshots keep their names
