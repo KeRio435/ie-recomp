@@ -1,6 +1,6 @@
 [package]
 name = "ie2-launcher"
-version = "0.1.32"
+version = "0.1.33"
 license = "MIT"
 description = "Inazuma Eleven Recomp launcher"
 edition = "2021"
