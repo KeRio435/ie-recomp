@@ -629,7 +629,15 @@ i.art { display: block; font-style: normal; }
 .list-sep, .menu .vt.vt-sub { margin: 10px 4px 6px 8px; font-family: KT; font-size: 11.5px; color: #9fb3d9; letter-spacing: .45px; text-transform: uppercase; }
 .list-sep { display: flex; align-items: center; gap: 8px; }
 .list-sep::after { content: ""; flex: 1; height: 1px; background: rgba(120, 190, 255, .18); }
-.nm .origin { margin: 4px 6px 0 0; }
+.nm .origin { margin: 4px 6px 0 3px; }
+/* Every slanted chip (region .rg, other version and marks .origin, Preview): whole, never cut. The
+   slant reaches ~2 px past the box on each side, so a chip keeps 3 px from what is before it and
+   never shrinks; on a line that may be too long (.chips-line), the chips stay whole and only the
+   text after them (.tx-cut) ends with an ellipsis, its full text in the tooltip. */
+.rg, .origin, .preview-tag { flex: none; white-space: nowrap; max-width: none; }
+.origin { margin-left: 3px; }
+.chips-line { display: flex !important; align-items: center; gap: 0; min-width: 0; overflow: visible !important; white-space: nowrap; }
+.chips-line .tx-cut { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .save-row.picked .origin { color: #fff; }
 .save-row.picked .origin.mark { color: var(--yellow, #ffd34d); }
 

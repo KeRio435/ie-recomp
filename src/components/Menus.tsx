@@ -40,8 +40,8 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
         <button className={`mi${s.id === current ? " on" : ""}`} onClick={() => onPick(s.id)}>
           <Art id={s.art} className="mthumb" />
           <div className="tx"><b>{saveName(t, s)}</b>
-            <small>{others.includes(s) && <span className="origin" title={t("saves.originTitle", { code: s.code })}>{saveOrigin(t, s.code, game)}</span>}
-              {t("home.menuInfo", { team: s.team, level: s.level, when: ago(t, s.lastPlayed, i18n.language) })}</small></div>
+            <small className="chips-line">{others.includes(s) && <span className="origin" title={t("saves.originTitle", { code: s.code })}>{saveOrigin(t, s.code, game)}</span>}
+              <span className="tx-cut">{t("home.menuInfo", { team: s.team, level: s.level, when: ago(t, s.lastPlayed, i18n.language) })}</span></small></div>
           {s.id === current && <Icon name="check" />}
         </button>
         </Fragment>

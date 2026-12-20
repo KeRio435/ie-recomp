@@ -72,7 +72,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             {x === others[0] && <div className="list-sep" title={t("saves.otherVersionsHint")}>{t("saves.otherVersions")}</div>}
             <button className={`row save-row${x.id === s.id ? " picked" : ""}`} onClick={() => onPick(x.id)} onDoubleClick={onPlay}>
               <Art id={x.art} className="thumb-row" />
-              <div><b className="nm2" title={name(x)}><span>{saveNameParts(t, x)[0]}</span>{saveNameParts(t, x)[1] && <em>{saveNameParts(t, x)[1]}</em>}</b><div className="sub">{tag(x)}{x.team} · {playTime(t, x.playMinutes)} · {when(x)}</div></div>
+              <div><b className="nm2" title={name(x)}><span>{saveNameParts(t, x)[0]}</span>{saveNameParts(t, x)[1] && <em>{saveNameParts(t, x)[1]}</em>}</b><div className="sub chips-line">{tag(x)}<span className="tx-cut">{x.team} · {playTime(t, x.playMinutes)} · {when(x)}</span></div></div>
               <Chapters done={x.chapter} />
               <div className="n"><small>{t("home.level")}</small>{x.level}</div>
             </button>
