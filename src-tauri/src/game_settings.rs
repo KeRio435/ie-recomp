@@ -16,8 +16,9 @@
 //! a player sets them once for the game. The game itself writes only the file of the version
 //! it plays; the launcher shows the current version's, copies the controls and button icons the
 //! pause menu changed to the other versions' files when the game closes (`sync_shared`), and gives
-//! a version chosen for the first time the controls of its game (`seed_shared`). The display and
-//! the sound stay each version's own.
+//! a version chosen for the first time the controls of its game (`seed_shared`). The language
+//! of the pause menu, set with the launcher's, goes to every game's files. The display and the
+//! sound stay each version's own.
 
 use crate::error::fail;
 use crate::cartridge::versions;
@@ -95,7 +96,13 @@ fn find(id: &str) -> Option<&'static Setting> {
 
 /// The settings written to every version's file of the game (the module's comment).
 pub fn shared(id: &str) -> bool {
-    id == "ui.button_icons" || id.starts_with("keyboard.") || id.starts_with("gamepad.")
+    global(id) || id.starts_with("keyboard.") || id.starts_with("gamepad.")
+}
+
+/// The settings written to every game's files: the button icons, and the pause menu's language,
+/// which follows the launcher's (Settings › Language).
+fn global(id: &str) -> bool {
+    id == "ui.button_icons" || id == "ui.language"
 }
 
 /// An action of `[keyboard]` and `[gamepad]`, with the game's defaults (`runtime/src/config.cpp`
@@ -410,7 +417,7 @@ fn propagate(root: &Path, current: &crate::cartridge::Version, shared_changes: &
     if shared_changes.is_empty() {
         return Ok(());
     }
-    let icons_only: BTreeMap<String, String> = shared_changes.iter().filter(|(id, _)| id.as_str() == "ui.button_icons").map(|(k, v)| (k.clone(), v.clone())).collect();
+    let icons_only: BTreeMap<String, String> = shared_changes.iter().filter(|(id, _)| global(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
     for v in versions().iter().filter(|v| v.code != current.code) {
         let to_apply = if v.game == current.game && v.is_3ds() == current.is_3ds() {
             shared_changes
@@ -447,7 +454,8 @@ fn shared_of(text: &str, is_3ds: bool) -> BTreeMap<String, String> {
     if all.get("keyboard.by_position").map(String::as_str) == Some("false") {
         return BTreeMap::new();
     }
-    all.into_iter().filter(|(id, _)| shared(id) && id != "keyboard.by_position").collect()
+    // The language stays the launcher's choice: it is not copied from a file.
+    all.into_iter().filter(|(id, _)| shared(id) && id != "keyboard.by_position" && id != "ui.language").collect()
 }
 
 /// The controls and button icons the game's pause menu changed, after the game closed: the game
@@ -594,8 +602,12 @@ mod tests {
         assert_eq!(ini_get(&read(ie1), "keyboard", "A"), None, "another game");
         write(&root, &one("ui.button_icons", "nintendo")).unwrap();
         assert_eq!(ini_get(&read(ie1), "ui", "button_icons").as_deref(), Some("nintendo"));
+        write(&root, &one("video.widescreen", "21:9")).unwrap();
+        assert_eq!(ini_get(&read(ice), "video", "widescreen"), None, "only the version played");
+        // The pause menu's language follows the launcher's, in every game.
         write(&root, &one("ui.language", "en")).unwrap();
-        assert_eq!(ini_get(&read(ice), "ui", "language").as_deref(), Some("fr"), "only the version played");
+        assert_eq!(ini_get(&read(ice), "ui", "language").as_deref(), Some("en"));
+        assert_eq!(ini_get(&read(ie1), "ui", "language").as_deref(), Some("en"));
         std::fs::remove_dir_all(&root).ok();
     }
 

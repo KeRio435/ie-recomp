@@ -17,7 +17,7 @@ import { Settings } from "./pages/Settings";
 import { Editor } from "./pages/Editor";
 import { useUpdates } from "./lib/updates";
 import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
-import { gameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
+import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
 import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
 import { Preparation } from "./components/Preparation";
@@ -33,7 +33,7 @@ import { Backdrop, reloadArt } from "./lib/art";
 import { cartridgeLanguages, isOtherVersion, saveName, versionText } from "./lib/format";
 import { errorCode, errorText } from "./lib/errors";
 import { usePreparation, type Prep } from "./lib/preparation";
-import { languages, setLanguage } from "./i18n";
+import i18nInstance, { gameLanguages, languages, setLanguage } from "./i18n";
 import { takeGameChoice } from "./lib/pad";
 import type { LogFile } from "./data/source";
 import { mockReportDraft } from "./data/mock";
@@ -82,6 +82,14 @@ function NoSave({ running, error, deleted, onNew, onImport, onDeleted }: { runni
   );
 }
 
+/** The pause menu of the version played speaks the launcher's language (Settings › Language),
+ *  even when that version's settings file was made before, or by the game itself. */
+function syncGameLanguage() {
+  const lang = i18nInstance.language;
+  if (!gameLanguages.includes(lang)) return;
+  gameSettings().then((g) => { if (g["ui.language"] !== lang) return setGameSettings({ "ui.language": lang }); }).catch(() => {});
+}
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const init = useMemo(fromHash, []);
@@ -105,6 +113,7 @@ export default function App() {
   // A settings page asked from outside (search): Settings opens on it.
   const [settingsAt, setSettingsAt] = useState<{ section: string; n: number } | null>(null);
 
+  useEffect(syncGameLanguage, []);
   // The saves in the game folder (Rust side): the one in the version's settings file if listed,
   // otherwise the most recent of the version's own cartridge, otherwise the most recent.
   const firstSave = (list: Save[], cur: string | null | undefined) => {
@@ -221,6 +230,7 @@ export default function App() {
   const savesRead = useRef(0);
   const versionChanged = useCallback(() => {
     void reloadGames();
+    syncGameLanguage();
     reloadArt();
     void musicPlayer.load();
     // Only the latest read: the saves of the version chosen before never replace the new one's.
