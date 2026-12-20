@@ -826,11 +826,16 @@ i.art { display: block; font-style: normal; }
 .tx-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub-ed { display: block; font-family: KS; font-size: 11px; line-height: 1.2; color: #93a7cc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 .mi.on .sub-ed, .fi-half.on .sub-ed { color: rgba(255, 255, 255, .84); }
-.tx-meta { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; color: #a8bde0; min-width: 0; }
-.tx-meta .rgl { gap: 4px; flex: none; }
+/* Region chip, language, then the status after a dot. The row is a flex line even inside the
+   Firestorm | Blizzard halves (whose `small` is a clipped block): the slanted chip keeps 2 px of
+   room on each side and only the status text is cut with an ellipsis. */
+.tx-meta, .fi-half small.tx-meta { display: flex; align-items: center; gap: 6px; margin-top: 3px; padding: 1px 0 1px 2px; font-size: 11px;
+  line-height: 16px; color: #a8bde0; min-width: 0; overflow: hidden; }
+.tx-meta .rgl { gap: 4px; flex: none; align-items: center; }
 .tx-meta .rg { margin: 0; font-size: 9.5px; line-height: 14px; padding: 0 4px; }
 .tx-meta .rgl .rl { font-size: 11px; color: #9fc4ec; }
-.tx-meta > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-meta > .st { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-meta > .st::before { content: "·"; margin-right: 6px; opacity: .7; }
 .mi.on .tx-meta, .fi-half.on .tx-meta { color: rgba(255, 255, 255, .94); }
 .mi.on .tx-meta .rl, .fi-half.on .tx-meta .rl { color: #fff; }
 /* The regions given of one game: small badges side by side, the one played/browsed lit. */

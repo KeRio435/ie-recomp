@@ -128,7 +128,7 @@ export function FireIce({ pair, current, status, onPick }: {
           {sub && <span className="sub-ed">{sub}</span>}
           <small className="tx-meta">
             <Region code={g.region} title={regTip} lang={cartridgeLanguagesCompact(g.languages)} />
-            <span>{status(g)}</span>
+            <span className="st" title={status(g)}>{status(g)}</span>
           </small>
         </div>
         {side === s && <Icon name="check" />}

@@ -90,7 +90,7 @@ export function GameMenu({ games, current, onPick, onAdd }: { games: Game[]; cur
           {sub && <span className="sub-ed">{sub}</span>}
           <small className="tx-meta">
             <Region code={g.region} title={regTip} lang={cartridgeLanguagesCompact(g.languages)} />
-            <span>{status(t, g)}</span>
+            <span className="st" title={status(t, g)}>{status(t, g)}</span>
           </small>
         </div>
         {g.id === current && <Icon name="check" />}
