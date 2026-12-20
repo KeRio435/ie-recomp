@@ -263,13 +263,14 @@ export function mockSubmitReport(category: string, targetId: string) {
 /** The IE3 browser in the browser preview: made-up records, never the cartridge's. */
 const curveXp = (k: number) => Array.from({ length: 98 }, (_, i) => Math.round(k * (i + 2) ** 2.4));
 export const editor3ds: Editor3dsData = {
-  game: "ie3", lang: "en", editable: false,
-  players: [
-    { id: 1, uid: 1, name: "Mark Evans", curve: 3 }, { id: 2, uid: 2, name: "Nathan Swift", curve: 2 },
-    { id: 3, uid: 3, name: "Jack Wallside", curve: 4 }, { id: 4, uid: 4, name: "Jude Sharp", curve: 2 },
-    { id: 5, uid: 5, name: "Axel Blaze", curve: 3 }, { id: 6, uid: 6, name: "Shawn Frost", curve: 3 },
-    { id: 7, uid: 9, name: "Kevin Dragonfly", curve: 1 }, { id: 8, uid: 12, name: "Max Carson", curve: 1 },
-  ],
+  game: "ie3", lang: "en", langs: ["en", "fr", "de"], editable: true, game_players: [], changed_ids: [],
+  players: ([
+    [1, 1, "Mark Evans", "Mark", 3, "GK", "earth"], [2, 2, "Nathan Swift", "Nathan", 2, "DF", "wind"],
+    [3, 3, "Jack Wallside", "Jack", 4, "DF", "earth"], [4, 4, "Jude Sharp", "Jude", 2, "MF", "wind"],
+    [5, 5, "Axel Blaze", "Axel", 3, "FW", "fire"], [6, 6, "Shawn Frost", "Shawn", 3, "FW", "wind"],
+    [7, 9, "Kevin Dragonfly", "Kevin", 1, "FW", "wood"], [8, 12, "Max Carson", "Max", 1, "MF", "wind"],
+    [9, 20, "Celia Hills", "Celia", 1, "MF", "wind"],
+  ] as const).map(([id, uid, name, short, curve, position, element]) => ({ id, uid, name, short, curve, position, element, female: id === 9 })),
   techniques: [
     { id: 1, name: "God Hand", kind: "catch" }, { id: 2, name: "Fire Tornado", kind: "shoot" },
     { id: 3, name: "Illusion Ball", kind: "dribble" }, { id: 4, name: "The Wall", kind: "block" },

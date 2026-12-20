@@ -443,7 +443,9 @@ export default function App() {
       { id: "action:installMod", group: g("actions"), label: t("search.installMod"), icon: "mods", run: () => { setPage("mods"); onInstallMod(); } },
       { id: "action:shots", group: g("actions"), label: t("search.openShots"), icon: "image", run: () => void openFolder("shots") },
       { id: "action:data", group: g("actions"), label: t("search.openData"), icon: "folder", run: () => void openFolder("data") },
-      ...pages.map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(`tabs.${id}`), icon, run: () => setPage(id) })),
+      ...pages.map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(`tabs.${id}`), icon, run: () => setPage(id),
+        // The editor is found by what it changes too ("players", "growth"…), for IE3 as for the DS games.
+        keywords: id === "editor" ? (ctr ? ["players", "name", "short", "position", "element", "curve", "techniques", "items", "curves"] : ["players", "techniques", "teams", "matches", "items", "shops"]).map((k) => t(`editor.${k}`)).join(" ") : undefined })),
       ...searchableSettings.map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
         hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
       ...(saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
@@ -505,7 +507,7 @@ export default function App() {
       {page === "gallery" && <Gallery shots={shots} onNote={setNote} onChanged={() => loadShots().then(setShots).catch(fail)} />}
       {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
         deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)} />}
-      {page === "editor" && (ctr ? <Editor3ds game={game} /> : <Editor game={game} onNote={setNote} />)}
+      {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} onNote={setNote} />)}
       {page === "settings" && <Settings key={settingsAt?.n ?? 0} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
 

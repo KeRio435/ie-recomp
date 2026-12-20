@@ -1167,7 +1167,7 @@
     "curves": "Curve d’esperienza",
     "curveOf": "Curva {{id}}",
     "readOnly": "Sola lettura",
-    "ie3Tip": "Le tabelle di Inazuma Eleven 3, lette dalla tua cartuccia (nomi in {{lang}}). Per ora sono solo mostrate: la modifica arriverà quando il motore 3DS potrà caricare una tabella modificata.",
+    "ie3Tip": "Le tabelle di Inazuma Eleven 3, lette dalla tua cartuccia (nomi in {{lang}}). Per ora si possono modificare solo i giocatori.",
     "uid": "ID del giocatore",
     "itemIndex": "N. {{id}} nella borsa",
     "itemNumber": "Numero nella borsa",
@@ -1176,7 +1176,12 @@
     "xp": "Esperienza",
     "curveUsers_one": "{{count}} giocatore cresce con questa curva.",
     "curveUsers_other": "{{count}} giocatori crescono con questa curva.",
-    "readFrom": "Letto dalla cartuccia"
+    "readFrom": "Letto dalla cartuccia",
+    "ie3NamesIn": "Nomi in",
+    "ie3LangPending": "Salva o annulla le modifiche prima di scegliere un'altra lingua",
+    "ie3EditTip": "Salvato come mod “Editor”, creato dalla tua cartuccia: contiene le tabelle del gioco, quindi tienilo per te (non condividerlo). Cambia il gioco per tutti i salvataggi di questa cartuccia, dal prossimo avvio. Ogni salvataggio mantiene i livelli e le tecniche già apprese dei suoi giocatori.",
+    "ie3LangNote": "Il nome e il nome breve cambiano solo in {{lang}} (sceglila accanto alla ricerca). Crescita, ruolo, elemento e “Ragazza” cambiano in tutte le lingue della cartuccia.",
+    "ie3StatsNote": "Statistiche e tecniche speciali non si possono ancora modificare: la loro tabella non è ancora compresa."
   },
   "saveEdit": {
     "button": "Modifica questo salvataggio",
@@ -1357,6 +1362,7 @@
       "noCartridge": "Prima prepara il gioco: l’editor legge la cartuccia copiata",
       "notIe2": "La cartuccia copiata non ha le tabelle di Inazuma Eleven 2",
       "badName": "“{{name}}” non ci sta: al massimo 31 lettere del carattere del gioco",
+      "badNameMax": "“{{name}}” non ci sta: al massimo {{max}} lettere del carattere del gioco",
       "badValue": "{{what}} non valido: {{value}}",
       "regionNotChecked": "L’editor non conosce ancora le tabelle di questa cartuccia ({{region}})",
       "ie3Tables": "Non è stato possibile leggere le tabelle di Inazuma Eleven 3 dalla cartuccia"

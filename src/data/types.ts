@@ -262,17 +262,30 @@ export type {
 } from "../lib/cloud";
 
 /** The editor's Inazuma Eleven 3 browser (Rust: editor_3ds.rs): the 3DS cartridge's tables, read only. */
+/** An Inazuma Eleven 3 player (unitbase.dat): id the record, uid its unitno.dat id, curve its lvup_exp.dat curve (0: none). */
+export interface Player3ds {
+  id: number; uid: number; name: string; short: string; curve: number;
+  position: "" | "GK" | "DF" | "MF" | "FW"; element: Element; female: boolean;
+}
+
 export interface Editor3dsData {
   game: "ie3";
-  /** The cartridge language the names were read in. */
+  /** The cartridge language the players' names are in. */
   lang: string;
-  /** id: unitbase.dat record; uid: unitno.dat id; curve: lvup_exp.dat curve (0: none). */
-  players: { id: number; uid: number; name: string; curve: number }[];
+  /** The languages with their own players' names, in the cartridge's order. */
+  langs: string[];
+  /** The players as the editor mod makes them. */
+  players: Player3ds[];
+  /** The game's records of the players the mod changes (names in `lang`). */
+  game_players: Player3ds[];
+  /** Every player the mod changes, in any language. */
+  changed_ids: number[];
   techniques: { id: number; name: string; kind: "dribble" | "block" | "shoot" | "catch" | "skill" }[];
   items: { id: number; name: string }[];
   /** Experience needed for levels 2 to 99, and how many players use the curve. */
   curves: { id: number; xp: number[]; players: number }[];
   /** The archive paths read (`<lang>/<tree>/data_iz/logic/...`). */
   sources: string[];
+  /** The players can be changed. */
   editable: boolean;
 }

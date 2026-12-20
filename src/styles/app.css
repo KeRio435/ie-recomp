@@ -542,6 +542,10 @@ i.art { display: block; font-style: normal; }
 .ed-grid label.ed-tog { flex-direction: row; align-items: center; gap: 12px; }
 .ed input, .ed select { background: rgba(4, 12, 34, .85); color: #fff; border: 1px solid rgba(120, 190, 255, .25); border-radius: 3px; padding: 5px 8px; font: inherit; font-size: 13px; user-select: text; }
 .ed-search input { border: 0; background: none; flex: 1; outline: 0; }
+.ed-find { display: flex; gap: 10px; align-items: center; }
+.ed-find .ed-search { flex: 1; }
+.ed-lang { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a9bde3; white-space: nowrap; }
+.ed-lang select { height: 38px; }
 .ed input:focus, .ed select:focus { outline: 0; border-color: var(--cyan); }
 .ed-num { width: 70px; }
 .ed-table { border-collapse: collapse; font-size: 12.5px; }

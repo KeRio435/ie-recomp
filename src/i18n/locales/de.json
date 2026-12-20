@@ -1167,7 +1167,7 @@
     "curves": "Erfahrungskurven",
     "curveOf": "Kurve {{id}}",
     "readOnly": "Nur lesen",
-    "ie3Tip": "Die Tabellen von Inazuma Eleven 3, aus deinem Modul gelesen (Namen auf {{lang}}). Sie werden vorerst nur angezeigt: Bearbeiten kommt, sobald die 3DS-Engine eine bearbeitete Tabelle laden kann.",
+    "ie3Tip": "Die Tabellen von Inazuma Eleven 3, aus deinem Modul gelesen (Namen auf {{lang}}). Vorerst lassen sich nur die Spieler ändern.",
     "uid": "Spieler-ID",
     "itemIndex": "Nr. {{id}} in der Tasche",
     "itemNumber": "Nummer in der Tasche",
@@ -1176,7 +1176,12 @@
     "xp": "Erfahrung",
     "curveUsers_one": "{{count}} Spieler entwickelt sich mit dieser Kurve.",
     "curveUsers_other": "{{count}} Spieler entwickeln sich mit dieser Kurve.",
-    "readFrom": "Aus dem Modul gelesen"
+    "readFrom": "Aus dem Modul gelesen",
+    "ie3NamesIn": "Namen auf",
+    "ie3LangPending": "Speichere oder verwirf deine Änderungen, bevor du eine andere Sprache wählst",
+    "ie3EditTip": "Wird als Mod „Editor“ gespeichert, aus deinem eigenen Modul erstellt: Er enthält die Tabellen des Spiels, also behalte ihn für dich (nicht teilen). Er ändert das Spiel für alle Spielstände dieses Moduls, ab dem nächsten Start. Jeder Spielstand behält die Level und gelernten Spezialtechniken seiner Spieler.",
+    "ie3LangNote": "Name und Kurzname ändern sich nur auf {{lang}} (Sprache neben der Suche wählen). Wachstum, Position, Element und „Mädchen“ ändern sich in allen Sprachen des Moduls.",
+    "ie3StatsNote": "Werte und Spezialtechniken lassen sich noch nicht ändern: Ihre Tabelle ist noch nicht verstanden."
   },
   "saveEdit": {
     "button": "Diesen Spielstand bearbeiten",
@@ -1357,6 +1362,7 @@
       "noCartridge": "Bereite das Spiel zuerst vor: Der Editor liest das kopierte Modul",
       "notIe2": "Das kopierte Modul enthält keine Tabellen von Inazuma Eleven 2",
       "badName": "„{{name}}“ passt nicht: höchstens 31 Zeichen der Spielschriftart",
+      "badNameMax": "„{{name}}“ passt nicht: höchstens {{max}} Zeichen der Spielschriftart",
       "badValue": "Ungültiger Wert für {{what}}: {{value}}",
       "regionNotChecked": "Der Editor kennt die Tabellen dieses Moduls ({{region}}) noch nicht",
       "ie3Tables": "Die Tabellen von Inazuma Eleven 3 konnten nicht aus dem Modul gelesen werden"

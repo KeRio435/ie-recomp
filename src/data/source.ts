@@ -8,7 +8,7 @@ import { cartridgeTitle } from "../lib/cartridges";
 
 // In the browser, "?empty" in the address shows the screens without data (for screenshots).
 const none = typeof location !== "undefined" && new URLSearchParams(location.search).has("empty");
-import type { Item, Match, Shop, Editor3dsData, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
+import type { Item, Match, Shop, Editor3dsData, Player3ds, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
 
 /** What the Rust command `list_saves` returns (src-tauri/src/saves.rs). */
 interface SaveFile {
@@ -579,9 +579,18 @@ export async function editorData(): Promise<EditorData> {
   return inTauri ? invoke<EditorData>("editor_data") : structuredClone(mockIe1 ? mock.editorIe1 : mock.editor);
 }
 
-/** Inazuma Eleven 3's tables for the editor's browser (read only), names in `lang` when the cartridge has it. */
+/** Inazuma Eleven 3's tables for the editor (Rust editor_3ds.rs), the players' names in `lang` when the cartridge has it. */
 export async function editor3dsData(lang: string): Promise<Editor3dsData> {
-  return inTauri ? invoke<Editor3dsData>("editor_3ds_data", { lang }) : structuredClone(mock.editor3ds);
+  if (inTauri) return invoke<Editor3dsData>("editor_3ds_data", { lang });
+  const d = structuredClone(mock.editor3ds);
+  const l = d.langs.find((x) => lang.toLowerCase().startsWith(x));
+  return l ? { ...d, lang: l } : d;
+}
+
+/** Saves the IE3 editor's players (names in `lang`) in its mod, enabled; returns how many players it changes. */
+export async function editor3dsSave(lang: string, players: Player3ds[]): Promise<number> {
+  if (!inTauri) { console.info("Browser: save the IE3 editor mod", lang, players); return players.length; }
+  return invoke<number>("editor_3ds_save", { lang, players });
 }
 
 /** Saves the edited records in the editor mod (mods/editor), enabled; returns how many it changes. */

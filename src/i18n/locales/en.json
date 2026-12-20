@@ -1167,7 +1167,7 @@
     "curves": "Experience curves",
     "curveOf": "Curve {{id}}",
     "readOnly": "Read only",
-    "ie3Tip": "Inazuma Eleven 3's tables, read from your cartridge (names in {{lang}}). They are only shown for now: editing will come once the 3DS engine can load an edited table.",
+    "ie3Tip": "Inazuma Eleven 3's tables, read from your cartridge (names in {{lang}}). Only the players can be changed for now.",
     "uid": "Player ID",
     "itemIndex": "No. {{id}} in the bag",
     "itemNumber": "Number in the bag",
@@ -1176,7 +1176,12 @@
     "xp": "Experience",
     "curveUsers_one": "{{count}} player grows with this curve.",
     "curveUsers_other": "{{count}} players grow with this curve.",
-    "readFrom": "Read from the cartridge"
+    "readFrom": "Read from the cartridge",
+    "ie3NamesIn": "Names in",
+    "ie3LangPending": "Save or undo your changes before choosing another language",
+    "ie3EditTip": "Saved as the “Editor” mod, made from your own cartridge: it holds the game's own tables, so keep it for yourself (don't share it). It changes the game for every save of this cartridge, from the next start. Each save keeps its players' levels and learnt techniques.",
+    "ie3LangNote": "The name and short name change in {{lang}} only (pick it beside the search). Growth, position, element and “Girl” change in every language of the cartridge.",
+    "ie3StatsNote": "Stats and special techniques can't be changed yet: their table is not understood."
   },
   "saveEdit": {
     "button": "Edit this save",
@@ -1357,6 +1362,7 @@
       "noCartridge": "Prepare the game first: the editor reads the copied cartridge",
       "notIe2": "The copied cartridge has no tables of Inazuma Eleven 2",
       "badName": "“{{name}}” does not fit: at most 31 letters of the game's font",
+      "badNameMax": "“{{name}}” does not fit: at most {{max}} letters of the game's font",
       "badValue": "Invalid {{what}}: {{value}}",
       "regionNotChecked": "The editor does not know the tables of this cartridge ({{region}}) yet",
       "ie3Tables": "The tables of Inazuma Eleven 3 could not be read from the cartridge"
