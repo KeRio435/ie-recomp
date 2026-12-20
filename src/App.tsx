@@ -189,7 +189,7 @@ export default function App() {
       setBackups({ save, list: null });
       listBackups(id).then((list) => setBackups({ save, list })).catch((e) => { setBackups(null); fail(e); });
     },
-    onExport: (id: string) => exportSave(id).then((done) => { if (done) setNote({ text: t("saves.exported") }); }).catch(fail),
+    onExport: (id: string) => exportSave(id, saves?.find((x) => x.id === id)?.code).then((done) => { if (done) setNote({ text: t("saves.exported") }); }).catch(fail),
     onDelete: (id: string) => setConfirmDelete(saves?.find((s) => s.id === id) ?? null),
   };
   const reloadMods = () => loadMods().then(setMods);
@@ -336,8 +336,9 @@ export default function App() {
   const start = (id?: string, force = false) => {
     if (prepping) { setPage("home"); return; }
     if (running) return;
-    const chosen = id ? saves?.find((x) => x.id === id) : undefined;
-    if (!force && chosen && !ctr && isOtherVersion(chosen, game.id)) { setOtherSave(chosen); return; }
+    // A 3DS edition plays its one save: the one another edition made asks first too.
+    const chosen = ctr ? (save && !save.empty ? save : undefined) : id ? saves?.find((x) => x.id === id) : undefined;
+    if (!force && chosen && isOtherVersion(chosen, game.id)) { setOtherSave(chosen); return; }
     setPlayError(null);
     startGame(id, force).then((used) => { if (!id) newGameFile.current = used; setRunning(inTauri); })
       .catch((e) => { if (chosen && errorCode(e) === "saves.otherVersion") setOtherSave(chosen); else setPlayError(e ?? "?"); });
@@ -528,8 +529,8 @@ export default function App() {
       {otherSave && <>
         <div className="veil" onClick={() => setOtherSave(null)} />
         <Confirm safe title={t("saves.otherVersionTitle")} ok={t("saves.playAnyway")}
-          onOk={() => { const id = otherSave.id; setOtherSave(null); start(id, true); }} onCancel={() => setOtherSave(null)}
-          text={t("saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })} />
+          onOk={() => { const id = otherSave.id; setOtherSave(null); start(ctr ? undefined : id, true); }} onCancel={() => setOtherSave(null)}
+          text={t(ctr ? "saves.otherVersionText3ds" : "saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })} />
       </>}
       {confirmNew && <>
         <div className="veil" onClick={() => setConfirmNew(false)} />

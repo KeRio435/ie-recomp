@@ -192,6 +192,7 @@
     "otherVersionsHint": "Saves made with another cartridge (another region or version). They are played only after a warning.",
     "otherVersionTitle": "Save from another version",
     "otherVersionText": "This save was made with {{save}}. You are playing {{game}}. A save from another version may not work correctly (wrong text, errors or a crash). Choose its version in the game menu at the top, or play it anyway.",
+    "otherVersionText3ds": "This save was made with {{save}}. You are playing {{game}}. A save from another edition may not work correctly (wrong text, errors or a crash). To play it with its own cartridge, export it, then import it in that edition; or play it anyway.",
     "playAnyway": "Play anyway",
     "versionShort": {
       "fire": "Fire Storm",

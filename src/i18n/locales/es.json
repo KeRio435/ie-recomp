@@ -192,6 +192,7 @@
     "otherVersionsHint": "Partidas creadas con otro cartucho (otra región o versión). Solo se inician tras un aviso.",
     "otherVersionTitle": "Partida de otra versión",
     "otherVersionText": "Esta partida se creó con {{save}}. Estás jugando a {{game}}. Una partida de otra versión puede no funcionar bien (texto incorrecto, errores o un cierre del juego). Elige su versión en el menú de juegos de arriba o juégala de todos modos.",
+    "otherVersionText3ds": "Esta partida se creó con {{save}}. Estás jugando a {{game}}. Una partida de otra edición puede no funcionar bien (texto erróneo, errores o un cierre inesperado). Para jugarla con su propio cartucho, expórtala y luego impórtala en esa edición; o juégala de todos modos.",
     "playAnyway": "Jugar de todos modos",
     "versionShort": {
       "fire": "Tormenta de Fuego",

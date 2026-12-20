@@ -130,6 +130,10 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
   const when = hasSave ? ago(t, save.lastPlayed, i18n.language) : null;
   const sub = cartridgeSubtitle(t, game);
   const folder = `saves/${game.stem ?? "ie3"}/`;
+  // A save another edition made (imported from its `ina3?_save.dat`) is shown as on DS, under
+  // « Other versions », and only played after « Play anyway ».
+  const other = hasSave && isOtherVersion(save, game.id);
+  const originTag = other && <span className="origin" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</span>;
   usePageKeys({ a: onPlay });
   return (
     <>
@@ -149,11 +153,13 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
       {hasMetadata ? (
         <div className="page split">
           <div className="list">
+            {other && <div className="list-sep" title={t("saves.otherVersionsHint")}>{t("saves.otherVersions")}</div>}
             <button className="row save-row picked" onClick={onPlay}>
               <Art id={save.art} className="thumb-row" />
               <div>
                 <b className="nm2" title={saveName(t, save)}><span>{saveNameParts(t, save)[0]}</span></b>
                 <div className="sub">
+                  {originTag}
                   {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
                   {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
                   {[save.team, save.location, playTime(t, save.playMinutes), when].filter(Boolean).join(" · ")}
@@ -178,6 +184,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
               <div className="nm">
                 <span>{save.location ? `${t("saves.selected")} · ${save.location}` : t("saves.selected")}</span>
                 <b>{saveName(t, save)}</b>
+                {originTag}
                 {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
                 {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
               </div>

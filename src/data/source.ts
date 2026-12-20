@@ -198,14 +198,15 @@ export function ie3SaveFile(code: string): string {
 }
 
 /** Asks where to write the copy; returns false if the player cancelled. A 3DS save (Inazuma
- *  Eleven 3) is its edition's `.dat` file. */
-export async function exportSave(id: string): Promise<boolean> {
+ *  Eleven 3) is its edition's `.dat` file, named after the edition that made it
+ *  (`exportedCode`, the save's origin): the import reads that name back. */
+export async function exportSave(id: string, exportedCode?: string): Promise<boolean> {
   if (!inTauri) return browserOnly("Export");
   const { save } = await import("@tauri-apps/plugin-dialog");
   const cur = currentGame();
   const ctr = cur?.platform === "3ds" && id === cur.stem;
   const path = await save(ctr
-    ? { defaultPath: ie3SaveFile(cur.id), filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["dat", "sav"] }] }
+    ? { defaultPath: ie3SaveFile(exportedCode ?? cur.id), filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["dat", "sav"] }] }
     : { defaultPath: id, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["sav"] }] });
   if (!path) return false;
   await invoke("export_save", { id, path });
@@ -221,7 +222,9 @@ export async function loadSaves(): Promise<Save[]> {
     if (none) return [];
     const cur = currentGame();
     if (cur?.platform === "3ds") {
-      return [{ ...mock.ie3Save, id: cur.stem ?? "ie3ogre", code: cur.id }];
+      // `?origin=AXBP`: the save another edition made (« Other versions », « Play anyway »).
+      const origin = new URLSearchParams(location.search).get("origin");
+      return [{ ...mock.ie3Save, id: cur.stem ?? "ie3ogre", code: origin ?? cur.id }];
     }
     // The last one was made with another cartridge of the same game (« Other versions »).
     const own = cur?.id ?? "BEEF";

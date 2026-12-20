@@ -284,7 +284,7 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
             eprintln!("[settings] {e}");
         }
         if v.is_3ds() {
-            return play_3ds(app, d, v);
+            return play_3ds(app, d, v, force.unwrap_or(false));
         }
         if let (Some(s), false) = (&save, force.unwrap_or(false)) {
             if let Some(code) = saves::other_version(&d.saves(), s, v.code) {
@@ -368,7 +368,21 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
 
 /// Starts a 3DS game (Inazuma Eleven 3): resolves the dump path, backs up `<data>/saves/<stem>/`,
 /// and runs `clockwork --play <dump>` with the launcher's environment and restart handling.
-fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Version) -> Result<String, String> {
+/// An edition's save made by another IE3 cartridge (its origin marker, `saves.rs`) is refused with
+/// `saves.otherVersion` unless `force`, as on DS; otherwise this cartridge claims the save.
+fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Version, force: bool) -> Result<String, String> {
+    if !force {
+        if let Some(code) = saves::other_version_3ds(&d.saves(), v) {
+            let of = cartridge::version_of(&code);
+            return Err(fail("saves.otherVersion")
+                .with("game", of.map_or("Inazuma Eleven 3", |o| o.title))
+                .with("region", of.map_or("", |o| o.region))
+                .with("code", &code)
+                .with("version", of.map_or(code.as_str(), |o| o.code))
+                .with("current", v.code)
+                .into());
+        }
+    }
     let exe = prepare_3ds::clockwork_exe(&d);
     if !exe.is_file() {
         return Err(fail("game.notFound").with("path", exe.display()).into());
@@ -379,6 +393,9 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     }
     let dump = cartridge_3ds::resolve_dump(&d, v).ok_or_else(|| fail("prepare.cartridgeMissing"))?;
     let reserved = OPS.reserve_game().map_err(fail)?;
+    if let Err(e) = saves::claim_ie3_origin(&d.saves(), v) {
+        eprintln!("[saves] {e}");
+    }
     let app_settings = settings::load(&d.data);
     let conf = app_settings.backups;
     if conf.enabled {

@@ -192,6 +192,7 @@
     "otherVersionsHint": "Sauvegardes faites avec une autre cartouche (autre région ou autre version). Elles ne se lancent qu’après un avertissement.",
     "otherVersionTitle": "Sauvegarde d’une autre version",
     "otherVersionText": "Cette sauvegarde a été faite avec {{save}}. Tu joues à {{game}}. Une sauvegarde d’une autre version peut mal fonctionner (texte erroné, erreurs ou plantage). Choisis sa version dans le menu du jeu en haut, ou lance-la quand même.",
+    "otherVersionText3ds": "Cette sauvegarde a été faite avec {{save}}. Tu joues à {{game}}. Une sauvegarde d’une autre édition peut mal fonctionner (texte erroné, erreurs ou plantage). Pour la jouer avec sa propre cartouche, exporte-la puis importe-la dans cette édition ; ou lance-la quand même.",
     "playAnyway": "Jouer quand même",
     "versionShort": {
       "fire": "Feu",

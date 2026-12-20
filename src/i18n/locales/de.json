@@ -192,6 +192,7 @@
     "otherVersionsHint": "Spielstände, die mit einem anderen Modul (andere Region oder Version) erstellt wurden. Sie starten erst nach einer Warnung.",
     "otherVersionTitle": "Spielstand einer anderen Version",
     "otherVersionText": "Dieser Spielstand wurde mit {{save}} erstellt. Du spielst {{game}}. Ein Spielstand einer anderen Version funktioniert eventuell nicht richtig (falscher Text, Fehler oder Absturz). Wähle seine Version oben im Spielemenü oder spiele trotzdem.",
+    "otherVersionText3ds": "Dieser Spielstand wurde mit {{save}} erstellt. Du spielst {{game}}. Ein Spielstand einer anderen Edition funktioniert eventuell nicht richtig (falscher Text, Fehler oder Absturz). Um ihn mit seinem eigenen Modul zu spielen, exportiere ihn und importiere ihn in dieser Edition; oder spiele ihn trotzdem.",
     "playAnyway": "Trotzdem spielen",
     "versionShort": {
       "fire": "Feuersturm",

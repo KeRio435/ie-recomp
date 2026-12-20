@@ -192,6 +192,7 @@
     "otherVersionsHint": "Salvataggi creati con un’altra cartuccia (altra regione o versione). Si avviano solo dopo un avviso.",
     "otherVersionTitle": "Salvataggio di un’altra versione",
     "otherVersionText": "Questo salvataggio è stato creato con {{save}}. Stai giocando a {{game}}. Un salvataggio di un’altra versione potrebbe non funzionare correttamente (testo errato, errori o crash). Scegli la sua versione nel menu dei giochi in alto, oppure giocalo comunque.",
+    "otherVersionText3ds": "Questo salvataggio è stato creato con {{save}}. Stai giocando a {{game}}. Un salvataggio di un’altra edizione potrebbe non funzionare correttamente (testo errato, errori o arresto anomalo). Per giocarlo con la sua cartuccia, esportalo e poi importalo in quell’edizione; oppure giocalo comunque.",
     "playAnyway": "Gioca comunque",
     "versionShort": {
       "fire": "Fire Storm",
