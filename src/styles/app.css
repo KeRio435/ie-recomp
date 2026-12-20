@@ -1255,3 +1255,10 @@ button.brow { width: 100%; text-align: left; color: inherit; font: inherit; curs
 /* « Don't show this message again » under the other-version question (import and play). */
 .dont-ask { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: #cfe0ff; cursor: pointer; user-select: none; }
 .dont-ask input { width: 16px; height: 16px; margin: 0; accent-color: var(--cyan); cursor: pointer; }
+
+/* Settings: where a game setting goes (« All games », or « Inazuma Eleven 2 · all versions »). */
+.scope-tag { display: inline-block; margin-left: 8px; padding: 0 6px; font-family: KS; font-style: normal; font-weight: 400; font-size: 10.5px; line-height: 16px;
+  letter-spacing: .3px; border-radius: 2px; transform: skewX(var(--skew-icon)); vertical-align: 1px; white-space: nowrap; flex: none; }
+.scope-tag.all { color: #bfffd9; border: 1px solid rgba(61, 220, 132, .55); background: rgba(61, 220, 132, .12); }
+.scope-tag.game { color: #ffe39b; border: 1px solid rgba(255, 198, 72, .55); background: rgba(255, 168, 30, .12); }
+.scope-note .scope-tag { margin: 0 2px 0 3px; }

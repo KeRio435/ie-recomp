@@ -448,7 +448,7 @@
       }
     },
     "inGameNote": "Audio, velocità dell’avanti veloce, riavvolgimento e notifiche degli obiettivi si impostano nel menu di pausa del gioco (Esc durante la partita). Lo schermo e i comandi si impostano qui o nel menu di pausa: entrambi leggono e scrivono le stesse impostazioni del gioco, come le icone dei pulsanti.",
-    "scopeNote": "Le impostazioni di visualizzazione sono salvate per ogni versione della cartuccia (qui {{game}}). I comandi e le icone dei pulsanti sono comuni a tutte le versioni dello stesso gioco, comprese le modifiche fatte nel menu di pausa.",
+    "scopeNote": "« Tutti i giochi »: le tue preferenze (comandi, icone dei pulsanti, lingua, volume, schermo intero, sincronizzazione verticale, schermo panoramico, filtro dello schermo, dimensione della finestra) sono le stesse in ogni gioco. « {{game}} · tutte le versioni »: ciò che dipende dal tuo PC o dal gioco (risoluzione 3D, anti-aliasing, FSR, levigatura delle texture, fotogrammi intermedi, motore di rendering, limite di fotogrammi, disposizione degli schermi) resta per {{game}}, uguale in tutte le sue versioni, così un gioco più pesante può tenere un'impostazione più bassa. Il menu di pausa segue la stessa regola.",
     "backups": {
       "name": "Copie di sicurezza",
       "desc": "Una copia del salvataggio prima di ogni sessione, per tornare indietro con un clic."
@@ -773,7 +773,9 @@
       "on": "Attiva",
       "off": "Disattivata"
     },
-    "forVersion": "Impostazioni di gioco di {{game}}",
+    "forGame": "Impostazioni di {{game}}, tutte le sue versioni — quelle segnate « Tutti i giochi » valgono per ogni gioco",
+    "scopeAll": "Tutti i giochi",
+    "scopeGame": "{{game}} · tutte le versioni",
     "warnOtherVersion": {
       "name": "Chiedi prima di usare un salvataggio di un’altra versione",
       "desc": "Prima di importare o avviare un salvataggio creato con un’altra cartuccia (altra regione, o Fuoco ↔ Neve), il launcher chiede conferma. Riattivalo qui se hai spuntato « Non mostrare più questo messaggio »."

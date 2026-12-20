@@ -1065,7 +1065,7 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
     assert.ok(!settingsSrc.includes('rawPicked === "16:10"'), "Settings.tsx must not remap 3DS auto 16:10 to 16:9");
     assert.ok(!settingsSrc.includes('widescreen === "16:10"'), "Settings.tsx must not remap 3DS 16:10 to 16:9");
-    assert.ok(settingsSrc.includes('<Opt k="fpsCap">'), "Settings.tsx must render fpsCap");
+    assert.ok(settingsSrc.includes('<Opt k="fpsCap" scope="game">'), "Settings.tsx must render fpsCap");
     assert.ok(!settingsSrc.includes('{!ctr && <Opt k="fpsCap">'), "Settings.tsx must expose fpsCap for 3DS");
     assert.ok(settingsSrc.includes('const cap30 = g["video.fps_cap"] === "30";'), "30 fps cap must also dim 3D interpolation on 3DS");
   });
@@ -1937,7 +1937,7 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
     assert.equal(ctrSecondPlain.effectiveLayout("hybrid"), "");
 
     const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
-    assert.ok(settingsSrc.includes('<Opt k="secondWindow">{toggle("video.second_window")}</Opt>'), "secondWindow must be rendered for both DS and 3DS");
+    assert.ok(settingsSrc.includes('<Opt k="secondWindow" scope="game">{toggle("video.second_window")}</Opt>'), "secondWindow must be rendered for both DS and 3DS");
     assert.ok(!settingsSrc.includes('{!ctr && <Opt k="secondWindow">'), "secondWindow must not be hidden on 3DS");
     assert.ok(settingsSrc.includes('const secondWin = on("video.second_window");'), "secondWin must apply to 3DS too");
     assert.ok(settingsSrc.includes("displayScreenControls(ctr, wide, secondWin)"), "Settings.tsx must apply shared DS/3DS visibility rules");

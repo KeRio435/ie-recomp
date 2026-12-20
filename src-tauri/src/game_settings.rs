@@ -11,14 +11,18 @@
 //! the rewind's length are listed too, for the game catalogs' page (catalog.rs). The Discord presence is not a setting:
 //! the launcher and the game always show it (an older file's `ui.discord_presence` is not read).
 //!
-//! The controls and the button icons are written to every version's file of the game played
-//! (`ie2firestorm.ini` and `ie2blizzard.ini`), the ones that exist besides the current one:
-//! a player sets them once for the game. The game itself writes only the file of the version
-//! it plays; the launcher shows the current version's, copies the controls and button icons the
-//! pause menu changed to the other versions' files when the game closes (`sync_shared`), and gives
-//! a version chosen for the first time the controls of its game (`seed_shared`). The language
-//! of the pause menu, set with the launcher's, goes to every game's files. The display and the
-//! sound stay each version's own.
+//! Which files a setting goes to (owner's rule of 2026-12-21): the player's preferences are
+//! common to every game (`for_all_games`: controls, button icons, the pause menu's language,
+//! volume, full screen, vsync, widescreen, screen filter, window size, rewind length); what
+//! depends on the PC's power or on the game (3D resolution, anti-aliasing, FSR, texture
+//! smoothing, frames in between, renderer, frame cap, screen layout, IE3's own options) is common
+//! to the versions of one game only (`ie2firestorm.ini` and `ie2blizzard.ini`, every region), so
+//! a heavier game can keep a lower 3D resolution. The launcher writes a change to the current
+//! version's file and to the existing files it concerns (`propagate`); the game itself writes only
+//! the file of the version it plays, so when it closes the launcher copies what that file holds
+//! the same way (`sync_shared`), and a version chosen for the first time starts with its game's
+//! settings, or the common ones of another game (`seed_shared`). A setting another game does not
+//! take (a DS-only key on IE3) is left out there.
 
 use crate::error::fail;
 use crate::cartridge::versions;
@@ -94,15 +98,35 @@ fn find(id: &str) -> Option<&'static Setting> {
     SETTINGS.iter().find(|s| format!("{}.{}", s.section, s.key) == id)
 }
 
-/// The settings written to every version's file of the game (the module's comment).
-pub fn shared(id: &str) -> bool {
-    global(id) || id.starts_with("keyboard.") || id.starts_with("gamepad.")
+/// Whether a setting is common to every game (owner's rule of 2026-12-21): the player's
+/// preferences — the controls, the button icons, the pause menu's language, the sound's volume,
+/// full screen, vsync, widescreen, the screen filter, the window's size and the rewind's length.
+/// Every other setting depends on the PC's power or on the game (3D resolution, anti-aliasing,
+/// FSR, texture smoothing, frames in between, the renderer, the frame cap, the screens' layout,
+/// IE3's own options): it is common to the versions of one game (`ie2firestorm.ini` and
+/// `ie2blizzard.ini`, every region), not to the other games.
+pub fn for_all_games(id: &str) -> bool {
+    id.starts_with("keyboard.")
+        || id.starts_with("gamepad.")
+        || matches!(
+            id,
+            "ui.language"
+                | "ui.button_icons"
+                | "audio.volume"
+                | "video.fullscreen"
+                | "video.vsync"
+                | "video.widescreen"
+                | "video.filter"
+                | "video.window_scale"
+                | "video.integer_scale"
+                | "game.rewind_seconds"
+        )
 }
 
-/// The settings written to every game's files: the button icons, and the pause menu's language,
-/// which follows the launcher's (Settings › Language).
-fn global(id: &str) -> bool {
-    id == "ui.button_icons" || id == "ui.language"
+/// The settings written to the other versions of the game: all of them (each is common to a
+/// game's versions at least).
+pub fn shared(id: &str) -> bool {
+    find(id).is_some() || id.starts_with("keyboard.") || id.starts_with("gamepad.")
 }
 
 /// An action of `[keyboard]` and `[gamepad]`, with the game's defaults (`runtime/src/config.cpp`
@@ -398,8 +422,9 @@ pub fn write(root: &Path, changes: &BTreeMap<String, String>) -> Result<BTreeMap
     write_for(root, version(), changes)
 }
 
-/// Writes `changes` to `current`'s INI file and propagates shared controls/button icons to
-/// existing sibling files without depending on global `game::version()` state.
+/// Writes `changes` to `current`'s INI file and to the existing files of the game's other
+/// versions, and those common to every game to the other games' existing files
+/// (`for_all_games`), without depending on global `game::version()` state.
 pub fn write_for(root: &Path, current: &crate::cartridge::Version, changes: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, String> {
     let path = ini_of(root, current);
     let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -411,29 +436,44 @@ pub fn write_for(root: &Path, current: &crate::cartridge::Version, changes: &BTr
     Ok(read_text_for(&out, current.is_3ds()))
 }
 
-/// The controls and button icons also go to the game's other versions that have a file;
-/// button icons go to every other game's existing file as well.
-fn propagate(root: &Path, current: &crate::cartridge::Version, shared_changes: &BTreeMap<String, String>) -> Result<(), String> {
-    if shared_changes.is_empty() {
+/// The settings also go to the game's other versions that have a file, and those common to
+/// every game (`for_all_games`) to the other games' files too; a setting another game does not
+/// take (a DS-only key on IE3, an IE3 action on a DS game) is left out there.
+fn propagate(root: &Path, current: &crate::cartridge::Version, changes: &BTreeMap<String, String>) -> Result<(), String> {
+    if changes.is_empty() {
         return Ok(());
     }
-    let icons_only: BTreeMap<String, String> = shared_changes.iter().filter(|(id, _)| global(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    let common: BTreeMap<String, String> = changes.iter().filter(|(id, _)| for_all_games(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
     for v in versions().iter().filter(|v| v.code != current.code) {
         let to_apply = if v.game == current.game && v.is_3ds() == current.is_3ds() {
-            shared_changes
-        } else if !icons_only.is_empty() {
-            &icons_only
+            changes
+        } else if !common.is_empty() {
+            &common
         } else {
             continue;
         };
         let other = ini_of(root, v);
         let Ok(text) = std::fs::read_to_string(&other) else { continue };
-        let out = write_text_for(&text, to_apply, v.is_3ds())?;
+        let out = write_accepted(&text, to_apply, v.is_3ds())?;
         if out != text {
             std::fs::write(&other, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", other.display()).detail(e)))?;
         }
     }
     Ok(())
+}
+
+/// `write_text_for` with only the settings this file's game takes: the others are skipped.
+fn write_accepted(text: &str, changes: &BTreeMap<String, String>, is_3ds: bool) -> Result<String, String> {
+    if let Ok(out) = write_text_for(text, changes, is_3ds) {
+        return Ok(out);
+    }
+    let mut out = text.to_string();
+    for (id, value) in changes {
+        if let Ok(next) = write_text_for(&out, &BTreeMap::from([(id.clone(), value.clone())]), is_3ds) {
+            out = next;
+        }
+    }
+    Ok(out)
 }
 
 /// Whether a settings file holds the game's controls (a `[keyboard]` or `[gamepad]` section).
@@ -444,50 +484,57 @@ fn has_controls(text: &str) -> bool {
     })
 }
 
-/// The controls and button icons of a file, ready to be written to another version's file;
-/// none for a file without controls, or an older one (engine 0.1.60 and before: keys by name).
+/// The settings a file holds, ready to be written to the game's other versions' files (and,
+/// for those common to every game, to the other games'): the ones written in it, never the
+/// defaults of the missing ones. An older file's keys (engine 0.1.60 and before: keys by name)
+/// are not copied; the language stays the launcher's choice.
 fn shared_of(text: &str, is_3ds: bool) -> BTreeMap<String, String> {
-    if !has_controls(text) {
-        return BTreeMap::new();
-    }
     let all = read_text_for(text, is_3ds);
-    if all.get("keyboard.by_position").map(String::as_str) == Some("false") {
-        return BTreeMap::new();
-    }
-    // The language stays the launcher's choice: it is not copied from a file.
-    all.into_iter().filter(|(id, _)| shared(id) && id != "keyboard.by_position" && id != "ui.language").collect()
+    let old_keys = all.get("keyboard.by_position").map(String::as_str) == Some("false");
+    all.into_iter()
+        .filter(|(id, _)| shared(id) && id != "keyboard.by_position" && id != "ui.language")
+        .filter(|(id, _)| !(old_keys && id.starts_with("keyboard.")))
+        .filter(|(id, _)| id.split_once('.').is_some_and(|(section, key)| ini_get(text, section, key).is_some()))
+        .collect()
 }
 
-/// The controls and button icons the game's pause menu changed, after the game closed: the game
-/// writes only the file of the version it played, the launcher copies them to the other versions'
-/// files as when they are changed in Settings › Controls.
+/// The settings the game's pause menu changed, after the game closed: the game writes only the
+/// file of the version it played, the launcher copies them to the game's other versions' files,
+/// and those common to every game to the other games' files, as when they are changed in Settings.
 pub fn sync_shared(root: &Path, current: &crate::cartridge::Version) -> Result<(), String> {
     let text = std::fs::read_to_string(ini_of(root, current)).unwrap_or_default();
     propagate(root, current, &shared_of(&text, current.is_3ds()))
 }
 
-/// A version chosen for the first time gets the controls and button icons already set for its
-/// game: those of the most recent file of another version of the same game. Without them its
-/// file, made by the game at its first start, would hold the default controls. Nothing changes
-/// when the version's file already holds controls, or when no other version has any.
+/// A version chosen for the first time gets the settings already set: its game's (those of the
+/// most recent file of another version of the same game), else those common to every game from
+/// the most recent file of another game. Without them its file, made by the game at its first
+/// start, would hold the defaults. Nothing changes when the version's file already holds
+/// controls (it was played), or when no other file holds any setting.
 pub fn seed_shared(root: &Path, current: &crate::cartridge::Version) -> Result<(), String> {
     let path = ini_of(root, current);
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     if has_controls(&text) {
         return Ok(());
     }
-    let newest = versions()
-        .iter()
-        .filter(|v| v.code != current.code && v.game == current.game && v.is_3ds() == current.is_3ds())
-        .filter_map(|v| {
-            let p = ini_of(root, v);
-            let changes = shared_of(&std::fs::read_to_string(&p).ok()?, v.is_3ds());
-            let modified = std::fs::metadata(&p).and_then(|m| m.modified()).ok()?;
-            (!changes.is_empty()).then_some((modified, changes))
-        })
-        .max_by_key(|(modified, _)| *modified);
-    let Some((_, changes)) = newest else { return Ok(()) };
-    let out = write_text_for(&text, &changes, current.is_3ds())?;
+    let newest = |same_game: bool| {
+        versions()
+            .iter()
+            .filter(|v| v.code != current.code)
+            .filter(|v| (v.game == current.game && v.is_3ds() == current.is_3ds()) == same_game)
+            .filter_map(|v| {
+                let p = ini_of(root, v);
+                let mut changes = shared_of(&std::fs::read_to_string(&p).ok()?, v.is_3ds());
+                if !same_game {
+                    changes.retain(|id, _| for_all_games(id));
+                }
+                let modified = std::fs::metadata(&p).and_then(|m| m.modified()).ok()?;
+                (!changes.is_empty()).then_some((modified, changes))
+            })
+            .max_by_key(|(modified, _)| *modified)
+    };
+    let Some((_, changes)) = newest(true).or_else(|| newest(false)) else { return Ok(()) };
+    let out = write_accepted(&text, &changes, current.is_3ds())?;
     std::fs::create_dir_all(root).map_err(|e| String::from(fail("fs.writeFailed").with("path", root.display()).detail(e)))?;
     std::fs::write(&path, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))
 }
@@ -599,11 +646,17 @@ mod tests {
         let read = |v| std::fs::read_to_string(ini_of(&root, v)).unwrap();
         assert_eq!(ini_get(&read(fire), "keyboard", "A").as_deref(), Some("Space"));
         assert_eq!(ini_get(&read(ice), "keyboard", "A").as_deref(), Some("Space"));
-        assert_eq!(ini_get(&read(ie1), "keyboard", "A"), None, "another game");
+        assert_eq!(ini_get(&read(ie1), "keyboard", "A").as_deref(), Some("Space"), "controls: every game");
         write(&root, &one("ui.button_icons", "nintendo")).unwrap();
         assert_eq!(ini_get(&read(ie1), "ui", "button_icons").as_deref(), Some("nintendo"));
+        // Owner's rule of 2026-12-21: widescreen is a preference of every game, the 3D resolution
+        // depends on the PC and the game: every version of this game, not the other games.
         write(&root, &one("video.widescreen", "21:9")).unwrap();
-        assert_eq!(ini_get(&read(ice), "video", "widescreen"), None, "only the version played");
+        assert_eq!(ini_get(&read(ice), "video", "widescreen").as_deref(), Some("21:9"));
+        assert_eq!(ini_get(&read(ie1), "video", "widescreen").as_deref(), Some("21:9"));
+        write(&root, &one("video.resolution_3d", "6")).unwrap();
+        assert_eq!(ini_get(&read(ice), "video", "resolution_3d").as_deref(), Some("6"));
+        assert_eq!(ini_get(&read(ie1), "video", "resolution_3d"), None, "another game keeps its own");
         // The pause menu's language follows the launcher's, in every game.
         write(&root, &one("ui.language", "en")).unwrap();
         assert_eq!(ini_get(&read(ice), "ui", "language").as_deref(), Some("en"));
@@ -620,7 +673,7 @@ mod tests {
         let (fire, ice, fire_es, ie1) = (v("BEEF"), v("BEBF"), v("BEES"), v("YEEF"));
         let read = |v| std::fs::read_to_string(ini_of(&root, v)).unwrap_or_default();
         // The pause menu of Tempête de Feu changed a key, the gamepad icons and its own display.
-        let fire_text = write_text_for("[video]\nwidescreen = off\n", &BTreeMap::from([
+        let fire_text = write_text_for("[video]\nwidescreen = off\nresolution_3d = 6\n", &BTreeMap::from([
             ("keyboard.A".to_string(), "Space".to_string()),
             ("ui.button_icons".to_string(), "playstation".to_string()),
         ]), false).unwrap();
@@ -629,21 +682,26 @@ mod tests {
         std::fs::write(ini_of(&root, ie1), "[ui]\nlanguage = fr\n").unwrap();
         sync_shared(&root, fire).unwrap();
         assert_eq!(ini_get(&read(ice), "keyboard", "A").as_deref(), Some("Space"));
-        assert_eq!(ini_get(&read(ice), "video", "widescreen").as_deref(), Some("21:9"), "display stays per version");
-        assert_eq!(ini_get(&read(ie1), "keyboard", "A"), None, "another game");
+        assert_eq!(ini_get(&read(ice), "video", "widescreen").as_deref(), Some("off"), "widescreen: every game");
+        assert_eq!(ini_get(&read(ice), "video", "resolution_3d").as_deref(), Some("6"), "3D: every version of the game");
+        assert_eq!(ini_get(&read(ie1), "keyboard", "A").as_deref(), Some("Space"), "controls: every game");
+        assert_eq!(ini_get(&read(ie1), "video", "widescreen").as_deref(), Some("off"));
+        assert_eq!(ini_get(&read(ie1), "video", "resolution_3d"), None, "3D: not another game");
         assert_eq!(ini_get(&read(ie1), "ui", "button_icons").as_deref(), Some("playstation"));
+        assert_eq!(ini_get(&read(ice), "video", "vsync"), None, "a setting the file did not hold is not copied");
         assert!(!ini_of(&root, fire_es).exists(), "no file made for a version never chosen");
         // Tormenta de Fuego chosen for the first time: it starts with the game's controls.
         seed_shared(&root, fire_es).unwrap();
         assert_eq!(ini_get(&read(fire_es), "keyboard", "A").as_deref(), Some("Space"));
-        assert_eq!(ini_get(&read(fire_es), "video", "widescreen"), None, "only the controls");
+        assert_eq!(ini_get(&read(fire_es), "video", "resolution_3d").as_deref(), Some("6"), "its game's settings");
         // A file that already has controls keeps its own.
         std::fs::write(ini_of(&root, fire_es), "[keyboard]\nA = Enter\nby_position = true\n").unwrap();
         seed_shared(&root, fire_es).unwrap();
         assert_eq!(ini_get(&read(fire_es), "keyboard", "A").as_deref(), Some("Enter"));
-        // IE1 has no other version with controls: nothing is made up.
+        // IE1 has no other version with settings: it takes those common to every game, from IE2.
         seed_shared(&root, v("YEEP")).unwrap();
-        assert!(!ini_of(&root, v("YEEP")).exists());
+        assert_eq!(ini_get(&read(v("YEEP")), "keyboard", "A").as_deref(), Some("Space"));
+        assert_eq!(ini_get(&read(v("YEEP")), "video", "resolution_3d"), None, "not IE2's 3D resolution");
         // An older file (keys by name) is never copied.
         std::fs::write(ini_of(&root, ice), "[keyboard]\nA = X\nby_position = false\n").unwrap();
         assert!(shared_of(&read(ice), false).is_empty());
@@ -936,13 +994,16 @@ mod tests {
         // Non-existent sibling ie3spark.ini is not created.
         assert!(!ini_of(&root, spark).exists());
 
-        // Another game (IE2) gets only ui.button_icons, never IE3 controls.
+        // Another game (IE2) gets the settings common to every game (controls, icons, widescreen),
+        // never IE3's own or its 3D resolution, renderer or frame cap.
         let ie2_raw = std::fs::read_to_string(ini_of(&root, ie2)).unwrap();
         assert_eq!(ini_get(&ie2_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
-        assert_eq!(ini_get(&ie2_raw, "keyboard", "A"), None);
-        assert_eq!(ini_get(&ie2_raw, "keyboard", "fast_forward"), None);
-        assert_eq!(ini_get(&ie2_raw, "gamepad", "A"), None);
-        assert_eq!(ini_get(&ie2_raw, "gamepad", "fast_forward"), None);
+        assert_eq!(ini_get(&ie2_raw, "keyboard", "A").as_deref(), Some("Space"));
+        assert_eq!(ini_get(&ie2_raw, "gamepad", "A").as_deref(), Some("south"));
+        assert_eq!(ini_get(&ie2_raw, "video", "widescreen").as_deref(), Some("16:10"));
+        assert_eq!(ini_get(&ie2_raw, "video", "resolution_3d"), None);
+        assert_eq!(ini_get(&ie2_raw, "video", "api"), None);
+        assert_eq!(ini_get(&ie2_raw, "video", "fps_cap"), None);
 
         // New DS regional siblings (IE2 ES/IT and IE1 ES/JP) share controls within their own game only.
         let ie2_es = crate::cartridge::version_of("BEES").unwrap();
@@ -955,11 +1016,16 @@ mod tests {
         write_for(&root, ie2_es, &one("keyboard.A", "K")).unwrap();
         assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2_it)).unwrap(), "keyboard", "A").as_deref(), Some("K"));
         assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2)).unwrap(), "keyboard", "A").as_deref(), Some("K"));
-        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie1_es)).unwrap(), "keyboard", "A"), None);
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie1_es)).unwrap(), "keyboard", "A").as_deref(), Some("K"), "controls: every game");
 
         write_for(&root, ie1_es, &one("gamepad.B", "east")).unwrap();
         assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie1_jp)).unwrap(), "gamepad", "B").as_deref(), Some("east"));
-        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2_es)).unwrap(), "gamepad", "B"), None);
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2_es)).unwrap(), "gamepad", "B").as_deref(), Some("east"));
+        // The 3D resolution stays the game's: IE1 at x6 leaves IE2 and IE3 as they are.
+        write_for(&root, ie1_es, &one("video.resolution_3d", "6")).unwrap();
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie1_jp)).unwrap(), "video", "resolution_3d").as_deref(), Some("6"));
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ie2_es)).unwrap(), "video", "resolution_3d"), None);
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, ogre)).unwrap(), "video", "resolution_3d").as_deref(), Some("auto"));
 
         let _ = std::fs::remove_dir_all(&root);
     }

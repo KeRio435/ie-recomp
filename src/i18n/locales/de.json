@@ -448,7 +448,7 @@
       }
     },
     "inGameNote": "Ton, Vorspulgeschwindigkeit, Zurückspulen und Erfolgsbenachrichtigungen werden im Pausenmenü des Spiels eingestellt (Esc während des Spiels). Anzeige und Steuerung lassen sich hier oder im Pausenmenü einstellen: Beide lesen und schreiben dieselben Spieleinstellungen, genau wie die Tastensymbole.",
-    "scopeNote": "Die Anzeigeeinstellungen werden für jede Modulversion gespeichert (hier {{game}}). Die Steuerung und die Tastensymbole gelten für alle Versionen desselben Spiels, auch Änderungen im Pausenmenü.",
+    "scopeNote": "„Alle Spiele“: deine Vorlieben (Steuerung, Tastensymbole, Sprache, Lautstärke, Vollbild, VSync, Breitbild, Bildschirmfilter, Fenstergröße) sind in jedem Spiel gleich. „{{game}} · alle Versionen“: was von deinem PC oder vom Spiel abhängt (3D-Auflösung, Kantenglättung, FSR, Texturglättung, Zwischenbilder, Renderer, Bildratenlimit, Bildschirmanordnung) gilt für {{game}}, gleich in all seinen Versionen, damit ein anspruchsvolleres Spiel eine niedrigere Einstellung behalten kann. Das Pausenmenü folgt derselben Regel.",
     "backups": {
       "name": "Sicherungen",
       "desc": "Eine Kopie des Spielstands vor jeder Sitzung, um mit einem Klick zurückzukehren."
@@ -773,7 +773,9 @@
       "on": "Ein",
       "off": "Aus"
     },
-    "forVersion": "Spieleinstellungen für {{game}}",
+    "forGame": "Einstellungen von {{game}}, alle Versionen — die mit „Alle Spiele“ markierten gelten für jedes Spiel",
+    "scopeAll": "Alle Spiele",
+    "scopeGame": "{{game}} · alle Versionen",
     "warnOtherVersion": {
       "name": "Vor einem Spielstand einer anderen Version nachfragen",
       "desc": "Bevor ein Spielstand eines anderen Moduls (andere Region, oder Feuer ↔ Eis) importiert oder gespielt wird, fragt der Launcher nach. Schalte es hier wieder ein, wenn du „Diese Meldung nicht mehr anzeigen“ angekreuzt hast."

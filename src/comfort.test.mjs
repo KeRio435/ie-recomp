@@ -40,6 +40,8 @@ const STUBS = {
     export const useMemo = (fn) => fn();
     export const useId = () => ":r0:";
     export const useSyncExternalStore = (_sub, get) => get();
+    export const createContext = (value) => ({ Provider: ({ children }) => children, _value: value });
+    export const useContext = (ctx) => ctx._value;
   `,
   "comfort-stub:react-jsx": `
     export const Fragment = Symbol("Fragment");

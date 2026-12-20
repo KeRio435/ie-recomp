@@ -448,7 +448,7 @@
       }
     },
     "inGameNote": "Le son, la vitesse d’accélération, le retour en arrière et les notifications de succès se règlent dans le menu pause du jeu (Échap pendant la partie). L’affichage et les commandes se règlent ici ou dans le menu pause : les deux lisent et écrivent les mêmes réglages du jeu, comme les icônes des boutons.",
-    "scopeNote": "Les réglages d’affichage sont gardés pour chaque version de cartouche (ici {{game}}). Les commandes et les icônes des boutons sont communes à toutes les versions d’un même jeu, y compris ce que tu changes dans le menu pause.",
+    "scopeNote": "« Tous les jeux » : tes préférences (commandes, icônes des boutons, langue, volume, plein écran, synchro verticale, écran large, filtre d’écran, taille de la fenêtre) sont les mêmes dans tous les jeux. « {{game}} · toutes versions » : ce qui dépend de ton PC ou du jeu (résolution 3D, anticrénelage, FSR, lissage des textures, images intermédiaires, moteur de rendu, limite d’images, disposition des écrans) est gardé pour {{game}}, pareil dans toutes ses versions, pour qu’un jeu plus gourmand garde un réglage plus bas. Le menu pause suit la même règle.",
     "backups": {
       "name": "Copies de sécurité",
       "desc": "Une copie de la sauvegarde avant chaque partie, pour revenir en arrière d’un clic."
@@ -773,7 +773,9 @@
       "on": "Activée",
       "off": "Désactivée"
     },
-    "forVersion": "Réglages du jeu de {{game}}",
+    "forGame": "Réglages du jeu {{game}}, toutes ses versions — ceux marqués « Tous les jeux » valent pour tous les jeux",
+    "scopeAll": "Tous les jeux",
+    "scopeGame": "{{game}} · toutes versions",
     "warnOtherVersion": {
       "name": "Demander avant d’utiliser une sauvegarde d’une autre version",
       "desc": "Avant d’importer ou de lancer une sauvegarde faite avec une autre cartouche (autre région, ou Feu ↔ Glace), le launcher te demande d’abord. Réactive-le ici si tu as coché « Ne plus afficher ce message »."
