@@ -36,9 +36,12 @@ Translations: one file per language next to this one (fr.md…), same versions a
 - **Backgrounds from your cartridge**: the launcher no longer has built-in backgrounds; it uses a picture from your cartridge, or your own image.
 - **Easier with a keyboard and a gamepad**: the gallery zooms and moves with the arrow keys, mods can be reordered with the keyboard and show their conflicts more clearly, and the achievements page shows your points.
 - **Save imports are checked**: an empty or broken save, or one from another game, is refused. DeSmuME saves (.dsv) and flash card saves are accepted.
-- **Saves of each version**: the saves of the cartridge played come first. Those made with another cartridge (another region, or Firestorm under Blizzard) are listed under "Other versions" and only start after a warning, with a "Play anyway" button. Importing a save of another game names its exact version.
+- **Saves of each version**: the saves of the cartridge played come first. Those made with another cartridge (another region, or Firestorm under Blizzard) are listed under "Other versions" and only start after a warning, with a "Play anyway" button. Importing a save of another game names its exact version. Importing one asks first too, with “Import anyway”. Both questions have a “Don't show this message again” box; Settings › Advanced turns the question back on.
+- **Settings for every game, or for one game**: your preferences (controls, button icons, language, volume, fullscreen, vsync, widescreen, screen filter, window size) are now the same in every game. What depends on your PC or the game (3D resolution, anti-aliasing, FSR, texture smoothing, frames in between, renderer, frame cap, screen layout) is kept per game, the same in all its versions, so a heavier game can keep a lower 3D resolution. Each setting says which: “All games” or the game's name.
 
 ### Fixed
+- **Game editor and techniques**: the editor's note “it changes the game for every save” is now at the top of the page, and a player's techniques there are the ones he learns by levelling up. To change the techniques he already knows in your save, a button opens the save editor on that player.
+- **Region chips** such as “Tormenta de Fuego · ES” are no longer cut in the saves list and the save menu.
 - **Choosing a cartridge**: switching quickly between cartridges, for example Tempête de Feu → Tempête de Glace → Tempête de Feu, sometimes ended on the wrong one. The cartridge you choose is now always the one shown and played.
 - **Clicks in the sound** when the game caught up after a busy moment, and a longer sound delay at start.
 - **A thin line beside dialogue boxes** in widescreen.
