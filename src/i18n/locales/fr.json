@@ -444,6 +444,7 @@
       }
     },
     "inGameNote": "Le son, la vitesse d’accélération, le retour en arrière et les notifications de succès se règlent dans le menu pause du jeu (Échap pendant la partie). L’affichage et les commandes se règlent ici ou dans le menu pause : les deux lisent et écrivent les mêmes réglages du jeu, comme les icônes des boutons.",
+    "scopeNote": "Les réglages d’affichage sont gardés pour chaque version de cartouche (ici {{game}}). Les commandes et les icônes des boutons sont communes à toutes les versions d’un même jeu, y compris ce que tu changes dans le menu pause.",
     "backups": {
       "name": "Copies de sécurité",
       "desc": "Une copie de la sauvegarde avant chaque partie, pour revenir en arrière d’un clic."

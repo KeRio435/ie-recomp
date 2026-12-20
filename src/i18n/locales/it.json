@@ -444,6 +444,7 @@
       }
     },
     "inGameNote": "Audio, velocità dell’avanti veloce, riavvolgimento e notifiche degli obiettivi si impostano nel menu di pausa del gioco (Esc durante la partita). Lo schermo e i comandi si impostano qui o nel menu di pausa: entrambi leggono e scrivono le stesse impostazioni del gioco, come le icone dei pulsanti.",
+    "scopeNote": "Le impostazioni di visualizzazione sono salvate per ogni versione della cartuccia (qui {{game}}). I comandi e le icone dei pulsanti sono comuni a tutte le versioni dello stesso gioco, comprese le modifiche fatte nel menu di pausa.",
     "backups": {
       "name": "Copie di sicurezza",
       "desc": "Una copia del salvataggio prima di ogni sessione, per tornare indietro con un clic."

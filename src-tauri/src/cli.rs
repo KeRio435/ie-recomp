@@ -707,6 +707,10 @@ fn play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Ver
             if let Err(e) = crate::catalog::settings_from_game_for(root, &ini, v.is_3ds()) {
                 eprintln!("[settings] {e}");
             }
+            // Controls changed in the pause menu: to the game's other versions too.
+            if let Err(e) = crate::game_settings::sync_shared(root, v) {
+                eprintln!("[settings] {e}");
+            }
             s.code().unwrap_or(EXIT_FAILED)
         }
         Err(e) => {

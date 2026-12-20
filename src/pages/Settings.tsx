@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { inTauri } from "../lib/backend";
 import { useTranslation } from "react-i18next";
 import { Bar, Region, Sk, Toggle } from "../components/ui";
 import type { FilledName } from "../icons/Icon";
@@ -393,7 +395,14 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
     let alive = true;
     gameSettings().then((s) => { if (!alive) return; setG(s); takeGameChoice(s["ui.button_icons"]); setPad(getPadChoice()); }).catch(fail);
     getUpdateStatus({ localOnly: true }).then((s) => { if (alive) setVer({ launcher: s.launcher.current, kit: s.kit.current, dev: s.kit.dev }); }).catch(() => {});
-    return () => { alive = false; };
+    // The pause menu may have changed the display, the sound or the controls: read again when the
+    // game closes, so the page open behind it shows what the game wrote.
+    let off: (() => void) | undefined;
+    if (inTauri) {
+      void listen("game-exited", () => { gameSettings().then((s) => { if (alive) setG(s); }).catch(() => {}); })
+        .then((f) => { if (alive) off = f; else f(); }).catch(() => {});
+    }
+    return () => { alive = false; off?.(); };
   }, [fail, game?.id]);
   const save = (changes: GameSettings) => {
     setG((old) => old && { ...old, ...changes });
@@ -478,7 +487,9 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
   };
 
   let body: ReactNode = null;
-  if (activeSection === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} />;
+  // Which file a setting goes to: the display is the version's own, the controls the whole game's.
+  const scopeNote = game ? <p className="opt-note">{t("settings.scopeNote", { game: gameName(t, game) })}</p> : null;
+  if (activeSection === "display") body = g && <>{scopeNote}<DisplaySection g={g} save={save} ctr={ctr} /></>;
   else if (activeSection === "saves") body = <BackupsSection onNote={onNote} />;
   else if (activeSection === "folders") body = <FoldersSection onNote={onNote} />;
   else if (activeSection === "updates") body = <UpdatesSection onNews={onNews} />;
@@ -513,6 +524,7 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       <Opt k="buttonIcons"><Seg items={padChoices.map((c) => t(`settings.buttonIcons.choices.${c}`))} value={padChoices.indexOf(pad)}
         onChange={(i) => { setPad(padChoices[i]); setPadChoice(padChoices[i]); }} /></Opt>
       <p className="opt-note">{t("settings.inGameNote")}</p>
+      {scopeNote}
       {g && <Binder settings={g} onChange={save} is3ds={ctr} />}
       {!ctr && g && <StylusSection g={g} save={save} />}
     </>

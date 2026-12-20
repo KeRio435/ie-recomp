@@ -444,6 +444,7 @@
       }
     },
     "inGameNote": "Ton, Vorspulgeschwindigkeit, Zurückspulen und Erfolgsbenachrichtigungen werden im Pausenmenü des Spiels eingestellt (Esc während des Spiels). Anzeige und Steuerung lassen sich hier oder im Pausenmenü einstellen: Beide lesen und schreiben dieselben Spieleinstellungen, genau wie die Tastensymbole.",
+    "scopeNote": "Die Anzeigeeinstellungen werden für jede Modulversion gespeichert (hier {{game}}). Die Steuerung und die Tastensymbole gelten für alle Versionen desselben Spiels, auch Änderungen im Pausenmenü.",
     "backups": {
       "name": "Sicherungen",
       "desc": "Eine Kopie des Spielstands vor jeder Sitzung, um mit einem Klick zurückzukehren."

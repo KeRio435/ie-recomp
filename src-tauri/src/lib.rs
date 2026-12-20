@@ -279,6 +279,10 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
         let d = dirs();
         let root = d.data.clone();
         let v = game::version();
+        // A version never chosen through the menu (the one picked at start) gets its game's controls.
+        if let Err(e) = game_settings::seed_shared(&root, v) {
+            eprintln!("[settings] {e}");
+        }
         if v.is_3ds() {
             return play_3ds(app, d, v);
         }
@@ -418,6 +422,8 @@ fn finish_play(
 ) {
     OPS.game.started(reserved, child);
     discord::set_game_running(true); // the game shows its own presence
+    // The version played and its folder: the game cannot change version while it runs.
+    let (data, played) = (root(), game::version());
     let window = app.get_webview_window("main");
     match (on_play, &window) {
         (settings::OnPlay::Minimize, Some(w)) => {
@@ -436,6 +442,10 @@ fn finish_play(
     std::thread::spawn(move || {
         let code = OPS.game.follow(spawn);
         discord::set_game_running(false);
+        // Controls and button icons changed in the pause menu go to the game's other versions.
+        if let Err(e) = game_settings::sync_shared(&data, played) {
+            eprintln!("[settings] {e}");
+        }
         if let (settings::OnPlay::Minimize, Some(w)) = (on_play, &window) {
             let _ = w.unminimize();
             let _ = w.set_focus();

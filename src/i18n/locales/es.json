@@ -444,6 +444,7 @@
       }
     },
     "inGameNote": "El sonido, la velocidad de avance rápido, el rebobinado y las notificaciones de logros se ajustan en el menú de pausa del juego (Esc durante la partida). La pantalla y los controles se ajustan aquí o en el menú de pausa: ambos leen y escriben los mismos ajustes del juego, igual que los iconos de botones.",
+    "scopeNote": "Los ajustes de pantalla se guardan para cada versión del cartucho (aquí {{game}}). Los controles y los iconos de los botones son comunes a todas las versiones del mismo juego, incluidos los cambios hechos en el menú de pausa.",
     "backups": {
       "name": "Copias de seguridad",
       "desc": "Una copia de la partida guardada antes de cada sesión, para volver atrás en un clic."

@@ -291,6 +291,10 @@ fn expected_for(paths: &Paths, current: &'static Version) -> Option<&'static Ver
 /// the active version actually changes.
 pub fn choose_version_with(paths: &Paths, v: &'static Version, conf: &mut settings::Settings) -> Result<(), String> {
     game::set_version(v);
+    // A version chosen for the first time takes the controls already set for its game.
+    if let Err(e) = crate::game_settings::seed_shared(&paths.data, v) {
+        eprintln!("[settings] {e}");
+    }
     if conf.version.as_deref() == Some(v.code) {
         return Ok(());
     }

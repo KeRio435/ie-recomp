@@ -14,7 +14,10 @@
 //! The controls and the button icons are written to every version's file of the game played
 //! (`ie2firestorm.ini` and `ie2blizzard.ini`), the ones that exist besides the current one:
 //! a player sets them once for the game. The game itself writes only the file of the version
-//! it plays; the launcher shows the current version's.
+//! it plays; the launcher shows the current version's, copies the controls and button icons the
+//! pause menu changed to the other versions' files when the game closes (`sync_shared`), and gives
+//! a version chosen for the first time the controls of its game (`seed_shared`). The display and
+//! the sound stay each version's own.
 
 use crate::error::fail;
 use crate::cartridge::versions;
@@ -396,26 +399,89 @@ pub fn write_for(root: &Path, current: &crate::cartridge::Version, changes: &BTr
     let out = write_text_for(&text, changes, current.is_3ds())?;
     std::fs::create_dir_all(root).map_err(|e| String::from(fail("fs.writeFailed").with("path", root.display()).detail(e)))?;
     std::fs::write(&path, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))?;
-    // The controls and button icons also go to the game's other versions that have a file;
-    // button icons go to every other game's existing file as well.
     let shared_changes: BTreeMap<String, String> = changes.iter().filter(|(id, _)| shared(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
-    if !shared_changes.is_empty() {
-        let icons_only: BTreeMap<String, String> = shared_changes.iter().filter(|(id, _)| id.as_str() == "ui.button_icons").map(|(k, v)| (k.clone(), v.clone())).collect();
-        for v in versions().iter().filter(|v| v.code != current.code) {
-            let to_apply = if v.game == current.game {
-                &shared_changes
-            } else if !icons_only.is_empty() {
-                &icons_only
-            } else {
-                continue;
-            };
-            let other = ini_of(root, v);
-            let Ok(text) = std::fs::read_to_string(&other) else { continue };
-            let out = write_text_for(&text, to_apply, v.is_3ds())?;
+    propagate(root, current, &shared_changes)?;
+    Ok(read_text_for(&out, current.is_3ds()))
+}
+
+/// The controls and button icons also go to the game's other versions that have a file;
+/// button icons go to every other game's existing file as well.
+fn propagate(root: &Path, current: &crate::cartridge::Version, shared_changes: &BTreeMap<String, String>) -> Result<(), String> {
+    if shared_changes.is_empty() {
+        return Ok(());
+    }
+    let icons_only: BTreeMap<String, String> = shared_changes.iter().filter(|(id, _)| id.as_str() == "ui.button_icons").map(|(k, v)| (k.clone(), v.clone())).collect();
+    for v in versions().iter().filter(|v| v.code != current.code) {
+        let to_apply = if v.game == current.game && v.is_3ds() == current.is_3ds() {
+            shared_changes
+        } else if !icons_only.is_empty() {
+            &icons_only
+        } else {
+            continue;
+        };
+        let other = ini_of(root, v);
+        let Ok(text) = std::fs::read_to_string(&other) else { continue };
+        let out = write_text_for(&text, to_apply, v.is_3ds())?;
+        if out != text {
             std::fs::write(&other, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", other.display()).detail(e)))?;
         }
     }
-    Ok(read_text_for(&out, current.is_3ds()))
+    Ok(())
+}
+
+/// Whether a settings file holds the game's controls (a `[keyboard]` or `[gamepad]` section).
+fn has_controls(text: &str) -> bool {
+    text.lines().any(|l| {
+        let l = l.trim();
+        l.eq_ignore_ascii_case("[keyboard]") || l.eq_ignore_ascii_case("[gamepad]")
+    })
+}
+
+/// The controls and button icons of a file, ready to be written to another version's file;
+/// none for a file without controls, or an older one (engine 0.1.60 and before: keys by name).
+fn shared_of(text: &str, is_3ds: bool) -> BTreeMap<String, String> {
+    if !has_controls(text) {
+        return BTreeMap::new();
+    }
+    let all = read_text_for(text, is_3ds);
+    if all.get("keyboard.by_position").map(String::as_str) == Some("false") {
+        return BTreeMap::new();
+    }
+    all.into_iter().filter(|(id, _)| shared(id) && id != "keyboard.by_position").collect()
+}
+
+/// The controls and button icons the game's pause menu changed, after the game closed: the game
+/// writes only the file of the version it played, the launcher copies them to the other versions'
+/// files as when they are changed in Settings › Controls.
+pub fn sync_shared(root: &Path, current: &crate::cartridge::Version) -> Result<(), String> {
+    let text = std::fs::read_to_string(ini_of(root, current)).unwrap_or_default();
+    propagate(root, current, &shared_of(&text, current.is_3ds()))
+}
+
+/// A version chosen for the first time gets the controls and button icons already set for its
+/// game: those of the most recent file of another version of the same game. Without them its
+/// file, made by the game at its first start, would hold the default controls. Nothing changes
+/// when the version's file already holds controls, or when no other version has any.
+pub fn seed_shared(root: &Path, current: &crate::cartridge::Version) -> Result<(), String> {
+    let path = ini_of(root, current);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    if has_controls(&text) {
+        return Ok(());
+    }
+    let newest = versions()
+        .iter()
+        .filter(|v| v.code != current.code && v.game == current.game && v.is_3ds() == current.is_3ds())
+        .filter_map(|v| {
+            let p = ini_of(root, v);
+            let changes = shared_of(&std::fs::read_to_string(&p).ok()?, v.is_3ds());
+            let modified = std::fs::metadata(&p).and_then(|m| m.modified()).ok()?;
+            (!changes.is_empty()).then_some((modified, changes))
+        })
+        .max_by_key(|(modified, _)| *modified);
+    let Some((_, changes)) = newest else { return Ok(()) };
+    let out = write_text_for(&text, &changes, current.is_3ds())?;
+    std::fs::create_dir_all(root).map_err(|e| String::from(fail("fs.writeFailed").with("path", root.display()).detail(e)))?;
+    std::fs::write(&path, &out).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)))
 }
 
 #[cfg(test)]
@@ -530,6 +596,45 @@ mod tests {
         assert_eq!(ini_get(&read(ie1), "ui", "button_icons").as_deref(), Some("nintendo"));
         write(&root, &one("ui.language", "en")).unwrap();
         assert_eq!(ini_get(&read(ice), "ui", "language").as_deref(), Some("fr"), "only the version played");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn controls_follow_the_pause_menu_and_new_versions() {
+        let root = std::env::temp_dir().join(format!("ie-game-settings-sync-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let v = |c| crate::cartridge::version_of(c).unwrap();
+        let (fire, ice, fire_es, ie1) = (v("BEEF"), v("BEBF"), v("BEES"), v("YEEF"));
+        let read = |v| std::fs::read_to_string(ini_of(&root, v)).unwrap_or_default();
+        // The pause menu of Tempête de Feu changed a key, the gamepad icons and its own display.
+        let fire_text = write_text_for("[video]\nwidescreen = off\n", &BTreeMap::from([
+            ("keyboard.A".to_string(), "Space".to_string()),
+            ("ui.button_icons".to_string(), "playstation".to_string()),
+        ]), false).unwrap();
+        std::fs::write(ini_of(&root, fire), &fire_text).unwrap();
+        std::fs::write(ini_of(&root, ice), "[video]\nwidescreen = 21:9\n").unwrap();
+        std::fs::write(ini_of(&root, ie1), "[ui]\nlanguage = fr\n").unwrap();
+        sync_shared(&root, fire).unwrap();
+        assert_eq!(ini_get(&read(ice), "keyboard", "A").as_deref(), Some("Space"));
+        assert_eq!(ini_get(&read(ice), "video", "widescreen").as_deref(), Some("21:9"), "display stays per version");
+        assert_eq!(ini_get(&read(ie1), "keyboard", "A"), None, "another game");
+        assert_eq!(ini_get(&read(ie1), "ui", "button_icons").as_deref(), Some("playstation"));
+        assert!(!ini_of(&root, fire_es).exists(), "no file made for a version never chosen");
+        // Tormenta de Fuego chosen for the first time: it starts with the game's controls.
+        seed_shared(&root, fire_es).unwrap();
+        assert_eq!(ini_get(&read(fire_es), "keyboard", "A").as_deref(), Some("Space"));
+        assert_eq!(ini_get(&read(fire_es), "video", "widescreen"), None, "only the controls");
+        // A file that already has controls keeps its own.
+        std::fs::write(ini_of(&root, fire_es), "[keyboard]\nA = Enter\nby_position = true\n").unwrap();
+        seed_shared(&root, fire_es).unwrap();
+        assert_eq!(ini_get(&read(fire_es), "keyboard", "A").as_deref(), Some("Enter"));
+        // IE1 has no other version with controls: nothing is made up.
+        seed_shared(&root, v("YEEP")).unwrap();
+        assert!(!ini_of(&root, v("YEEP")).exists());
+        // An older file (keys by name) is never copied.
+        std::fs::write(ini_of(&root, ice), "[keyboard]\nA = X\nby_position = false\n").unwrap();
+        assert!(shared_of(&read(ice), false).is_empty());
         std::fs::remove_dir_all(&root).ok();
     }
 

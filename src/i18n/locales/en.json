@@ -444,6 +444,7 @@
       }
     },
     "inGameNote": "Sound, fast-forward speed, rewind and achievement notifications are set in the game's pause menu (Esc during the game). The display and the controls are set here or in the pause menu: both read and write the same game settings, like the button icons.",
+    "scopeNote": "Display settings are kept for each cartridge version ({{game}} here). The controls and the button icons are shared by every version of the same game, including changes made in the pause menu.",
     "backups": {
       "name": "Backups",
       "desc": "A copy of the save before each session, to go back in one click."
