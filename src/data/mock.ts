@@ -1,7 +1,7 @@
 // Example data: in the browser (npm run dev), and for what the Rust side does not read yet
 // (roadmap 2.3.e-4).
 // The names and numbers follow a real case: 3 saves, the first one at chapter 3.
-import type { EditorData, Game, Mod, Player, Save, Shot } from "./types";
+import type { Editor3dsData, EditorData, Game, Mod, Player, Save, Shot } from "./types";
 import type { QuickSave } from "./source";
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -259,3 +259,24 @@ export function mockSubmitReport(category: string, targetId: string) {
   };
 }
 
+
+/** The IE3 browser in the browser preview: made-up records, never the cartridge's. */
+const curveXp = (k: number) => Array.from({ length: 98 }, (_, i) => Math.round(k * (i + 2) ** 2.4));
+export const editor3ds: Editor3dsData = {
+  game: "ie3", lang: "en", editable: false,
+  players: [
+    { id: 1, uid: 1, name: "Mark Evans", curve: 3 }, { id: 2, uid: 2, name: "Nathan Swift", curve: 2 },
+    { id: 3, uid: 3, name: "Jack Wallside", curve: 4 }, { id: 4, uid: 4, name: "Jude Sharp", curve: 2 },
+    { id: 5, uid: 5, name: "Axel Blaze", curve: 3 }, { id: 6, uid: 6, name: "Shawn Frost", curve: 3 },
+    { id: 7, uid: 9, name: "Kevin Dragonfly", curve: 1 }, { id: 8, uid: 12, name: "Max Carson", curve: 1 },
+  ],
+  techniques: [
+    { id: 1, name: "God Hand", kind: "catch" }, { id: 2, name: "Fire Tornado", kind: "shoot" },
+    { id: 3, name: "Illusion Ball", kind: "dribble" }, { id: 4, name: "The Wall", kind: "block" },
+    { id: 5, name: "Speed Star", kind: "skill" },
+  ],
+  items: [{ id: 1, name: "Sports Drink" }, { id: 2, name: "Rice Ball" }, { id: 3, name: "Training Boots" }],
+  curves: [1, 2, 3, 4].map((id) => ({ id, xp: curveXp(0.6 + id * 0.15), players: id === 4 ? 1 : 2 + (id % 2) })),
+  sources: ["inazuma3_ogre/data_iz/logic/lvup_exp.dat", "en/inazuma3_ogre/data_iz/logic/unitbase.dat", "en/inazuma3_ogre/data_iz/logic/unitno.dat",
+    "en/inazuma3_ogre/data_iz/logic/command.dat", "en/inazuma3_ogre/data_iz/logic/command.STR", "en/inazuma3_ogre/data_iz/logic/item.dat"],
+};

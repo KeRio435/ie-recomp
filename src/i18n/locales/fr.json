@@ -1163,7 +1163,20 @@
     "partnerTechnique": "connaît {{name}}",
     "partnerElement": "de l'élément {{element}}",
     "regionTitle": "Pas encore disponible pour cette cartouche ({{region}})",
-    "regionText": "L’éditeur n’ouvre que les cartouches dont le format des tables a été vérifié. {{game}} ({{region}}) se joue normalement ; son éditeur viendra une fois ses tables vérifiées."
+    "regionText": "L’éditeur n’ouvre que les cartouches dont le format des tables a été vérifié. {{game}} ({{region}}) se joue normalement ; son éditeur viendra une fois ses tables vérifiées.",
+    "curves": "Courbes d’expérience",
+    "curveOf": "Courbe {{id}}",
+    "readOnly": "Lecture seule",
+    "ie3Tip": "Les tables d’Inazuma Eleven 3, lues dans ta cartouche (noms en {{lang}}). Elles sont seulement affichées pour l’instant : la modification viendra quand le moteur 3DS saura charger une table modifiée.",
+    "uid": "Numéro du joueur",
+    "itemIndex": "N° {{id}} dans le sac",
+    "itemNumber": "Numéro dans le sac",
+    "xpTitle": "Expérience nécessaire",
+    "level": "Niveau",
+    "xp": "Expérience",
+    "curveUsers_one": "{{count}} joueur progresse avec cette courbe.",
+    "curveUsers_other": "{{count}} joueurs progressent avec cette courbe.",
+    "readFrom": "Lu dans la cartouche"
   },
   "saveEdit": {
     "button": "Modifier cette sauvegarde",
@@ -1345,7 +1358,8 @@
       "notIe2": "La cartouche copiée n'a pas les tables d'Inazuma Eleven 2",
       "badName": "« {{name}} » est trop long : 31 lettres au plus, dans la police du jeu",
       "badValue": "{{what}} invalide : {{value}}",
-      "regionNotChecked": "L’éditeur ne connaît pas encore les tables de cette cartouche ({{region}})"
+      "regionNotChecked": "L’éditeur ne connaît pas encore les tables de cette cartouche ({{region}})",
+      "ie3Tables": "Les tables d’Inazuma Eleven 3 n’ont pas pu être lues dans la cartouche"
     },
     "prepare": {
       "closeGame": "Le jeu tourne encore : ferme-le avant de le préparer",

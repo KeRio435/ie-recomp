@@ -8,7 +8,7 @@ import { cartridgeTitle } from "../lib/cartridges";
 
 // In the browser, "?empty" in the address shows the screens without data (for screenshots).
 const none = typeof location !== "undefined" && new URLSearchParams(location.search).has("empty");
-import type { Item, Match, Shop, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
+import type { Item, Match, Shop, Editor3dsData, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
 
 /** What the Rust command `list_saves` returns (src-tauri/src/saves.rs). */
 interface SaveFile {
@@ -577,6 +577,11 @@ export function codeLabel(t: (key: string, o?: Record<string, unknown>) => strin
 export async function editorData(): Promise<EditorData> {
   if (!inTauri && mock.games.find((g) => g.current)?.editor === false) throw new Error(JSON.stringify({ code: "editor.regionNotChecked", params: { region: mock.games.find((g) => g.current)!.region }, message: "" }));
   return inTauri ? invoke<EditorData>("editor_data") : structuredClone(mockIe1 ? mock.editorIe1 : mock.editor);
+}
+
+/** Inazuma Eleven 3's tables for the editor's browser (read only), names in `lang` when the cartridge has it. */
+export async function editor3dsData(lang: string): Promise<Editor3dsData> {
+  return inTauri ? invoke<Editor3dsData>("editor_3ds_data", { lang }) : structuredClone(mock.editor3ds);
 }
 
 /** Saves the edited records in the editor mod (mods/editor), enabled; returns how many it changes. */

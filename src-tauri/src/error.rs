@@ -110,6 +110,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("editor.badName", "“{name}” does not fit: at most 31 letters of the game's font"),
     ("editor.badValue", "Invalid {what}: {value}"),
     ("editor.regionNotChecked", "The editor does not know the tables of this cartridge ({region}) yet"),
+    ("editor.ie3Tables", "The tables of Inazuma Eleven 3 could not be read from the cartridge"),
     // Save editor
     ("saveEdit.badChecksum", "This save's checksums are wrong: it is not edited"),
     ("saveEdit.badValue", "Invalid {what}: {value}"),

@@ -1163,7 +1163,20 @@
     "partnerTechnique": "beherrscht {{name}}",
     "partnerElement": "mit Element {{element}}",
     "regionTitle": "Für dieses Modul ({{region}}) noch nicht verfügbar",
-    "regionText": "Der Editor öffnet nur Module, deren Tabellenaufbau geprüft wurde. {{game}} ({{region}}) lässt sich normal spielen; sein Editor folgt, sobald seine Tabellen geprüft sind."
+    "regionText": "Der Editor öffnet nur Module, deren Tabellenaufbau geprüft wurde. {{game}} ({{region}}) lässt sich normal spielen; sein Editor folgt, sobald seine Tabellen geprüft sind.",
+    "curves": "Erfahrungskurven",
+    "curveOf": "Kurve {{id}}",
+    "readOnly": "Nur lesen",
+    "ie3Tip": "Die Tabellen von Inazuma Eleven 3, aus deinem Modul gelesen (Namen auf {{lang}}). Sie werden vorerst nur angezeigt: Bearbeiten kommt, sobald die 3DS-Engine eine bearbeitete Tabelle laden kann.",
+    "uid": "Spieler-ID",
+    "itemIndex": "Nr. {{id}} in der Tasche",
+    "itemNumber": "Nummer in der Tasche",
+    "xpTitle": "Benötigte Erfahrung",
+    "level": "Level",
+    "xp": "Erfahrung",
+    "curveUsers_one": "{{count}} Spieler entwickelt sich mit dieser Kurve.",
+    "curveUsers_other": "{{count}} Spieler entwickeln sich mit dieser Kurve.",
+    "readFrom": "Aus dem Modul gelesen"
   },
   "saveEdit": {
     "button": "Diesen Spielstand bearbeiten",
@@ -1345,7 +1358,8 @@
       "notIe2": "Das kopierte Modul enthält keine Tabellen von Inazuma Eleven 2",
       "badName": "„{{name}}“ passt nicht: höchstens 31 Zeichen der Spielschriftart",
       "badValue": "Ungültiger Wert für {{what}}: {{value}}",
-      "regionNotChecked": "Der Editor kennt die Tabellen dieses Moduls ({{region}}) noch nicht"
+      "regionNotChecked": "Der Editor kennt die Tabellen dieses Moduls ({{region}}) noch nicht",
+      "ie3Tables": "Die Tabellen von Inazuma Eleven 3 konnten nicht aus dem Modul gelesen werden"
     },
     "prepare": {
       "closeGame": "Das Spiel läuft noch: Schließe es vor der Vorbereitung",

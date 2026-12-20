@@ -15,6 +15,7 @@ import { Achievements } from "./pages/Achievements";
 import { Gallery } from "./pages/Gallery";
 import { Settings } from "./pages/Settings";
 import { Editor } from "./pages/Editor";
+import { Editor3ds } from "./pages/Editor3ds";
 import { useUpdates } from "./lib/updates";
 import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
 import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
@@ -504,7 +505,7 @@ export default function App() {
       {page === "gallery" && <Gallery shots={shots} onNote={setNote} onChanged={() => loadShots().then(setShots).catch(fail)} />}
       {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
         deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)} />}
-      {page === "editor" && <Editor game={game} onNote={setNote} />}
+      {page === "editor" && (ctr ? <Editor3ds game={game} /> : <Editor game={game} onNote={setNote} />)}
       {page === "settings" && <Settings key={settingsAt?.n ?? 0} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
 

@@ -1163,7 +1163,20 @@
     "partnerTechnique": "knows {{name}}",
     "partnerElement": "of the {{element}} element",
     "regionTitle": "Not available for this cartridge ({{region}}) yet",
-    "regionText": "The editor only opens cartridges whose table layout has been checked. {{game}} ({{region}}) plays normally; its editor will come once its tables are checked."
+    "regionText": "The editor only opens cartridges whose table layout has been checked. {{game}} ({{region}}) plays normally; its editor will come once its tables are checked.",
+    "curves": "Experience curves",
+    "curveOf": "Curve {{id}}",
+    "readOnly": "Read only",
+    "ie3Tip": "Inazuma Eleven 3's tables, read from your cartridge (names in {{lang}}). They are only shown for now: editing will come once the 3DS engine can load an edited table.",
+    "uid": "Player ID",
+    "itemIndex": "No. {{id}} in the bag",
+    "itemNumber": "Number in the bag",
+    "xpTitle": "Experience needed",
+    "level": "Level",
+    "xp": "Experience",
+    "curveUsers_one": "{{count}} player grows with this curve.",
+    "curveUsers_other": "{{count}} players grow with this curve.",
+    "readFrom": "Read from the cartridge"
   },
   "saveEdit": {
     "button": "Edit this save",
@@ -1345,7 +1358,8 @@
       "notIe2": "The copied cartridge has no tables of Inazuma Eleven 2",
       "badName": "“{{name}}” does not fit: at most 31 letters of the game's font",
       "badValue": "Invalid {{what}}: {{value}}",
-      "regionNotChecked": "The editor does not know the tables of this cartridge ({{region}}) yet"
+      "regionNotChecked": "The editor does not know the tables of this cartridge ({{region}}) yet",
+      "ie3Tables": "The tables of Inazuma Eleven 3 could not be read from the cartridge"
     },
     "prepare": {
       "closeGame": "The game is still running: close it before preparing",

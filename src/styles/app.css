@@ -547,6 +547,11 @@ i.art { display: block; font-style: normal; }
 .ed-table { border-collapse: collapse; font-size: 12.5px; }
 .ed-table th { text-align: left; font-weight: 400; color: #9fb4dc; padding: 2px 10px 2px 0; }
 .ed-table td { padding: 2px 8px 2px 0; }
+.ed-xp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.ed-xp-grid div { display: flex; justify-content: space-between; gap: 6px; padding: 3px 8px; background: rgba(255,255,255,.04); font-size: 12px; }
+.ed-xp-grid small { color: #9fb4dc; }
+.ed-src { display: flex; flex-direction: column; gap: 2px; }
+.ed-src code { font-size: 11px; color: #9fb4dc; }
 .ed-sub { font-family: KS; color: var(--yellow); font-size: 13px; margin-top: 4px; }
 .ed-move { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
 .ed-move label { flex-direction: row; align-items: center; gap: 8px; }

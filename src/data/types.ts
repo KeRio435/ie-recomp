@@ -260,3 +260,19 @@ export type {
   SyncConflict,
   TradeOfferSummary,
 } from "../lib/cloud";
+
+/** The editor's Inazuma Eleven 3 browser (Rust: editor_3ds.rs): the 3DS cartridge's tables, read only. */
+export interface Editor3dsData {
+  game: "ie3";
+  /** The cartridge language the names were read in. */
+  lang: string;
+  /** id: unitbase.dat record; uid: unitno.dat id; curve: lvup_exp.dat curve (0: none). */
+  players: { id: number; uid: number; name: string; curve: number }[];
+  techniques: { id: number; name: string; kind: "dribble" | "block" | "shoot" | "catch" | "skill" }[];
+  items: { id: number; name: string }[];
+  /** Experience needed for levels 2 to 99, and how many players use the curve. */
+  curves: { id: number; xp: number[]; players: number }[];
+  /** The archive paths read (`<lang>/<tree>/data_iz/logic/...`). */
+  sources: string[];
+  editable: boolean;
+}

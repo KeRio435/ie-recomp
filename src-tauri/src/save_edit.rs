@@ -72,7 +72,7 @@ const S_TEAM_NAME: usize = 0x74;
 const S_EXTRA_CRC: usize = 0x8C;
 const S_EXTRA_SIZE: usize = 0x90;
 const ITEMS: usize = 0xC0;
-const ITEM_COUNT: usize = 1024;
+pub(crate) const ITEM_COUNT: usize = 1024;
 const ITEM_RECORD: usize = 48;
 pub const ITEM_MAX: u8 = 99;
 const MONEY: usize = 0x4D4;
@@ -93,7 +93,7 @@ const IE1_PLAYER_SLOTS: usize = 100;
 const IE1_TEAM: usize = 0x3E0C;
 const IE1_LINEUP: usize = IE1_TEAM + 0x40; // 0x3E4C
 const LINEUP_COUNT: usize = 16;
-const LEVELS: usize = 98;
+pub(crate) const LEVELS: usize = 98;
 pub const LEVEL_MAX: u8 = 99;
 const UNIT: usize = 96;
 /// Verified European IE1 container constants (`docs/modding/IE1-SAVE.md`, `tools/ie1_save.py`).
@@ -160,14 +160,14 @@ pub const IE3_FP_TP_BONUS_MAX: u16 = 999;
 pub const IE3_STAT_BONUS_MAX: u8 = 255;
 pub const IE3_EVOLUTION_MAX: u8 = 255;
 /// IE3 3DS RomFS `B123` logic table binary record strides (`unitbase.dat`, `command.dat`, `command.STR`).
-const IE3_UNIT_RECORD: usize = 104;
-const IE3_UNIT_NAME_LEN: usize = 28;
-const IE3_UNIT_CURVE_OFFSET: usize = 0x4C;
-const IE3_COMMAND_RECORD: usize = 36;
-const IE3_COMMAND_NAME_IDX_OFFSET: usize = 0x18;
-const IE3_COMMAND_STR_RECORD: usize = 32;
+pub(crate) const IE3_UNIT_RECORD: usize = 104;
+pub(crate) const IE3_UNIT_NAME_LEN: usize = 28;
+pub(crate) const IE3_UNIT_CURVE_OFFSET: usize = 0x4C;
+pub(crate) const IE3_COMMAND_RECORD: usize = 36;
+pub(crate) const IE3_COMMAND_NAME_IDX_OFFSET: usize = 0x18;
+pub(crate) const IE3_COMMAND_STR_RECORD: usize = 32;
 const IE3_LANGS: &[&str] = &["en", "fr", "de", "es", "it"];
-const IE3_TECH_KINDS: [(u8, &str); 5] = [(5, "dribble"), (6, "block"), (7, "shoot"), (8, "catch"), (9, "skill")];
+pub(crate) const IE3_TECH_KINDS: [(u8, &str); 5] = [(5, "dribble"), (6, "block"), (7, "shoot"), (8, "catch"), (9, "skill")];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GameKind {
@@ -375,7 +375,7 @@ pub fn fix_crcs(d: &mut [u8]) {
     put32(d, 0, c);
 }
 
-fn ie3_lang_order(preferred: Option<&str>) -> Vec<&'static str> {
+pub(crate) fn ie3_lang_order(preferred: Option<&str>) -> Vec<&'static str> {
     let mut out = Vec::with_capacity(IE3_LANGS.len());
     if let Some(pref) = preferred.and_then(|raw| {
         let low = raw.trim().to_ascii_lowercase();
@@ -391,7 +391,7 @@ fn ie3_lang_order(preferred: Option<&str>) -> Vec<&'static str> {
     out
 }
 
-fn ie3_tree_order(product_code: &str) -> [&'static str; 2] {
+pub(crate) fn ie3_tree_order(product_code: &str) -> [&'static str; 2] {
     if product_code.ends_with("AXGP") || product_code.ends_with("AXGZ") {
         ["inazuma3_ogre", "inazuma3"]
     } else {
@@ -404,12 +404,12 @@ fn ie3_tree_order(product_code: &str) -> [&'static str; 2] {
 /// `IE3_ITEM_NAME_ORDER[j]` sits at record offset `IE3_ITEM_NAME_SLOTS[j]`. Worked out from the
 /// European cartridges (English, French, German) by matching names of every length; names are
 /// at most 25 bytes long there.
-const IE3_ITEM_RECORD: usize = 44;
+pub(crate) const IE3_ITEM_RECORD: usize = 44;
 const IE3_ITEM_NAME_SLOTS: [usize; 29] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29];
 const IE3_ITEM_NAME_ORDER: [usize; 29] = [3, 0, 5, 8, 7, 2, 9, 12, 1, 10, 21, 4, 11, 6, 13, 16, 17, 18, 25, 14, 19, 22, 23, 26, 27, 28, 15, 24, 20];
 
 /// The name of one IE3 `item.dat` record, in the game's European text encoding ("" when empty).
-fn ie3_item_name(rec: &[u8]) -> String {
+pub(crate) fn ie3_item_name(rec: &[u8]) -> String {
     let mut name = [0u8; 29];
     for (slot, pos) in IE3_ITEM_NAME_SLOTS.iter().zip(IE3_ITEM_NAME_ORDER) {
         let b = rec[*slot] ^ 0xAD;
@@ -418,7 +418,7 @@ fn ie3_item_name(rec: &[u8]) -> String {
     from_eu_text(&name)
 }
 
-fn read_b123_table<R: Read + Seek>(b123: &B123Index, romfs: &mut RomFs3ds<R>, path: &str) -> Option<Vec<u8>> {
+pub(crate) fn read_b123_table<R: Read + Seek>(b123: &B123Index, romfs: &mut RomFs3ds<R>, path: &str) -> Option<Vec<u8>> {
     let raw = b123.read_file(romfs, path).ok()??;
     if raw.starts_with(b"SSZL") {
         crate::art::sszl(&raw)

@@ -1163,7 +1163,20 @@
     "partnerTechnique": "conoce {{name}}",
     "partnerElement": "de afinidad {{element}}",
     "regionTitle": "Aún no disponible para este cartucho ({{region}})",
-    "regionText": "El editor solo abre cartuchos cuyo formato de tablas está verificado. {{game}} ({{region}}) se juega con normalidad; su editor llegará cuando se verifiquen sus tablas."
+    "regionText": "El editor solo abre cartuchos cuyo formato de tablas está verificado. {{game}} ({{region}}) se juega con normalidad; su editor llegará cuando se verifiquen sus tablas.",
+    "curves": "Curvas de experiencia",
+    "curveOf": "Curva {{id}}",
+    "readOnly": "Solo lectura",
+    "ie3Tip": "Las tablas de Inazuma Eleven 3, leídas de tu cartucho (nombres en {{lang}}). Por ahora solo se muestran: la edición llegará cuando el motor de 3DS pueda cargar una tabla editada.",
+    "uid": "ID del jugador",
+    "itemIndex": "N.º {{id}} en la bolsa",
+    "itemNumber": "Número en la bolsa",
+    "xpTitle": "Experiencia necesaria",
+    "level": "Nivel",
+    "xp": "Experiencia",
+    "curveUsers_one": "{{count}} jugador progresa con esta curva.",
+    "curveUsers_other": "{{count}} jugadores progresan con esta curva.",
+    "readFrom": "Leído del cartucho"
   },
   "saveEdit": {
     "button": "Editar esta partida",
@@ -1345,7 +1358,8 @@
       "notIe2": "El cartucho copiado no contiene las tablas de Inazuma Eleven 2",
       "badName": "«{{name}}» no cabe: como máximo 31 caracteres de la fuente del juego",
       "badValue": "{{what}} no válido: {{value}}",
-      "regionNotChecked": "El editor todavía no conoce las tablas de este cartucho ({{region}})"
+      "regionNotChecked": "El editor todavía no conoce las tablas de este cartucho ({{region}})",
+      "ie3Tables": "No se pudieron leer las tablas de Inazuma Eleven 3 del cartucho"
     },
     "prepare": {
       "closeGame": "El juego sigue abierto: ciérralo antes de preparar",
