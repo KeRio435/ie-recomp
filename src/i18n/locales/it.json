@@ -1264,7 +1264,7 @@
       "notIe2": "Questo file non è un salvataggio riconosciuto di Inazuma Eleven",
       "empty": "Questo file di salvataggio è vuoto (nessuna partita salvata)",
       "corrupt": "Questo file di salvataggio è danneggiato (checksum non valido)",
-      "otherGame": "Questo salvataggio è per {{game}} ({{region}}, {{code}}): passa a quella versione prima di importarlo",
+      "otherGame": "Questo salvataggio è per {{game}} — {{region}} ({{code}}): passa a quella versione prima di importarlo",
       "copyFailed": "Impossibile copiare il salvataggio: {{detail}}",
       "exportFailed": "Impossibile copiare in {{path}}: {{detail}}",
       "deleteFailed": "Impossibile eliminare {{id}}: {{detail}}",

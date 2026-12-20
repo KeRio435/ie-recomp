@@ -1264,7 +1264,7 @@
       "notIe2": "This file is not a recognised Inazuma Eleven save",
       "empty": "This save file is empty (no game saved yet)",
       "corrupt": "This save file is damaged (invalid checksum)",
-      "otherGame": "This save is for {{game}} ({{region}}, {{code}}): switch to that version before importing it",
+      "otherGame": "This save is for {{game}} — {{region}} ({{code}}): switch to that version before importing it",
       "copyFailed": "Could not copy the save: {{detail}}",
       "exportFailed": "Could not copy to {{path}}: {{detail}}",
       "deleteFailed": "Could not delete {{id}}: {{detail}}",

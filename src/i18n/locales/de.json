@@ -1264,7 +1264,7 @@
       "notIe2": "Diese Datei ist kein erkannter Spielstand von Inazuma Eleven",
       "empty": "Diese Spielstanddatei ist leer (noch kein Spiel gespeichert)",
       "corrupt": "Diese Spielstanddatei ist beschädigt (ungültige Prüfsumme)",
-      "otherGame": "Dieser Spielstand gehört zu {{game}} ({{region}}, {{code}}): wechsle zuerst zu dieser Version, um ihn zu importieren",
+      "otherGame": "Dieser Spielstand gehört zu {{game}} — {{region}} ({{code}}): wechsle zuerst zu dieser Version, um ihn zu importieren",
       "copyFailed": "Der Spielstand konnte nicht kopiert werden: {{detail}}",
       "exportFailed": "Konnte nicht nach {{path}} kopiert werden: {{detail}}",
       "deleteFailed": "{{id}} konnte nicht gelöscht werden: {{detail}}",

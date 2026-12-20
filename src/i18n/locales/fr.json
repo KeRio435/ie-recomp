@@ -1264,7 +1264,7 @@
       "notIe2": "Ce fichier n’est pas une sauvegarde Inazuma Eleven reconnue",
       "empty": "Cette sauvegarde est vide (aucune partie enregistrée)",
       "corrupt": "Cette sauvegarde est endommagée (somme de contrôle invalide)",
-      "otherGame": "Cette sauvegarde appartient à {{game}} ({{region}}, {{code}}) : passe sur cette version avant de l’importer",
+      "otherGame": "Cette sauvegarde appartient à {{game}} — {{region}} ({{code}}) : passe sur cette version avant de l’importer",
       "copyFailed": "Copie impossible : {{detail}}",
       "exportFailed": "Copie vers {{path}} impossible : {{detail}}",
       "deleteFailed": "Impossible de supprimer {{id}} : {{detail}}",

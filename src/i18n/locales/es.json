@@ -1264,7 +1264,7 @@
       "notIe2": "Este archivo no es una partida guardada reconocida de Inazuma Eleven",
       "empty": "Esta partida guardada está vacía (aún no se ha guardado ninguna partida)",
       "corrupt": "Esta partida guardada está dañada (suma de comprobación no válida)",
-      "otherGame": "Esta partida guardada pertenece a {{game}} ({{region}}, {{code}}): cambia a esa versión antes de importarla",
+      "otherGame": "Esta partida guardada pertenece a {{game}} — {{region}} ({{code}}): cambia a esa versión antes de importarla",
       "copyFailed": "No se pudo copiar la partida guardada: {{detail}}",
       "exportFailed": "No se pudo copiar a {{path}}: {{detail}}",
       "deleteFailed": "No se pudo borrar {{id}}: {{detail}}",

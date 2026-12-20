@@ -846,6 +846,7 @@ pub fn import_for(dir: &Path, from: &Path, expected_code: Option<&str>) -> Resul
                         .with("game", imported_v.title)
                         .with("region", imported_v.region)
                         .with("code", &ds.code)
+                        .with("version", imported_v.code)
                         .into());
                 }
             }
@@ -910,6 +911,7 @@ pub fn import_for(dir: &Path, from: &Path, expected_code: Option<&str>) -> Resul
                     .with("game", imported_v.title)
                     .with("region", imported_v.region)
                     .with("code", &s.code)
+                    .with("version", imported_v.code)
                     .into());
             }
         }
@@ -1620,6 +1622,9 @@ mod tests {
         let yeef_src = root.join("YEEF.sav");
         assert_eq!(code_of(&import_for(&dir, &yeef_src, Some("YEEJ")).unwrap_err()).as_deref(), Some("saves.otherGame"));
         assert_eq!(code_of(&import_for(&dir, &yeef_src, Some("BEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
+        // The message names the exact version of the save (the interface adds its title, region and language).
+        let e: serde_json::Value = serde_json::from_str(&import_for(&dir, &yeef_src, Some("BEEF")).unwrap_err()).unwrap();
+        assert_eq!((e["params"]["version"].as_str(), e["params"]["code"].as_str()), (Some("YEEF"), Some("YEEF")));
 
         // YEEJ Slot 2 save imports cleanly when on YEEJ and appears in list_for("YEEJ"),
         // while being rejected when on YEEF or BEEF.

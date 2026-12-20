@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { Save } from "../data/types";
 import { gameName, gameOfCode, regionOfCode } from "../data/source";
+import { cartridgeTitle } from "./cartridges";
 
 /** "2 h ago", "yesterday", or the short date (03/12) depending on the language. */
 export function ago(t: TFunction, iso: string, lang: string): string {
@@ -48,6 +49,18 @@ export function saveOrigin(t: TFunction, code: string | undefined, current: stri
   const version = code.startsWith("BEB") ? "ice" : code.startsWith("BEE") ? "fire" : code.startsWith("YEE") ? "ie1" : null;
   if (!version) return code;
   return t("saves.origin", { version: t(`saves.versionShort.${version}`), region: regionOfCode(code) });
+}
+
+/** The exact version of a game code, as the game menu shows it: its original cartridge title, then
+ *  « Region · Language » (« Inazuma Eleven — Espagne · Español »). `region`: the region code to
+ *  show for a code the launcher does not know. */
+export function versionText(t: TFunction, code: string, region?: string): { game: string; region: string } {
+  const g = gameOfCode(code);
+  const r = g?.region ?? region ?? (code.length === 4 ? regionOfCode(code) : "");
+  return {
+    game: g ? cartridgeTitle(g, "full", t) : "",
+    region: [r ? t(`regions.${r}`, { defaultValue: r }) : "", cartridgeLanguages(g?.languages)].filter(Boolean).join(" · "),
+  };
 }
 
 /** A language's name in that language (Rust: cartridge.rs, language_name): the languages of a

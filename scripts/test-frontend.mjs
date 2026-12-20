@@ -330,6 +330,15 @@ describe("src/lib/errors.ts", () => {
     assert.match(rendered, /Firestorm · EU/);
     assert.match(rendered, /Tempête de Feu · FR/);
 
+    // A save of another version names it exactly: original title, region · language, code.
+    const otherSave = JSON.stringify({
+      code: "saves.otherGame",
+      params: { game: "Inazuma Eleven", region: "ES", code: "YEES", version: "YEES" },
+      message: "fallback",
+    });
+    const save = errors.errorText(otherSave, t);
+    assert.match(save, /Inazuma Eleven — Spain · Español \(YEES\)/);
+
     const unknownWithFallback = JSON.stringify({
       code: "future.untranslated",
       params: {},

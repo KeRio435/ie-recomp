@@ -1,5 +1,6 @@
 // Errors from the Rust side: a JSON string {"code", "params", "message"} (src-tauri/src/error.rs).
 import { idLabel } from "../data/source";
+import { versionText } from "./format";
 // The text shown is the translation of `errors.<code>`, otherwise the English `message`, otherwise
 // the raw text (an error from the browser or a library).
 import type { TFunction } from "i18next";
@@ -24,6 +25,13 @@ export function errorText(e: unknown, t: TFunction): string {
   // with their region ("Firestorm · EU").
   const params = { ...f.params };
   for (const k of ["given", "wanted"]) if (params[k]) params[k] = idLabel(t, String(params[k]));
+  // A save of another version: its exact version, as the game menu shows it, original cartridge
+  // title then "Region · Language" ("Inazuma Eleven — Espagne · Español (YEES)").
+  if (f.code === "saves.otherGame") {
+    const v = versionText(t, String(params.version ?? params.code ?? ""), params.region ? String(params.region) : undefined);
+    if (v.game) params.game = v.game;
+    params.region = v.region;
+  }
   const text = t(key, { ...params, defaultValue: "" });
   return text && text !== key ? text : f.message || f.code;
 }
