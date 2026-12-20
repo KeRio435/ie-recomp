@@ -1242,7 +1242,9 @@
         "speed": "Vitesse",
         "guts": "Cran",
         "stamina": "Endurance"
-      }
+      },
+      "uses": "Utilisations",
+      "usesHint": "Utilisations : combien de fois le joueur a utilisé chaque supertechnique, de 0 à {{max}}. Le jeu les compte pour faire évoluer une supertechnique ; le nombre qu'il faut n'est pas encore connu. Une supertechnique que tu mets dans un emplacement repart de 0."
     }
   },
   "errors": {

@@ -478,6 +478,40 @@ describe("SaveEditor 6-technique state, diff, filtering, and serialization", () 
     assert.deepEqual(saveEditData.buildSaveEdit(view, { ...draft, items: { 3: "4", 9: "5" } }).edit.items, []);
   });
 
+  test("buildSaveEdit serializes IE3 technique use counters (0..255) and only the players that changed", () => {
+    const view = {
+      ...makeView("ie2"),
+      game: "ie3",
+      named: false,
+      techniques: [],
+      catalog: [],
+      items: [],
+      summary: { code: "AXGP", player: "Mark", team: "Raimon", chapter: 3, finished: false, members: 2, playFrames: 0 },
+      players: [
+        { uid: 1, name: "", level: 3, xp: 45, place: 1, editable: false, techniques: [422, 17, 0, 0, 0, 0], moveEvolutionUses: [40, 3, 0, 0, 0, 0] },
+        { uid: 2, name: "", level: 5, xp: 90, place: 2, editable: false, techniques: [9, 0, 0, 0, 0, 0], moveEvolutionUses: [7, 0, 0, 0, 0, 0] },
+      ],
+    };
+    const draft = { ...makeDraft(view), playerName: "Mark", teamName: "Raimon", evolution: saveEditData.initialEvolutionDraft(view.players) };
+    assert.deepEqual(draft.evolution[1], ["40", "3", "0", "0", "0", "0"]);
+    assert.equal(saveEditData.buildSaveEdit(view, draft).hasChanges, false);
+
+    draft.evolution = { ...draft.evolution, 1: saveEditData.setEvolutionUse(draft.evolution[1], 1, "255") };
+    const changed = saveEditData.buildSaveEdit(view, draft);
+    assert.equal(changed.valid, true);
+    assert.equal(changed.hasChanges, true);
+    assert.deepEqual(changed.edit.moveEvolutionUses, [[1, [40, 255, 0, 0, 0, 0]]]);
+
+    for (const bad of ["256", "-1", "x", ""]) {
+      const d = { ...draft, evolution: { ...draft.evolution, 2: saveEditData.setEvolutionUse(draft.evolution[2], 0, bad) } };
+      assert.equal(saveEditData.buildSaveEdit(view, d).valid, false, bad);
+    }
+    // DS saves never send counters.
+    const ds = makeView("ie2");
+    assert.equal(saveEditData.buildSaveEdit(ds, { ...makeDraft(ds), evolution: { 1: ["9", "0", "0", "0", "0", "0"] } }).edit.moveEvolutionUses, undefined);
+    assert.deepEqual(saveEditData.normalizeEvolutionUses([300, -1, 2.5, 4]), [0, 0, 0, 4, 0, 0]);
+  });
+
   test("buildSaveEdit rejects unknown technique IDs and ignores technique edits without cartridge or when read-only", () => {
     const view = makeView("ie2");
     const draft = makeDraft(view);

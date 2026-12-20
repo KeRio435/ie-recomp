@@ -70,6 +70,8 @@ export interface SaveEdit {
   playerName?: string; teamName?: string;
   /** IE3 only: trained bonus edits (player uid, all 9 values). */
   ie3Stats?: [number, Ie3PlayerStats][];
+  /** IE3 only: technique use counters (player uid, the 6 counters of record +0x44). */
+  moveEvolutionUses?: [number, EvolutionUses][];
 }
 
 export interface SaveEditDraft {
@@ -85,6 +87,41 @@ export interface SaveEditDraft {
   teamName?: string;
   /** IE3 only: per player uid, the 9 trained bonus values as text. */
   stats?: Readonly<Record<number, Readonly<Record<Ie3StatKey, string>>>>;
+  /** IE3 only: per player uid, the 6 technique use counters as text. */
+  evolution?: Readonly<Record<number, readonly string[]>>;
+}
+
+/** IE3 (3DS) technique use counters: one `u8` per technique slot (record +0x44), 0..255 (the Rust
+ *  side's `IE3_EVOLUTION_MAX`). The game raises one when the technique is used; how many uses make
+ *  a technique evolve is not known yet, so the editor only shows and sets the count. */
+export type EvolutionUses = [number, number, number, number, number, number];
+export const IE3_EVOLUTION_MAX = 255;
+
+/** The 6 counters of a player, normalized (missing or out-of-range values read as 0). */
+export function normalizeEvolutionUses(uses?: readonly number[]): EvolutionUses {
+  const out: EvolutionUses = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < TECHNIQUE_SLOTS; i++) {
+    const v = uses?.[i];
+    out[i] = typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= IE3_EVOLUTION_MAX ? v : 0;
+  }
+  return out;
+}
+
+/** Builds the initial IE3 use-counter draft from a loaded `SaveView` (players without counters are skipped). */
+export function initialEvolutionDraft(players: readonly PlayerLevel[]): Record<number, string[]> {
+  const out: Record<number, string[]> = {};
+  for (const p of players) {
+    if (!p.moveEvolutionUses) continue;
+    out[p.uid] = normalizeEvolutionUses(p.moveEvolutionUses).map(String);
+  }
+  return out;
+}
+
+/** Immutably sets one counter of a player's draft (text, checked when saving). */
+export function setEvolutionUse(uses: readonly string[] | undefined, slotIndex: number, value: string): string[] {
+  const next = Array.from({ length: TECHNIQUE_SLOTS }, (_, i) => uses?.[i] ?? "0");
+  if (Number.isInteger(slotIndex) && slotIndex >= 0 && slotIndex < TECHNIQUE_SLOTS) next[slotIndex] = value;
+  return next;
 }
 
 /** Builds the initial IE3 trained bonus draft from a loaded `SaveView` (players without stats are skipped). */
@@ -239,6 +276,16 @@ export function buildSaveEdit(
         if (IE3_STAT_KEYS.some((k) => next[k] !== p.ie3Stats![k])) stats.push([p.uid, next]);
       }
       if (stats.length > 0) edit.ie3Stats = stats;
+      const uses: [number, EvolutionUses][] = [];
+      for (const p of view.players) {
+        const d = draft.evolution?.[p.uid];
+        if (!p.moveEvolutionUses || !d) continue;
+        if (d.length !== TECHNIQUE_SLOTS || !d.every((v) => inRange(v, IE3_EVOLUTION_MAX))) { valid = false; continue; }
+        const next = d.map(Number) as EvolutionUses;
+        const orig = normalizeEvolutionUses(p.moveEvolutionUses);
+        if (next.some((v, i) => v !== orig[i])) uses.push([p.uid, next]);
+      }
+      if (uses.length > 0) edit.moveEvolutionUses = uses;
     }
     if (view.named) {
       const playersByUid = new Map(view.players.map((p) => [p.uid, p]));
@@ -270,7 +317,8 @@ export function buildSaveEdit(
     || edit.bButton !== undefined
     || edit.playerName !== undefined
     || edit.teamName !== undefined
-    || (edit.ie3Stats?.length ?? 0) > 0;
+    || (edit.ie3Stats?.length ?? 0) > 0
+    || (edit.moveEvolutionUses?.length ?? 0) > 0;
   return { edit, valid, hasChanges };
 }
 
@@ -441,6 +489,10 @@ function applyMockEdit(target: SaveView, edit: SaveEdit): boolean {
   for (const [uid, stats] of edit.ie3Stats ?? []) {
     const p = target.players.find((x) => x.uid === uid);
     if (p) { p.ie3Stats = { ...stats }; changed = true; }
+  }
+  for (const [uid, uses] of edit.moveEvolutionUses ?? []) {
+    const p = target.players.find((x) => x.uid === uid);
+    if (p) { p.moveEvolutionUses = [...uses]; changed = true; }
   }
   if (target.summary && edit.playerName !== undefined) { target.summary.player = edit.playerName; changed = true; }
   if (target.summary && edit.teamName !== undefined) { target.summary.team = edit.teamName; changed = true; }

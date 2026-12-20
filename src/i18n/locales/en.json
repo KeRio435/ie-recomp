@@ -1242,7 +1242,9 @@
         "speed": "Speed",
         "guts": "Guts",
         "stamina": "Stamina"
-      }
+      },
+      "uses": "Uses",
+      "usesHint": "Uses: how many times the player has used each technique, from 0 to {{max}}. The game counts them to make a technique evolve; how many it takes is not known yet. A technique you put in a slot starts at 0."
     }
   },
   "errors": {

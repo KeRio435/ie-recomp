@@ -1,7 +1,8 @@
 // The save editor (roadmap 2.3.d, 3.1, 4.1, 7.1): confirmed fields of IE2 (`docs/modding/IE2-SAVE.md`),
 // European IE1 (`docs/modding/IE1-SAVE.md`: points, items, player levels, 6 learnt special
 // techniques, plus IE1 in-game system settings) and European IE3 on 3DS (`docs/IE3-SAVE.md` of the
-// 3DS engine: points, names, owned items, levels, techniques, training bonuses). Opened from the
+// 3DS engine: points, names, owned items, levels, techniques and their use counters, training
+// bonuses). Opened from the
 // Saves page; a safety copy is made
 // before each change, the save is permanently marked as modified (decision 0011), and the previous
 // copy can be restored from here.
@@ -18,6 +19,7 @@ import { useModalClose } from "../lib/nav";
 import { foldQuery } from "../lib/virtualList";
 import { restoreBackup } from "../data/source";
 import {
+  IE3_EVOLUTION_MAX,
   IE3_PLAYER_NAME_MAX,
   IE3_STAT_KEYS,
   IE3_TEAM_NAME_MAX,
@@ -31,11 +33,14 @@ import {
   filterTechniques,
   inRange,
   ie3StatMax,
+  initialEvolutionDraft,
   initialStatsDraft,
   initialTechniqueDraft,
   nameOk,
   normalizeTechniqueSlots,
+  normalizeEvolutionUses,
   readSave,
+  setEvolutionUse,
   setTechniqueSlot,
   techniqueSlotsEqual,
   writeSave,
@@ -92,6 +97,8 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   // IE3 (3DS): names and trained bonuses, as text.
   const [playerName, setPlayerName] = useState(""), [teamName, setTeamName] = useState("");
   const [stats, setStats] = useState<Record<number, Record<Ie3StatKey, string>>>({});
+  // IE3 (3DS): the use counter of each technique slot, as text.
+  const [evolution, setEvolution] = useState<Record<number, string[]>>({});
   const [busy, setBusy] = useState(false);
   const [copy, setCopy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -113,6 +120,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     setBButton(v.ie1Settings ? v.ie1Settings.bButton : null);
     setPlayerName(v.summary?.player ?? ""); setTeamName(v.summary?.team ?? "");
     setStats(initialStatsDraft(v.players));
+    setEvolution(initialEvolutionDraft(v.players));
   }).catch((e) => setError(errorText(e, t)));
   useEffect(() => { void load(); }, [save.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -133,9 +141,9 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   const { edit, valid, hasChanges: changed } = useMemo(
     () => buildSaveEdit(view, {
       money, friendship, items, levels, techniques, sound, bButton,
-      ...(view?.game === "ie3" ? { playerName, teamName, stats } : {}),
+      ...(view?.game === "ie3" ? { playerName, teamName, stats, evolution } : {}),
     }),
-    [view, money, friendship, items, levels, techniques, sound, bButton, playerName, teamName, stats],
+    [view, money, friendship, items, levels, techniques, sound, bButton, playerName, teamName, stats, evolution],
   );
 
   const apply = () => {
@@ -194,7 +202,10 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
     () => (expandedPlayer ? normalizeTechniqueSlots(techniques[expandedPlayer.uid] ?? expandedPlayer.techniques) : normalizeTechniqueSlots()),
     [expandedPlayer, techniques],
   );
-  const expandedTechDirty = expandedPlayer !== null && !techniqueSlotsEqual(expandedOrigSlots, expandedSlots);
+  const expandedOrigUses = useMemo(() => normalizeEvolutionUses(expandedPlayer?.moveEvolutionUses), [expandedPlayer]);
+  const expandedUses = expandedPlayer?.moveEvolutionUses ? evolution[expandedPlayer.uid] : undefined;
+  const expandedUsesDirty = !!expandedUses && expandedUses.some((v, i) => v !== String(expandedOrigUses[i]));
+  const expandedTechDirty = expandedPlayer !== null && (!techniqueSlotsEqual(expandedOrigSlots, expandedSlots) || expandedUsesDirty);
 
   const togglePlayerTechs = (uid: number) => {
     setExpandedUid((prev) => {
@@ -207,10 +218,21 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
   };
   const updatePlayerSlot = (uid: number, slotIndex: number, techniqueId: number) => {
     setDone(null);
+    const orig = viewPlayersByUid.get(uid);
     setTechniques((prev) => ({
       ...prev,
-      [uid]: setTechniqueSlot(prev[uid] ?? viewPlayersByUid.get(uid)?.techniques, slotIndex, techniqueId),
+      [uid]: setTechniqueSlot(prev[uid] ?? orig?.techniques, slotIndex, techniqueId),
     }));
+    // IE3: a technique put in a slot starts with no uses; its own technique back gets its count back.
+    if (orig?.moveEvolutionUses) {
+      const back = normalizeTechniqueSlots(orig.techniques)[slotIndex] === techniqueId;
+      const count = back ? String(normalizeEvolutionUses(orig.moveEvolutionUses)[slotIndex]) : "0";
+      setEvolution((prev) => ({ ...prev, [uid]: setEvolutionUse(prev[uid], slotIndex, count) }));
+    }
+  };
+  const setUse = (uid: number, slotIndex: number, v: string) => {
+    setDone(null);
+    setEvolution((prev) => ({ ...prev, [uid]: setEvolutionUse(prev[uid], slotIndex, v) }));
   };
   const resetExpandedTechs = () => {
     if (!expandedPlayer) return;
@@ -219,6 +241,9 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
       ...prev,
       [expandedPlayer.uid]: normalizeTechniqueSlots(expandedPlayer.techniques),
     }));
+    if (expandedPlayer.moveEvolutionUses) {
+      setEvolution((prev) => ({ ...prev, [expandedPlayer.uid]: normalizeEvolutionUses(expandedPlayer.moveEvolutionUses).map(String) }));
+    }
   };
 
   const noneLabel = t("saveEdit.techNone");
@@ -395,7 +420,8 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
                   <div className="se-tech-slots">
                     {expandedSlots.map((tid, i) => {
                       const info = tid > 0 ? techById.get(tid) : undefined;
-                      const slotDirty = tid !== expandedOrigSlots[i];
+                      const useText = expandedUses?.[i];
+                      const slotDirty = tid !== expandedOrigSlots[i] || (useText !== undefined && useText !== String(expandedOrigUses[i]));
                       const slotTitle = tid === 0
                         ? t("saveEdit.techEmpty")
                         : (info?.name || t("saveEdit.techUnknown", { id: tid }));
@@ -421,6 +447,12 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
                               )}
                             </span>
                           </button>
+                          {useText !== undefined && tid !== 0 && (
+                            <label className="se-slot-uses" title={t("saveEdit.ie3.usesHint", { max: IE3_EVOLUTION_MAX })}>
+                              <small aria-hidden="true">×</small>
+                              {field(useText, (v) => setUse(expandedPlayer.uid, i, v), IE3_EVOLUTION_MAX, 0, `${t("saveEdit.ie3.uses")} · ${slotTitle}`)}
+                            </label>
+                          )}
                           {canEditTechs && tid !== 0 && (
                             <button
                               type="button"
@@ -521,6 +553,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
                     </div>
                   )}
                   <p className="hint se-tech-hint">{t("saveEdit.techHint")}</p>
+                  {expandedUses && <p className="hint se-tech-hint">× {t("saveEdit.ie3.usesHint", { max: IE3_EVOLUTION_MAX })}</p>}
                 </div>
               )}
             </div>
