@@ -448,7 +448,7 @@
       }
     },
     "inGameNote": "Audio, velocità dell’avanti veloce, riavvolgimento e notifiche degli obiettivi si impostano nel menu di pausa del gioco (Esc durante la partita). Lo schermo e i comandi si impostano qui o nel menu di pausa: entrambi leggono e scrivono le stesse impostazioni del gioco, come le icone dei pulsanti.",
-    "scopeNote": "« Tutti i giochi »: le tue preferenze (comandi, icone dei pulsanti, lingua, volume, schermo intero, sincronizzazione verticale, schermo panoramico, filtro dello schermo, dimensione della finestra) sono le stesse in ogni gioco. « {{game}} · tutte le versioni »: ciò che dipende dal tuo PC o dal gioco (risoluzione 3D, anti-aliasing, FSR, levigatura delle texture, fotogrammi intermedi, motore di rendering, limite di fotogrammi, disposizione degli schermi) resta per {{game}}, uguale in tutte le sue versioni, così un gioco più pesante può tenere un'impostazione più bassa. Il menu di pausa segue la stessa regola.",
+    "scopeNote": "Impostato solo per {{game}} (tutte le versioni), perché dipende dal tuo PC o dal gioco. Il resto vale per tutti i giochi.",
     "backups": {
       "name": "Copie di sicurezza",
       "desc": "Una copia del salvataggio prima di ogni sessione, per tornare indietro con un clic."
@@ -773,7 +773,7 @@
       "on": "Attiva",
       "off": "Disattivata"
     },
-    "forGame": "Impostazioni di {{game}}, tutte le sue versioni — quelle segnate « Tutti i giochi » valgono per ogni gioco",
+    "forGame": "Impostazioni comuni a tutti i giochi, tranne quelle segnate ● (tenute per {{game}})",
     "scopeAll": "Tutti i giochi",
     "scopeGame": "{{game}} · tutte le versioni",
     "warnOtherVersion": {

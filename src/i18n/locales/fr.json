@@ -448,7 +448,7 @@
       }
     },
     "inGameNote": "Le son, la vitesse d’accélération, le retour en arrière et les notifications de succès se règlent dans le menu pause du jeu (Échap pendant la partie). L’affichage et les commandes se règlent ici ou dans le menu pause : les deux lisent et écrivent les mêmes réglages du jeu, comme les icônes des boutons.",
-    "scopeNote": "« Tous les jeux » : tes préférences (commandes, icônes des boutons, langue, volume, plein écran, synchro verticale, écran large, filtre d’écran, taille de la fenêtre) sont les mêmes dans tous les jeux. « {{game}} · toutes versions » : ce qui dépend de ton PC ou du jeu (résolution 3D, anticrénelage, FSR, lissage des textures, images intermédiaires, moteur de rendu, limite d’images, disposition des écrans) est gardé pour {{game}}, pareil dans toutes ses versions, pour qu’un jeu plus gourmand garde un réglage plus bas. Le menu pause suit la même règle.",
+    "scopeNote": "Réglé pour {{game}} seulement (toutes versions), car ça dépend de ton PC ou du jeu. Le reste vaut pour tous les jeux.",
     "backups": {
       "name": "Copies de sécurité",
       "desc": "Une copie de la sauvegarde avant chaque partie, pour revenir en arrière d’un clic."
@@ -773,7 +773,7 @@
       "on": "Activée",
       "off": "Désactivée"
     },
-    "forGame": "Réglages du jeu {{game}}, toutes ses versions — ceux marqués « Tous les jeux » valent pour tous les jeux",
+    "forGame": "Réglages communs à tous les jeux, sauf ceux marqués ● (gardés pour {{game}})",
     "scopeAll": "Tous les jeux",
     "scopeGame": "{{game}} · toutes versions",
     "warnOtherVersion": {

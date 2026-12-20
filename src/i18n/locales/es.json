@@ -448,7 +448,7 @@
       }
     },
     "inGameNote": "El sonido, la velocidad de avance rápido, el rebobinado y las notificaciones de logros se ajustan en el menú de pausa del juego (Esc durante la partida). La pantalla y los controles se ajustan aquí o en el menú de pausa: ambos leen y escriben los mismos ajustes del juego, igual que los iconos de botones.",
-    "scopeNote": "« Todos los juegos »: tus preferencias (controles, iconos de los botones, idioma, volumen, pantalla completa, sincronización vertical, pantalla panorámica, filtro de pantalla, tamaño de la ventana) son las mismas en todos los juegos. « {{game}} · todas las versiones »: lo que depende de tu PC o del juego (resolución 3D, antialiasing, FSR, suavizado de texturas, fotogramas intermedios, motor de renderizado, límite de fotogramas, disposición de las pantallas) se guarda para {{game}}, igual en todas sus versiones, para que un juego más exigente pueda tener un ajuste más bajo. El menú de pausa sigue la misma regla.",
+    "scopeNote": "Ajustado solo para {{game}} (todas las versiones), porque depende de tu PC o del juego. El resto vale para todos los juegos.",
     "backups": {
       "name": "Copias de seguridad",
       "desc": "Una copia de la partida guardada antes de cada sesión, para volver atrás en un clic."
@@ -773,7 +773,7 @@
       "on": "Activada",
       "off": "Desactivada"
     },
-    "forGame": "Ajustes de {{game}}, todas sus versiones — los marcados « Todos los juegos » valen para todos los juegos",
+    "forGame": "Ajustes comunes a todos los juegos, salvo los marcados ● (guardados para {{game}})",
     "scopeAll": "Todos los juegos",
     "scopeGame": "{{game}} · todas las versiones",
     "warnOtherVersion": {

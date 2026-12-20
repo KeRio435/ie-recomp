@@ -60,8 +60,10 @@ const GameScope = createContext("");
 function ScopeTag({ scope }: { scope: "all" | "game" }) {
   const { t } = useTranslation();
   const game = useContext(GameScope);
-  if (scope === "game" && !game) return null;
-  return <i className={`scope-tag ${scope}`}>{scope === "all" ? t("settings.scopeAll") : t("settings.scopeGame", { game })}</i>;
+  // Only the exceptions are marked: a small dot on what a game keeps for itself; the rest is shared.
+  if (scope === "all" || !game) return null;
+  const label = t("settings.scopeGame", { game });
+  return <i className="scope-dot" title={label} aria-label={label} />;
 }
 
 function Opt({ k, desc, dim, wide, scope, children }: { k: string; desc?: string; dim?: boolean; wide?: boolean; scope?: "all" | "game"; children: ReactNode }) {
@@ -503,7 +505,7 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
   let body: ReactNode = null;
   // Which file a setting goes to: the display is the version's own, the controls the whole game's.
   const family = game ? t(`games.family.${game.game}`, { defaultValue: gameName(t, game) }) : "";
-  const scopeNote = game ? <p className="opt-note scope-note"><ScopeTag scope="all" /> <ScopeTag scope="game" /> {t("settings.scopeNote", { game: family })}</p> : null;
+  const scopeNote = game ? <p className="opt-note scope-note"><i className="scope-dot" aria-hidden="true" /> {t("settings.scopeNote", { game: family })}</p> : null;
   if (activeSection === "display") body = g && <>{scopeNote}<DisplaySection g={g} save={save} ctr={ctr} /></>;
   else if (activeSection === "saves") body = <BackupsSection onNote={onNote} />;
   else if (activeSection === "folders") body = <FoldersSection onNote={onNote} />;

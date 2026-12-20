@@ -448,7 +448,7 @@
       }
     },
     "inGameNote": "Sound, fast-forward speed, rewind and achievement notifications are set in the game's pause menu (Esc during the game). The display and the controls are set here or in the pause menu: both read and write the same game settings, like the button icons.",
-    "scopeNote": "“All games”: your preferences (controls, button icons, language, volume, fullscreen, vsync, widescreen, screen filter, window size) are the same in every game. “{{game}} · all versions”: what depends on your PC or on the game (3D resolution, anti-aliasing, FSR, texture smoothing, frames in between, renderer, frame cap, screen layout) is kept for {{game}}, the same in all its versions, so a heavier game can keep a lower setting. The pause menu follows the same rule.",
+    "scopeNote": "Set for {{game}} only (all versions), as it depends on your PC or the game. Everything else applies to all games.",
     "backups": {
       "name": "Backups",
       "desc": "A copy of the save before each session, to go back in one click."
@@ -773,7 +773,7 @@
       "on": "On",
       "off": "Off"
     },
-    "forGame": "Settings of {{game}}, all its versions — those marked “All games” are shared by every game",
+    "forGame": "Settings shared by all games, except those marked ● (kept for {{game}})",
     "scopeAll": "All games",
     "scopeGame": "{{game}} · all versions",
     "warnOtherVersion": {
