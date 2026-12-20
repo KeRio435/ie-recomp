@@ -547,6 +547,7 @@ export function SaveEditor({ save, running, onClose }: { save: Save; running: bo
           </>}
         </>}
         {done && <p className="se-note ok"><Icon name="check" /> {done}</p>}
+        <p className="hint se-scope"><Icon name="save" /> {t("saveEdit.scope")}</p>
         <p className="hint">{t("saveEdit.safety")}</p>
       </div>
       <div className="ft">

@@ -1026,7 +1026,7 @@
     "edited": "modifié",
     "reset": "Valeurs du jeu",
     "none": "Rien trouvé",
-    "tip": "Enregistré comme le mod « Editor » : des correctifs sur les tables de votre cartouche, que vous pouvez partager (page Mods). Pris en compte au prochain lancement du jeu.",
+    "tip": "Enregistré comme le mod « Editor » : des correctifs sur les tables de ta cartouche, que tu peux partager (page Mods). Il change le jeu lui-même, pour toutes les sauvegardes de cette cartouche, dès le prochain lancement. Les supertechniques déjà apprises et ta propre équipe restent celles de chaque sauvegarde : pour changer une seule sauvegarde, utilise « Modifier cette sauvegarde » sur la page Sauvegardes.",
     "name": "Nom",
     "short": "Nom court",
     "nickname": "Surnom",
@@ -1217,6 +1217,7 @@
     "restore": "Restaurer la version précédente",
     "restored": "Version précédente restaurée",
     "safety": "Avant chaque modification, le lanceur copie la sauvegarde dans le dossier backups et la marque pour toujours comme « Modifiée ». Seuls les champs connus avec certitude sont proposés.",
+    "scope": "Ces changements ne sont écrits que dans cette sauvegarde. L’onglet Éditeur, lui, change le jeu lui-même, pour toutes les sauvegardes.",
     "region": "Les sauvegardes de cette cartouche ne se modifient pas encore : leur format n’a pas encore été vérifié pour cette région. Elles se jouent normalement.",
     "ie3": {
       "location": "Lieu",

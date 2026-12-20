@@ -1026,7 +1026,7 @@
     "edited": "modificado",
     "reset": "Valores del juego",
     "none": "No se ha encontrado nada",
-    "tip": "Se guarda como el mod «Editor»: parches sobre las tablas de tu cartucho que puedes compartir (página Mods). Se aplica al iniciar el juego de nuevo.",
+    "tip": "Se guarda como el mod «Editor»: parches sobre las tablas de tu cartucho que puedes compartir (página Mods). Cambia el juego en sí, para todas las partidas de este cartucho, desde el próximo inicio. Las supertécnicas ya aprendidas y tu propio equipo siguen como en cada partida: para cambiar una sola partida, usa «Editar esta partida» en la página Partidas guardadas.",
     "name": "Nombre",
     "short": "Nombre corto",
     "nickname": "Apodo",
@@ -1217,6 +1217,7 @@
     "restore": "Restaurar versión anterior",
     "restored": "Versión anterior restaurada",
     "safety": "Antes de cada cambio, el lanzador copia la partida en la carpeta de copias de seguridad y la marca permanentemente como Modificada. Solo se muestran los campos verificados con certeza.",
+    "scope": "Estos cambios solo se escriben en esta partida. La pestaña Editor cambia el juego en sí, para todas las partidas.",
     "region": "Las partidas de este cartucho aún no se pueden editar: su formato todavía no está verificado para esta región. Se juegan con normalidad.",
     "ie3": {
       "location": "Lugar",

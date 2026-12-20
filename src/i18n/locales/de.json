@@ -1026,7 +1026,7 @@
     "edited": "geändert",
     "reset": "Spielwerte",
     "none": "Nichts gefunden",
-    "tip": "Wird als Mod „Editor“ gespeichert: Patches über den Tabellen deines Moduls, die du teilen kannst (Seite Mods). Wirkt beim nächsten Spielstart.",
+    "tip": "Wird als Mod „Editor“ gespeichert: Patches über den Tabellen deines Moduls, die du teilen kannst (Seite Mods). Er ändert das Spiel selbst, für alle Spielstände dieses Moduls, ab dem nächsten Start. Bereits gelernte Spezialtechniken und dein eigenes Team bleiben in jedem Spielstand erhalten: Um nur einen Spielstand zu ändern, nutze „Diesen Spielstand bearbeiten“ auf der Seite Spielstände.",
     "name": "Name",
     "short": "Kurzname",
     "nickname": "Spitzname",
@@ -1217,6 +1217,7 @@
     "restore": "Vorherige Version wiederherstellen",
     "restored": "Vorherige Version wiederhergestellt",
     "safety": "Vor jeder Änderung kopiert der Launcher den Spielstand in den Sicherungsordner und markiert ihn dauerhaft als Bearbeitet. Es werden nur sicher geprüfte Felder angezeigt.",
+    "scope": "Diese Änderungen werden nur in diesen Spielstand geschrieben. Der Tab Editor ändert dagegen das Spiel selbst, für alle Spielstände.",
     "region": "Spielstände dieses Moduls lassen sich noch nicht bearbeiten: Ihr Aufbau wurde für diese Region noch nicht geprüft. Sie lassen sich normal spielen.",
     "ie3": {
       "location": "Ort",

@@ -1026,7 +1026,7 @@
     "edited": "changed",
     "reset": "Game's values",
     "none": "Nothing found",
-    "tip": "Saved as the “Editor” mod: patches over your cartridge's tables, which you can share (Mods page). Takes effect at the next start of the game.",
+    "tip": "Saved as the “Editor” mod: patches over your cartridge's tables, which you can share (Mods page). It changes the game itself, for every save of this cartridge, from the next start. Special techniques already learnt and your own team stay as each save has them: to change one save only, use “Edit this save” on the Saves page.",
     "name": "Name",
     "short": "Short name",
     "nickname": "Nickname",
@@ -1217,6 +1217,7 @@
     "restore": "Restore previous version",
     "restored": "Previous version restored",
     "safety": "Before each change, the launcher copies the save to the backups folder and permanently marks it as Modified. Only the fields known for sure are shown.",
+    "scope": "These changes are written into this save only. The Editor tab changes the game itself, for every save.",
     "region": "Saves of this cartridge cannot be edited yet: their layout has not been checked for this region. They play normally.",
     "ie3": {
       "location": "Area",

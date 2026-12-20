@@ -282,3 +282,6 @@
 .save-edit .se-stat .field.num { width: 100%; height: 30px; }
 .save-edit .se-stat.dirty small { color: var(--yellow); }
 .save-edit .se-stats .hint { margin: 0; }
+/* What the save editor changes (this save only), against the game editor (every save). */
+.save-edit .hint.se-scope { display: flex; align-items: flex-start; gap: 6px; color: #cfe8ff; }
+.save-edit .hint.se-scope .ic { flex: none; width: 14px; height: 14px; margin-top: 1px; }

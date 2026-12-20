@@ -1026,7 +1026,7 @@
     "edited": "modificato",
     "reset": "Valori del gioco",
     "none": "Nessun risultato",
-    "tip": "Salvato come mod “Editor”: patch sulle tabelle della tua cartuccia, che puoi condividere (pagina Mod). Ha effetto al prossimo avvio del gioco.",
+    "tip": "Salvato come mod “Editor”: patch sulle tabelle della tua cartuccia, che puoi condividere (pagina Mod). Cambia il gioco stesso, per tutti i salvataggi di questa cartuccia, dal prossimo avvio. Le tecniche speciali già apprese e la tua squadra restano quelle di ogni salvataggio: per cambiare un solo salvataggio, usa “Modifica questo salvataggio” nella pagina Salvataggi.",
     "name": "Nome",
     "short": "Nome breve",
     "nickname": "Soprannome",
@@ -1217,6 +1217,7 @@
     "restore": "Ripristina la versione precedente",
     "restored": "Versione precedente ripristinata",
     "safety": "Prima di ogni modifica, il launcher copia il salvataggio nella cartella backups e lo contrassegna per sempre come Modificato. Sono mostrati solo i campi conosciuti con certezza.",
+    "scope": "Queste modifiche vengono scritte solo in questo salvataggio. La scheda Editor cambia invece il gioco stesso, per tutti i salvataggi.",
     "region": "I salvataggi di questa cartuccia non si possono ancora modificare: il loro formato non è ancora stato verificato per questa regione. Si giocano normalmente.",
     "ie3": {
       "location": "Luogo",
