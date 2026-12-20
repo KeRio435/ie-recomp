@@ -27,10 +27,14 @@ export function errorText(e: unknown, t: TFunction): string {
   for (const k of ["given", "wanted"]) if (params[k]) params[k] = idLabel(t, String(params[k]));
   // A save of another version: its exact version, as the game menu shows it, original cartridge
   // title then "Region · Language" ("Inazuma Eleven — Espagne · Español (YEES)").
-  if (f.code === "saves.otherGame") {
+  if (f.code === "saves.otherGame" || f.code === "saves.otherVersion") {
     const v = versionText(t, String(params.version ?? params.code ?? ""), params.region ? String(params.region) : undefined);
     if (v.game) params.game = v.game;
     params.region = v.region;
+    if (params.current) {
+      const c = versionText(t, String(params.current));
+      params.current = [c.game, c.region].filter(Boolean).join(" — ") || String(params.current);
+    }
   }
   const text = t(key, { ...params, defaultValue: "" });
   return text && text !== key ? text : f.message || f.code;

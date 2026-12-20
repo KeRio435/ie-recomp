@@ -616,6 +616,11 @@ i.art { display: block; font-style: normal; }
 /* A save made by another cartridge (another version or region): « Blizzard · ES ». */
 .origin { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; color: var(--cyan, #3ad0ff); border: 1px solid currentColor; transform: skewX(-12deg); vertical-align: 1px; }
 .origin.mark { color: var(--yellow, #ffd34d); }
+/* « Other versions »: the saves made by another cartridge, after the version's own (Saves page,
+   save menu). */
+.list-sep, .menu .vt.vt-sub { margin: 10px 4px 6px 8px; font-family: KT; font-size: 11.5px; color: #9fb3d9; letter-spacing: .45px; text-transform: uppercase; }
+.list-sep { display: flex; align-items: center; gap: 8px; }
+.list-sep::after { content: ""; flex: 1; height: 1px; background: rgba(120, 190, 255, .18); }
 .nm .origin { margin: 4px 6px 0 0; }
 .save-row.picked .origin { color: #fff; }
 .save-row.picked .origin.mark { color: var(--yellow, #ffd34d); }

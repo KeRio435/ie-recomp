@@ -51,6 +51,10 @@ export function saveOrigin(t: TFunction, code: string | undefined, current: stri
   return t("saves.origin", { version: t(`saves.versionShort.${version}`), region: regionOfCode(code) });
 }
 
+/** Whether another cartridge than the version played made this save (another region, or the
+ *  other half of IE2): it is listed under « Other versions » and only played after a warning. */
+export const isOtherVersion = (s: Pick<Save, "code">, current: string) => !!s.code && s.code.length === 4 && s.code !== current;
+
 /** The exact version of a game code, as the game menu shows it: its original cartridge title, then
  *  « Region · Language » (« Inazuma Eleven — Espagne · Español »). `region`: the region code to
  *  show for a code the launcher does not know. */

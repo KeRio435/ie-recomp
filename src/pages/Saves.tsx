@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Act, Chapters, Empty, Sk } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago, cartridgeLanguages, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
+import { ago, cartridgeLanguages, isOtherVersion, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
 import { rulesFor, unlockedCount } from "../data/achievements";
 import type { Game, Save } from "../data/types";
 import { usePageKeys } from "../lib/nav";
@@ -34,7 +34,10 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   const name = (x: Save) => saveName(t, x);
   const origin = (x: Save) => saveOrigin(t, x.code, game.id);
   const sub = cartridgeSubtitle(t, game);
-  const sorted = [...saves].sort(sorters[sort]);
+  // The version's own saves first; those made by another cartridge after, under « Other versions ».
+  const all = [...saves].sort(sorters[sort]);
+  const others = all.filter((x) => isOtherVersion(x, game.id));
+  const sorted = [...all.filter((x) => !isOtherVersion(x, game.id)), ...others];
   const step = (d: number) => { const i = sorted.findIndex((x) => x.id === s.id); onPick(sorted[Math.min(sorted.length - 1, Math.max(0, i + d))].id); };
   usePageKeys({ a: onPlay, x: () => actions.onDuplicate(s.id), up: () => step(-1), down: () => step(1) });
   const tag = (x: Save) => (
@@ -65,12 +68,15 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
       <div className="page split">
         <div className="list">
           {sorted.map((x) => (
-            <button key={x.id} className={`row save-row${x.id === s.id ? " picked" : ""}`} onClick={() => onPick(x.id)} onDoubleClick={onPlay}>
+            <Fragment key={x.id}>
+            {x === others[0] && <div className="list-sep" title={t("saves.otherVersionsHint")}>{t("saves.otherVersions")}</div>}
+            <button className={`row save-row${x.id === s.id ? " picked" : ""}`} onClick={() => onPick(x.id)} onDoubleClick={onPlay}>
               <Art id={x.art} className="thumb-row" />
               <div><b className="nm2" title={name(x)}><span>{saveNameParts(t, x)[0]}</span>{saveNameParts(t, x)[1] && <em>{saveNameParts(t, x)[1]}</em>}</b><div className="sub">{tag(x)}{x.team} · {playTime(t, x.playMinutes)} · {when(x)}</div></div>
               <Chapters done={x.chapter} />
               <div className="n"><small>{t("home.level")}</small>{x.level}</div>
             </button>
+            </Fragment>
           ))}
           <button className="drop" onClick={actions.onImport}><Icon name="import" /> {t("saves.importSav")}</button>
           <div className="list-tools">

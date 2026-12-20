@@ -34,6 +34,7 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 - **Sfondi presi dalla tua cartuccia**: il launcher non ha più sfondi integrati; usa un'immagine della tua cartuccia, o una tua immagine.
 - **Più comodo con tastiera e controller**: la galleria si ingrandisce e si scorre con le frecce, le mod si riordinano con la tastiera e mostrano meglio i loro conflitti, e la pagina degli obiettivi mostra i tuoi punti.
 - **Importazioni dei salvataggi controllate**: un salvataggio vuoto, rovinato o di un altro gioco viene rifiutato. I salvataggi di DeSmuME (.dsv) e delle flash card sono accettati.
+- **Salvataggi di ogni versione**: i salvataggi della cartuccia in uso vengono per primi. Quelli creati con un’altra cartuccia (altra regione, o Tempesta di Fuoco con Bufera di Neve) sono elencati in « Altre versioni » e si avviano solo dopo un avviso, con un pulsante « Gioca comunque ». L’importazione di un salvataggio di un altro gioco indica la sua versione esatta.
 
 ### Correzioni
 - **Scelta della cartuccia**: passare in fretta da una cartuccia all'altra, per esempio Tempête de Feu → Tempête de Glace → Tempête de Feu, a volte finiva su quella sbagliata. La cartuccia scelta è ora sempre quella mostrata e avviata.

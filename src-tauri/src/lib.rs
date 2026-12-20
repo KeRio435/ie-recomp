@@ -265,9 +265,11 @@ fn configure_restart_env(cmd: &mut std::process::Command, on_play: settings::OnP
 
 /// Starts the game with the chosen save; none: a new game in a new save file (`game::new_save`,
 /// a free name: the existing saves are never touched). Returns the save used. Sends
-/// `game-exited` to the interface when it closes.
+/// `game-exited` to the interface when it closes. A save made by another cartridge (another
+/// region or the other half of IE2) is refused with `saves.otherVersion` unless `force`: the
+/// player chose « Play anyway ».
 #[tauri::command]
-async fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, String> {
+async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) -> Result<String, String> {
     blocking(move || {
         if let Some(s) = &save {
             if !saves::valid_name(s) {
@@ -279,6 +281,18 @@ async fn play(app: tauri::AppHandle, save: Option<String>) -> Result<String, Str
         let v = game::version();
         if v.is_3ds() {
             return play_3ds(app, d, v);
+        }
+        if let (Some(s), false) = (&save, force.unwrap_or(false)) {
+            if let Some(code) = saves::other_version(&d.saves(), s, v.code) {
+                let of = cartridge::version_of_save(&code);
+                return Err(fail("saves.otherVersion")
+                    .with("game", of.map_or("Inazuma Eleven", |o| o.title))
+                    .with("region", of.map_or("", |o| o.region))
+                    .with("code", &code)
+                    .with("version", of.map_or(code.as_str(), |o| o.code))
+                    .with("current", v.code)
+                    .into());
+            }
         }
         let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
         let exe = prepare::exe_of(&d, sdk.as_ref(), v);

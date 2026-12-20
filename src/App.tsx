@@ -30,8 +30,8 @@ import { inTauri } from "./lib/backend";
 import { achievementsFor } from "./data/achievements";
 import type { Game, Mod, Save, Shot } from "./data/types";
 import { Backdrop, reloadArt } from "./lib/art";
-import { cartridgeLanguages, saveName } from "./lib/format";
-import { errorText } from "./lib/errors";
+import { cartridgeLanguages, isOtherVersion, saveName, versionText } from "./lib/format";
+import { errorCode, errorText } from "./lib/errors";
 import { usePreparation, type Prep } from "./lib/preparation";
 import { languages, setLanguage } from "./i18n";
 import { takeGameChoice } from "./lib/pad";
@@ -105,12 +105,18 @@ export default function App() {
   // A settings page asked from outside (search): Settings opens on it.
   const [settingsAt, setSettingsAt] = useState<{ section: string; n: number } | null>(null);
 
-  // The saves in the game folder (Rust side); the most recent is chosen at first.
+  // The saves in the game folder (Rust side): the one in the version's settings file if listed,
+  // otherwise the most recent of the version's own cartridge, otherwise the most recent.
+  const firstSave = (list: Save[], cur: string | null | undefined) => {
+    if (cur && list.some((s) => s.id === cur)) return cur;
+    const id = currentGame()?.id;
+    return (list.find((s) => !id || !isOtherVersion(s, id)) ?? list[0])?.id ?? "";
+  };
   useEffect(() => {
     // The save from ie2firestorm.ini (the game's) if it is in the list, otherwise the most recent.
     Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
       setSaves(list);
-      setSaveId((id) => id || (list.some((s) => s.id === cur) ? cur! : list[0]?.id ?? ""));
+      setSaveId((id) => id || firstSave(list, cur));
     })
       .catch((e) => { console.error("Could not read the saves", e); setSaves([]); });
   }, []);
@@ -222,7 +228,7 @@ export default function App() {
     Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
       if (mine !== savesRead.current) return;
       setSaves(list);
-      setSaveId(list.some((s) => s.id === cur) ? cur! : list[0]?.id ?? "");
+      setSaveId(firstSave(list, cur));
     }).catch(() => {});
     loadMods().then(setMods).catch(() => {});
   }, [reloadGames]);
@@ -310,12 +316,19 @@ export default function App() {
   // which is chosen once the game closes.
   const [confirmNew, setConfirmNew] = useState(false);
   const newGameFile = useRef<string | null>(null);
-  const start = (id?: string) => {
+  // A save made by another cartridge (another region, the other half of IE2) is never started
+  // silently: it asks first, and « Play anyway » forces it (the Rust side checks it too).
+  const [otherSave, setOtherSave] = useState<Save | null>(null);
+  const start = (id?: string, force = false) => {
     if (prepping) { setPage("home"); return; }
     if (running) return;
+    const chosen = id ? saves?.find((x) => x.id === id) : undefined;
+    if (!force && chosen && !ctr && isOtherVersion(chosen, game.id)) { setOtherSave(chosen); return; }
     setPlayError(null);
-    startGame(id).then((used) => { if (!id) newGameFile.current = used; setRunning(inTauri); }).catch((e) => setPlayError(e ?? "?"));
+    startGame(id, force).then((used) => { if (!id) newGameFile.current = used; setRunning(inTauri); })
+      .catch((e) => { if (chosen && errorCode(e) === "saves.otherVersion") setOtherSave(chosen); else setPlayError(e ?? "?"); });
   };
+  const versionOf = (code: string) => { const v = versionText(t, code); return `${[v.game, v.region].filter(Boolean).join(" — ")} (${code})`; };
   const play = () => start(ctr ? undefined : save?.id);
   const newGame = () => { setConfirmNew(false); setMenu(null); setPage("home"); start(); };
   // Game closed: the button comes back, and the saves are read again (the game just wrote).
@@ -332,7 +345,7 @@ export default function App() {
         setSaves(list);
         const fresh = newGameFile.current;
         newGameFile.current = null;
-        setSaveId((id) => (fresh && list.some((s) => s.id === fresh) ? fresh : list.some((s) => s.id === id) ? id : list.some((s) => s.id === cur) ? cur! : list[0]?.id ?? ""));
+        setSaveId((id) => (fresh && list.some((s) => s.id === fresh) ? fresh : list.some((s) => s.id === id) ? id : firstSave(list, cur)));
       }).catch(() => {});
     }).then((f) => { if (alive) off = f; else f(); }).catch(() => {});
     return () => { alive = false; off?.(); };
@@ -482,7 +495,7 @@ export default function App() {
 
       {(menu || news) && <div className="veil" onClick={() => { setMenu(null); setNews(false); }} />}
       {search && <><div className="veil" onClick={() => setSearch(false)} /><Search items={searchItems} onClose={() => setSearch(false)} /></>}
-      {menu === "save" && saves && save && <SaveMenu saves={saves} current={save.id} at={page === "achievements" ? { right: 44, top: 176 } : undefined} onPick={(id) => { setSaveId(id); setMenu(null); }} onManage={() => { setPage("saves"); setMenu(null); }} onImport={saveActions.onImport} />}
+      {menu === "save" && saves && save && <SaveMenu saves={saves} current={save.id} game={game.id} at={page === "achievements" ? { right: 44, top: 176 } : undefined} onPick={(id) => { setSaveId(id); setMenu(null); }} onManage={() => { setPage("saves"); setMenu(null); }} onImport={saveActions.onImport} />}
       {menu === "lang" && <LangMenu langs={langs} current={i18n.language} onPick={(c) => { setLanguage(c); setMenu(null); }} />}
       {menu === "music" && <MusicMenu />}
       {menu === "game" && <GameMenu games={games} current={noGame ? "" : game.id} onPick={pickGame} onAdd={addCartridge} />}
@@ -494,6 +507,12 @@ export default function App() {
         <div className="veil" onClick={() => setConfirmDelete(null)} />
         <Confirm danger title={t("saves.deleteTitle")} ok={t("saves.delete")} onOk={() => doDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)}
           text={t("saves.deleteText", { name: saveName(t, confirmDelete) })} />
+      </>}
+      {otherSave && <>
+        <div className="veil" onClick={() => setOtherSave(null)} />
+        <Confirm safe title={t("saves.otherVersionTitle")} ok={t("saves.playAnyway")}
+          onOk={() => { const id = otherSave.id; setOtherSave(null); start(id, true); }} onCancel={() => setOtherSave(null)}
+          text={t("saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })} />
       </>}
       {confirmNew && <>
         <div className="veil" onClick={() => setConfirmNew(false)} />

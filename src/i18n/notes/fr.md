@@ -34,6 +34,7 @@ Traduction de en.md : mêmes versions, mêmes entrées, mêmes titres de section
 - **Fonds tirés de ta cartouche** : le launcher n'a plus de fonds intégrés ; il prend une image de ta cartouche, ou ta propre image.
 - **Plus simple au clavier et à la manette** : la galerie zoome et se parcourt avec les flèches, les mods se réordonnent au clavier et montrent mieux leurs conflits, et la page des succès affiche tes points.
 - **Imports de sauvegardes vérifiés** : une sauvegarde vide, abîmée ou d'un autre jeu est refusée. Les sauvegardes de DeSmuME (.dsv) et de cartes flash sont acceptées.
+- **Sauvegardes de chaque version** : les sauvegardes de la cartouche jouée viennent en premier. Celles faites avec une autre cartouche (autre région, ou Tempête de Feu sous Tempête de Glace) sont rangées dans « Autres versions » et ne se lancent qu’après un avertissement, avec un bouton « Jouer quand même ». L’import d’une sauvegarde d’un autre jeu nomme sa version exacte.
 
 ### Corrigé
 - **Choix de la cartouche** : passer vite d'une cartouche à l'autre, par exemple Tempête de Feu → Tempête de Glace → Tempête de Feu, finissait parfois sur la mauvaise. La cartouche choisie est maintenant toujours celle affichée et lancée.

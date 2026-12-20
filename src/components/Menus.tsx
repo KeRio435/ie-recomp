@@ -1,9 +1,9 @@
 // Drop-down menus: change save, language, game.
-import { useState, type CSSProperties } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
 import { Art, GameThumb } from "../lib/art";
-import { ago, cartridgeLanguages, cartridgeLanguagesCompact, saveName } from "../lib/format";
+import { ago, cartridgeLanguages, cartridgeLanguagesCompact, isOtherVersion, saveName, saveOrigin } from "../lib/format";
 import type { Game, Language, Save } from "../data/types";
 import { FireIce } from "./FireIce";
 import { RegionBadge } from "./Cartridges";
@@ -26,18 +26,25 @@ import {
 } from "../lib/cartridges";
 
 /** Under Home's "Change", or (`at`) under another button that opens it. */
-export function SaveMenu({ saves, current, at, onPick, onManage, onImport }: { saves: Save[]; current: string; at?: CSSProperties; onPick: (id: string) => void; onManage: () => void; onImport: () => void }) {
+export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport }: { saves: Save[]; current: string; game: string; at?: CSSProperties; onPick: (id: string) => void; onManage: () => void; onImport: () => void }) {
   const { t, i18n } = useTranslation();
+  // The version's own saves first; those of another cartridge after, under « Other versions ».
+  const others = saves.filter((s) => isOtherVersion(s, game));
+  const list = [...saves.filter((s) => !isOtherVersion(s, game)), ...others];
   return (
     <div className="menu" style={{ ...(at ?? { left: 620, bottom: 150 }), width: 400 }}>
       <div className="vt">{t("home.changeTitle")}<span>{t("home.count", { count: saves.length })}</span></div>
-      {saves.map((s) => (
-        <button key={s.id} className={`mi${s.id === current ? " on" : ""}`} onClick={() => onPick(s.id)}>
+      {list.map((s) => (
+        <Fragment key={s.id}>
+        {s === others[0] && <div className="vt vt-sub" title={t("saves.otherVersionsHint")}>{t("saves.otherVersions")}</div>}
+        <button className={`mi${s.id === current ? " on" : ""}`} onClick={() => onPick(s.id)}>
           <Art id={s.art} className="mthumb" />
           <div className="tx"><b>{saveName(t, s)}</b>
-            <small>{t("home.menuInfo", { team: s.team, level: s.level, when: ago(t, s.lastPlayed, i18n.language) })}</small></div>
+            <small>{others.includes(s) && <span className="origin" title={t("saves.originTitle", { code: s.code })}>{saveOrigin(t, s.code, game)}</span>}
+              {t("home.menuInfo", { team: s.team, level: s.level, when: ago(t, s.lastPlayed, i18n.language) })}</small></div>
           {s.id === current && <Icon name="check" />}
         </button>
+        </Fragment>
       ))}
       <div className="mfoot"><button onClick={onManage}><Icon name="save" /> {t("home.manage")}</button><button onClick={onImport}><Icon name="import" /> {t("home.import")}</button></div>
     </div>

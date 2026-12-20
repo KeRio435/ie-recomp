@@ -107,8 +107,10 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true
 }
 
 /** Asks for confirmation before an action that cannot be undone in one click (delete…). */
-export function Confirm({ title, text, ok, danger, onOk, onCancel }: {
+export function Confirm({ title, text, ok, danger, safe, onOk, onCancel }: {
   title: string; text: string; ok: string; danger?: boolean; onOk: () => void; onCancel: () => void;
+  /** Focus Cancel first without the red style (a warning, not a deletion). */
+  safe?: boolean;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -120,8 +122,8 @@ export function Confirm({ title, text, ok, danger, onOk, onCancel }: {
   useEffect(() => {
     const btns = safeFocus.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
     if (!btns?.length) return;
-    initialFocus.current = danger && btns.length > 1 ? btns[1] : btns[0];
-  }, [danger]);
+    initialFocus.current = (danger || safe) && btns.length > 1 ? btns[1] : btns[0];
+  }, [danger, safe]);
   useDialogFocus(box, true, { initialFocus });
   return (
     <div ref={box} tabIndex={-1} className="vp modal confirm" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>

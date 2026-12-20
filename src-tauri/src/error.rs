@@ -35,6 +35,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("saves.empty", "This save file is empty (no game saved yet)"),
     ("saves.corrupt", "This save file is damaged (invalid checksum)"),
     ("saves.otherGame", "This save is for {game} — {region} ({code}): switch to that version before importing it"),
+    ("saves.otherVersion", "This save was made with {game} — {region} ({code}), not with the version played ({current})"),
     ("saves.copyFailed", "Could not copy the save: {detail}"),
     ("saves.exportFailed", "Could not copy to {path}: {detail}"),
     ("saves.deleteFailed", "Could not delete {id}: {detail}"),

@@ -34,6 +34,7 @@
 - **Hintergründe aus deinem Modul**: Der Launcher hat keine eingebauten Hintergründe mehr; er nutzt ein Bild aus deinem Modul oder ein eigenes Bild.
 - **Einfacher mit Tastatur und Controller**: Die Galerie zoomt und blättert mit den Pfeiltasten, Mods lassen sich per Tastatur umsortieren und zeigen ihre Konflikte klarer, und die Erfolgsseite zeigt deine Punkte.
 - **Geprüfte Spielstand-Importe**: Ein leerer, beschädigter oder fremder Spielstand wird abgelehnt. Spielstände von DeSmuME (.dsv) und von Flashkarten werden angenommen.
+- **Spielstände je Version**: Die Spielstände des gespielten Moduls stehen zuerst. Die mit einem anderen Modul erstellten (andere Region, oder Firestorm unter Blizzard) stehen unter „Andere Versionen“ und starten erst nach einer Warnung, mit der Schaltfläche „Trotzdem spielen“. Beim Import eines Spielstands eines anderen Spiels wird seine genaue Version genannt.
 
 ### Behoben
 - **Modulwahl**: Ein schneller Wechsel zwischen Modulen, etwa Tempête de Feu → Tempête de Glace → Tempête de Feu, endete manchmal beim falschen. Das gewählte Modul wird jetzt immer angezeigt und gespielt.

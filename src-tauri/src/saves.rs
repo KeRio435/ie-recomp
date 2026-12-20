@@ -680,6 +680,20 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
     list(dir).into_iter().filter(|s| crate::cartridge::version_of_save(&s.summary.code).is_some_and(|v| v.saves == group)).collect()
 }
 
+/// The game code of the save `id` of `dir` when another cartridge made it than the version
+/// played (`code`): a Spanish save under the French cartridge, a Firestorm save under Blizzard.
+/// The game only starts it when the player asks to play it anyway (owner's tests of 0.1.33).
+/// None for the version's own saves and for a file that cannot be read.
+pub fn other_version(dir: &Path, id: &str, code: &str) -> Option<String> {
+    if !valid_name(id) {
+        return None;
+    }
+    let path = dir.join(id);
+    std::fs::metadata(&path).ok().filter(|m| m.is_file() && m.len() <= MAX_IMPORT_BYTES)?;
+    let s = read(&std::fs::read(&path).ok()?);
+    (s.valid && !s.empty && !s.code.is_empty() && s.code != code).then_some(s.code)
+}
+
 /// The `.sav` saves of a folder (unreadable files or those of another game are ignored).
 pub fn list(dir: &Path) -> Vec<SaveFile> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
@@ -1617,6 +1631,15 @@ mod tests {
             assert!(list_for(&dir, "YEEJ").iter().all(|s| s.id != id));
             assert!(list_for(&dir, "BEEF").iter().all(|s| s.id != id));
         }
+        // Listed together, but only the YEEF save is the French cartridge's own: the others need
+        // the player's "play anyway" (other_version gives their code).
+        for s in list_for(&dir, "YEEF") {
+            let other = other_version(&dir, &s.id, "YEEF");
+            assert_eq!(other.is_none(), s.summary.code == "YEEF", "{}", s.id);
+            assert_eq!(other_version(&dir, &s.id, &s.summary.code), None);
+        }
+        assert_eq!(other_version(&dir, "../outside.sav", "YEEF"), None);
+        assert_eq!(other_version(&dir, "missing.sav", "YEEF"), None);
 
         // Cross-game / cross-layout imports are rejected cleanly instead of imported-and-hidden.
         let yeef_src = root.join("YEEF.sav");

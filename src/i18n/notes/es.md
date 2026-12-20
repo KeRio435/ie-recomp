@@ -34,6 +34,7 @@ Traducción de en.md: mismas versiones, mismas entradas y mismos títulos de sec
 - **Fondos sacados de tu cartucho**: el lanzador ya no trae fondos propios; usa una imagen de tu cartucho o una imagen tuya.
 - **Más cómodo con teclado y mando**: la galería se amplía y se recorre con las flechas, los mods se reordenan con el teclado y muestran mejor sus conflictos, y la página de logros muestra tus puntos.
 - **Importación de partidas comprobada**: se rechaza una partida vacía, dañada o de otro juego. Se aceptan las partidas de DeSmuME (.dsv) y de tarjetas flash.
+- **Partidas de cada versión**: primero aparecen las partidas del cartucho en uso. Las creadas con otro cartucho (otra región, o Tormenta de Fuego en Ventisca Eterna) se agrupan en «Otras versiones» y solo se inician tras un aviso, con un botón «Jugar de todos modos». Al importar una partida de otro juego se indica su versión exacta.
 
 ### Corregido
 - **Elegir el cartucho**: cambiar rápido de un cartucho a otro, por ejemplo Tempête de Feu → Tempête de Glace → Tempête de Feu, a veces acababa en el equivocado. El cartucho que eliges es ahora siempre el que se muestra y se juega.

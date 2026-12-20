@@ -321,7 +321,7 @@ describe("Dialogs, SaveEditor, and MusicMenu focus trap and compact layout guard
 
     assert.ok(dialogsSrc.includes("export function useDialogFocus"), "Dialogs.tsx must export useDialogFocus");
     assert.ok(dialogsSrc.includes('aria-live={note.error ? "assertive" : "polite"}'), "Toast must set aria-live");
-    assert.ok(dialogsSrc.includes("danger && btns.length > 1 ? btns[1] : btns[0]"), "Danger Confirm must focus Cancel safely");
+    assert.ok(dialogsSrc.includes("(danger || safe) && btns.length > 1 ? btns[1] : btns[0]"), "Danger Confirm must focus Cancel safely");
     assert.ok(dialogsSrc.includes('e.key === "Enter" || e.key === " "'), "BugReport screenshot dropzone must activate via keyboard");
 
     assert.ok(musicSrc.includes("useDialogFocus(menuRef"), "MusicMenu must trap focus and restore on close");

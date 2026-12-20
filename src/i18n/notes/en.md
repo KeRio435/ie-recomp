@@ -36,6 +36,7 @@ Translations: one file per language next to this one (fr.md…), same versions a
 - **Backgrounds from your cartridge**: the launcher no longer has built-in backgrounds; it uses a picture from your cartridge, or your own image.
 - **Easier with a keyboard and a gamepad**: the gallery zooms and moves with the arrow keys, mods can be reordered with the keyboard and show their conflicts more clearly, and the achievements page shows your points.
 - **Save imports are checked**: an empty or broken save, or one from another game, is refused. DeSmuME saves (.dsv) and flash card saves are accepted.
+- **Saves of each version**: the saves of the cartridge played come first. Those made with another cartridge (another region, or Firestorm under Blizzard) are listed under "Other versions" and only start after a warning, with a "Play anyway" button. Importing a save of another game names its exact version.
 
 ### Fixed
 - **Choosing a cartridge**: switching quickly between cartridges, for example Tempête de Feu → Tempête de Glace → Tempête de Feu, sometimes ended on the wrong one. The cartridge you choose is now always the one shown and played.

@@ -45,9 +45,9 @@ export async function currentSave(): Promise<string | null> {
 
 /** Starts the game with this save, or a new game without a save; returns the save used (an
  *  error, see lib/errors.ts, if that is impossible). */
-export async function play(save?: string): Promise<string | null> {
-  if (!inTauri) { console.info("Browser: the game only starts in the real window", save); return null; }
-  return invoke<string>("play", { save: save ?? null });
+export async function play(save?: string, force = false): Promise<string | null> {
+  if (!inTauri) { console.info("Browser: the game only starts in the real window", save, force); return null; }
+  return invoke<string>("play", { save: save ?? null, force });
 }
 
 type ShotFile = { id: string; path: string; modified: number };
@@ -210,7 +210,10 @@ export async function loadSaves(): Promise<Save[]> {
     if (cur?.platform === "3ds") {
       return [{ ...mock.ie3Save, id: cur.stem ?? "ie3ogre", code: cur.id }];
     }
-    return mock.saves;
+    // The last one was made with another cartridge of the same game (« Other versions »).
+    const own = cur?.id ?? "BEEF";
+    const other = own.startsWith("YEE") ? (own === "YEES" ? "YEEP" : "YEES") : own === "BEES" ? "BEEP" : "BEES";
+    return mock.saves.map((s, i) => ({ ...s, code: s.code ?? (i === mock.saves.length - 1 ? other : own) }));
   }
   return (await invoke<SaveFile[]>("list_saves")).map(toSave);
 }
