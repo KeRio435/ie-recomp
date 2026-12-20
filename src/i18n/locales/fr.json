@@ -193,6 +193,10 @@
     "otherVersionTitle": "Sauvegarde d’une autre version",
     "otherVersionText": "Cette sauvegarde a été faite avec {{save}}. Tu joues à {{game}}. Une sauvegarde d’une autre version peut mal fonctionner (texte erroné, erreurs ou plantage). Choisis sa version dans le menu du jeu en haut, ou lance-la quand même.",
     "playAnyway": "Jouer quand même",
+    "otherImportTitle": "Importer une sauvegarde d’une autre version ?",
+    "otherImportText": "Cette sauvegarde a été faite avec {{save}}. Tu joues à {{game}}. Une sauvegarde d’une autre version peut mal fonctionner (texte erroné, erreurs ou plantage). Elle sera rangée sous « Autres versions ».",
+    "importAnyway": "Importer quand même",
+    "dontAskAgain": "Ne plus afficher ce message",
     "versionShort": {
       "fire": "Feu",
       "ice": "Glace",
@@ -770,6 +774,10 @@
       "off": "Désactivée"
     },
     "forVersion": "Réglages du jeu de {{game}}",
+    "warnOtherVersion": {
+      "name": "Demander avant d’utiliser une sauvegarde d’une autre version",
+      "desc": "Avant d’importer ou de lancer une sauvegarde faite avec une autre cartouche (autre région, ou Feu ↔ Glace), le launcher te demande d’abord. Réactive-le ici si tu as coché « Ne plus afficher ce message »."
+    },
     "diagnostic": {
       "name": "Mode diagnostic",
       "desc": "Le jeu écrit des journaux détaillés (images par seconde, son, 3D) qui aident à trouver un bug. À activer quand on te le demande sur Discord : le jeu lui-même ne change pas."

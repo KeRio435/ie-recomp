@@ -1,5 +1,5 @@
 // Confirmation window and small message at the bottom of the screen (roadmap 2.3.e-5).
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Sk, Toggle } from "./ui";
@@ -107,10 +107,12 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active = true
 }
 
 /** Asks for confirmation before an action that cannot be undone in one click (delete…). */
-export function Confirm({ title, text, ok, danger, safe, onOk, onCancel }: {
+export function Confirm({ title, text, ok, danger, safe, onOk, onCancel, children }: {
   title: string; text: string; ok: string; danger?: boolean; onOk: () => void; onCancel: () => void;
   /** Focus Cancel first without the red style (a warning, not a deletion). */
   safe?: boolean;
+  /** Shown under the text (a « Don't show this message again » box). */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -128,7 +130,7 @@ export function Confirm({ title, text, ok, danger, safe, onOk, onCancel }: {
   return (
     <div ref={box} tabIndex={-1} className="vp modal confirm" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="hd"><h2 id={titleId}>{title}</h2></div>
-      <div className="bd"><p>{text}</p></div>
+      <div className="bd"><p>{text}</p>{children}</div>
       <div className="ft" ref={safeFocus}>
         <Sk size="lg" red={danger} icon={danger ? "trash" : undefined} onClick={onOk}>{ok}</Sk>
         <Sk size="lg" onClick={onCancel}>{t("app.cancel")}</Sk>

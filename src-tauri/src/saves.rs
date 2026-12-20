@@ -841,6 +841,13 @@ fn has_strippable_trailer(data: &[u8]) -> bool {
 /// given) saves belonging to a different game or save layout (e.g. EU IE1 vs JP IE1, IE1 vs IE2,
 /// or DS vs IE3 3DS). For 3DS editions, places the validated `.dat` inside `<saves>/<stem>/save/`.
 pub fn import_for(dir: &Path, from: &Path, expected_code: Option<&str>) -> Result<String, String> {
+    import_checked(dir, from, expected_code, false)
+}
+
+/// `import_for`, and with `warn`, a save of another version of the same game (Tempête de Glace or
+/// Ventisca Eterna while Tempête de Feu is played) is refused with `saves.otherVersion`, which the
+/// window shows as a question (« Import anyway » calls again without `warn`).
+pub fn import_checked(dir: &Path, from: &Path, expected_code: Option<&str>, warn: bool) -> Result<String, String> {
     let meta = std::fs::metadata(from).map_err(|e| fail("fs.readFailed").with("path", from.display()).detail(e))?;
     if !meta.is_file() || meta.len() > MAX_IMPORT_BYTES {
         return Err(fail("saves.notIe2").into());
@@ -926,6 +933,15 @@ pub fn import_for(dir: &Path, from: &Path, expected_code: Option<&str>) -> Resul
                     .with("region", imported_v.region)
                     .with("code", &s.code)
                     .with("version", imported_v.code)
+                    .into());
+            }
+            if warn && s.code != expected {
+                return Err(fail("saves.otherVersion")
+                    .with("game", imported_v.title)
+                    .with("region", imported_v.region)
+                    .with("code", &s.code)
+                    .with("version", imported_v.code)
+                    .with("current", cur_v.code)
                     .into());
             }
         }
@@ -1631,6 +1647,13 @@ mod tests {
             assert!(list_for(&dir, "YEEJ").iter().all(|s| s.id != id));
             assert!(list_for(&dir, "BEEF").iter().all(|s| s.id != id));
         }
+        // With the warning on (the window's default), another version of the same game asks first
+        // (`saves.otherVersion` names it and the version played); « Import anyway » imports it.
+        let yeep = root.join("YEEP.sav");
+        let e: serde_json::Value = serde_json::from_str(&import_checked(&dir, &yeep, Some("YEEF"), true).unwrap_err()).unwrap();
+        assert_eq!((e["code"].as_str(), e["params"]["code"].as_str(), e["params"]["current"].as_str()), (Some("saves.otherVersion"), Some("YEEP"), Some("YEEF")));
+        assert!(import_checked(&dir, &root.join("YEEF.sav"), Some("YEEF"), true).is_ok());
+        assert!(import_checked(&dir, &yeep, Some("YEEF"), false).is_ok());
         // Listed together, but only the YEEF save is the French cartridge's own: the others need
         // the player's "play anyway" (other_version gives their code).
         for s in list_for(&dir, "YEEF") {

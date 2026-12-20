@@ -40,6 +40,11 @@ export function errorText(e: unknown, t: TFunction): string {
   return text && text !== key ? text : f.message || f.code;
 }
 
+/** The parameters of an error from the Rust side (`{ code: "BEBS", current: "BEEF" }`), or {}. */
+export function errorParams(e: unknown): Record<string, string> {
+  return parse((e instanceof Error ? e.message : String(e ?? "")).replace(/^Error: /, ""))?.params ?? {};
+}
+
 /** The code of an error from the Rust side ("prepare.alreadyRunning"), or null. */
 export function errorCode(e: unknown): string | null {
   return parse((e instanceof Error ? e.message : String(e ?? "")).replace(/^Error: /, ""))?.code ?? null;

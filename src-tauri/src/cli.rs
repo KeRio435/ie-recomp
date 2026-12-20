@@ -653,6 +653,11 @@ fn play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Ver
     } else {
         // The save played last, else a new one (like the window's Play).
         let save = game::current_save_of(root, v).filter(|s| paths.saves().join(s).is_file());
+        // A catalog cannot show the window's question: the save was chosen in the launcher,
+        // which asked then; the log says it once more.
+        if let Some(code) = save.as_ref().filter(|_| app_settings.launcher.warn_other_version).and_then(|s| crate::saves::other_version(&paths.saves(), s, v.code)) {
+            eprintln!("[saves] the save played was made with {code}, another version than {}: it is played as chosen in the launcher", v.code);
+        }
         if let (true, Some(save)) = (conf.enabled, &save) {
             let dir = paths.backups();
             if let Err(e) = backups::backup_save(&dir, &paths.saves(), save) {

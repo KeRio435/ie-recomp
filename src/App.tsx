@@ -17,7 +17,7 @@ import { Settings } from "./pages/Settings";
 import { Editor } from "./pages/Editor";
 import { useUpdates } from "./lib/updates";
 import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
-import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, importSave, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
+import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, pickSaveFile, importSaveFrom, launcherSettings, setLauncherSettings, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
 import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
 import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
 import { Preparation } from "./components/Preparation";
@@ -31,7 +31,7 @@ import { achievementsFor } from "./data/achievements";
 import type { Game, Mod, Save, Shot } from "./data/types";
 import { Backdrop, reloadArt } from "./lib/art";
 import { cartridgeLanguages, isOtherVersion, saveName, versionText } from "./lib/format";
-import { errorCode, errorText } from "./lib/errors";
+import { errorCode, errorParams, errorText } from "./lib/errors";
 import { usePreparation, type Prep } from "./lib/preparation";
 import i18nInstance, { gameLanguages, languages, setLanguage } from "./i18n";
 import { takeGameChoice } from "./lib/pad";
@@ -66,6 +66,17 @@ function fromHash(): { page: PageId; menu: Menu; news: boolean } {
 }
 
 /** No save: start a game, or import one (or put back a deleted one). */
+/** « Don't show this message again » under the other-version question (import and play). */
+function DontAsk({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <label className="dont-ask">
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span>{t("saves.dontAskAgain")}</span>
+    </label>
+  );
+}
+
 function NoSave({ running, error, deleted, onNew, onImport, onDeleted }: { running: boolean; error: unknown; deleted: number; onNew: () => void; onImport: () => void; onDeleted: () => void }) {
   const { t } = useTranslation();
   usePageKeys({ a: onNew });
@@ -175,8 +186,26 @@ export default function App() {
     window.addEventListener("ie-saves-changed", f);
     return () => window.removeEventListener("ie-saves-changed", f);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A save of another version (Ventisca Eterna while Tempête de Feu is played) asks first, on import
+  // as on play, unless the player ticked « Don't show this message again » (Settings › Advanced
+  // turns it back on). The Rust side checks the same setting.
+  const [warnOther, setWarnOther] = useState(true);
+  const [dontAsk, setDontAsk] = useState(false);
+  useEffect(() => {
+    launcherSettings().then((c) => setWarnOther(c.warnOtherVersion !== false)).catch(() => {});
+    const f = (e: Event) => setWarnOther((e as CustomEvent<{ warnOtherVersion?: boolean }>).detail?.warnOtherVersion !== false);
+    window.addEventListener("launcher-settings", f);
+    return () => window.removeEventListener("launcher-settings", f);
+  }, []);
+  const stopAsking = () => { setWarnOther(false); launcherSettings().then((c) => setLauncherSettings({ ...c, warnOtherVersion: false })).catch(fail); };
+  const [otherImport, setOtherImport] = useState<{ path: string; code: string } | null>(null);
+  const importFrom = (path: string, force = false) => {
+    importSaveFrom(path, force || !warnOther)
+      .then((id) => reload(id).then(() => setNote({ text: t("saves.imported") })))
+      .catch((e) => { if (errorCode(e) === "saves.otherVersion") { setDontAsk(false); setOtherImport({ path, code: errorParams(e).code ?? "" }); } else fail(e); });
+  };
   const saveActions = {
-    onImport: () => { setMenu(null); importSave().then((id) => { if (id) return reload(id).then(() => setNote({ text: t("saves.imported") })); }).catch(fail); },
+    onImport: () => { setMenu(null); pickSaveFile().then((path) => { if (path) importFrom(path); }).catch(fail); },
     onDuplicate: (id: string) => duplicateSave(id).then((nid) => reload(nid).then(() => setNote({ text: t("saves.duplicated") }))).catch(fail),
     onRename: (id: string) => setRenaming(saves?.find((s) => s.id === id) ?? null),
     onBackups: (id: string) => {
@@ -333,10 +362,10 @@ export default function App() {
     if (prepping) { setPage("home"); return; }
     if (running) return;
     const chosen = id ? saves?.find((x) => x.id === id) : undefined;
-    if (!force && chosen && !ctr && isOtherVersion(chosen, game.id)) { setOtherSave(chosen); return; }
+    if (!force && warnOther && chosen && !ctr && isOtherVersion(chosen, game.id)) { setDontAsk(false); setOtherSave(chosen); return; }
     setPlayError(null);
     startGame(id, force).then((used) => { if (!id) newGameFile.current = used; setRunning(inTauri); })
-      .catch((e) => { if (chosen && errorCode(e) === "saves.otherVersion") setOtherSave(chosen); else setPlayError(e ?? "?"); });
+      .catch((e) => { if (chosen && errorCode(e) === "saves.otherVersion") { setDontAsk(false); setOtherSave(chosen); } else setPlayError(e ?? "?"); });
   };
   const versionOf = (code: string) => { const v = versionText(t, code); return `${[v.game, v.region].filter(Boolean).join(" — ")} (${code})`; };
   const play = () => start(ctr ? undefined : save?.id);
@@ -521,8 +550,18 @@ export default function App() {
       {otherSave && <>
         <div className="veil" onClick={() => setOtherSave(null)} />
         <Confirm safe title={t("saves.otherVersionTitle")} ok={t("saves.playAnyway")}
-          onOk={() => { const id = otherSave.id; setOtherSave(null); start(id, true); }} onCancel={() => setOtherSave(null)}
-          text={t("saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })} />
+          onOk={() => { const id = otherSave.id; setOtherSave(null); if (dontAsk) stopAsking(); start(id, true); }} onCancel={() => setOtherSave(null)}
+          text={t("saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })}>
+          <DontAsk on={dontAsk} onChange={setDontAsk} />
+        </Confirm>
+      </>}
+      {otherImport && <>
+        <div className="veil" onClick={() => setOtherImport(null)} />
+        <Confirm safe title={t("saves.otherImportTitle")} ok={t("saves.importAnyway")}
+          onOk={() => { const { path } = otherImport; setOtherImport(null); if (dontAsk) stopAsking(); importFrom(path, true); }} onCancel={() => setOtherImport(null)}
+          text={t("saves.otherImportText", { save: versionOf(otherImport.code), game: versionOf(game.id) })}>
+          <DontAsk on={dontAsk} onChange={setDontAsk} />
+        </Confirm>
       </>}
       {confirmNew && <>
         <div className="veil" onClick={() => setConfirmNew(false)} />

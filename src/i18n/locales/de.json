@@ -193,6 +193,10 @@
     "otherVersionTitle": "Spielstand einer anderen Version",
     "otherVersionText": "Dieser Spielstand wurde mit {{save}} erstellt. Du spielst {{game}}. Ein Spielstand einer anderen Version funktioniert eventuell nicht richtig (falscher Text, Fehler oder Absturz). Wähle seine Version oben im Spielemenü oder spiele trotzdem.",
     "playAnyway": "Trotzdem spielen",
+    "otherImportTitle": "Spielstand einer anderen Version importieren?",
+    "otherImportText": "Dieser Spielstand wurde mit {{save}} erstellt. Du spielst {{game}}. Ein Spielstand einer anderen Version funktioniert eventuell nicht richtig (falscher Text, Fehler oder Absturz). Er erscheint unter „Andere Versionen“.",
+    "importAnyway": "Trotzdem importieren",
+    "dontAskAgain": "Diese Meldung nicht mehr anzeigen",
     "versionShort": {
       "fire": "Feuersturm",
       "ice": "Eissturm",
@@ -770,6 +774,10 @@
       "off": "Aus"
     },
     "forVersion": "Spieleinstellungen für {{game}}",
+    "warnOtherVersion": {
+      "name": "Vor einem Spielstand einer anderen Version nachfragen",
+      "desc": "Bevor ein Spielstand eines anderen Moduls (andere Region, oder Feuer ↔ Eis) importiert oder gespielt wird, fragt der Launcher nach. Schalte es hier wieder ein, wenn du „Diese Meldung nicht mehr anzeigen“ angekreuzt hast."
+    },
     "diagnostic": {
       "name": "Diagnosemodus",
       "desc": "Das Spiel schreibt ausführliche Protokolle (Bildrate, Ton, 3D), die bei der Fehlersuche helfen. Schalte ihn ein, wenn auf Discord danach gefragt wird: Am Spiel selbst ändert sich nichts."

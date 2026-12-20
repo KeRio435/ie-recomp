@@ -286,7 +286,10 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
         if v.is_3ds() {
             return play_3ds(app, d, v);
         }
-        if let (Some(s), false) = (&save, force.unwrap_or(false)) {
+        let mut app_settings = settings::load(&d.data);
+        // Asked in the window first (« Play anyway »), unless the player turned the warning off.
+        let force = force.unwrap_or(false) || !app_settings.launcher.warn_other_version;
+        if let (Some(s), false) = (&save, force) {
             if let Some(code) = saves::other_version(&d.saves(), s, v.code) {
                 let of = cartridge::version_of_save(&code);
                 return Err(fail("saves.otherVersion")
@@ -305,7 +308,6 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
         }
         // Reserved atomically against preparation, Android export, updates, and another game start.
         let reserved = OPS.reserve_game().map_err(fail)?;
-        let mut app_settings = settings::load(&d.data);
         sync_builtin_mods_with(&d, &mut app_settings); // a kit update may bring new ones
         // A safety copy before playing (decision 0005); a failure does not prevent playing.
         let conf = app_settings.backups;
@@ -456,14 +458,16 @@ fn finish_play(
 
 /// Imports a save chosen by the player; returns its name in saves/.
 #[tauri::command]
-async fn import_save(path: String) -> Result<String, String> {
+async fn import_save(path: String, force: Option<bool>) -> Result<String, String> {
     blocking(move || {
         let v = game::version();
         let saves_dir = root().join("saves");
         if v.is_3ds() {
             let _ = backups::backup_dir(&root().join("backups"), &saves_dir, v.stem);
         }
-        saves::import_for(&saves_dir, std::path::Path::new(&path), Some(v.code))
+        // A save of another version of the same game asks first (« Import anyway »), like Play.
+        let warn = !force.unwrap_or(false) && settings::load(&root()).launcher.warn_other_version;
+        saves::import_checked(&saves_dir, std::path::Path::new(&path), Some(v.code), warn)
     })
     .await
 }

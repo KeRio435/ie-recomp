@@ -193,6 +193,10 @@
     "otherVersionTitle": "Salvataggio di un’altra versione",
     "otherVersionText": "Questo salvataggio è stato creato con {{save}}. Stai giocando a {{game}}. Un salvataggio di un’altra versione potrebbe non funzionare correttamente (testo errato, errori o crash). Scegli la sua versione nel menu dei giochi in alto, oppure giocalo comunque.",
     "playAnyway": "Gioca comunque",
+    "otherImportTitle": "Importare un salvataggio di un’altra versione?",
+    "otherImportText": "Questo salvataggio è stato creato con {{save}}. Stai giocando a {{game}}. Un salvataggio di un’altra versione potrebbe non funzionare correttamente (testo errato, errori o crash). Sarà elencato in « Altre versioni ».",
+    "importAnyway": "Importa comunque",
+    "dontAskAgain": "Non mostrare più questo messaggio",
     "versionShort": {
       "fire": "Fire Storm",
       "ice": "Blizzard",
@@ -770,6 +774,10 @@
       "off": "Disattivata"
     },
     "forVersion": "Impostazioni di gioco di {{game}}",
+    "warnOtherVersion": {
+      "name": "Chiedi prima di usare un salvataggio di un’altra versione",
+      "desc": "Prima di importare o avviare un salvataggio creato con un’altra cartuccia (altra regione, o Fuoco ↔ Neve), il launcher chiede conferma. Riattivalo qui se hai spuntato « Non mostrare più questo messaggio »."
+    },
     "diagnostic": {
       "name": "Modalità diagnostica",
       "desc": "Il gioco scrive registri dettagliati (fotogrammi al secondo, audio, 3D) che aiutano a trovare un bug. Attivala quando te lo chiedono su Discord: il gioco in sé non cambia."

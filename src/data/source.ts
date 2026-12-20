@@ -140,6 +140,7 @@ export async function setModEnabled(id: string, on: boolean): Promise<void> {
   else mock.mods.forEach((m) => { if (m.id === id) m.enabled = on; });
 }
 
+const mockOtherImport = typeof location !== "undefined" && new URLSearchParams(location.search).has("otherimport");
 const browserOnly = (what: string) => { throw new Error(`${what}: only in the real window`); };
 
 export interface InstalledMod { id: string; name: string; replaced: boolean }
@@ -173,11 +174,30 @@ export function saveImportExtensions(platform?: string): string[] {
 
 /** Asks the player for a save file (`saveImportExtensions`) and imports it; returns its id, or null if cancelled. */
 export async function importSave(): Promise<string | null> {
+  const path = await pickSaveFile();
+  return path ? importSaveFrom(path) : null;
+}
+
+/** The save file chosen in the system's dialog (null: cancelled). */
+export async function pickSaveFile(): Promise<string | null> {
+  if (!inTauri && mockOtherImport) return "ventisca-eterna.sav";
   if (!inTauri) return browserOnly("Import");
   const { open } = await import("@tauri-apps/plugin-dialog");
   const extensions = saveImportExtensions(currentGame()?.platform);
   const path = await open({ multiple: false, directory: false, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions }] });
-  return path ? invoke<string>("import_save", { path }) : null;
+  return typeof path === "string" ? path : null;
+}
+
+/** Imports a save file; a save of another version of the game is refused with `saves.otherVersion`
+ *  unless `force` (the player chose « Import anyway », or turned the warning off). */
+export async function importSaveFrom(path: string, force = false): Promise<string> {
+  if (!inTauri && mockOtherImport) {
+    // Browser preview (?otherimport): a Ventisca Eterna save given while Tempête de Feu is played.
+    if (!force) throw new Error(JSON.stringify({ code: "saves.otherVersion", params: { game: "Inazuma Eleven 2", region: "ES", code: "BEBS", version: "BEBS", current: "BEEF" } }));
+    return mock.saves[0]?.id ?? "1";
+  }
+  if (!inTauri) return browserOnly("Import");
+  return invoke<string>("import_save", { path, force });
 }
 
 export async function duplicateSave(id: string): Promise<string> {
@@ -300,9 +320,10 @@ export async function importInstall(): Promise<ImportReport | null> {
 // ---------- the launcher's behaviour (Rust side: settings.rs) ----------
 /** What the launcher does when the game starts. */
 export type OnPlay = "stay" | "minimize" | "close";
-/** `diagnostic`: the game writes its detailed logs (Settings › Advanced, report.rs). */
-export interface LauncherSettings { onPlay: OnPlay; checkUpdates: boolean; diagnostic: boolean }
-const mockLauncher: LauncherSettings = { onPlay: "stay", checkUpdates: true, diagnostic: new URLSearchParams(typeof location !== "undefined" ? location.search : "").has("diag") };
+/** `diagnostic`: the game writes its detailed logs (Settings › Advanced, report.rs).
+ *  `warnOtherVersion`: ask before importing or playing a save made with another version. */
+export interface LauncherSettings { onPlay: OnPlay; checkUpdates: boolean; diagnostic: boolean; warnOtherVersion: boolean }
+const mockLauncher: LauncherSettings = { onPlay: "stay", checkUpdates: true, diagnostic: new URLSearchParams(typeof location !== "undefined" ? location.search : "").has("diag"), warnOtherVersion: true };
 
 export async function launcherSettings(): Promise<LauncherSettings> {
   return inTauri ? invoke<LauncherSettings>("launcher_settings") : { ...mockLauncher };

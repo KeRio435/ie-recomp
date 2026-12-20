@@ -216,6 +216,7 @@ function AdvancedSection({ onNote, onTool }: { onNote: (n: Note) => void; onTool
   if (!conf) return null;
   return (
     <>
+      <Opt k="warnOtherVersion"><Toggle on={conf.warnOtherVersion !== false} onChange={(v) => { const c = { ...conf, warnOtherVersion: v }; setConf(c); setLauncherSettings(c).catch(fail); }} /></Opt>
       <Opt k="diagnostic"><Toggle on={conf.diagnostic} onChange={(v) => { const c = { ...conf, diagnostic: v }; setConf(c); setLauncherSettings(c).catch(fail); }} /></Opt>
       <Opt k="gameLogs"><Sk size="sm" icon="news" onClick={() => onTool("logs")}>{t("settings.gameLogs.button")}</Sk></Opt>
       <Opt k="report"><Sk size="sm" icon="bug" onClick={() => onTool("report")}>{t("settings.report.button")}</Sk></Opt>
@@ -352,7 +353,7 @@ export const searchableSettings: [string, string, FilledName][] = [
   ...["onPlay", "checkUpdates", "rebuild"].map((k): [string, string, FilledName] => ["launcher", k, "sliders"]),
   ...["data", "shots", "game", "logs", "importInstall"].map((k): [string, string, FilledName] => ["folders", k, "folder"]),
   ...(ANDROID_PAGE ? [["android", "android", "phone"] as [string, string, FilledName]] : []),
-  ...["diagnostic", "gameLogs", "report"].map((k): [string, string, FilledName] => ["advanced", k, "bolt"]),
+  ...["warnOtherVersion", "diagnostic", "gameLogs", "report"].map((k): [string, string, FilledName] => ["advanced", k, "bolt"]),
   ["credits", "licences", "medal"],
 ];
 

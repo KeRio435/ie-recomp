@@ -1243,3 +1243,7 @@ button.brow { width: 100%; text-align: left; color: inherit; font: inherit; curs
   .menu.music .queue { max-height: calc(100vh - 300px); min-height: 120px; }
   .gmenu { max-height: calc(100vh - 58px); }
 }
+
+/* « Don't show this message again » under the other-version question (import and play). */
+.dont-ask { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: #cfe0ff; cursor: pointer; user-select: none; }
+.dont-ask input { width: 16px; height: 16px; margin: 0; accent-color: var(--cyan); cursor: pointer; }

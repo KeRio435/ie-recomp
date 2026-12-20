@@ -193,6 +193,10 @@
     "otherVersionTitle": "Partida de otra versión",
     "otherVersionText": "Esta partida se creó con {{save}}. Estás jugando a {{game}}. Una partida de otra versión puede no funcionar bien (texto incorrecto, errores o un cierre del juego). Elige su versión en el menú de juegos de arriba o juégala de todos modos.",
     "playAnyway": "Jugar de todos modos",
+    "otherImportTitle": "¿Importar una partida de otra versión?",
+    "otherImportText": "Esta partida se creó con {{save}}. Estás jugando a {{game}}. Una partida de otra versión puede no funcionar bien (texto incorrecto, errores o un cierre del juego). Aparecerá en « Otras versiones ».",
+    "importAnyway": "Importar de todos modos",
+    "dontAskAgain": "No volver a mostrar este mensaje",
     "versionShort": {
       "fire": "Tormenta de Fuego",
       "ice": "Ventisca Eterna",
@@ -770,6 +774,10 @@
       "off": "Desactivada"
     },
     "forVersion": "Ajustes del juego de {{game}}",
+    "warnOtherVersion": {
+      "name": "Preguntar antes de usar una partida de otra versión",
+      "desc": "Antes de importar o iniciar una partida creada con otro cartucho (otra región, o Fuego ↔ Ventisca), el launcher pregunta primero. Vuelve a activarlo aquí si marcaste « No volver a mostrar este mensaje »."
+    },
     "diagnostic": {
       "name": "Modo diagnóstico",
       "desc": "El juego escribe registros detallados (fotogramas, sonido, 3D) que ayudan a localizar un error. Actívalo cuando te lo pidan en Discord: el juego en sí no cambia."

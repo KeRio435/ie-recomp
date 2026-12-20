@@ -193,6 +193,10 @@
     "otherVersionTitle": "Save from another version",
     "otherVersionText": "This save was made with {{save}}. You are playing {{game}}. A save from another version may not work correctly (wrong text, errors or a crash). Choose its version in the game menu at the top, or play it anyway.",
     "playAnyway": "Play anyway",
+    "otherImportTitle": "Import a save from another version?",
+    "otherImportText": "This save was made with {{save}}. You are playing {{game}}. A save from another version may not work correctly (wrong text, errors or a crash). It will be listed under “Other versions”.",
+    "importAnyway": "Import anyway",
+    "dontAskAgain": "Don't show this message again",
     "versionShort": {
       "fire": "Fire Storm",
       "ice": "Blizzard",
@@ -770,6 +774,10 @@
       "off": "Off"
     },
     "forVersion": "Game settings of {{game}}",
+    "warnOtherVersion": {
+      "name": "Ask before using a save from another version",
+      "desc": "Before importing or playing a save made with another cartridge (another region, or Firestorm ↔ Blizzard), the launcher asks first. Turn it back on here if you ticked “Don't show this message again”."
+    },
     "diagnostic": {
       "name": "Diagnostic mode",
       "desc": "The game writes detailed logs (frame rate, sound, 3D) that help find a bug. Turn it on when asked on Discord: the game itself does not change."

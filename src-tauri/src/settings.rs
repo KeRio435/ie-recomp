@@ -68,11 +68,14 @@ pub struct Launcher {
     pub check_updates: bool,
     /// Diagnostic mode (Settings › Advanced): the game writes its detailed logs (report.rs).
     pub diagnostic: bool,
+    /// Ask before importing or playing a save made with another version of the game (the
+    /// dialog's « Don't show this message again » turns it off; Settings › Advanced turns it on).
+    pub warn_other_version: bool,
 }
 
 impl Default for Launcher {
     fn default() -> Self {
-        Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false }
+        Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true }
     }
 }
 
@@ -143,9 +146,9 @@ mod tests {
         std::fs::write(file(&d), "{\"backups\":{\"enabled\":false},\"unknown\":1}").unwrap();
         assert_eq!(load(&d).backups, backups::Settings { enabled: false, ..backups::Settings::default() });
         // The launcher's behaviour: on by default, kept, an unknown value gives the default.
-        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false });
+        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true });
         std::fs::write(file(&d), "{\"launcher\":{\"onPlay\":\"minimize\"}}").unwrap();
-        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Minimize, check_updates: true, diagnostic: false });
+        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Minimize, check_updates: true, diagnostic: false, warn_other_version: true });
         std::fs::write(file(&d), "{\"launcher\":{\"diagnostic\":true}}").unwrap();
         assert!(load(&d).launcher.diagnostic);
         std::fs::write(file(&d), "{\"launcher\":{\"checkUpdates\":false}}").unwrap();
