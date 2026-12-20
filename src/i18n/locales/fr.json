@@ -240,7 +240,9 @@
       "deleteAllText_other": "Les {{count}} sauvegardes rapides de « {{set}} » seront effacées. Elles ne peuvent pas être remises.",
       "deleted_one": "Sauvegarde rapide supprimée",
       "deleted_other": "{{count}} sauvegardes rapides supprimées",
-      "hint": "Les sauvegardes rapides de la version jouée (F5 / F9 dans le jeu). Chaque ensemble de mods qui change les fichiers du jeu a ses propres emplacements : ils reviennent quand tu réactives les mêmes mods. Elles pèsent environ 6 Mo chacune."
+      "hint": "Les sauvegardes rapides de la version jouée (F5 / F9 dans le jeu). Chaque ensemble de mods qui change les fichiers du jeu a ses propres emplacements : ils reviennent quand tu réactives les mêmes mods. Elles pèsent environ 6 Mo chacune.",
+      "hint3ds": "Les sauvegardes rapides de l'édition jouée (F5 / F9 dans le jeu, ou le menu pause). Elles sont à part de la sauvegarde du jeu : en supprimer une ne touche jamais à ta progression.",
+      "thisEdition": "Cette édition"
     },
     "ie3FolderNote": "Les sauvegardes 3DS sont rangées dans {{folder}} et copiées par sécurité avant chaque partie."
   },

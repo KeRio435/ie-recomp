@@ -8,6 +8,10 @@
 //! The file starts with a 48-byte header: "IE3STATE", the format version (u32 at 8), the build
 //! fingerprint (u64 at 16), the time it was saved (u64 at 24, seconds since 1970), the size and the
 //! hash of the rest. The launcher only reads the magic and the time.
+//!
+//! The 3DS engine (Inazuma Eleven 3, `ie-recomp-engine-3ds` `runtime/src/savestate.cpp`) writes
+//! the same files under the same names (`savestates/<stem>-slot<N>.state`, `.state.png`,
+//! `.state.txt`) with a 56-byte header that starts "CTRSTATE": the time is also the u64 at 24.
 
 use crate::cartridge::Version;
 use crate::error::fail;
@@ -15,6 +19,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 const MAGIC: &[u8; 8] = b"IE3STATE";
+/// The 3DS engine's states (Inazuma Eleven 3).
+const MAGIC_3DS: &[u8; 8] = b"CTRSTATE";
 const HEADER: usize = 48;
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -77,7 +83,7 @@ fn read_state(path: &Path, id: String, slot: u32, mods: Option<String>, mod_name
     }
     let mut header = [0u8; HEADER];
     let read = std::fs::File::open(path).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut header));
-    let damaged = read.is_err() || &header[..8] != MAGIC;
+    let damaged = read.is_err() || (&header[..8] != MAGIC && &header[..8] != MAGIC_3DS);
     let file_time = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
     let saved = if damaged { file_time } else { u64::from_le_bytes(header[24..32].try_into().unwrap()) * 1000 };
     let side = |ext: &str| {
@@ -189,6 +195,36 @@ mod tests {
         assert_eq!(code_of(&delete(&s, fire, "ie2blizzard-slot1.state").unwrap_err()).as_deref(), Some("states.notAState"));
         assert!(delete(&s, fire, "../x.state").is_err());
         assert_eq!(list(&s, fire).len(), 2);
+        std::fs::remove_dir_all(&s).unwrap();
+    }
+
+    /// Inazuma Eleven 3's states (3DS engine): "CTRSTATE", 56-byte header, the time at 24.
+    #[test]
+    fn states_of_the_3ds_engine() {
+        let s = std::env::temp_dir().join(format!("ie3-states-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&s);
+        let (ogre, esit) = (version_of("AXGP").unwrap(), version_of("AXGZ").unwrap());
+        let write = |name: &str, magic: &[u8; 8], time: u64| {
+            std::fs::create_dir_all(&s).unwrap();
+            let mut d = vec![0u8; 56 + 16];
+            d[..8].copy_from_slice(magic);
+            d[24..32].copy_from_slice(&time.to_le_bytes());
+            std::fs::write(s.join(name), d).unwrap();
+        };
+        write("ie3ogre-slot1.state", MAGIC_3DS, 1_766_000_000);
+        write("ie3ogre-esit-slot2.state", MAGIC_3DS, 1_766_000_100);
+        write("ie3ogre-slot3.state", b"NOTSTATE", 7);
+        std::fs::write(s.join("ie3ogre-slot1.state.txt"), b"Raimon Gate\n").unwrap();
+
+        let l = list(&s, ogre);
+        let ids: Vec<&str> = l.iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(ids, ["ie3ogre-slot1.state", "ie3ogre-slot3.state"], "the En/Es/It edition's states stay apart");
+        assert!(!l[0].damaged && l[1].damaged);
+        assert_eq!(l[0].saved, 1_766_000_000_000);
+        assert_eq!(l[0].place.as_deref(), Some("Raimon Gate"));
+        assert_eq!(list(&s, esit).len(), 1);
+        delete(&s, ogre, "ie3ogre-slot1.state").unwrap();
+        assert!(!s.join("ie3ogre-slot1.state.txt").exists());
         std::fs::remove_dir_all(&s).unwrap();
     }
 }

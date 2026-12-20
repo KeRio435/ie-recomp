@@ -240,7 +240,9 @@
       "deleteAllText_other": "Die {{count}} Schnellspeicherungen von „{{set}}“ werden gelöscht. Sie können nicht wiederhergestellt werden.",
       "deleted_one": "Schnellspeicherung gelöscht",
       "deleted_other": "{{count}} Schnellspeicherungen gelöscht",
-      "hint": "Die Schnellspeicherungen der gespielten Version (F5 / F9 im Spiel). Jede Mod-Auswahl, die Spieldateien ändert, hat eigene Plätze: Sie erscheinen wieder, sobald dieselben Mods aktiv sind. Sie belegen jeweils rund 6 MB."
+      "hint": "Die Schnellspeicherungen der gespielten Version (F5 / F9 im Spiel). Jede Mod-Auswahl, die Spieldateien ändert, hat eigene Plätze: Sie erscheinen wieder, sobald dieselben Mods aktiv sind. Sie belegen jeweils rund 6 MB.",
+      "hint3ds": "Die Schnellspeicherungen der gespielten Edition (F5 / F9 im Spiel oder das Pausenmenü). Sie sind vom Spielstand getrennt: Eine zu löschen ändert nie deinen Fortschritt.",
+      "thisEdition": "Diese Edition"
     },
     "ie3FolderNote": "3DS-Spielstände werden in {{folder}} gespeichert und vor jeder Sitzung automatisch gesichert."
   },

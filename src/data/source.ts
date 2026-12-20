@@ -189,11 +189,24 @@ export async function renameSave(id: string, name: string): Promise<void> {
   return inTauri ? invoke("rename_save", { id, name }) : browserOnly("Rename");
 }
 
-/** Asks where to write the copy; returns false if the player cancelled. */
+/** The name of an Inazuma Eleven 3 (3DS) edition's save file, as the game and 3DS save tools
+ *  name it (saves.rs `ie3_save_filename`): Team Ogre Attacks! `ina3O_save.dat`, Bomb Blast `ina3B`,
+ *  Lightning Bolt `ina3S`. */
+export function ie3SaveFile(code: string): string {
+  const letter = code.startsWith("AXB") ? "B" : code.startsWith("AXS") ? "S" : "O";
+  return `ina3${letter}_save.dat`;
+}
+
+/** Asks where to write the copy; returns false if the player cancelled. A 3DS save (Inazuma
+ *  Eleven 3) is its edition's `.dat` file. */
 export async function exportSave(id: string): Promise<boolean> {
   if (!inTauri) return browserOnly("Export");
   const { save } = await import("@tauri-apps/plugin-dialog");
-  const path = await save({ defaultPath: id, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["sav"] }] });
+  const cur = currentGame();
+  const ctr = cur?.platform === "3ds" && id === cur.stem;
+  const path = await save(ctr
+    ? { defaultPath: ie3SaveFile(cur.id), filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["dat", "sav"] }] }
+    : { defaultPath: id, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["sav"] }] });
   if (!path) return false;
   await invoke("export_save", { id, path });
   return true;
@@ -245,7 +258,8 @@ export interface QuickSave {
 }
 
 export async function loadStates(): Promise<QuickSave[]> {
-  if (!inTauri) return none ? [] : mock.states;
+  // The 3DS engine keeps one set of slots (no per-mods folders).
+  if (!inTauri) return none ? [] : currentGame()?.platform === "3ds" ? mock.states.filter((s) => !s.mods) : mock.states;
   const list = await invoke<(Omit<QuickSave, "src"> & { thumbnail?: string | null })[]>("list_states");
   return list.map(({ thumbnail, ...s }) => ({ ...s, src: thumbnail ? `${convertFileSrc(thumbnail)}?v=${s.saved}` : undefined }));
 }

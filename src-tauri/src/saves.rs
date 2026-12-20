@@ -987,6 +987,21 @@ pub fn export(dir: &Path, id: &str, to: &Path) -> Result<(), String> {
     std::fs::copy(&from, to).map(|_| ()).map_err(|e| fail("saves.exportFailed").with("path", to.display()).detail(e).into())
 }
 
+/// Copies a 3DS version's game save (`saves/<stem>/save/ina3{O,B,S}_save.dat`) where the player
+/// chose (`.dat` or `.sav`; the import takes both back). Only the version's own folder is read.
+pub fn export_3ds(dir: &Path, v: &crate::cartridge::Version, to: &Path) -> Result<(), String> {
+    let bad_path = || -> String { fail("saves.exportFailed").with("path", to.display()).detail("invalid export path").into() };
+    if to.as_os_str().is_empty()
+        || to.components().any(|c| matches!(c, std::path::Component::ParentDir))
+        || !to.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dat") || e.eq_ignore_ascii_case("sav"))
+        || to.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink() || m.is_dir())
+    {
+        return Err(bad_path());
+    }
+    let from = find_ie3_save_file(&dir.join(v.stem), v.code).ok_or_else(|| String::from(fail("saves.notASave").with("id", v.stem)))?;
+    std::fs::copy(&from, to).map(|_| ()).map_err(|e| fail("saves.exportFailed").with("path", to.display()).detail(e).into())
+}
+
 /// Sets the save (and its achievements) aside in saves/deleted/.
 pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
     let from = checked(dir, id)?;
@@ -1272,6 +1287,23 @@ mod tests {
         let listed = list(&dir);
         assert!(listed.iter().all(|s| s.marks == Marks { modified: true, imported: true }));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn export_3ds_copies_the_edition_save() {
+        let dir = std::env::temp_dir().join(format!("ie-saves-3ds-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("ie3ogre/save")).unwrap();
+        std::fs::write(dir.join("ie3ogre/save/ina3O_save.dat"), b"ogre save").unwrap();
+        let v = crate::cartridge::version_of("AXGP").unwrap();
+        let out = dir.join("copy.dat");
+        export_3ds(&dir, v, &out).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), b"ogre save");
+        assert!(export_3ds(&dir, v, &dir.join("copy.png")).is_err());
+        assert!(export_3ds(&dir, v, &dir.join("ie3ogre")).is_err(), "never over a folder");
+        let bomb = crate::cartridge::version_of("AXBP").unwrap();
+        assert!(export_3ds(&dir, bomb, &dir.join("b.dat")).is_err(), "no Bomb Blast save yet");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

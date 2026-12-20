@@ -57,6 +57,8 @@ const hints: Record<PageId, [Hint, string][]> = {
   editor: [["B", "hints.back"], ["LR", "hints.tabs"]],
   settings: [["UD", "hints.select"], ["A", "hints.edit"], ["B", "hints.back"], ["LR", "hints.tabs"]],
 };
+/** A 3DS edition has one game save: nothing to pick or duplicate on its Saves page. */
+const hints3dsSaves: [Hint, string][] = [["A", "hints.play"], ["B", "hints.back"], ["LR", "hints.tabs"]];
 
 /** Reads the initial state from the address (#page/menu), handy for screenshots and development. */
 function fromHash(): { page: PageId; menu: Menu; news: boolean } {
@@ -485,7 +487,8 @@ export default function App() {
       {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} />}
       {ctr ? (<>
         {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
-        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
+        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups}
+          onExport={saveActions.onExport} states={states?.length ?? 0} onStates={() => setFiles("states")} />}
         {page === "achievements" && <Achievements game={game} list={achievementsFor(save, game.game)} menuOpen={false} />}
       </>) : save ? (<>
         {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={saveActions.onImport} />}
@@ -501,7 +504,7 @@ export default function App() {
       {page === "settings" && <Settings key={settingsAt?.n ?? 0} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
 
-      <Footer hints={hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
+      <Footer hints={ctr && page === "saves" ? hints3dsSaves : hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
 
       {(menu || news) && <div className="veil" onClick={() => { setMenu(null); setNews(false); }} />}
       {search && <><div className="veil" onClick={() => setSearch(false)} /><Search items={searchItems} onClose={() => setSearch(false)} /></>}
@@ -535,7 +538,7 @@ export default function App() {
       </>}
       {files === "states" && <>
         <div className="veil" onClick={() => setFiles(null)} />
-        <QuickSaves list={states} onDelete={doDeleteStates} onClose={() => setFiles(null)} />
+        <QuickSaves list={states} ctr={ctr} onDelete={doDeleteStates} onClose={() => setFiles(null)} />
       </>}
       {modBin && <>
         <div className="veil" onClick={() => setModBin(false)} />

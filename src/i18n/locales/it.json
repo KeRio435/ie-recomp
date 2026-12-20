@@ -240,7 +240,9 @@
       "deleteAllText_other": "I {{count}} salvataggi rapidi di “{{set}}” saranno cancellati. Non si possono ripristinare.",
       "deleted_one": "Salvataggio rapido eliminato",
       "deleted_other": "{{count}} salvataggi rapidi eliminati",
-      "hint": "I salvataggi rapidi della versione giocata (F5 / F9 in gioco). Ogni gruppo di mod che cambia i file del gioco ha i propri slot: tornano quando riattivi le stesse mod. Occupano circa 6 MB ciascuno."
+      "hint": "I salvataggi rapidi della versione giocata (F5 / F9 in gioco). Ogni gruppo di mod che cambia i file del gioco ha i propri slot: tornano quando riattivi le stesse mod. Occupano circa 6 MB ciascuno.",
+      "hint3ds": "I salvataggi rapidi dell'edizione giocata (F5 / F9 in gioco, o il menu di pausa). Sono separati dal salvataggio del gioco: eliminarne uno non tocca mai i tuoi progressi.",
+      "thisEdition": "Questa edizione"
     },
     "ie3FolderNote": "I salvataggi 3DS sono conservati in {{folder}} e copiati automaticamente prima di ogni partita."
   },

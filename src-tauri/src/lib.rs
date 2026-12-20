@@ -386,6 +386,10 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
         if let Err(e) = backups::backup_dir(&dir, &d.saves(), v.stem) {
             eprintln!("[backups] {e}");
         }
+        // The quick saves too, as on DS (Settings › Saves, « copies of the quick saves »).
+        if conf.states {
+            let _ = backups::backup_states(&dir, &d.data.join("savestates"));
+        }
         backups::recycle(&dir, &conf);
     }
     let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
@@ -483,7 +487,15 @@ async fn rename_save(id: String, name: String) -> Result<(), String> {
 /// Copies a save where the player chose.
 #[tauri::command]
 async fn export_save(id: String, path: String) -> Result<(), String> {
-    blocking(move || saves::export(&root().join("saves"), &id, std::path::Path::new(&path))).await
+    blocking(move || {
+        let v = game::version();
+        let saves_dir = root().join("saves");
+        if v.is_3ds() && id == v.stem {
+            return saves::export_3ds(&saves_dir, v, std::path::Path::new(&path));
+        }
+        saves::export(&saves_dir, &id, std::path::Path::new(&path))
+    })
+    .await
 }
 
 /// Sets a screenshot aside (screenshots/.deleted/).

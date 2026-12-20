@@ -240,7 +240,9 @@
       "deleteAllText_other": "The {{count}} quick saves of “{{set}}” will be erased. They cannot be put back.",
       "deleted_one": "Quick save deleted",
       "deleted_other": "{{count}} quick saves deleted",
-      "hint": "The quick saves of the version played (F5 / F9 in the game). Each set of mods that changes the game's files has its own slots: they come back when you turn the same mods on again. They take about 6 MB each."
+      "hint": "The quick saves of the version played (F5 / F9 in the game). Each set of mods that changes the game's files has its own slots: they come back when you turn the same mods on again. They take about 6 MB each.",
+      "hint3ds": "The quick saves of the edition played (F5 / F9 in the game, or the pause menu). They are separate from the game save: deleting one never touches your progress.",
+      "thisEdition": "This edition"
     },
     "ie3FolderNote": "3DS saves are stored in {{folder}} and backed up automatically before each session."
   },
