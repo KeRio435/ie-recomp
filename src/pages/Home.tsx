@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Act, Chapters, Region, Sk } from "../components/ui";
 import { Icon, LineIcon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago, cartridgeLanguages, playTime, saveName } from "../lib/format";
+import { ago, cartridgeLanguages, isOtherVersion, playTime, saveName, saveOrigin } from "../lib/format";
 import type { Game, Save } from "../data/types";
 import { gameName, openFolder } from "../data/source";
 import { errorText } from "../lib/errors";
@@ -129,6 +129,7 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
             <div className="lab">{hasMetadata ? t("home.selected") : t("home.ie3SaveFolder")}</div>
             <b>{hasMetadata ? saveName(t, save) : hasSave ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("home.ie3NoSave")}</b>
             <small>
+              {hasSave && isOtherVersion(save, game.id) && <span className="origin" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</span>}
               {hasMetadata
                 ? [save.location, t("home.cardInfo", { team: save.team, members: save.members, time: playTime(t, save.playMinutes), when: when! })].filter(Boolean).join(" · ")
                 : when ? t("home.lastPlayed", { when }) : t("home.ie3SaveHint")}

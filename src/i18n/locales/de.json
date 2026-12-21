@@ -192,6 +192,7 @@
     "otherVersionsHint": "Spielstände, die mit einem anderen Modul (andere Region oder Version) erstellt wurden. Sie starten erst nach einer Warnung.",
     "otherVersionTitle": "Spielstand einer anderen Version",
     "otherVersionText": "Dieser Spielstand wurde mit {{save}} erstellt. Du spielst {{game}}. Ein Spielstand einer anderen Version funktioniert eventuell nicht richtig (falscher Text, Fehler oder Absturz). Wähle seine Version oben im Spielemenü oder spiele trotzdem.",
+    "otherVersionText3ds": "Dieser Spielstand wurde mit {{save}} erstellt. Du spielst {{game}}. Ein Spielstand einer anderen Edition funktioniert eventuell nicht richtig (falscher Text, Fehler oder Absturz). Um ihn mit seinem eigenen Modul zu spielen, exportiere ihn und importiere ihn in dieser Edition; oder spiele ihn trotzdem.",
     "playAnyway": "Trotzdem spielen",
     "otherImportTitle": "Spielstand einer anderen Version importieren?",
     "otherImportText": "Dieser Spielstand wurde mit {{save}} erstellt. Du spielst {{game}}. Ein Spielstand einer anderen Version funktioniert eventuell nicht richtig (falscher Text, Fehler oder Absturz). Er erscheint unter „Andere Versionen“.",
@@ -244,9 +245,13 @@
       "deleteAllText_other": "Die {{count}} Schnellspeicherungen von „{{set}}“ werden gelöscht. Sie können nicht wiederhergestellt werden.",
       "deleted_one": "Schnellspeicherung gelöscht",
       "deleted_other": "{{count}} Schnellspeicherungen gelöscht",
-      "hint": "Die Schnellspeicherungen der gespielten Version (F5 / F9 im Spiel). Jede Mod-Auswahl, die Spieldateien ändert, hat eigene Plätze: Sie erscheinen wieder, sobald dieselben Mods aktiv sind. Sie belegen jeweils rund 6 MB."
+      "hint": "Die Schnellspeicherungen der gespielten Version (F5 / F9 im Spiel). Jede Mod-Auswahl, die Spieldateien ändert, hat eigene Plätze: Sie erscheinen wieder, sobald dieselben Mods aktiv sind. Sie belegen jeweils rund 6 MB.",
+      "hint3ds": "Die Schnellspeicherungen der gespielten Edition (F5 / F9 im Spiel oder das Pausenmenü). Sie sind vom Spielstand getrennt: Eine zu löschen ändert nie deinen Fortschritt.",
+      "thisEdition": "Diese Edition"
     },
-    "ie3FolderNote": "3DS-Spielstände werden in {{folder}} gespeichert und vor jeder Sitzung automatisch gesichert."
+    "ie3FolderNote": "3DS-Spielstände werden in {{folder}} gespeichert und vor jeder Sitzung automatisch gesichert.",
+    "deleteText3ds": "„{{name}}“ wird im Ordner {{folder}} beiseitegelegt, und das Spiel beginnt ein neues Spiel. Du kannst ihn auf dieser Seite wiederherstellen.",
+    "deletedHint3ds": "Jede Edition hat einen Spielstand. Beiseitegelegte (mit Löschen hier oder im Spiel durch einen Import ersetzt) bleiben im Ordner {{folder}}. Stellst du einen wieder her, ersetzt er den aktuellen Spielstand, der seinerseits beiseitegelegt wird: Nichts geht verloren."
   },
   "mods": {
     "title": "Mods",
@@ -661,7 +666,9 @@
         "side-by-side": "Nebeneinander",
         "single": "Einzelbildschirm",
         "hybrid": "Hybrid"
-      }
+      },
+      "desc3ds": "Wie sich die beiden 3DS-Bildschirme das Fenster teilen: Hybrid mit großem Hauptbildschirm neben beiden kleinen, Gestapelt wie auf dem 3DS, Nebeneinander oder Einzelbildschirm.",
+      "stacked3ds": "Gestapelt (3DS)"
     },
     "swap": {
       "name": "Bildschirme tauschen",
@@ -1169,7 +1176,25 @@
     "partnerTechnique": "beherrscht {{name}}",
     "partnerElement": "mit Element {{element}}",
     "regionTitle": "Für dieses Modul ({{region}}) noch nicht verfügbar",
-    "regionText": "Der Editor öffnet nur Module, deren Tabellenaufbau geprüft wurde. {{game}} ({{region}}) lässt sich normal spielen; sein Editor folgt, sobald seine Tabellen geprüft sind."
+    "regionText": "Der Editor öffnet nur Module, deren Tabellenaufbau geprüft wurde. {{game}} ({{region}}) lässt sich normal spielen; sein Editor folgt, sobald seine Tabellen geprüft sind.",
+    "curves": "Erfahrungskurven",
+    "curveOf": "Kurve {{id}}",
+    "readOnly": "Nur lesen",
+    "ie3Tip": "Die Tabellen von Inazuma Eleven 3, aus deinem Modul gelesen (Namen auf {{lang}}). Vorerst lassen sich nur die Spieler ändern.",
+    "uid": "Spieler-ID",
+    "itemIndex": "Nr. {{id}} in der Tasche",
+    "itemNumber": "Nummer in der Tasche",
+    "xpTitle": "Benötigte Erfahrung",
+    "level": "Level",
+    "xp": "Erfahrung",
+    "curveUsers_one": "{{count}} Spieler entwickelt sich mit dieser Kurve.",
+    "curveUsers_other": "{{count}} Spieler entwickeln sich mit dieser Kurve.",
+    "readFrom": "Aus dem Modul gelesen",
+    "ie3NamesIn": "Namen auf",
+    "ie3LangPending": "Speichere oder verwirf deine Änderungen, bevor du eine andere Sprache wählst",
+    "ie3EditTip": "Wird als Mod „Editor“ gespeichert, aus deinem eigenen Modul erstellt: Er enthält die Tabellen des Spiels, also behalte ihn für dich (nicht teilen). Er ändert das Spiel für alle Spielstände dieses Moduls, ab dem nächsten Start. Jeder Spielstand behält die Level und gelernten Spezialtechniken seiner Spieler.",
+    "ie3LangNote": "Name und Kurzname ändern sich nur auf {{lang}} (Sprache neben der Suche wählen). Wachstum, Position, Element und „Mädchen“ ändern sich in allen Sprachen des Moduls.",
+    "ie3StatsNote": "Werte und Spezialtechniken lassen sich noch nicht ändern: Ihre Tabelle ist noch nicht verstanden."
   },
   "saveEdit": {
     "button": "Diesen Spielstand bearbeiten",
@@ -1255,7 +1280,9 @@
         "speed": "Tempo",
         "guts": "Mut",
         "stamina": "Ausdauer"
-      }
+      },
+      "uses": "Einsätze",
+      "usesHint": "Einsätze: wie oft der Spieler jede Spezialtechnik eingesetzt hat, von 0 bis {{max}}. Das Spiel zählt sie, um eine Technik weiterzuentwickeln; wie viele es dafür braucht, ist noch nicht bekannt. Eine Technik, die du in einen Platz setzt, beginnt bei 0."
     }
   },
   "errors": {
@@ -1293,7 +1320,8 @@
       "marksFailed": "Die Markierungen des Spielstands konnten nicht gespeichert werden: {{detail}}",
       "closeGameToDelete": "Schließe das Spiel vor dem Löschen eines Spielstands",
       "notDeleted": "„{{id}}“ ist kein Spielstand aus dem Ordner saves/deleted",
-      "restoreFailed": "{{id}} konnte nicht wiederhergestellt werden: {{detail}}"
+      "restoreFailed": "{{id}} konnte nicht wiederhergestellt werden: {{detail}}",
+      "closeGameToRestore": "Schließe das Spiel, bevor du einen Spielstand wiederherstellst"
     },
     "backups": {
       "sizeRange": "Sicherungen können zwischen 50 MB und 1 GB nutzen oder unbegrenzt sein",
@@ -1347,8 +1375,10 @@
       "noCartridge": "Bereite das Spiel zuerst vor: Der Editor liest das kopierte Modul",
       "notIe2": "Das kopierte Modul enthält keine Tabellen von Inazuma Eleven 2",
       "badName": "„{{name}}“ passt nicht: höchstens 31 Zeichen der Spielschriftart",
+      "badNameMax": "„{{name}}“ passt nicht: höchstens {{max}} Zeichen der Spielschriftart",
       "badValue": "Ungültiger Wert für {{what}}: {{value}}",
-      "regionNotChecked": "Der Editor kennt die Tabellen dieses Moduls ({{region}}) noch nicht"
+      "regionNotChecked": "Der Editor kennt die Tabellen dieses Moduls ({{region}}) noch nicht",
+      "ie3Tables": "Die Tabellen von Inazuma Eleven 3 konnten nicht aus dem Modul gelesen werden"
     },
     "prepare": {
       "closeGame": "Das Spiel läuft noch: Schließe es vor der Vorbereitung",

@@ -224,6 +224,95 @@ pub fn ie3_save_filename(code: &str) -> Option<&'static str> {
     }
 }
 
+/// The edition letter of a European IE3 3DS game code (`O` Team Ogre Attacks!, `B` Bomb Blast,
+/// `S` Lightning Bolt), the one in its save file's name (`ina3O_save.dat`).
+pub fn ie3_edition_letter(code: &str) -> Option<char> {
+    ie3_save_filename(code).and_then(|f| f.chars().nth(4))
+}
+
+/// The edition letter in an IE3 save file's name: `ina3B_save.dat` (or `ina3b_save (1).sav`) → `B`.
+/// The save itself holds no edition code: its name is the only trace of the cartridge that made it.
+pub fn ie3_edition_of_file_name(path: &Path) -> Option<char> {
+    let name = path.file_name()?.to_string_lossy().to_ascii_lowercase();
+    let at = name.find("ina3")?;
+    let rest = &name.as_bytes()[at + 4..];
+    match (rest.first(), rest.get(1..6)) {
+        (Some(&c @ (b'o' | b'b' | b's')), Some(b"_save")) => Some(c.to_ascii_uppercase() as char),
+        _ => None,
+    }
+}
+
+/// Which cartridge made an Inazuma Eleven 3 save: its exact game code when the launcher saw it
+/// (played with that cartridge), or only its edition letter when it came from a file name
+/// (`ina3B_save.dat`, which the European language packs P and Z share). Kept beside the save in
+/// `saves/<stem>.origin.json` (`origin.json` in a set-aside folder). No marker: an older save,
+/// taken as the edition's own.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct Ie3Origin {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edition: Option<String>,
+}
+
+/// The origin marker of an edition's save folder (`saves/<stem>` → `saves/<stem>.origin.json`).
+pub fn ie3_origin_of(folder: &Path) -> std::path::PathBuf {
+    folder.with_extension("origin.json")
+}
+
+fn read_ie3_origin_file(file: &Path) -> Option<Ie3Origin> {
+    std::fs::metadata(file).ok().filter(|m| m.is_file() && m.len() <= 4096)?;
+    serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
+}
+
+fn write_ie3_origin(folder: &Path, origin: &Ie3Origin) -> Result<(), String> {
+    std::fs::write(ie3_origin_of(folder), serde_json::to_string_pretty(origin).unwrap()).map_err(|e| fail("saves.copyFailed").detail(e).into())
+}
+
+/// The game code of the cartridge that made a save, as `v` (the cartridge played) sees it: the
+/// marker's code when it is a European IE3 one; for an edition letter alone, the edition with
+/// that letter in `v`'s language pack (P or Z); without a marker, `v` itself.
+pub fn ie3_origin_code(origin: Option<&Ie3Origin>, v: &crate::cartridge::Version) -> String {
+    let Some(o) = origin else { return v.code.to_string() };
+    if let Some(code) = o.code.as_deref().filter(|c| ie3_save_filename(c).is_some()) {
+        return code.to_string();
+    }
+    let letter = o.edition.as_deref().and_then(|e| e.chars().next()).map(|c| c.to_ascii_uppercase());
+    match letter {
+        Some(l) if ie3_edition_letter(v.code) != Some(l) => {
+            let pack = v.code.as_bytes().get(3).copied();
+            ["AXGP", "AXGZ", "AXBP", "AXBZ", "AXSP", "AXSZ"]
+                .into_iter()
+                .find(|c| ie3_edition_letter(c) == Some(l) && c.as_bytes().get(3).copied() == pack)
+                .map_or_else(|| v.code.to_string(), str::to_string)
+        }
+        _ => v.code.to_string(),
+    }
+}
+
+/// The game code of the cartridge that made the edition's current save when it is another one
+/// than `v` (Bomb Blast's save imported into Team Ogre Attacks!): the game only starts it when the
+/// player asks to play it anyway, as on DS. None without a save or for the edition's own.
+pub fn other_version_3ds(dir: &Path, v: &crate::cartridge::Version) -> Option<String> {
+    let folder = dir.join(v.stem);
+    find_ie3_save_file(&folder, v.code)?;
+    let code = ie3_origin_code(read_ie3_origin_file(&ie3_origin_of(&folder)).as_ref(), v);
+    (code != v.code).then_some(code)
+}
+
+/// Records that the cartridge `v` plays the edition's save (or creates it, for a new game) when
+/// nothing says another one made it: a save without a marker is the edition's own.
+pub fn claim_ie3_origin(dir: &Path, v: &crate::cartridge::Version) -> Result<(), String> {
+    let folder = dir.join(v.stem);
+    if ie3_origin_of(&folder).exists() {
+        return Ok(());
+    }
+    if let Some(parent) = folder.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| fail("saves.copyFailed").detail(e))?;
+    }
+    write_ie3_origin(&folder, &Ie3Origin { code: Some(v.code.to_string()), edition: None })
+}
+
 /// Returns true when `data` matches the 3DS IE3 container header (`INAZUMA_ELEVEN3\0`,
 /// `schema_version == 0x24`, `record_offset == 0x40`), distinguishing it from DS IE3 (`BOEJ`).
 fn is_ie3_3ds_container(data: &[u8]) -> bool {
@@ -603,7 +692,29 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
     if let Some(v) = crate::cartridge::version_of(code).filter(|v| v.is_3ds()) {
         let folder = dir.join(v.stem);
         let Some(modified) = folder_modified(&folder) else { return Vec::new() };
-        let mut unlocked_achievements = read_3ds_achievements(&folder);
+        let (mut summary, unlocked_achievements) = summary_3ds(&folder, v);
+        summary.code = ie3_origin_code(read_ie3_origin_file(&ie3_origin_of(&folder)).as_ref(), v);
+        return vec![SaveFile {
+            id: v.stem.to_string(),
+            modified,
+            label: read_label(&folder),
+            marks: read_marks(&folder),
+            unlocked_achievements,
+            summary,
+        }];
+    }
+    // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
+    // story in the Blizzard game), and the European cartridges share their layout, so a save
+    // only has to be of the same game (IE2 or IE1) and not Japanese for a European cartridge.
+    let Some(group) = crate::cartridge::version_of_save(code).map(|v| v.saves) else { return Vec::new() };
+    list(dir).into_iter().filter(|s| crate::cartridge::version_of_save(&s.summary.code).is_some_and(|v| v.saves == group)).collect()
+}
+
+/// The summary and unlocked achievements of a 3DS save folder (`<folder>/save/ina3?_save.dat`
+/// and `<folder>/achievements.json`): an edition's own folder, or one set aside in `save-backups/`.
+fn summary_3ds(folder: &Path, v: &crate::cartridge::Version) -> (Summary, Vec<String>) {
+    {
+        let mut unlocked_achievements = read_3ds_achievements(folder);
         let summary = if let Some(dat_path) = find_ie3_save_file(&folder, v.code) {
             let data = std::fs::metadata(&dat_path)
                 .ok()
@@ -664,20 +775,8 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
                 ..Default::default()
             }
         };
-        return vec![SaveFile {
-            id: v.stem.to_string(),
-            modified,
-            label: read_label(&folder),
-            marks: read_marks(&folder),
-            unlocked_achievements,
-            summary,
-        }];
+        (summary, unlocked_achievements)
     }
-    // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
-    // story in the Blizzard game), and the European cartridges share their layout, so a save
-    // only has to be of the same game (IE2 or IE1) and not Japanese for a European cartridge.
-    let Some(group) = crate::cartridge::version_of_save(code).map(|v| v.saves) else { return Vec::new() };
-    list(dir).into_iter().filter(|s| crate::cartridge::version_of_save(&s.summary.code).is_some_and(|v| v.saves == group)).collect()
 }
 
 /// The game code of the save `id` of `dir` when another cartridge made it than the version
@@ -893,6 +992,14 @@ pub fn import_checked(dir: &Path, from: &Path, expected_code: Option<&str>, warn
         std::fs::write(save_dir.join(filename), &data[..SAVE_SIZE])
             .map_err(|e| fail("saves.copyFailed").detail(e))?;
         mark_imported(&folder)?;
+        // The edition that made it, from the file's name (`ina3B_save.dat`); without it, the
+        // save counts as the edition's own (an older marker would be wrong for this save).
+        match ie3_edition_of_file_name(from) {
+            Some(letter) => write_ie3_origin(&folder, &Ie3Origin { code: None, edition: Some(letter.to_string()) })?,
+            None => {
+                let _ = std::fs::remove_file(ie3_origin_of(&folder));
+            }
+        }
         return Ok(cur_v.stem.to_string());
     }
 
@@ -1001,6 +1108,145 @@ pub fn export(dir: &Path, id: &str, to: &Path) -> Result<(), String> {
         return Err(fail("saves.exportFailed").with("path", to.display()).detail("invalid export path").into());
     }
     std::fs::copy(&from, to).map(|_| ()).map_err(|e| fail("saves.exportFailed").with("path", to.display()).detail(e).into())
+}
+
+/// Copies a 3DS version's game save (`saves/<stem>/save/ina3{O,B,S}_save.dat`) where the player
+/// chose (`.dat` or `.sav`; the import takes both back). Only the version's own folder is read.
+pub fn export_3ds(dir: &Path, v: &crate::cartridge::Version, to: &Path) -> Result<(), String> {
+    let bad_path = || -> String { fail("saves.exportFailed").with("path", to.display()).detail("invalid export path").into() };
+    if to.as_os_str().is_empty()
+        || to.components().any(|c| matches!(c, std::path::Component::ParentDir))
+        || !to.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dat") || e.eq_ignore_ascii_case("sav"))
+        || to.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink() || m.is_dir())
+    {
+        return Err(bad_path());
+    }
+    let from = find_ie3_save_file(&dir.join(v.stem), v.code).ok_or_else(|| String::from(fail("saves.notASave").with("id", v.stem)))?;
+    std::fs::copy(&from, to).map(|_| ()).map_err(|e| fail("saves.exportFailed").with("path", to.display()).detail(e).into())
+}
+
+/// Where an Inazuma Eleven 3 edition keeps the saves set aside: `saves/<stem>/save-backups/<when>/`,
+/// the 3DS engine's own place for the save an in-game import replaces (`frontend/saves.cpp`), each
+/// with its `save/` folder, its secure values and, when the launcher set it aside, its
+/// `achievements.json` and `marks.json`.
+const IE3_SET_ASIDE: &str = "save-backups";
+
+/// A set-aside folder's name: the engine's `YYYYMMDD-HHMMSS[-n]`, letters, digits and dashes only.
+fn set_aside_name_ok(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 64 && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// A free `save-backups/<YYYYMMDD-HHMMSS>[-n]` folder for an edition (UTC, as the logs).
+fn free_set_aside(folder: &Path) -> std::path::PathBuf {
+    let base = folder.join(IE3_SET_ASIDE);
+    let stamp = crate::report::stamp(std::time::SystemTime::now()).replace(['_', '-'], "");
+    let stamp = format!("{}-{}", &stamp[..8.min(stamp.len())], &stamp[8.min(stamp.len())..]);
+    (1..).map(|n| if n == 1 { base.join(&stamp) } else { base.join(format!("{stamp}-{n}")) }).find(|p| !p.exists()).unwrap()
+}
+
+/// Moves an edition's current save (its `save/` folder, a save file left at the top, the secure
+/// values, `achievements.json` and the permanent marks) into `into`. False when there is no save.
+fn set_aside_3ds(folder: &Path, into: &Path) -> Result<bool, String> {
+    let save = folder.join("save");
+    let has_dir = save.symlink_metadata().is_ok_and(|m| m.is_dir()) && std::fs::read_dir(&save).is_ok_and(|mut d| d.next().is_some());
+    let loose: Vec<std::path::PathBuf> = ["ina3O_save.dat", "ina3B_save.dat", "ina3S_save.dat"]
+        .iter()
+        .map(|n| folder.join(n))
+        .filter(|p| p.symlink_metadata().is_ok_and(|m| m.file_type().is_file()))
+        .collect();
+    if !has_dir && loose.is_empty() {
+        return Ok(false);
+    }
+    let failed = |e: std::io::Error| -> String { fail("saves.deleteFailed").with("id", folder.display()).detail(e).into() };
+    std::fs::create_dir_all(into.join("save")).map_err(failed)?;
+    if has_dir {
+        std::fs::remove_dir(into.join("save")).map_err(failed)?;
+        std::fs::rename(&save, into.join("save")).map_err(failed)?;
+    }
+    for f in loose {
+        std::fs::rename(&f, into.join("save").join(f.file_name().unwrap())).map_err(failed)?;
+    }
+    let sides = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| {
+        let n = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        p.is_file() && (n.starts_with("save_secure_value_") || n == "achievements.json")
+    });
+    for side in sides.collect::<Vec<_>>() {
+        let _ = std::fs::rename(&side, into.join(side.file_name().unwrap()));
+    }
+    if marks_of(folder).is_file() {
+        let _ = std::fs::rename(marks_of(folder), into.join("marks.json"));
+    }
+    if ie3_origin_of(folder).is_file() {
+        let _ = std::fs::rename(ie3_origin_of(folder), into.join("origin.json"));
+    }
+    Ok(true)
+}
+
+/// Sets an Inazuma Eleven 3 edition's save aside (the Saves page's Delete): it goes to
+/// `saves/<stem>/save-backups/<when>/`, and the game starts a new game until it is put back.
+pub fn remove_3ds(dir: &Path, v: &crate::cartridge::Version) -> Result<(), String> {
+    let folder = dir.join(v.stem);
+    let into = free_set_aside(&folder);
+    if !set_aside_3ds(&folder, &into)? {
+        let _ = std::fs::remove_dir_all(&into);
+        return Err(fail("saves.notASave").with("id", v.stem).into());
+    }
+    Ok(())
+}
+
+/// The saves set aside for an Inazuma Eleven 3 edition (by the launcher or by an in-game import),
+/// most recent first. Their id is the set-aside folder's name.
+pub fn list_deleted_3ds(dir: &Path, v: &crate::cartridge::Version) -> Vec<SaveFile> {
+    let base = dir.join(v.stem).join(IE3_SET_ASIDE);
+    let mut out: Vec<SaveFile> = std::fs::read_dir(&base)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !set_aside_name_ok(&name) {
+                return None;
+            }
+            let folder = e.path();
+            let modified = folder_modified(&folder.join("save"))?;
+            let (mut summary, unlocked_achievements) = summary_3ds(&folder, v);
+            summary.code = ie3_origin_code(read_ie3_origin_file(&folder.join("origin.json")).as_ref(), v);
+            let marks = std::fs::read_to_string(folder.join("marks.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+            Some(SaveFile { id: name, modified, label: Label::default(), marks, unlocked_achievements, summary })
+        })
+        .collect();
+    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out
+}
+
+/// Puts a set-aside Inazuma Eleven 3 save back in its edition's place. The edition holds one save:
+/// the current one, if any, is set aside first (nothing is lost). Returns the edition's stem.
+pub fn restore_3ds(dir: &Path, v: &crate::cartridge::Version, name: &str) -> Result<String, String> {
+    let folder = dir.join(v.stem);
+    let from = folder.join(IE3_SET_ASIDE).join(name);
+    if !set_aside_name_ok(name) || from.symlink_metadata().map_or(true, |m| !m.is_dir()) || !from.join("save").is_dir() {
+        return Err(fail("saves.notASave").with("id", name).into());
+    }
+    let current = free_set_aside(&folder);
+    if !set_aside_3ds(&folder, &current)? {
+        let _ = std::fs::remove_dir_all(&current);
+    }
+    let failed = |e: std::io::Error| -> String { fail("saves.restoreFailed").with("id", name).detail(e).into() };
+    std::fs::rename(from.join("save"), folder.join("save")).map_err(failed)?;
+    if from.join("achievements.json").is_file() {
+        let _ = std::fs::rename(from.join("achievements.json"), folder.join("achievements.json"));
+    }
+    if from.join("marks.json").is_file() {
+        let _ = std::fs::rename(from.join("marks.json"), marks_of(&folder));
+    }
+    if from.join("origin.json").is_file() {
+        let _ = std::fs::rename(from.join("origin.json"), ie3_origin_of(&folder));
+    }
+    // Its old secure values stay behind: without one the game takes the save it finds.
+    strip_ie3_secure_values(&folder);
+    let _ = std::fs::remove_dir_all(&from);
+    Ok(v.stem.to_string())
 }
 
 /// Sets the save (and its achievements) aside in saves/deleted/.
@@ -1288,6 +1534,23 @@ mod tests {
         let listed = list(&dir);
         assert!(listed.iter().all(|s| s.marks == Marks { modified: true, imported: true }));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn export_3ds_copies_the_edition_save() {
+        let dir = std::env::temp_dir().join(format!("ie-saves-3ds-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("ie3ogre/save")).unwrap();
+        std::fs::write(dir.join("ie3ogre/save/ina3O_save.dat"), b"ogre save").unwrap();
+        let v = crate::cartridge::version_of("AXGP").unwrap();
+        let out = dir.join("copy.dat");
+        export_3ds(&dir, v, &out).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), b"ogre save");
+        assert!(export_3ds(&dir, v, &dir.join("copy.png")).is_err());
+        assert!(export_3ds(&dir, v, &dir.join("ie3ogre")).is_err(), "never over a folder");
+        let bomb = crate::cartridge::version_of("AXBP").unwrap();
+        assert!(export_3ds(&dir, bomb, &dir.join("b.dat")).is_err(), "no Bomb Blast save yet");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1783,6 +2046,51 @@ mod tests {
         d
     }
 
+    /// Delete sets an IE3 save aside in `save-backups/`, the list shows it, and putting it back
+    /// sets the current one aside in turn (one save per edition: nothing is lost).
+    #[test]
+    fn ie3_3ds_delete_list_and_restore_swap() {
+        let dir = std::env::temp_dir().join(format!("ie-saves-3ds-aside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let v = crate::cartridge::version_of("AXGP").unwrap();
+        let folder = dir.join("ie3ogre");
+        std::fs::create_dir_all(folder.join("save")).unwrap();
+        let first = make_ie3_save(1, true, 180_000, 2, 14, 15, b"Mark", b"Raimon", b"Raimon Gate", 1, 1, 12_000);
+        std::fs::write(folder.join("save/ina3O_save.dat"), &first).unwrap();
+        std::fs::write(folder.join("save_secure_value_0.bin"), b"sv").unwrap();
+        std::fs::write(folder.join("achievements.json"), r#"{"achievements":[{"id":"first_save","unlocked":true}]}"#).unwrap();
+        write_marks(&folder, Marks { modified: true, imported: false }).unwrap();
+
+        remove_3ds(&dir, v).unwrap();
+        assert!(!folder.join("save").exists() && !folder.join("achievements.json").exists());
+        assert!(!marks_of(&folder).exists(), "the marks go with the save");
+        let now = list_for(&dir, "AXGP");
+        assert!(now[0].summary.empty, "the edition starts a new game");
+        let aside = list_deleted_3ds(&dir, v);
+        assert_eq!(aside.len(), 1);
+        assert_eq!(aside[0].summary.chapter, 2);
+        assert!(aside[0].marks.modified);
+        assert!(aside[0].unlocked_achievements.contains(&"first_save".to_string()));
+        assert!(code_of(&remove_3ds(&dir, v).unwrap_err()).as_deref() == Some("saves.notASave"), "nothing left to delete");
+
+        // A new game was saved since: putting the old one back sets the new one aside.
+        std::fs::create_dir_all(folder.join("save")).unwrap();
+        let second = make_ie3_save(1, true, 3_600, 1, 3, 11, b"Mark", b"Raimon", b"Inazuma Town", 0, 0, 10);
+        std::fs::write(folder.join("save/ina3O_save.dat"), &second).unwrap();
+        let id = aside[0].id.clone();
+        assert!(restore_3ds(&dir, v, "../x").is_err() && restore_3ds(&dir, v, "nope").is_err());
+        assert_eq!(restore_3ds(&dir, v, &id).unwrap(), "ie3ogre");
+        let back = list_for(&dir, "AXGP");
+        assert_eq!(back[0].summary.chapter, 2);
+        assert!(back[0].marks.modified);
+        assert!(!folder.join("save_secure_value_0.bin").exists());
+        let aside = list_deleted_3ds(&dir, v);
+        assert_eq!(aside.len(), 1, "the newer save is the one set aside now");
+        assert_eq!(aside[0].summary.chapter, 1);
+        assert_ne!(aside[0].id, id);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn ie3_3ds_read_metadata_four_crcs_and_german_eszett() {
         // 0x7B => 'ß' in EU text decoding alongside Shift-JIS right single quote (0x81 0x66).
@@ -1991,6 +2299,79 @@ mod tests {
         assert_eq!(code_of(&import_for(&dir, &src_ok, Some("BEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
         assert_eq!(code_of(&import_for(&dir, &src_ok, Some("YEEF")).unwrap_err()).as_deref(), Some("saves.otherGame"));
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The edition that made an IE3 save is recorded beside it (file name at import, cartridge
+    /// at play), shown as its code in the list, follows it when set aside, and another edition's
+    /// save is reported so the launcher asks « Play anyway » (owner, 2026-12-20: even Fire/Ice).
+    #[test]
+    fn ie3_3ds_origin_marker_and_other_version() {
+        let root = std::env::temp_dir().join(format!("ie-origin-3ds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+        let ogre = crate::cartridge::version_of("AXGP").unwrap();
+        let ogre_z = crate::cartridge::version_of("AXGZ").unwrap();
+        let valid = make_ie3_save(1, true, 180_000, 2, 14, 15, b"Mark", b"Raimon", b"Raimon Gate", 1, 1, 12_000);
+
+        assert_eq!(ie3_edition_of_file_name(Path::new("/x/ina3B_save.dat")), Some('B'));
+        assert_eq!(ie3_edition_of_file_name(Path::new("ina3s_save (1).sav")), Some('S'));
+        assert_eq!(ie3_edition_of_file_name(Path::new("backup-ina3O_save.dat")), Some('O'));
+        assert_eq!(ie3_edition_of_file_name(Path::new("ina3X_save.dat")), None);
+        assert_eq!(ie3_edition_of_file_name(Path::new("mysave.dat")), None);
+        assert_eq!(ie3_edition_letter("AXBZ"), Some('B'));
+
+        // No save, no marker: nothing to ask; an old save without a marker is the edition's own.
+        assert_eq!(other_version_3ds(&dir, ogre), None);
+        std::fs::create_dir_all(dir.join("ie3ogre/save")).unwrap();
+        std::fs::write(dir.join("ie3ogre/save/ina3O_save.dat"), &valid).unwrap();
+        assert_eq!(other_version_3ds(&dir, ogre), None);
+        assert_eq!(list_for(&dir, "AXGP")[0].summary.code, "AXGP");
+
+        // Bomb Blast's file imported into Team Ogre Attacks!: another version (same pack: AXBP).
+        let bomb_file = root.join("ina3B_save.dat");
+        std::fs::write(&bomb_file, &valid).unwrap();
+        import_for(&dir, &bomb_file, Some("AXGP")).unwrap();
+        assert_eq!(read_ie3_origin_file(&ie3_origin_of(&dir.join("ie3ogre"))).unwrap().edition.as_deref(), Some("B"));
+        assert_eq!(other_version_3ds(&dir, ogre).as_deref(), Some("AXBP"));
+        assert_eq!(list_for(&dir, "AXGP")[0].summary.code, "AXBP");
+        // The same file under the Spanish/Italian pack is AXBZ.
+        import_for(&dir, &bomb_file, Some("AXGZ")).unwrap();
+        assert_eq!(other_version_3ds(&dir, ogre_z).as_deref(), Some("AXBZ"));
+        // Playing it anyway keeps the marker: the launcher asks again next time.
+        claim_ie3_origin(&dir, ogre).unwrap();
+        assert_eq!(other_version_3ds(&dir, ogre).as_deref(), Some("AXBP"));
+
+        // Its own edition's file: no question; a file without an edition name clears the marker.
+        let own = root.join("ina3O_save.dat");
+        std::fs::write(&own, &valid).unwrap();
+        import_for(&dir, &own, Some("AXGP")).unwrap();
+        assert_eq!(other_version_3ds(&dir, ogre), None);
+        import_for(&dir, &bomb_file, Some("AXGP")).unwrap();
+        let plain = root.join("mysave.dat");
+        std::fs::write(&plain, &valid).unwrap();
+        import_for(&dir, &plain, Some("AXGP")).unwrap();
+        assert!(!ie3_origin_of(&dir.join("ie3ogre")).exists());
+        assert_eq!(other_version_3ds(&dir, ogre), None);
+
+        // A save played by its cartridge gets that exact code: AXGP's save under AXGZ is another
+        // language pack, so the launcher asks.
+        claim_ie3_origin(&dir, ogre).unwrap();
+        assert_eq!(read_ie3_origin_file(&ie3_origin_of(&dir.join("ie3ogre"))).unwrap().code.as_deref(), Some("AXGP"));
+        std::fs::create_dir_all(dir.join("ie3ogre-esit/save")).unwrap();
+        std::fs::copy(dir.join("ie3ogre/save/ina3O_save.dat"), dir.join("ie3ogre-esit/save/ina3O_save.dat")).unwrap();
+        std::fs::copy(ie3_origin_of(&dir.join("ie3ogre")), ie3_origin_of(&dir.join("ie3ogre-esit"))).unwrap();
+        assert_eq!(other_version_3ds(&dir, ogre_z).as_deref(), Some("AXGP"));
+
+        // The marker follows the save when it is set aside and put back.
+        import_for(&dir, &bomb_file, Some("AXGP")).unwrap();
+        remove_3ds(&dir, ogre).unwrap();
+        assert!(!ie3_origin_of(&dir.join("ie3ogre")).exists());
+        let aside = list_deleted_3ds(&dir, ogre);
+        assert_eq!(aside[0].summary.code, "AXBP");
+        restore_3ds(&dir, ogre, &aside[0].id).unwrap();
+        assert_eq!(other_version_3ds(&dir, ogre).as_deref(), Some("AXBP"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -170,6 +170,13 @@
 .save-edit .se-slot-clear:hover { color: #ff9a7c; background: rgba(230, 90, 60, .14); }
 .save-edit .se-slot-clear:focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px; }
 .save-edit .se-slot-clear .lic { width: 12px; height: 12px; }
+/* IE3 (3DS): the use counter of a technique, beside its slot. */
+.save-edit .se-slot-uses {
+  flex: none; display: flex; align-items: center; gap: 3px; padding: 0 4px;
+  border-left: 1px solid rgba(120, 190, 255, .14);
+}
+.save-edit .se-slot-uses small { font-family: KT; font-size: 11px; color: #8ea4ce; }
+.save-edit .se-slot-uses .field.num { width: 38px; padding: 2px 4px; font-size: 12px; text-align: right; }
 
 .save-edit .se-kind {
   flex: none; padding: 1px 5px; border-radius: 2px; font-family: KS; font-size: 10px;

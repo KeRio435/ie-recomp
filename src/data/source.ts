@@ -8,7 +8,7 @@ import { cartridgeTitle } from "../lib/cartridges";
 
 // In the browser, "?empty" in the address shows the screens without data (for screenshots).
 const none = typeof location !== "undefined" && new URLSearchParams(location.search).has("empty");
-import type { Item, Match, Shop, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
+import type { Item, Match, Shop, Editor3dsData, Player3ds, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
 
 /** What the Rust command `list_saves` returns (src-tauri/src/saves.rs). */
 interface SaveFile {
@@ -209,11 +209,25 @@ export async function renameSave(id: string, name: string): Promise<void> {
   return inTauri ? invoke("rename_save", { id, name }) : browserOnly("Rename");
 }
 
-/** Asks where to write the copy; returns false if the player cancelled. */
-export async function exportSave(id: string): Promise<boolean> {
+/** The name of an Inazuma Eleven 3 (3DS) edition's save file, as the game and 3DS save tools
+ *  name it (saves.rs `ie3_save_filename`): Team Ogre Attacks! `ina3O_save.dat`, Bomb Blast `ina3B`,
+ *  Lightning Bolt `ina3S`. */
+export function ie3SaveFile(code: string): string {
+  const letter = code.startsWith("AXB") ? "B" : code.startsWith("AXS") ? "S" : "O";
+  return `ina3${letter}_save.dat`;
+}
+
+/** Asks where to write the copy; returns false if the player cancelled. A 3DS save (Inazuma
+ *  Eleven 3) is its edition's `.dat` file, named after the edition that made it
+ *  (`exportedCode`, the save's origin): the import reads that name back. */
+export async function exportSave(id: string, exportedCode?: string): Promise<boolean> {
   if (!inTauri) return browserOnly("Export");
   const { save } = await import("@tauri-apps/plugin-dialog");
-  const path = await save({ defaultPath: id, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["sav"] }] });
+  const cur = currentGame();
+  const ctr = cur?.platform === "3ds" && id === cur.stem;
+  const path = await save(ctr
+    ? { defaultPath: ie3SaveFile(exportedCode ?? cur.id), filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["dat", "sav"] }] }
+    : { defaultPath: id, filters: [{ name: i18n.t("dialogs.saveFilter"), extensions: ["sav"] }] });
   if (!path) return false;
   await invoke("export_save", { id, path });
   return true;
@@ -228,7 +242,9 @@ export async function loadSaves(): Promise<Save[]> {
     if (none) return [];
     const cur = currentGame();
     if (cur?.platform === "3ds") {
-      return [{ ...mock.ie3Save, id: cur.stem ?? "ie3ogre", code: cur.id }];
+      // `?origin=AXBP`: the save another edition made (« Other versions », « Play anyway »).
+      const origin = new URLSearchParams(location.search).get("origin");
+      return [{ ...mock.ie3Save, id: cur.stem ?? "ie3ogre", code: origin ?? cur.id }];
     }
     // The last one was made with another cartridge of the same game (« Other versions »).
     const own = cur?.id ?? "BEEF";
@@ -240,7 +256,13 @@ export async function loadSaves(): Promise<Save[]> {
 
 /** The saves set aside in saves/deleted/ (the game played), most recent first. */
 export async function loadDeletedSaves(): Promise<Save[]> {
-  if (!inTauri) return none ? [] : mock.deletedSaves;
+  if (!inTauri) {
+    if (none) return [];
+    // An IE3 edition's saves set aside (saves/<stem>/save-backups/<when>/).
+    const cur = currentGame();
+    if (cur?.platform === "3ds") return [{ ...mock.ie3Save, id: "20261219-201500", code: cur.id, chapter: 2, level: 14, playMinutes: 310, lastPlayed: new Date(Date.now() - 26 * 3600_000).toISOString() }];
+    return mock.deletedSaves;
+  }
   return (await invoke<SaveFile[]>("list_deleted_saves")).map(toSave);
 }
 
@@ -265,7 +287,8 @@ export interface QuickSave {
 }
 
 export async function loadStates(): Promise<QuickSave[]> {
-  if (!inTauri) return none ? [] : mock.states;
+  // The 3DS engine keeps one set of slots (no per-mods folders).
+  if (!inTauri) return none ? [] : currentGame()?.platform === "3ds" ? mock.states.filter((s) => !s.mods) : mock.states;
   const list = await invoke<(Omit<QuickSave, "src"> & { thumbnail?: string | null })[]>("list_states");
   return list.map(({ thumbnail, ...s }) => ({ ...s, src: thumbnail ? `${convertFileSrc(thumbnail)}?v=${s.saved}` : undefined }));
 }
@@ -575,6 +598,20 @@ export function codeLabel(t: (key: string, o?: Record<string, unknown>) => strin
 export async function editorData(): Promise<EditorData> {
   if (!inTauri && mock.games.find((g) => g.current)?.editor === false) throw new Error(JSON.stringify({ code: "editor.regionNotChecked", params: { region: mock.games.find((g) => g.current)!.region }, message: "" }));
   return inTauri ? invoke<EditorData>("editor_data") : structuredClone(mockIe1 ? mock.editorIe1 : mock.editor);
+}
+
+/** Inazuma Eleven 3's tables for the editor (Rust editor_3ds.rs), the players' names in `lang` when the cartridge has it. */
+export async function editor3dsData(lang: string): Promise<Editor3dsData> {
+  if (inTauri) return invoke<Editor3dsData>("editor_3ds_data", { lang });
+  const d = structuredClone(mock.editor3ds);
+  const l = d.langs.find((x) => lang.toLowerCase().startsWith(x));
+  return l ? { ...d, lang: l } : d;
+}
+
+/** Saves the IE3 editor's players (names in `lang`) in its mod, enabled; returns how many players it changes. */
+export async function editor3dsSave(lang: string, players: Player3ds[]): Promise<number> {
+  if (!inTauri) { console.info("Browser: save the IE3 editor mod", lang, players); return players.length; }
+  return invoke<number>("editor_3ds_save", { lang, players });
 }
 
 /** Saves the edited records in the editor mod (mods/editor), enabled; returns how many it changes. */

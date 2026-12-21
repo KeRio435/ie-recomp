@@ -142,7 +142,8 @@ function DisplaySection({ g, save, ctr = false, family }: { g: GameSettings; sav
       <Opt k="resolution3d" wide><Pick values={activeScales.map((s) => s.value)} value={resValue} onChange={set("video.resolution_3d")}
         labels={activeScales.map((s) => <>{s.key ? t(s.name) : s.name}{s.n && <em className="times">×{s.n}</em>}</>)} /></Opt>
       <Opt k="secondWindow">{toggle("video.second_window")}</Opt>
-      {showLayout && <Opt k="layout"><Pick values={layouts} labels={layouts.map((l) => t(`settings.layout.choices.${l}`))} value={layout} onChange={set("video.layout")} /></Opt>}
+      {showLayout && <Opt k="layout" desc={ctr ? t("settings.layout.desc3ds") : undefined}><Pick values={layouts}
+        labels={layouts.map((l) => (ctr && l === "stacked" ? t("settings.layout.stacked3ds") : t(`settings.layout.choices.${l}`)))} value={layout} onChange={set("video.layout")} /></Opt>}
       <Opt k="swap">{toggle("video.swap_screens")}</Opt>
       {showPip && <Opt k="pip">{toggle("video.pip")}</Opt>}
       {!ctr && layout === "hybrid" && <Opt k="wideSide"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}

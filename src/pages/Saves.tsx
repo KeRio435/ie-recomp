@@ -113,9 +113,16 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   );
 }
 
-/** Saves tab for Nintendo 3DS games: displays verified IE3 save metadata, import, and safety backups. */
-export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
+/** Saves tab for Nintendo 3DS games: the edition's one game save (IE3 keeps a single save per
+ *  cartridge), its import, export and safety copies, and the quick saves (savestates) as on DS. */
+export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onExport, states, onStates, onDelete, deleted, onDeleted }: {
   game: Game; save?: Save; running: boolean; onPlay: () => void; onImport: () => void; onBackups: (id: string) => void;
+  /** Copies the game save where the player chooses (`ina3?_save.dat`). */
+  onExport: (id: string) => void;
+  /** How many quick saves the edition has; `onStates` opens their list. */
+  states: number; onStates: () => void;
+  /** Sets the save aside (`save-backups/`); `deleted` saves set aside, `onDeleted` opens their list. */
+  onDelete: (id: string) => void; deleted: number; onDeleted: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const hasSave = !!save && !save.empty;
@@ -123,6 +130,10 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
   const when = hasSave ? ago(t, save.lastPlayed, i18n.language) : null;
   const sub = cartridgeSubtitle(t, game);
   const folder = `saves/${game.stem ?? "ie3"}/`;
+  // A save another edition made (imported from its `ina3?_save.dat`) is shown as on DS, under
+  // « Other versions », and only played after « Play anyway ».
+  const other = hasSave && isOtherVersion(save, game.id);
+  const originTag = other && <span className="origin" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</span>;
   usePageKeys({ a: onPlay });
   return (
     <>
@@ -142,11 +153,13 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
       {hasMetadata ? (
         <div className="page split">
           <div className="list">
+            {other && <div className="list-sep" title={t("saves.otherVersionsHint")}>{t("saves.otherVersions")}</div>}
             <button className="row save-row picked" onClick={onPlay}>
               <Art id={save.art} className="thumb-row" />
               <div>
                 <b className="nm2" title={saveName(t, save)}><span>{saveNameParts(t, save)[0]}</span></b>
                 <div className="sub">
+                  {originTag}
                   {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
                   {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
                   {[save.team, save.location, playTime(t, save.playMinutes), when].filter(Boolean).join(" · ")}
@@ -158,7 +171,8 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
             <button className="drop" onClick={onImport}><Icon name="import" /> {t("saves.import")}</button>
             <div className="list-tools">
               <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
-              <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>
+              <Sk size="sm" icon="bolt" onClick={onStates}>{t("saves.states.button", { count: states })}</Sk>
+              {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("saves.deletedButton", { count: deleted })}</Sk>}
             </div>
             <p className="note" style={{ fontSize: 12, color: "#9fb4dc", margin: "4px 6px 0", lineHeight: 1.45 }}>
               {t("saves.ie3FolderNote", { folder })}
@@ -170,6 +184,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
               <div className="nm">
                 <span>{save.location ? `${t("saves.selected")} · ${save.location}` : t("saves.selected")}</span>
                 <b>{saveName(t, save)}</b>
+                {originTag}
                 {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
                 {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
               </div>
@@ -190,7 +205,8 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
               <Sk size="lg" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
               {game.game === "ie3" && <SaveEditButton save={save} running={running} />}
               <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => onBackups(save.id)} />
-              <Sk size="lg" icon="folder" className="icon-only" title={t("saves.openFolder")} onClick={() => void openFolder("saves")} />
+              <Sk size="lg" icon="folder" className="icon-only" title={t("saves.export")} onClick={() => onExport(save.id)} />
+              <Sk size="lg" red icon="trash" className="icon-only" title={t("saves.delete")} disabled={running} onClick={() => onDelete(save.id)} />
             </div>
           </div>
         </div>
@@ -202,6 +218,8 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups }: {
               <Act compact label={t(running ? "home.playing" : hasSave ? "saves.play" : "home.newGame")} busy={running} onClick={onPlay} />
               <Sk size="sm" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
               {hasSave && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
+              {states > 0 && <Sk size="sm" icon="bolt" onClick={onStates}>{t("saves.states.button", { count: states })}</Sk>}
+              {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("saves.deletedButton", { count: deleted })}</Sk>}
               <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
             </div>} />
           <AccountCloud game={game} saves={hasSave ? [save] : []} selected={undefined} running={running} />

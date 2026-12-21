@@ -192,6 +192,7 @@
     "otherVersionsHint": "Saves made with another cartridge (another region or version). They are played only after a warning.",
     "otherVersionTitle": "Save from another version",
     "otherVersionText": "This save was made with {{save}}. You are playing {{game}}. A save from another version may not work correctly (wrong text, errors or a crash). Choose its version in the game menu at the top, or play it anyway.",
+    "otherVersionText3ds": "This save was made with {{save}}. You are playing {{game}}. A save from another edition may not work correctly (wrong text, errors or a crash). To play it with its own cartridge, export it, then import it in that edition; or play it anyway.",
     "playAnyway": "Play anyway",
     "otherImportTitle": "Import a save from another version?",
     "otherImportText": "This save was made with {{save}}. You are playing {{game}}. A save from another version may not work correctly (wrong text, errors or a crash). It will be listed under “Other versions”.",
@@ -244,9 +245,13 @@
       "deleteAllText_other": "The {{count}} quick saves of “{{set}}” will be erased. They cannot be put back.",
       "deleted_one": "Quick save deleted",
       "deleted_other": "{{count}} quick saves deleted",
-      "hint": "The quick saves of the version played (F5 / F9 in the game). Each set of mods that changes the game's files has its own slots: they come back when you turn the same mods on again. They take about 6 MB each."
+      "hint": "The quick saves of the version played (F5 / F9 in the game). Each set of mods that changes the game's files has its own slots: they come back when you turn the same mods on again. They take about 6 MB each.",
+      "hint3ds": "The quick saves of the edition played (F5 / F9 in the game, or the pause menu). They are separate from the game save: deleting one never touches your progress.",
+      "thisEdition": "This edition"
     },
-    "ie3FolderNote": "3DS saves are stored in {{folder}} and backed up automatically before each session."
+    "ie3FolderNote": "3DS saves are stored in {{folder}} and backed up automatically before each session.",
+    "deleteText3ds": "“{{name}}” will be set aside in the {{folder}} folder, and the game will start a new game. You can put it back from this page.",
+    "deletedHint3ds": "Each edition has one save. The ones set aside (by Delete here, or replaced by an import in the game) are kept in the {{folder}} folder. Put one back and it takes the place of the current save, which is set aside in turn: nothing is lost."
   },
   "mods": {
     "title": "Mods",
@@ -661,7 +666,9 @@
         "side-by-side": "Side by side",
         "single": "Single screen",
         "hybrid": "Hybrid"
-      }
+      },
+      "desc3ds": "How the two 3DS screens share the window: Hybrid with the main screen large beside both small ones, Stacked as on the 3DS, Side by side, or a single screen.",
+      "stacked3ds": "Stacked (3DS)"
     },
     "swap": {
       "name": "Swap the screens",
@@ -1169,7 +1176,25 @@
     "partnerTechnique": "knows {{name}}",
     "partnerElement": "of the {{element}} element",
     "regionTitle": "Not available for this cartridge ({{region}}) yet",
-    "regionText": "The editor only opens cartridges whose table layout has been checked. {{game}} ({{region}}) plays normally; its editor will come once its tables are checked."
+    "regionText": "The editor only opens cartridges whose table layout has been checked. {{game}} ({{region}}) plays normally; its editor will come once its tables are checked.",
+    "curves": "Experience curves",
+    "curveOf": "Curve {{id}}",
+    "readOnly": "Read only",
+    "ie3Tip": "Inazuma Eleven 3's tables, read from your cartridge (names in {{lang}}). Only the players can be changed for now.",
+    "uid": "Player ID",
+    "itemIndex": "No. {{id}} in the bag",
+    "itemNumber": "Number in the bag",
+    "xpTitle": "Experience needed",
+    "level": "Level",
+    "xp": "Experience",
+    "curveUsers_one": "{{count}} player grows with this curve.",
+    "curveUsers_other": "{{count}} players grow with this curve.",
+    "readFrom": "Read from the cartridge",
+    "ie3NamesIn": "Names in",
+    "ie3LangPending": "Save or undo your changes before choosing another language",
+    "ie3EditTip": "Saved as the “Editor” mod, made from your own cartridge: it holds the game's own tables, so keep it for yourself (don't share it). It changes the game for every save of this cartridge, from the next start. Each save keeps its players' levels and learnt techniques.",
+    "ie3LangNote": "The name and short name change in {{lang}} only (pick it beside the search). Growth, position, element and “Girl” change in every language of the cartridge.",
+    "ie3StatsNote": "Stats and special techniques can't be changed yet: their table is not understood."
   },
   "saveEdit": {
     "button": "Edit this save",
@@ -1255,7 +1280,9 @@
         "speed": "Speed",
         "guts": "Guts",
         "stamina": "Stamina"
-      }
+      },
+      "uses": "Uses",
+      "usesHint": "Uses: how many times the player has used each technique, from 0 to {{max}}. The game counts them to make a technique evolve; how many it takes is not known yet. A technique you put in a slot starts at 0."
     }
   },
   "errors": {
@@ -1293,7 +1320,8 @@
       "marksFailed": "Could not save the save marks: {{detail}}",
       "closeGameToDelete": "Close the game before deleting a save",
       "notDeleted": "“{{id}}” is not a save from the saves/deleted folder",
-      "restoreFailed": "Could not put {{id}} back: {{detail}}"
+      "restoreFailed": "Could not put {{id}} back: {{detail}}",
+      "closeGameToRestore": "Close the game before putting a save back"
     },
     "backups": {
       "sizeRange": "Safety copies can use from 50 MB to 1 GB, or be unlimited",
@@ -1347,8 +1375,10 @@
       "noCartridge": "Prepare the game first: the editor reads the copied cartridge",
       "notIe2": "The copied cartridge has no tables of Inazuma Eleven 2",
       "badName": "“{{name}}” does not fit: at most 31 letters of the game's font",
+      "badNameMax": "“{{name}}” does not fit: at most {{max}} letters of the game's font",
       "badValue": "Invalid {{what}}: {{value}}",
-      "regionNotChecked": "The editor does not know the tables of this cartridge ({{region}}) yet"
+      "regionNotChecked": "The editor does not know the tables of this cartridge ({{region}}) yet",
+      "ie3Tables": "The tables of Inazuma Eleven 3 could not be read from the cartridge"
     },
     "prepare": {
       "closeGame": "The game is still running: close it before preparing",

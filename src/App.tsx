@@ -15,6 +15,7 @@ import { Achievements } from "./pages/Achievements";
 import { Gallery } from "./pages/Gallery";
 import { Settings } from "./pages/Settings";
 import { Editor } from "./pages/Editor";
+import { Editor3ds } from "./pages/Editor3ds";
 import { useUpdates } from "./lib/updates";
 import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
 import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, pickSaveFile, importSaveFrom, launcherSettings, setLauncherSettings, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
@@ -57,6 +58,8 @@ const hints: Record<PageId, [Hint, string][]> = {
   editor: [["B", "hints.back"], ["LR", "hints.tabs"]],
   settings: [["UD", "hints.select"], ["A", "hints.edit"], ["B", "hints.back"], ["LR", "hints.tabs"]],
 };
+/** A 3DS edition has one game save: nothing to pick or duplicate on its Saves page. */
+const hints3dsSaves: [Hint, string][] = [["A", "hints.play"], ["B", "hints.back"], ["LR", "hints.tabs"]];
 
 /** Reads the initial state from the address (#page/menu), handy for screenshots and development. */
 function fromHash(): { page: PageId; menu: Menu; news: boolean } {
@@ -143,6 +146,8 @@ export default function App() {
   const save = saves?.find((s) => s.id === saveId) ?? saves?.[0];
   const game = games.find((g) => g.current) ?? games[0] ?? defaultGame;
   const ctr = is3ds(game);
+  // Where an IE3 edition keeps the saves set aside (saves.rs `remove_3ds`, the 3DS engine's own place).
+  const setAside3ds = `saves/${game.stem ?? "ie3"}/save-backups/`;
   // No cartridge given yet (the first run): the game picker and the home page stay neutral
   // instead of showing the version picked by default.
   const noGame = !games.some((g) => g.ready);
@@ -214,7 +219,7 @@ export default function App() {
       setBackups({ save, list: null });
       listBackups(id).then((list) => setBackups({ save, list })).catch((e) => { setBackups(null); fail(e); });
     },
-    onExport: (id: string) => exportSave(id).then((done) => { if (done) setNote({ text: t("saves.exported") }); }).catch(fail),
+    onExport: (id: string) => exportSave(id, saves?.find((x) => x.id === id)?.code).then((done) => { if (done) setNote({ text: t("saves.exported") }); }).catch(fail),
     onDelete: (id: string) => setConfirmDelete(saves?.find((s) => s.id === id) ?? null),
   };
   const reloadMods = () => loadMods().then(setMods);
@@ -361,8 +366,9 @@ export default function App() {
   const start = (id?: string, force = false) => {
     if (prepping) { setPage("home"); return; }
     if (running) return;
-    const chosen = id ? saves?.find((x) => x.id === id) : undefined;
-    if (!force && warnOther && chosen && !ctr && isOtherVersion(chosen, game.id)) { setDontAsk(false); setOtherSave(chosen); return; }
+    // A 3DS edition plays its one save: the one another edition made asks first too.
+    const chosen = ctr ? (save && !save.empty ? save : undefined) : id ? saves?.find((x) => x.id === id) : undefined;
+    if (!force && warnOther && chosen && isOtherVersion(chosen, game.id)) { setDontAsk(false); setOtherSave(chosen); return; }
     setPlayError(null);
     startGame(id, force).then((used) => { if (!id) newGameFile.current = used; setRunning(inTauri); })
       .catch((e) => { if (chosen && errorCode(e) === "saves.otherVersion") { setDontAsk(false); setOtherSave(chosen); } else setPlayError(e ?? "?"); });
@@ -466,7 +472,9 @@ export default function App() {
       { id: "action:installMod", group: g("actions"), label: t("search.installMod"), icon: "mods", run: () => { setPage("mods"); onInstallMod(); } },
       { id: "action:shots", group: g("actions"), label: t("search.openShots"), icon: "image", run: () => void openFolder("shots") },
       { id: "action:data", group: g("actions"), label: t("search.openData"), icon: "folder", run: () => void openFolder("data") },
-      ...pages.map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(`tabs.${id}`), icon, run: () => setPage(id) })),
+      ...pages.map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(`tabs.${id}`), icon, run: () => setPage(id),
+        // The editor is found by what it changes too ("players", "growth"…), for IE3 as for the DS games.
+        keywords: id === "editor" ? (ctr ? ["players", "name", "short", "position", "element", "curve", "techniques", "items", "curves"] : ["players", "techniques", "teams", "matches", "items", "shops"]).map((k) => t(`editor.${k}`)).join(" ") : undefined })),
       ...searchableSettings.map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
         hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
       ...(saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
@@ -514,7 +522,9 @@ export default function App() {
       {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} />}
       {ctr ? (<>
         {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
-        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
+        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups}
+          onExport={saveActions.onExport} states={states?.length ?? 0} onStates={() => setFiles("states")}
+          onDelete={saveActions.onDelete} deleted={deletedSaves?.length ?? 0} onDeleted={() => setFiles("deleted")} />}
         {page === "achievements" && <Achievements game={game} list={achievementsFor(save, game.game)} menuOpen={false} />}
       </>) : save ? (<>
         {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={saveActions.onImport} />}
@@ -526,11 +536,11 @@ export default function App() {
       {page === "gallery" && <Gallery shots={shots} onNote={setNote} onChanged={() => loadShots().then(setShots).catch(fail)} />}
       {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
         deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)} />}
-      {page === "editor" && <Editor game={game} chosenSave={ctr ? null : save} running={running} onNote={setNote} />}
+      {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} chosenSave={save} running={running} onNote={setNote} />)}
       {page === "settings" && <Settings key={settingsAt?.n ?? 0} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
 
-      <Footer hints={hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
+      <Footer hints={ctr && page === "saves" ? hints3dsSaves : hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
 
       {(menu || news) && <div className="veil" onClick={() => { setMenu(null); setNews(false); }} />}
       {search && <><div className="veil" onClick={() => setSearch(false)} /><Search items={searchItems} onClose={() => setSearch(false)} /></>}
@@ -545,13 +555,14 @@ export default function App() {
       {confirmDelete && <>
         <div className="veil" onClick={() => setConfirmDelete(null)} />
         <Confirm danger title={t("saves.deleteTitle")} ok={t("saves.delete")} onOk={() => doDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)}
-          text={t("saves.deleteText", { name: saveName(t, confirmDelete) })} />
+          text={ctr ? t("saves.deleteText3ds", { name: saveName(t, confirmDelete), folder: setAside3ds })
+            : t("saves.deleteText", { name: saveName(t, confirmDelete) })} />
       </>}
       {otherSave && <>
         <div className="veil" onClick={() => setOtherSave(null)} />
         <Confirm safe title={t("saves.otherVersionTitle")} ok={t("saves.playAnyway")}
-          onOk={() => { const id = otherSave.id; setOtherSave(null); if (dontAsk) stopAsking(); start(id, true); }} onCancel={() => setOtherSave(null)}
-          text={t("saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })}>
+          onOk={() => { const id = otherSave.id; setOtherSave(null); if (dontAsk) stopAsking(); start(ctr ? undefined : id, true); }} onCancel={() => setOtherSave(null)}
+          text={t(ctr ? "saves.otherVersionText3ds" : "saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })}>
           <DontAsk on={dontAsk} onChange={setDontAsk} />
         </Confirm>
       </>}
@@ -570,11 +581,11 @@ export default function App() {
       </>}
       {files === "deleted" && <>
         <div className="veil" onClick={() => setFiles(null)} />
-        <DeletedSaves list={deletedSaves} onRestore={doRestore} onClose={() => setFiles(null)} />
+        <DeletedSaves list={deletedSaves} onRestore={doRestore} onClose={() => setFiles(null)} folder3ds={ctr ? setAside3ds : undefined} />
       </>}
       {files === "states" && <>
         <div className="veil" onClick={() => setFiles(null)} />
-        <QuickSaves list={states} onDelete={doDeleteStates} onClose={() => setFiles(null)} />
+        <QuickSaves list={states} ctr={ctr} onDelete={doDeleteStates} onClose={() => setFiles(null)} />
       </>}
       {modBin && <>
         <div className="veil" onClick={() => setModBin(false)} />

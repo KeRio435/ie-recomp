@@ -192,6 +192,7 @@
     "otherVersionsHint": "Salvataggi creati con un’altra cartuccia (altra regione o versione). Si avviano solo dopo un avviso.",
     "otherVersionTitle": "Salvataggio di un’altra versione",
     "otherVersionText": "Questo salvataggio è stato creato con {{save}}. Stai giocando a {{game}}. Un salvataggio di un’altra versione potrebbe non funzionare correttamente (testo errato, errori o crash). Scegli la sua versione nel menu dei giochi in alto, oppure giocalo comunque.",
+    "otherVersionText3ds": "Questo salvataggio è stato creato con {{save}}. Stai giocando a {{game}}. Un salvataggio di un’altra edizione potrebbe non funzionare correttamente (testo errato, errori o arresto anomalo). Per giocarlo con la sua cartuccia, esportalo e poi importalo in quell’edizione; oppure giocalo comunque.",
     "playAnyway": "Gioca comunque",
     "otherImportTitle": "Importare un salvataggio di un’altra versione?",
     "otherImportText": "Questo salvataggio è stato creato con {{save}}. Stai giocando a {{game}}. Un salvataggio di un’altra versione potrebbe non funzionare correttamente (testo errato, errori o crash). Sarà elencato in « Altre versioni ».",
@@ -244,9 +245,13 @@
       "deleteAllText_other": "I {{count}} salvataggi rapidi di “{{set}}” saranno cancellati. Non si possono ripristinare.",
       "deleted_one": "Salvataggio rapido eliminato",
       "deleted_other": "{{count}} salvataggi rapidi eliminati",
-      "hint": "I salvataggi rapidi della versione giocata (F5 / F9 in gioco). Ogni gruppo di mod che cambia i file del gioco ha i propri slot: tornano quando riattivi le stesse mod. Occupano circa 6 MB ciascuno."
+      "hint": "I salvataggi rapidi della versione giocata (F5 / F9 in gioco). Ogni gruppo di mod che cambia i file del gioco ha i propri slot: tornano quando riattivi le stesse mod. Occupano circa 6 MB ciascuno.",
+      "hint3ds": "I salvataggi rapidi dell'edizione giocata (F5 / F9 in gioco, o il menu di pausa). Sono separati dal salvataggio del gioco: eliminarne uno non tocca mai i tuoi progressi.",
+      "thisEdition": "Questa edizione"
     },
-    "ie3FolderNote": "I salvataggi 3DS sono conservati in {{folder}} e copiati automaticamente prima di ogni partita."
+    "ie3FolderNote": "I salvataggi 3DS sono conservati in {{folder}} e copiati automaticamente prima di ogni partita.",
+    "deleteText3ds": "«{{name}}» sarà messo da parte nella cartella {{folder}} e il gioco inizierà una nuova partita. Puoi ripristinarlo da questa pagina.",
+    "deletedHint3ds": "Ogni edizione ha un solo salvataggio. Quelli messi da parte (con Elimina qui, o sostituiti da un'importazione nel gioco) restano nella cartella {{folder}}. Ripristinane uno e prende il posto del salvataggio attuale, che viene messo da parte a sua volta: non si perde nulla."
   },
   "mods": {
     "title": "Mod",
@@ -661,7 +666,9 @@
         "side-by-side": "Affiancati",
         "single": "Schermo singolo",
         "hybrid": "Ibrido"
-      }
+      },
+      "desc3ds": "Come i due schermi del 3DS si dividono la finestra: Ibrido con lo schermo principale grande accanto ai due piccoli, Sovrapposti come sul 3DS, Affiancati, o Schermo singolo.",
+      "stacked3ds": "Sovrapposti (3DS)"
     },
     "swap": {
       "name": "Scambia gli schermi",
@@ -1169,7 +1176,25 @@
     "partnerTechnique": "conosce {{name}}",
     "partnerElement": "dell’elemento {{element}}",
     "regionTitle": "Non ancora disponibile per questa cartuccia ({{region}})",
-    "regionText": "L’editor apre solo le cartucce il cui formato delle tabelle è stato verificato. {{game}} ({{region}}) si gioca normalmente; il suo editor arriverà quando le sue tabelle saranno verificate."
+    "regionText": "L’editor apre solo le cartucce il cui formato delle tabelle è stato verificato. {{game}} ({{region}}) si gioca normalmente; il suo editor arriverà quando le sue tabelle saranno verificate.",
+    "curves": "Curve d’esperienza",
+    "curveOf": "Curva {{id}}",
+    "readOnly": "Sola lettura",
+    "ie3Tip": "Le tabelle di Inazuma Eleven 3, lette dalla tua cartuccia (nomi in {{lang}}). Per ora si possono modificare solo i giocatori.",
+    "uid": "ID del giocatore",
+    "itemIndex": "N. {{id}} nella borsa",
+    "itemNumber": "Numero nella borsa",
+    "xpTitle": "Esperienza necessaria",
+    "level": "Livello",
+    "xp": "Esperienza",
+    "curveUsers_one": "{{count}} giocatore cresce con questa curva.",
+    "curveUsers_other": "{{count}} giocatori crescono con questa curva.",
+    "readFrom": "Letto dalla cartuccia",
+    "ie3NamesIn": "Nomi in",
+    "ie3LangPending": "Salva o annulla le modifiche prima di scegliere un'altra lingua",
+    "ie3EditTip": "Salvato come mod “Editor”, creato dalla tua cartuccia: contiene le tabelle del gioco, quindi tienilo per te (non condividerlo). Cambia il gioco per tutti i salvataggi di questa cartuccia, dal prossimo avvio. Ogni salvataggio mantiene i livelli e le tecniche già apprese dei suoi giocatori.",
+    "ie3LangNote": "Il nome e il nome breve cambiano solo in {{lang}} (sceglila accanto alla ricerca). Crescita, ruolo, elemento e “Ragazza” cambiano in tutte le lingue della cartuccia.",
+    "ie3StatsNote": "Statistiche e tecniche speciali non si possono ancora modificare: la loro tabella non è ancora compresa."
   },
   "saveEdit": {
     "button": "Modifica questo salvataggio",
@@ -1255,7 +1280,9 @@
         "speed": "Velocità",
         "guts": "Grinta",
         "stamina": "Resistenza"
-      }
+      },
+      "uses": "Usi",
+      "usesHint": "Usi: quante volte il giocatore ha usato ogni tecnica, da 0 a {{max}}. Il gioco li conta per far evolvere una tecnica; quanti ne servono non si sa ancora. Una tecnica che metti in uno spazio riparte da 0."
     }
   },
   "errors": {
@@ -1293,7 +1320,8 @@
       "marksFailed": "Impossibile salvare i contrassegni del salvataggio: {{detail}}",
       "closeGameToDelete": "Chiudi il gioco prima di eliminare un salvataggio",
       "notDeleted": "“{{id}}” non è un salvataggio della cartella saves/deleted",
-      "restoreFailed": "Impossibile ripristinare {{id}}: {{detail}}"
+      "restoreFailed": "Impossibile ripristinare {{id}}: {{detail}}",
+      "closeGameToRestore": "Chiudi il gioco prima di ripristinare un salvataggio"
     },
     "backups": {
       "sizeRange": "Le copie di sicurezza possono occupare da 50 MB a 1 GB, oppure essere illimitate",
@@ -1347,8 +1375,10 @@
       "noCartridge": "Prima prepara il gioco: l’editor legge la cartuccia copiata",
       "notIe2": "La cartuccia copiata non ha le tabelle di Inazuma Eleven 2",
       "badName": "“{{name}}” non ci sta: al massimo 31 lettere del carattere del gioco",
+      "badNameMax": "“{{name}}” non ci sta: al massimo {{max}} lettere del carattere del gioco",
       "badValue": "{{what}} non valido: {{value}}",
-      "regionNotChecked": "L’editor non conosce ancora le tabelle di questa cartuccia ({{region}})"
+      "regionNotChecked": "L’editor non conosce ancora le tabelle di questa cartuccia ({{region}})",
+      "ie3Tables": "Non è stato possibile leggere le tabelle di Inazuma Eleven 3 dalla cartuccia"
     },
     "prepare": {
       "closeGame": "Il gioco è ancora in esecuzione: chiudilo prima di prepararlo",

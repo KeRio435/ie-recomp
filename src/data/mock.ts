@@ -1,7 +1,7 @@
 // Example data: in the browser (npm run dev), and for what the Rust side does not read yet
 // (roadmap 2.3.e-4).
 // The names and numbers follow a real case: 3 saves, the first one at chapter 3.
-import type { EditorData, Game, Mod, Player, Save, Shot } from "./types";
+import type { Editor3dsData, EditorData, Game, Mod, Player, Save, Shot } from "./types";
 import type { QuickSave } from "./source";
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -259,3 +259,25 @@ export function mockSubmitReport(category: string, targetId: string) {
   };
 }
 
+
+/** The IE3 browser in the browser preview: made-up records, never the cartridge's. */
+const curveXp = (k: number) => Array.from({ length: 98 }, (_, i) => Math.round(k * (i + 2) ** 2.4));
+export const editor3ds: Editor3dsData = {
+  game: "ie3", lang: "en", langs: ["en", "fr", "de"], editable: true, game_players: [], changed_ids: [],
+  players: ([
+    [1, 1, "Mark Evans", "Mark", 3, "GK", "earth"], [2, 2, "Nathan Swift", "Nathan", 2, "DF", "wind"],
+    [3, 3, "Jack Wallside", "Jack", 4, "DF", "earth"], [4, 4, "Jude Sharp", "Jude", 2, "MF", "wind"],
+    [5, 5, "Axel Blaze", "Axel", 3, "FW", "fire"], [6, 6, "Shawn Frost", "Shawn", 3, "FW", "wind"],
+    [7, 9, "Kevin Dragonfly", "Kevin", 1, "FW", "wood"], [8, 12, "Max Carson", "Max", 1, "MF", "wind"],
+    [9, 20, "Celia Hills", "Celia", 1, "MF", "wind"],
+  ] as const).map(([id, uid, name, short, curve, position, element]) => ({ id, uid, name, short, curve, position, element, female: id === 9 })),
+  techniques: [
+    { id: 1, name: "God Hand", kind: "catch" }, { id: 2, name: "Fire Tornado", kind: "shoot" },
+    { id: 3, name: "Illusion Ball", kind: "dribble" }, { id: 4, name: "The Wall", kind: "block" },
+    { id: 5, name: "Speed Star", kind: "skill" },
+  ],
+  items: [{ id: 1, name: "Sports Drink" }, { id: 2, name: "Rice Ball" }, { id: 3, name: "Training Boots" }],
+  curves: [1, 2, 3, 4].map((id) => ({ id, xp: curveXp(0.6 + id * 0.15), players: id === 4 ? 1 : 2 + (id % 2) })),
+  sources: ["inazuma3_ogre/data_iz/logic/lvup_exp.dat", "en/inazuma3_ogre/data_iz/logic/unitbase.dat", "en/inazuma3_ogre/data_iz/logic/unitno.dat",
+    "en/inazuma3_ogre/data_iz/logic/command.dat", "en/inazuma3_ogre/data_iz/logic/command.STR", "en/inazuma3_ogre/data_iz/logic/item.dat"],
+};

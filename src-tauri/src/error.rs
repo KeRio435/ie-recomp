@@ -42,6 +42,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("saves.labelFailed", "Could not save the name: {detail}"),
     ("saves.marksFailed", "Could not save the save marks: {detail}"),
     ("saves.closeGameToDelete", "Close the game before deleting a save"),
+    ("saves.closeGameToRestore", "Close the game before putting a save back"),
     ("saves.notDeleted", "“{id}” is not a save from the saves/deleted folder"),
     ("saves.restoreFailed", "Could not put {id} back: {detail}"),
     // Quick saves
@@ -107,8 +108,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("editor.noCartridge", "Prepare the game first: the editor reads the copied cartridge"),
     ("editor.notIe2", "The copied cartridge has no tables of Inazuma Eleven 2"),
     ("editor.badName", "“{name}” does not fit: at most 31 letters of the game's font"),
+    ("editor.badNameMax", "“{name}” does not fit: at most {max} letters of the game's font"),
     ("editor.badValue", "Invalid {what}: {value}"),
     ("editor.regionNotChecked", "The editor does not know the tables of this cartridge ({region}) yet"),
+    ("editor.ie3Tables", "The tables of Inazuma Eleven 3 could not be read from the cartridge"),
     // Save editor
     ("saveEdit.badChecksum", "This save's checksums are wrong: it is not edited"),
     ("saveEdit.badValue", "Invalid {what}: {value}"),

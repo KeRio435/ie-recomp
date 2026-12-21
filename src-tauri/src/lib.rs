@@ -12,6 +12,7 @@ pub mod catalog;
 pub mod cli;
 pub mod cloud;
 pub mod editor;
+pub mod editor_3ds;
 pub mod error;
 pub mod game;
 pub mod host_env;
@@ -284,7 +285,7 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
             eprintln!("[settings] {e}");
         }
         if v.is_3ds() {
-            return play_3ds(app, d, v);
+            return play_3ds(app, d, v, force.unwrap_or(false));
         }
         let mut app_settings = settings::load(&d.data);
         // Asked in the window first (« Play anyway »), unless the player turned the warning off.
@@ -370,7 +371,23 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
 
 /// Starts a 3DS game (Inazuma Eleven 3): resolves the dump path, backs up `<data>/saves/<stem>/`,
 /// and runs `clockwork --play <dump>` with the launcher's environment and restart handling.
-fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Version) -> Result<String, String> {
+/// An edition's save made by another IE3 cartridge (its origin marker, `saves.rs`) is refused with
+/// `saves.otherVersion` unless `force`, as on DS; otherwise this cartridge claims the save.
+fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Version, force: bool) -> Result<String, String> {
+    let app_settings = settings::load(&d.data);
+    // Asked in the window first (« Play anyway »), unless the player turned the warning off.
+    if !force && app_settings.launcher.warn_other_version {
+        if let Some(code) = saves::other_version_3ds(&d.saves(), v) {
+            let of = cartridge::version_of(&code);
+            return Err(fail("saves.otherVersion")
+                .with("game", of.map_or("Inazuma Eleven 3", |o| o.title))
+                .with("region", of.map_or("", |o| o.region))
+                .with("code", &code)
+                .with("version", of.map_or(code.as_str(), |o| o.code))
+                .with("current", v.code)
+                .into());
+        }
+    }
     let exe = prepare_3ds::clockwork_exe(&d);
     if !exe.is_file() {
         return Err(fail("game.notFound").with("path", exe.display()).into());
@@ -381,12 +398,18 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     }
     let dump = cartridge_3ds::resolve_dump(&d, v).ok_or_else(|| fail("prepare.cartridgeMissing"))?;
     let reserved = OPS.reserve_game().map_err(fail)?;
-    let app_settings = settings::load(&d.data);
+    if let Err(e) = saves::claim_ie3_origin(&d.saves(), v) {
+        eprintln!("[saves] {e}");
+    }
     let conf = app_settings.backups;
     if conf.enabled {
         let dir = d.backups();
         if let Err(e) = backups::backup_dir(&dir, &d.saves(), v.stem) {
             eprintln!("[backups] {e}");
+        }
+        // The quick saves too, as on DS (Settings › Saves, « copies of the quick saves »).
+        if conf.states {
+            let _ = backups::backup_states(&dir, &d.data.join("savestates"));
         }
         backups::recycle(&dir, &conf);
     }
@@ -487,7 +510,15 @@ async fn rename_save(id: String, name: String) -> Result<(), String> {
 /// Copies a save where the player chose.
 #[tauri::command]
 async fn export_save(id: String, path: String) -> Result<(), String> {
-    blocking(move || saves::export(&root().join("saves"), &id, std::path::Path::new(&path))).await
+    blocking(move || {
+        let v = game::version();
+        let saves_dir = root().join("saves");
+        if v.is_3ds() && id == v.stem {
+            return saves::export_3ds(&saves_dir, v, std::path::Path::new(&path));
+        }
+        saves::export(&saves_dir, &id, std::path::Path::new(&path))
+    })
+    .await
 }
 
 /// Sets a screenshot aside (screenshots/.deleted/).
@@ -503,6 +534,10 @@ async fn delete_save(id: String) -> Result<(), String> {
         if game_running() {
             return Err(fail("saves.closeGameToDelete").into());
         }
+        let v = game::version();
+        if v.is_3ds() && id == v.stem {
+            return saves::remove_3ds(&root().join("saves"), v);
+        }
         saves::remove(&root().join("saves"), &id)
     })
     .await
@@ -511,13 +546,31 @@ async fn delete_save(id: String) -> Result<(), String> {
 /// The saves set aside in `saves/deleted/` (the version's game), most recent first.
 #[tauri::command]
 async fn list_deleted_saves() -> Vec<saves::SaveFile> {
-    blocking_or_default(|| saves::list_deleted(&root().join("saves"), game::version().code)).await
+    blocking_or_default(|| {
+        let v = game::version();
+        if v.is_3ds() {
+            return saves::list_deleted_3ds(&root().join("saves"), v);
+        }
+        saves::list_deleted(&root().join("saves"), v.code)
+    })
+    .await
 }
 
 /// Puts a deleted save back in `saves/`; returns its name there.
 #[tauri::command]
 async fn restore_save(id: String) -> Result<String, String> {
-    blocking(move || saves::restore(&root().join("saves"), &id)).await
+    blocking(move || {
+        let v = game::version();
+        if v.is_3ds() {
+            // One save per edition: the current one is set aside, so not while the game runs.
+            if game_running() {
+                return Err(fail("saves.closeGameToRestore").into());
+            }
+            return saves::restore_3ds(&root().join("saves"), v, &id);
+        }
+        saves::restore(&root().join("saves"), &id)
+    })
+    .await
 }
 
 /// The quick saves of the version played (`savestates/`, and per set of mods).
@@ -958,6 +1011,51 @@ async fn editor_data() -> Result<editor::Data, String> {
     blocking(|| {
         editor_checked()?;
         editor::data(&cartridge_file(&dirs()), &root())
+    })
+    .await
+}
+
+/// The editor's Inazuma Eleven 3 page (editor_3ds.rs): the 3DS cartridge's players (with the editor
+/// mod's changes), techniques, items and experience curves. `lang`: the language the players'
+/// names are shown in (the interface's at first), when the cartridge has it.
+#[tauri::command]
+async fn editor_3ds_data(lang: Option<String>) -> Result<editor_3ds::Data, String> {
+    blocking(move || {
+        let v = game::version();
+        let mut romfs = open_3ds_dump(v)?;
+        let edits = editor_3ds::read_edits(&root().join("mods").join(editor_3ds::mod_id(v)));
+        editor_3ds::read(&mut romfs, lang.as_deref(), &edits)?.ok_or_else(|| fail("editor.ie3Tables").into())
+    })
+    .await
+}
+
+/// The IE3 cartridge of the version played, opened (editor_3ds.rs).
+fn open_3ds_dump(v: &cartridge::Version) -> Result<cartridge_3ds::RomFs3ds<std::fs::File>, String> {
+    if !v.is_3ds() {
+        return Err(fail("editor.ie3Tables").into());
+    }
+    let dump = cartridge_3ds::resolve_dump(&dirs(), v).ok_or_else(|| fail("editor.noCartridge"))?;
+    cartridge_3ds::RomFs3ds::open(&dump).map_err(|e| fail("fs.readFailed").with("path", dump.display()).detail(e).into())
+}
+
+/// Saves the IE3 editor's players in its mod (`mods/editor-<stem>/`) and enables it, or turns it
+/// off when nothing is changed any more; returns how many players it changes. `lang`: the
+/// language of the names sent (the other languages' names are kept); `players`: every player
+/// the mod changes or that was changed.
+#[tauri::command]
+async fn editor_3ds_save(lang: String, players: Vec<editor_3ds::Player>) -> Result<usize, String> {
+    blocking(move || {
+        let v = game::version();
+        let mut romfs = open_3ds_dump(v)?;
+        let b123 = cartridge_3ds::B123Index::open(&mut romfs).ok().flatten().ok_or_else(|| fail("editor.ie3Tables"))?;
+        let units = editor_3ds::Units::read(&b123, &mut romfs).ok_or_else(|| fail("editor.ie3Tables"))?;
+        let id = editor_3ds::mod_id(v);
+        let r = root();
+        let dir = r.join("mods").join(&id);
+        let edits = units.edits_from(&editor_3ds::read_edits(&dir), &lang, &players)?;
+        let count = editor_3ds::write_mod(&units, v.code, &dir, &edits)?;
+        mods::set_enabled_for(&r, v, &id, count > 0)?;
+        Ok(count)
     })
     .await
 }
@@ -2311,7 +2409,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_submit_report])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_submit_report])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }

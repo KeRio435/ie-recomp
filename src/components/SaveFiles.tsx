@@ -13,7 +13,11 @@ import type { Mod, Save } from "../data/types";
 import { Icon } from "../icons/Icon";
 
 /** The deleted saves: each one can be put back in the list. */
-export function DeletedSaves({ list, onRestore, onClose }: { list: Save[] | null; onRestore: (s: Save) => void; onClose: () => void }) {
+export function DeletedSaves({ list, onRestore, onClose, folder3ds }: {
+  list: Save[] | null; onRestore: (s: Save) => void; onClose: () => void;
+  /** A 3DS edition (Inazuma Eleven 3): its folder of saves set aside (`saves/<stem>/save-backups/`). */
+  folder3ds?: string;
+}) {
   const { t, i18n } = useTranslation();
   useModalClose(onClose);
   return (
@@ -32,7 +36,7 @@ export function DeletedSaves({ list, onRestore, onClose }: { list: Save[] | null
             ))}
           </div>
         )}
-        <p className="hint">{t("saves.deletedHint")}</p>
+        <p className="hint">{folder3ds ? t("saves.deletedHint3ds", { folder: folder3ds }) : t("saves.deletedHint")}</p>
       </div>
       <div className="ft"><Sk size="lg" onClick={onClose}>{t("app.close")}</Sk></div>
     </div>
@@ -40,7 +44,11 @@ export function DeletedSaves({ list, onRestore, onClose }: { list: Save[] | null
 }
 
 /** The quick saves, by set of mods; deleting asks first (it cannot be undone). */
-export function QuickSaves({ list, onDelete, onClose }: { list: QuickSave[] | null; onDelete: (ids: string[]) => void; onClose: () => void }) {
+export function QuickSaves({ list, onDelete, onClose, ctr = false }: {
+  list: QuickSave[] | null; onDelete: (ids: string[]) => void; onClose: () => void;
+  /** A 3DS game (Inazuma Eleven 3): its engine keeps one set of slots, whatever the mods. */
+  ctr?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const [asking, setAsking] = useState<{ ids: string[]; text: string } | null>(null);
   useModalClose(onClose, !asking);
@@ -51,7 +59,7 @@ export function QuickSaves({ list, onDelete, onClose }: { list: QuickSave[] | nu
   };
   // A set of mods by the names the game wrote down for it, else by its fingerprint.
   const setName = (mods: string | null) => {
-    if (!mods) return t("saves.states.noMods");
+    if (!mods) return t(ctr ? "saves.states.thisEdition" : "saves.states.noMods");
     const names = (list ?? []).find((s) => s.mods === mods && s.modNames?.length)?.modNames;
     return names ? t("saves.states.withNamedMods", { names: names.join(", ") }) : t("saves.states.withMods", { set: mods.slice(0, 8) });
   };
@@ -86,7 +94,7 @@ export function QuickSaves({ list, onDelete, onClose }: { list: QuickSave[] | nu
             })}
           </div>
         )}
-        <p className="hint">{t("saves.states.hint")}</p>
+        <p className="hint">{t(ctr ? "saves.states.hint3ds" : "saves.states.hint")}</p>
       </div>
       <div className="ft"><Sk size="lg" onClick={onClose}>{t("app.close")}</Sk></div>
     </div>
