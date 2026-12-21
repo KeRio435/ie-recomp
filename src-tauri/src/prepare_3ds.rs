@@ -238,7 +238,28 @@ fn toolchain(paths: &Paths, sdk: &Sdk3ds) -> Toolchain3ds {
 
 pub fn stamp(paths: &Paths, sdk: &Sdk3ds) -> String {
     let tc = toolchain(paths, sdk);
-    format!("{} {}", sdk.version, tc.id)
+    format!("{} {} {}", sdk.version, tc.id, kit_fingerprint(sdk))
+}
+
+/// Size and modification time of the kit's runtime and recompiler: test kits all carry the same
+/// version number, so a new kit is told apart by its files and the game is prepared again with it.
+fn kit_fingerprint(sdk: &Sdk3ds) -> String {
+    [sdk.clockwork(), sdk.recomp()]
+        .iter()
+        .map(|f| match std::fs::metadata(f) {
+            Ok(m) => {
+                let t = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                format!("{}:{}", m.len(), t)
+            }
+            Err(_) => "-".to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Readiness of a 3DS version: checks the 3DS kit, dump path, compiled module, Clockwork runtime,
