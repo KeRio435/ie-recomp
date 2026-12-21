@@ -742,6 +742,9 @@ export function cloudErrorText(e: unknown, t: TFunction): string {
   if (raw.startsWith("{")) {
     try {
       const parsed = JSON.parse(raw) as { code?: string; params?: Record<string, string>; message?: string };
+      // The server refused the session for good: every account view (badge, cloud bar, account
+      // page, Settings) reads the status again, so none of them keeps showing « signed in ».
+      if (parsed.code === "account.errors.sessionExpired") setTimeout(notifyCloudChanged, 0);
       if (
         parsed.code
         && (parsed.code.startsWith("account.errors.")

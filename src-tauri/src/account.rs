@@ -24,6 +24,8 @@ pub const LAUNCHER_CLIENT_ID: &str = "ie-recomp-launcher";
 pub const ALLOWED_LANGS: &[&str] = &["en", "fr", "it", "ja", "es", "de"];
 
 const ACCOUNT_FILE: &str = "account.json";
+/// Advisory lock taken while the refresh token is rotated (shared with another launcher process).
+const ACCOUNT_LOCK_FILE: &str = "account.lock";
 const MAX_CALLBACK_REQUEST_BYTES: usize = 8 * 1024;
 const TOKEN_REFRESH_SKEW_SECS: u64 = 60;
 const DEFAULT_OAUTH_TIMEOUT_SECS: u64 = 180;
@@ -36,8 +38,12 @@ const REPORT_CONTEXT_MAX_KEYS: usize = 16;
 const REPORT_CONTEXT_MAX_DEPTH: usize = 3;
 
 /// Serialises refresh-token rotations so concurrent commands never reuse a spent refresh token
-/// (the server revokes the device if a rotated refresh token is presented twice).
+/// (the server revokes the device if a rotated refresh token is presented twice). Held across the
+/// network call; a second process sharing the data folder is kept out by `account.lock`.
 static REFRESH_LOCK: Mutex<()> = Mutex::new(());
+/// Guards every read and write of `account.json` in this process (held only for file I/O), so a
+/// reader never sees the file between two writes and no write overwrites a newer token pair.
+static SESSION_FILE_LOCK: Mutex<()> = Mutex::new(());
 
 // ---------- structured errors (translated under account.errors.* / cloud.errors.* / online.errors.*) ----------
 
@@ -1111,6 +1117,11 @@ pub fn session_path(data_dir: &Path) -> PathBuf {
 
 /// Persists account tokens atomically with owner-only (`0o600`) permissions on Unix.
 pub fn save_session(data_dir: &Path, session: &StoredSession) -> Result<(), String> {
+    let _io = SESSION_FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    save_session_unlocked(data_dir, session)
+}
+
+fn save_session_unlocked(data_dir: &Path, session: &StoredSession) -> Result<(), String> {
     std::fs::create_dir_all(data_dir).map_err(|e| {
         api_err_with("account.errors.storageFailed", &[("detail", e.to_string())], &format!("Could not create account folder: {e}"))
     })?;
@@ -1156,14 +1167,26 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
 }
 
+/// Moves the new file over the old one. The old file is never deleted first: on Windows an
+/// antivirus or indexer often holds a just-written file for a moment, and deleting `account.json`
+/// before a failed move signed the player out and lost the rotated refresh token. The move is
+/// retried for about two seconds, then the bytes are written in place as a last resort.
 fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
-    match std::fs::rename(from, to) {
-        Ok(()) => Ok(()),
-        Err(_) if cfg!(windows) && to.exists() => {
-            std::fs::remove_file(to)?;
-            std::fs::rename(from, to)
+    let mut last = None;
+    for attempt in 0..12u64 {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
         }
-        Err(e) => Err(e),
+        std::thread::sleep(Duration::from_millis(20 * (attempt + 1)));
+    }
+    let bytes = std::fs::read(from)?;
+    match write_private_file(to, &bytes) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(from);
+            Ok(())
+        }
+        Err(_) => Err(last.unwrap_or_else(|| std::io::Error::other("rename failed"))),
     }
 }
 
@@ -1181,7 +1204,25 @@ fn enforce_private_perms(path: &Path) {
 
 /// Loads stored tokens only if they belong to the exact configured `base_url`.
 pub fn load_session(data_dir: &Path, base_url: &str) -> Option<StoredSession> {
-    let text = std::fs::read_to_string(session_path(data_dir)).ok()?;
+    let _io = SESSION_FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_session_unlocked(data_dir, base_url)
+}
+
+/// Reads `account.json`. A file that exists but cannot be read right now (held by another
+/// program for a moment on Windows) is retried briefly instead of being taken for « signed out ».
+fn read_session_file(path: &Path) -> Option<String> {
+    for attempt in 0..6u64 {
+        match std::fs::read_to_string(path) {
+            Ok(text) => return Some(text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(_) => std::thread::sleep(Duration::from_millis(15 * (attempt + 1))),
+        }
+    }
+    None
+}
+
+fn load_session_unlocked(data_dir: &Path, base_url: &str) -> Option<StoredSession> {
+    let text = read_session_file(&session_path(data_dir))?;
     let session: StoredSession = serde_json::from_str(&text).ok()?;
     let normalized = base_url.trim_end_matches('/');
     if session.server_url.trim_end_matches('/') != normalized
@@ -1194,7 +1235,60 @@ pub fn load_session(data_dir: &Path, base_url: &str) -> Option<StoredSession> {
 }
 
 pub fn clear_session(data_dir: &Path) {
+    let _io = SESSION_FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let _ = std::fs::remove_file(session_path(data_dir));
+}
+
+/// Changes the stored session in place (read, change, write under the file lock), so a field
+/// update such as the cached profile never puts back a refresh token that was already rotated.
+fn update_session(data_dir: &Path, base_url: &str, change: impl FnOnce(&mut StoredSession)) {
+    let _io = SESSION_FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(mut s) = load_session_unlocked(data_dir, base_url) {
+        change(&mut s);
+        let _ = save_session_unlocked(data_dir, &s);
+    }
+}
+
+/// Removes the stored session only if it still holds `refresh_token`: a sign-in finished in the
+/// meantime is never thrown away because an older token was refused.
+fn clear_session_if_refresh(data_dir: &Path, base_url: &str, refresh_token: &str) -> bool {
+    let _io = SESSION_FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    match load_session_unlocked(data_dir, base_url) {
+        Some(s) if s.refresh_token == refresh_token => {
+            let _ = std::fs::remove_file(session_path(data_dir));
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Cross-process advisory lock on `<data>/account.lock`, held while the refresh token is rotated:
+/// two launchers sharing a data folder (an installed one and a development build) would otherwise
+/// both spend the same refresh token, and the server revokes the device on reuse.
+struct ProcessLock(Option<std::fs::File>);
+
+impl ProcessLock {
+    fn acquire(data_dir: &Path) -> Self {
+        let _ = std::fs::create_dir_all(data_dir);
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(data_dir.join(ACCOUNT_LOCK_FILE))
+            .ok();
+        // A file system without locks only loses the cross-process guard, never the sign-in.
+        let file = file.filter(|f| f.lock().is_ok());
+        ProcessLock(file)
+    }
+}
+
+impl Drop for ProcessLock {
+    fn drop(&mut self) {
+        if let Some(f) = &self.0 {
+            let _ = f.unlock();
+        }
+    }
 }
 
 // ---------- token exchange, automatic refresh rotation, and authenticated HTTP ----------
@@ -1248,7 +1342,7 @@ pub fn sign_in_with(
             ("platform", crate::updates::OS),
         ],
     )?;
-    let mut session = StoredSession {
+    let session = StoredSession {
         server_url: base_url.trim_end_matches('/').to_string(),
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token,
@@ -1257,10 +1351,9 @@ pub fn sign_in_with(
         cached_profile: None,
     };
     save_session(data_dir, &session)?;
-    let profile = fetch_me(data_dir, base_url)?;
-    session.cached_profile = Some(profile.clone());
-    let _ = save_session(data_dir, &session);
-    Ok(profile)
+    // `fetch_me` stores the profile itself, in place: saving `session` again here could put back
+    // a refresh token already rotated by a request running at the same time.
+    fetch_me(data_dir, base_url)
 }
 
 /// Interactive browser OAuth 2.0 + PKCE sign-in flow.
@@ -1274,13 +1367,36 @@ pub fn sign_in_browser(data_dir: &Path, base_url: &str, provider: &str) -> Resul
     )
 }
 
-/// Refreshes the stored refresh token once under lock and persists the rotated token pair.
-fn refresh_session_locked(data_dir: &Path, base_url: &str, force: bool) -> Result<StoredSession, String> {
+/// What made a refresh necessary.
+#[derive(Clone, Copy)]
+enum RefreshReason<'a> {
+    /// The stored access token is about to expire.
+    Expiring,
+    /// The server refused this access token (`401`): refresh only if no other request did already.
+    Rejected(&'a str),
+}
+
+/// Refresh codes after which the stored refresh token can never work again (sign-in needed).
+fn is_definitive_refresh_refusal(code: Option<&str>) -> bool {
+    matches!(code, Some("invalid_grant" | "invalid_token" | "revoked" | "expired_token"))
+}
+
+/// Single-flight refresh: under the in-process lock and `account.lock`, re-reads the stored
+/// session; if another request (or another launcher) already rotated the tokens, uses them;
+/// otherwise rotates once and persists the new pair. The session is cleared only on a definitive
+/// refusal of the very refresh token that was sent (`invalid_grant`…), never on a network error,
+/// a timeout, a server error or an unreadable answer.
+fn refresh_session_locked(data_dir: &Path, base_url: &str, reason: RefreshReason<'_>) -> Result<StoredSession, String> {
     let _guard = REFRESH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _process = ProcessLock::acquire(data_dir);
     let session = load_session(data_dir, base_url)
         .ok_or_else(|| api_err("account.errors.notSignedIn", "Sign in to your IE Recomp account first"))?;
-    if !force && now_secs().saturating_add(TOKEN_REFRESH_SKEW_SECS) < session.expires_at {
-        return Ok(session);
+    let fresh = now_secs().saturating_add(TOKEN_REFRESH_SKEW_SECS) < session.expires_at;
+    match reason {
+        RefreshReason::Expiring if fresh => return Ok(session),
+        // Someone else refreshed while this request waited: its new access token is the answer.
+        RefreshReason::Rejected(rejected) if session.access_token != rejected => return Ok(session),
+        _ => {}
     }
     let client = http_client_for_lang(launcher_language(data_dir))?;
     let url = format!("{}/oauth/token", base_url.trim_end_matches('/'));
@@ -1298,8 +1414,8 @@ fn refresh_session_locked(data_dir: &Path, base_url: &str, force: bool) -> Resul
     let body = resp.text().unwrap_or_default();
     if status == StatusCode::UNAUTHORIZED || status == StatusCode::BAD_REQUEST {
         let (code, _) = parse_server_error(&body);
-        if matches!(code.as_deref(), None | Some("invalid_token" | "invalid_grant" | "revoked" | "expired_token")) {
-            clear_session(data_dir);
+        if is_definitive_refresh_refusal(code.as_deref()) {
+            clear_session_if_refresh(data_dir, base_url, &session.refresh_token);
             return Err(api_err("account.errors.sessionExpired", "Your session expired: sign in again"));
         }
     }
@@ -1316,7 +1432,17 @@ fn refresh_session_locked(data_dir: &Path, base_url: &str, force: bool) -> Resul
         device_id: if tokens.device_id.is_empty() { session.device_id } else { tokens.device_id },
         cached_profile: session.cached_profile,
     };
-    save_session(data_dir, &updated)?;
+    // The old refresh token is spent on the server now: losing the new one signs the player out
+    // at the next refresh, so the write is retried before giving up.
+    let mut saved = save_session(data_dir, &updated);
+    for attempt in 0..3u64 {
+        if saved.is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100 * (attempt + 1)));
+        saved = save_session(data_dir, &updated);
+    }
+    saved?;
     Ok(updated)
 }
 
@@ -1327,7 +1453,7 @@ pub fn ensure_access_token(data_dir: &Path, base_url: &str) -> Result<String, St
     if now_secs().saturating_add(TOKEN_REFRESH_SKEW_SECS) < session.expires_at {
         return Ok(session.access_token);
     }
-    Ok(refresh_session_locked(data_dir, base_url, false)?.access_token)
+    Ok(refresh_session_locked(data_dir, base_url, RefreshReason::Expiring)?.access_token)
 }
 
 fn is_reauth_401(body: &str) -> bool {
@@ -1353,7 +1479,7 @@ pub(crate) fn authed_send(
     if status == StatusCode::UNAUTHORIZED {
         let text = String::from_utf8_lossy(&bytes);
         if !is_reauth_401(&text) {
-            let refreshed = refresh_session_locked(data_dir, base_url, true)?;
+            let refreshed = refresh_session_locked(data_dir, base_url, RefreshReason::Rejected(&token))?;
             let resp2 = send_once(&client, build(&client).bearer_auth(&refreshed.access_token))?;
             let status2 = resp2.status();
             let headers2 = resp2.headers().clone();
@@ -1423,10 +1549,7 @@ pub fn fetch_me(data_dir: &Path, base_url: &str) -> Result<AccountProfile, Strin
     let wire: WireProfile = serde_json::from_str(&body)
         .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable profile response"))?;
     let profile: AccountProfile = wire.into();
-    if let Some(mut s) = load_session(data_dir, base_url) {
-        s.cached_profile = Some(profile.clone());
-        let _ = save_session(data_dir, &s);
-    }
+    update_session(data_dir, base_url, |s| s.cached_profile = Some(profile.clone()));
     Ok(profile)
 }
 
@@ -5855,5 +5978,269 @@ mod tests {
         logout(&dir_a.0, &base_url).expect("logout A");
         logout(&dir_b.0, &base_url).expect("logout B");
         assert!(!account_status(&dir_a.0, Some(&base_url)).signed_in);
+    }
+
+    // ---------- concurrent refresh (sign-outs reported on 2026-12-21) ----------
+
+    /// Multi-threaded local mock (one thread per connection) so requests really overlap.
+    fn spawn_mock_mt(
+        handler: Arc<dyn Fn(MockReq) -> MockResp + Send + Sync>,
+    ) -> (String, Arc<std::sync::atomic::AtomicBool>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop_c = stop.clone();
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                if stop_c.load(std::sync::atomic::Ordering::SeqCst) {
+                    break;
+                }
+                let Ok(mut stream) = conn else { continue };
+                let h = handler.clone();
+                std::thread::spawn(move || {
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                    let req = read_http_req(&mut stream);
+                    let resp = h(req);
+                    let head = format!(
+                        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        resp.status,
+                        resp.content_type,
+                        resp.body.len()
+                    );
+                    let _ = stream.write_all(head.as_bytes());
+                    let _ = stream.write_all(&resp.body);
+                    let _ = stream.flush();
+                });
+            }
+        });
+        (url, stop)
+    }
+
+    fn profile_json() -> serde_json::Value {
+        serde_json::json!({
+            "id": "acc-1", "email": "a@example.org", "email_verified": true,
+            "sign_in_methods": ["discord"], "totp_enabled": true,
+            "age_declared": true, "locale": "fr", "created_at": "2026-12-11T00:00:00Z",
+            "device_id": "dev-1"
+        })
+    }
+
+    /// A server with the real rotation rule: a refresh token works once; presenting a spent one
+    /// revokes the whole device (every later refresh is `invalid_grant`).
+    struct RotatingServer {
+        generation: StdMutex<u32>,
+        refresh_calls: std::sync::atomic::AtomicU32,
+        revoked: std::sync::atomic::AtomicBool,
+        /// When set, the server already considers access token N expired (`401`) although the
+        /// launcher's clock still says it is valid.
+        reject_current_access: bool,
+    }
+
+    impl RotatingServer {
+        fn handle(&self, req: MockReq) -> MockResp {
+            use std::sync::atomic::Ordering;
+            match (req.method.as_str(), req.target.split('?').next().unwrap_or("")) {
+                ("POST", "/oauth/token") => {
+                    self.refresh_calls.fetch_add(1, Ordering::SeqCst);
+                    let form = parse_query(&String::from_utf8_lossy(&req.body));
+                    let sent = form.get("refresh_token").cloned().unwrap_or_default();
+                    // Slow enough for the other requests to pile up behind the refresh.
+                    std::thread::sleep(Duration::from_millis(150));
+                    let mut gen = self.generation.lock().unwrap();
+                    if self.revoked.load(Ordering::SeqCst) || sent != format!("ier_{}", *gen) {
+                        self.revoked.store(true, Ordering::SeqCst);
+                        return MockResp::json("400 Bad Request", serde_json::json!({ "error": "invalid_grant" }));
+                    }
+                    *gen += 1;
+                    MockResp::json(
+                        "200 OK",
+                        serde_json::json!({
+                            "access_token": format!("iea_{}", *gen),
+                            "token_type": "Bearer",
+                            "expires_in": 900,
+                            "refresh_token": format!("ier_{}", *gen),
+                            "device_id": "dev-1"
+                        }),
+                    )
+                }
+                (_, path) => {
+                    let gen = *self.generation.lock().unwrap();
+                    let auth = req.headers.get("authorization").cloned().unwrap_or_default();
+                    let current = format!("Bearer iea_{gen}");
+                    if self.revoked.load(Ordering::SeqCst) || auth != current || (self.reject_current_access && gen == 1) {
+                        return MockResp::json("401 Unauthorized", serde_json::json!({ "error": "invalid_token" }));
+                    }
+                    match path {
+                        "/v1/me" => MockResp::json("200 OK", profile_json()),
+                        "/v1/account/devices" => MockResp::json("200 OK", serde_json::json!({ "devices": [] })),
+                        _ => MockResp::json("200 OK", serde_json::json!({})),
+                    }
+                }
+            }
+        }
+    }
+
+    fn run_parallel_calls(dir: &Path, base_url: &str, threads: usize) -> Vec<Result<(), String>> {
+        let barrier = Arc::new(std::sync::Barrier::new(threads));
+        let handles: Vec<_> = (0..threads)
+            .map(|i| {
+                let (dir, base_url, barrier) = (dir.to_path_buf(), base_url.to_string(), barrier.clone());
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    // Mix of the calls the account page fires at once (loadExtra) and the
+                    // badge's and the cloud bar's account status.
+                    if i % 2 == 0 {
+                        fetch_me(&dir, &base_url).map(|_| ())
+                    } else {
+                        let url = format!("{base_url}/v1/account/devices");
+                        authed_send(&dir, &base_url, |c| c.get(&url)).and_then(|(st, _, _)| {
+                            if st.is_success() { Ok(()) } else { Err(format!("status {st}")) }
+                        })
+                    }
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    }
+
+    fn seed_session(dir: &Path, base_url: &str, expires_at: u64) {
+        save_session(
+            dir,
+            &StoredSession {
+                server_url: base_url.to_string(),
+                access_token: "iea_1".into(),
+                refresh_token: "ier_1".into(),
+                expires_at,
+                device_id: "dev-1".into(),
+                cached_profile: None,
+            },
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn concurrent_calls_with_expired_access_token_share_one_refresh() {
+        let dir = tmp_dir("concurrent-expired");
+        let server = Arc::new(RotatingServer {
+            generation: StdMutex::new(1),
+            refresh_calls: Default::default(),
+            revoked: Default::default(),
+            reject_current_access: false,
+        });
+        let s2 = server.clone();
+        let (base_url, stop) = spawn_mock_mt(Arc::new(move |req| s2.handle(req)));
+        seed_session(&dir, &base_url, 1);
+
+        let results = run_parallel_calls(&dir, &base_url, 10);
+        assert!(results.iter().all(|r| r.is_ok()), "{results:?}");
+        assert_eq!(server.refresh_calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(!server.revoked.load(std::sync::atomic::Ordering::SeqCst));
+        let s = load_session(&dir, &base_url).expect("still signed in");
+        assert_eq!(s.refresh_token, "ier_2");
+        assert_eq!(s.cached_profile.map(|p| p.id).as_deref(), Some("acc-1"));
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn concurrent_401s_from_the_server_share_one_refresh_and_keep_the_session() {
+        // The launcher's clock says the access token is still valid, the server says 401: every
+        // request gets a 401 at once; only the first one may rotate the refresh token.
+        let dir = tmp_dir("concurrent-401");
+        let server = Arc::new(RotatingServer {
+            generation: StdMutex::new(1),
+            refresh_calls: Default::default(),
+            revoked: Default::default(),
+            reject_current_access: true,
+        });
+        let s2 = server.clone();
+        let (base_url, stop) = spawn_mock_mt(Arc::new(move |req| s2.handle(req)));
+        seed_session(&dir, &base_url, now_secs() + 600);
+
+        let results = run_parallel_calls(&dir, &base_url, 10);
+        assert!(results.iter().all(|r| r.is_ok()), "{results:?}");
+        assert_eq!(server.refresh_calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(!server.revoked.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(load_session(&dir, &base_url).expect("still signed in").refresh_token, "ier_2");
+        assert!(account_status(&dir, Some(&base_url)).signed_in);
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repeated_rounds_of_parallel_calls_never_sign_out() {
+        // Several 15-minute expiries in a row, each met by a burst of parallel calls.
+        let dir = tmp_dir("concurrent-rounds");
+        let server = Arc::new(RotatingServer {
+            generation: StdMutex::new(1),
+            refresh_calls: Default::default(),
+            revoked: Default::default(),
+            reject_current_access: false,
+        });
+        let s2 = server.clone();
+        let (base_url, stop) = spawn_mock_mt(Arc::new(move |req| s2.handle(req)));
+        seed_session(&dir, &base_url, 1);
+        for round in 0..4u32 {
+            let results = run_parallel_calls(&dir, &base_url, 6);
+            assert!(results.iter().all(|r| r.is_ok()), "round {round}: {results:?}");
+            update_session(&dir, &base_url, |s| s.expires_at = 1); // the next expiry
+        }
+        assert_eq!(server.refresh_calls.load(std::sync::atomic::Ordering::SeqCst), 4);
+        assert!(!server.revoked.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(load_session(&dir, &base_url).unwrap().refresh_token, "ier_5");
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn transient_refresh_failures_keep_the_session_and_invalid_grant_clears_it() {
+        let dir = tmp_dir("refresh-transient");
+        // Server unreachable: a network error never signs out.
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap();
+        let dead_url = format!("http://127.0.0.1:{}", closed.local_addr().unwrap().port());
+        drop(closed);
+        seed_session(&dir, &dead_url, 1);
+        let err = ensure_access_token(&dir, &dead_url).unwrap_err();
+        assert!(err.contains("account.errors.network"), "{err}");
+        assert!(load_session(&dir, &dead_url).is_some());
+
+        // 503, then a 400 without an error code (a proxy page), then invalid_grant.
+        let (base_url, join) = spawn_mock(3, {
+            let n = Arc::new(StdMutex::new(0u32));
+            move |_req| {
+                let mut n = n.lock().unwrap();
+                *n += 1;
+                match *n {
+                    1 => MockResp::text("503 Service Unavailable", "busy"),
+                    2 => MockResp::text("400 Bad Request", "<html>bad gateway</html>"),
+                    _ => MockResp::json("400 Bad Request", serde_json::json!({ "error": "invalid_grant" })),
+                }
+            }
+        });
+        seed_session(&dir, &base_url, 1);
+        assert!(ensure_access_token(&dir, &base_url).is_err());
+        assert!(load_session(&dir, &base_url).is_some(), "503 must keep the session");
+        assert!(ensure_access_token(&dir, &base_url).is_err());
+        assert!(load_session(&dir, &base_url).is_some(), "a 400 without code must keep the session");
+        let err = ensure_access_token(&dir, &base_url).unwrap_err();
+        assert!(err.contains("account.errors.sessionExpired"), "{err}");
+        assert!(load_session(&dir, &base_url).is_none());
+        join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_refused_old_refresh_token_never_clears_a_newer_sign_in() {
+        let dir = tmp_dir("refresh-newer");
+        let base = "http://127.0.0.1:9";
+        seed_session(&dir, base, 1);
+        let mut newer = load_session(&dir, base).unwrap();
+        newer.refresh_token = "ier_newer".into();
+        save_session(&dir, &newer).unwrap();
+        assert!(!clear_session_if_refresh(&dir, base, "ier_1"));
+        assert!(load_session(&dir, base).is_some());
+        assert!(clear_session_if_refresh(&dir, base, "ier_newer"));
+        assert!(load_session(&dir, base).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
