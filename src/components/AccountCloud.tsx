@@ -150,6 +150,7 @@ function AccountPanel({
   const [devices, setDevices] = useState<DeviceInfo[] | null>(null);
   const [consents, setConsents] = useState<AccountConsents | null>(null);
   const [sanctions, setSanctions] = useState<AccountSanction[] | null>(null);
+  const [sanctionsError, setSanctionsError] = useState<string | null>(null);
   const [appealTarget, setAppealTarget] = useState<string | null>(null);
   const [appealDraft, setAppealDraft] = useState("");
   const [birthYear, setBirthYear] = useState("");
@@ -172,7 +173,10 @@ function AccountPanel({
     let alive = true;
     accountDevices().then((d) => { if (alive) setDevices(d); }).catch(() => {});
     accountConsents().then((c) => { if (alive) setConsents(c); }).catch(() => {});
-    accountSanctions().then((s) => { if (alive) setSanctions(s); }).catch(() => {});
+    setSanctionsError(null);
+    accountSanctions()
+      .then((s) => { if (alive) setSanctions(s); })
+      .catch((e) => { if (alive) setSanctionsError(cloudErrorText(e, t)); });
     if (group) cloudOverview(group).then((o) => { if (alive) setOverview(o); }).catch(() => {});
     return () => { alive = false; };
   }, [status.signedIn, group]);
@@ -536,6 +540,12 @@ function AccountPanel({
             </div>
           </div>
 
+          {!sanctions && sanctionsError && (
+            <div className="cloud-section cloud-sanctions" role="region" aria-label={t("account.sanctions.title")}>
+              <h3>{t("account.sanctions.title")}</h3>
+              <p className="cloud-muted">{sanctionsError}</p>
+            </div>
+          )}
           {sanctions && (
             <div className="cloud-section cloud-sanctions" role="region" aria-label={t("account.sanctions.title")}>
               <h3>{t("account.sanctions.title")}</h3>
