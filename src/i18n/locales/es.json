@@ -1946,7 +1946,8 @@
       "wrongCartridge": "Tu personaje en línea usa el cartucho {{character}}, no {{current}}. Elige esa edición para jugar en línea.",
       "tunnelFailed": "El launcher no pudo abrir la conexión en línea del juego ({{detail}}).",
       "saveConflict": "Tu partida en línea cambió en el servidor mientras tanto: vuelve a iniciar el juego en línea para obtener la más reciente.",
-      "saveRefused": "El servidor rechazó esta partida en línea ({{reason}})."
+      "saveRefused": "El servidor rechazó esta partida en línea ({{reason}}).",
+      "savePending": "Tu última partida en línea todavía está esperando al servidor. Vuelve a intentarlo en un momento."
     },
     "play": {
       "title": "Jugar en línea",
@@ -1964,7 +1965,8 @@
       "saveFailed": "No se pudo enviar tu partida en línea al servidor: {{error}}",
       "needAge": "Indica primero tu año de nacimiento en tu cuenta: es necesario para jugar en línea.",
       "needEmail": "Confirma primero tu dirección de correo en tu cuenta: es necesario para jugar en línea.",
-      "wrongGame": "Tu personaje en línea usa el cartucho {{character}} y este juego es {{current}}. Elige la edición {{character}} en el launcher para jugar en línea."
+      "wrongGame": "Tu personaje en línea usa el cartucho {{character}} y este juego es {{current}}. Elige la edición {{character}} en el launcher para jugar en línea.",
+      "saveRetry": "El servidor está ocupado: tu partida en línea se volverá a enviar dentro de {{seconds}} s. Deja el launcher abierto."
     }
   },
   "multi": {
@@ -2038,13 +2040,30 @@
       "title": "Tu partida en línea",
       "stored": "Versión {{version}}",
       "none": "Aún sin guardar",
-      "noneDesc": "Tu aventura en línea todavía no se ha guardado: se envía al servidor cuando sales del juego.",
+      "noneDesc": "Tu aventura en línea aún no se ha guardado: cada vez que guardas en el juego, se envía al servidor.",
       "lastUpload": "Último envío",
       "playTime": "Tiempo de juego",
       "chapter": "Capítulo",
       "level": "Nivel",
       "members": "Jugadores",
-      "rules": "La partida en línea se queda en el servidor: no se puede modificar, importar ni exportar, y se vuelve a enviar cada vez que sales de una sesión en línea."
+      "rules": "La partida en línea se queda en el servidor: no se puede modificar, importar ni exportar. Cada vez que guardas en el juego se envía al servidor (como mucho cada 3 minutos), y una última vez cuando sales del juego.",
+      "session": {
+        "titleRunning": "Durante esta sesión",
+        "titleLast": "Última sesión",
+        "state": {
+          "idle": "Esperando un guardado en el juego",
+          "pending": "Esperando para enviarse",
+          "uploading": "Enviando…",
+          "uploaded": "Enviada al servidor",
+          "error": "Aún no enviada: se vuelve a intentar"
+        },
+        "stopped": "Envío detenido",
+        "stoppedDesc": "Ya no se envía nada durante esta sesión, para no sobrescribir nunca la copia del servidor.",
+        "lastSent": "Último envío",
+        "notYet": "Todavía no",
+        "sent": "Partidas enviadas",
+        "nextTry": "Próximo intento"
+      }
     }
   }
 }

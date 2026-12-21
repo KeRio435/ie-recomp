@@ -253,6 +253,7 @@ export type {
   OnlineTicketResult,
   OnlinePlayState,
   OnlineSaveSynced,
+  OnlineSaveProgress,
   OnlineTradeItem,
   OnlineTradeReceipt,
   PendingLegalDoc,

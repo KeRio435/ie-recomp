@@ -1946,7 +1946,8 @@
       "wrongCartridge": "Deine Online-Figur nutzt das Modul {{character}}, nicht {{current}}. Wähle diese Edition, um online zu spielen.",
       "tunnelFailed": "Der Launcher konnte die Online-Verbindung des Spiels nicht öffnen ({{detail}}).",
       "saveConflict": "Dein Online-Spielstand hat sich inzwischen auf dem Server geändert: Starte das Spiel erneut online, um den neuesten zu erhalten.",
-      "saveRefused": "Der Server hat diesen Online-Spielstand abgelehnt ({{reason}})."
+      "saveRefused": "Der Server hat diesen Online-Spielstand abgelehnt ({{reason}}).",
+      "savePending": "Dein letzter Online-Spielstand wartet noch auf den Server. Versuch es gleich noch einmal."
     },
     "play": {
       "title": "Online spielen",
@@ -1964,7 +1965,8 @@
       "saveFailed": "Dein Online-Spielstand konnte nicht an den Server gesendet werden: {{error}}",
       "needAge": "Gib zuerst dein Geburtsjahr in deinem Konto an: Es wird zum Online-Spielen benötigt.",
       "needEmail": "Bestätige zuerst deine E-Mail-Adresse in deinem Konto: Sie wird zum Online-Spielen benötigt.",
-      "wrongGame": "Deine Online-Figur nutzt das Modul {{character}}, und dieses Spiel ist {{current}}. Wähle die Edition {{character}} im Launcher, um online zu spielen."
+      "wrongGame": "Deine Online-Figur nutzt das Modul {{character}}, und dieses Spiel ist {{current}}. Wähle die Edition {{character}} im Launcher, um online zu spielen.",
+      "saveRetry": "Der Server ist ausgelastet: Dein Online-Spielstand wird in {{seconds}} s erneut gesendet. Lass den Launcher geöffnet."
     }
   },
   "multi": {
@@ -2038,13 +2040,30 @@
       "title": "Dein Online-Spielstand",
       "stored": "Version {{version}}",
       "none": "Noch nicht gespeichert",
-      "noneDesc": "Dein Online-Abenteuer wurde noch nicht gespeichert: Es wird an den Server gesendet, wenn du das Spiel verlässt.",
+      "noneDesc": "Dein Online-Abenteuer wurde noch nicht gespeichert: Jedes Mal, wenn du im Spiel speicherst, wird es an den Server gesendet.",
       "lastUpload": "Letzte Übertragung",
       "playTime": "Spielzeit",
       "chapter": "Kapitel",
       "level": "Stufe",
       "members": "Spieler",
-      "rules": "Der Online-Spielstand bleibt auf dem Server: Er lässt sich weder bearbeiten noch importieren oder exportieren und wird jedes Mal zurückgesendet, wenn du eine Online-Sitzung verlässt."
+      "rules": "Der Online-Spielstand bleibt auf dem Server: Er lässt sich weder bearbeiten noch importieren oder exportieren. Jedes Mal, wenn du im Spiel speicherst, wird er an den Server gesendet (höchstens alle 3 Minuten), und ein letztes Mal, wenn du das Spiel verlässt.",
+      "session": {
+        "titleRunning": "Während dieser Sitzung",
+        "titleLast": "Letzte Sitzung",
+        "state": {
+          "idle": "Wartet auf einen Spielstand im Spiel",
+          "pending": "Wartet auf das Senden",
+          "uploading": "Wird gesendet …",
+          "uploaded": "An den Server gesendet",
+          "error": "Noch nicht gesendet: neuer Versuch"
+        },
+        "stopped": "Senden gestoppt",
+        "stoppedDesc": "In dieser Sitzung wird nichts mehr gesendet, damit die Kopie auf dem Server nie überschrieben wird.",
+        "lastSent": "Zuletzt gesendet",
+        "notYet": "Noch nicht",
+        "sent": "Gesendete Spielstände",
+        "nextTry": "Nächster Versuch"
+      }
     }
   }
 }

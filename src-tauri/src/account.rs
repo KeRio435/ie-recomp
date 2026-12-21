@@ -3345,7 +3345,7 @@ pub fn submit_report(
 // ---------- unit & mock-HTTP integration tests (zero external network) ----------
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::io::{BufRead, BufReader};
     use std::net::TcpStream;
@@ -3368,21 +3368,21 @@ mod tests {
         );
     }
 
-    fn tmp_dir(name: &str) -> PathBuf {
+    pub(crate) fn tmp_dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("ie-account-{name}-{}-{}", std::process::id(), now_ms()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
     }
 
-    struct MockReq {
-        method: String,
-        target: String,
-        headers: BTreeMap<String, String>,
-        body: Vec<u8>,
+    pub(crate) struct MockReq {
+        pub(crate) method: String,
+        pub(crate) target: String,
+        pub(crate) headers: BTreeMap<String, String>,
+        pub(crate) body: Vec<u8>,
     }
 
-    struct MockResp {
+    pub(crate) struct MockResp {
         status: &'static str,
         content_type: &'static str,
         body: Vec<u8>,
@@ -3390,7 +3390,7 @@ mod tests {
     }
 
     impl MockResp {
-        fn json(status: &'static str, val: serde_json::Value) -> Self {
+        pub(crate) fn json(status: &'static str, val: serde_json::Value) -> Self {
             Self {
                 status,
                 content_type: "application/json",
@@ -3409,14 +3409,14 @@ mod tests {
         fn empty(status: &'static str) -> Self {
             Self { status, content_type: "text/plain", body: Vec::new(), retry_after: None }
         }
-        fn with_retry_after(mut self, secs: &'static str) -> Self {
+        pub(crate) fn with_retry_after(mut self, secs: &'static str) -> Self {
             self.retry_after = Some(secs);
             self
         }
     }
 
     /// Tiny single-process local mock HTTP server on `127.0.0.1:0` (zero external network).
-    fn spawn_mock(
+    pub(crate) fn spawn_mock(
         max_requests: usize,
         handler: impl Fn(MockReq) -> MockResp + Send + 'static,
     ) -> (String, std::thread::JoinHandle<()>) {
@@ -6171,7 +6171,7 @@ mod tests {
         handles.into_iter().map(|h| h.join().unwrap()).collect()
     }
 
-    fn seed_session(dir: &Path, base_url: &str, expires_at: u64) {
+    pub(crate) fn seed_session(dir: &Path, base_url: &str, expires_at: u64) {
         save_session(
             dir,
             &StoredSession {

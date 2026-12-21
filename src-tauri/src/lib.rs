@@ -22,6 +22,7 @@ pub mod migrate;
 pub mod mods;
 pub mod music;
 pub mod nds;
+pub mod online_autosave;
 pub mod online_tunnel;
 pub mod paths;
 #[cfg(target_os = "linux")]
@@ -530,6 +531,69 @@ struct OnlineSaveSynced {
     unchanged: bool,
     version: Option<i32>,
     error: Option<String>,
+    /// The server asked to wait (`429`): the launcher tries again after this many seconds.
+    retry_in_secs: Option<u64>,
+}
+
+/// The online save of the current (or last) online session, for the Multiplayer page.
+static ONLINE_SAVE: std::sync::Mutex<Option<online_autosave::Progress>> = std::sync::Mutex::new(None);
+/// The final upload of a session is not done yet (it may wait for the server after a `429`): a
+/// new session must not replace the local save with the server's older copy meanwhile.
+static ONLINE_SAVE_RETRYING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn publish_online_save(app: &tauri::AppHandle, p: &online_autosave::Progress) {
+    *ONLINE_SAVE.lock().unwrap_or_else(|e| e.into_inner()) = Some(p.clone());
+    let _ = app.emit("online-save-progress", p);
+}
+
+/// What the online save of the current (or last) online session did.
+#[tauri::command]
+fn online_save_progress() -> Option<online_autosave::Progress> {
+    ONLINE_SAVE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The final upload after an online session; a `429` is tried again after `Retry-After` (at most
+/// six times) on its own thread, so the launcher stays usable meanwhile.
+fn online_save_final(
+    app: tauri::AppHandle,
+    auto: std::sync::Arc<std::sync::Mutex<online_autosave::Autosave>>,
+    root: PathBuf,
+    base: String,
+) {
+    use online_autosave::Final;
+    let mut upload = |b: i32, d: &[u8]| account::online_save_upload(&root, &base, b, d);
+    let mut tries = 0;
+    loop {
+        let (result, progress) = {
+            let mut a = auto.lock().unwrap_or_else(|e| e.into_inner());
+            let r = a.finish(account::now_ms(), &mut upload);
+            tries += 1;
+            if matches!(r, Final::RetryAfter(..)) && tries > 6 {
+                a.give_up();
+            }
+            (r, a.progress().clone())
+        };
+        publish_online_save(&app, &progress);
+        let synced = match result {
+            Final::Done { uploaded, version } => OnlineSaveSynced { ok: true, unchanged: !uploaded, version: Some(version), error: None, retry_in_secs: None },
+            Final::Failed(e) => OnlineSaveSynced { ok: false, unchanged: false, version: None, error: Some(e), retry_in_secs: None },
+            Final::RetryAfter(secs, e) => {
+                let last = tries > 6;
+                let _ = app.emit(
+                    "online-save-synced",
+                    OnlineSaveSynced { ok: false, unchanged: false, version: None, error: Some(e), retry_in_secs: (!last).then_some(secs) },
+                );
+                if last {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(secs));
+                continue;
+            }
+        };
+        let _ = app.emit("online-save-synced", synced);
+        break;
+    }
+    ONLINE_SAVE_RETRYING.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// « Play online » (IE1, roadmap 5.2), one step for the player: checks the cartridge and the
@@ -555,6 +619,9 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         }
         if OPS.game.running() {
             return Err(fail("game.alreadyRunning").into());
+        }
+        if ONLINE_SAVE_RETRYING.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(account::api_err("online.errors.savePending", "The last online save is still waiting for the server"));
         }
         let character = account::online_character_me(&root, &base)?
             .ok_or_else(|| account::api_err("online.errors.noCharacter", "Create your online character first"))?;
@@ -589,6 +656,10 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
             None => 0,
         };
         let before = std::fs::read(&save_path).ok();
+        // The game's « saved » signal and the launcher's status (engine docs/online/IE1-ONLINE-SAVE.md):
+        // a status left by an earlier session must not be shown as current.
+        let signal = online_autosave::signal_path(&save_path);
+        online_autosave::clear_files(&signal);
         // The ticket last: it is valid 60 s and spent by the game's first connection.
         let first = account::online_request_ticket(&root, &base)?;
         if first.status != "admitted" {
@@ -612,7 +683,8 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         let reserved = OPS.reserve_game().map_err(fail)?;
         let app_settings = settings::load(&d.data);
         let mut pending_ticket = Some(ticket);
-        let (env_root, env_base, env_save, character_id) = (root.clone(), base.clone(), save_path.clone(), character.id.clone());
+        let (env_root, env_base, env_save, env_signal, character_id) =
+            (root.clone(), base.clone(), save_path.clone(), signal.clone(), character.id.clone());
         let (mut spawn, exe_shown) = ds_spawner(&d, v, sdk.as_ref(), &app_settings, exe, move |cmd| {
             let ticket = match pending_ticket.take() {
                 Some(t) => t,
@@ -623,6 +695,7 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
                 }
             };
             cmd.env("NTR_SAVE", &env_save)
+                .env("NTR_ONLINE_SAVE_SIGNAL", &env_signal)
                 .env("NTR_ONLINE_SERVER", &server_ws)
                 .env("NTR_ONLINE_TICKET", ticket)
                 .env("NTR_ONLINE_CHARACTER_ID", &character_id)
@@ -631,22 +704,38 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         });
         let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
         let on_play = app_settings.launcher.on_play;
-        let on_exit: Box<dyn FnOnce(&tauri::AppHandle) + Send> = Box::new(move |app| {
-            tunnel.stop();
-            let after = std::fs::read(&save_path).ok();
-            let result = match after {
-                Some(data) if Some(&data) != before.as_ref() && { let s = saves::read(&data); s.valid && !s.empty } => {
-                    match account::online_save_upload(&root, &base, base_version, &data) {
-                        Ok(version) => OnlineSaveSynced { ok: true, unchanged: false, version: Some(version), error: None },
-                        Err(e) => {
-                            eprintln!("[online] the online save was not sent: {e}");
-                            OnlineSaveSynced { ok: false, unchanged: false, version: None, error: Some(e) }
-                        }
+        // While the game runs, each save it writes goes to the server (at most every 3 minutes).
+        let auto = std::sync::Arc::new(std::sync::Mutex::new(online_autosave::Autosave::new(save_path, signal, base_version, before)));
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        publish_online_save(&app, auto.lock().unwrap_or_else(|e| e.into_inner()).progress());
+        let watcher = {
+            let (auto, stop, app, root, base) = (auto.clone(), stop.clone(), app.clone(), root.clone(), base.clone());
+            std::thread::spawn(move || {
+                let mut upload = |b: i32, d: &[u8]| account::online_save_upload(&root, &base, b, d);
+                while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                    let changed = {
+                        let mut a = auto.lock().unwrap_or_else(|e| e.into_inner());
+                        a.tick(account::now_ms(), &mut upload).then(|| a.progress().clone())
+                    };
+                    if let Some(p) = changed {
+                        publish_online_save(&app, &p);
+                    }
+                    let mut waited = std::time::Duration::ZERO;
+                    while waited < online_autosave::POLL_INTERVAL && !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                        std::thread::sleep(std::time::Duration::from_millis(200));
+                        waited += std::time::Duration::from_millis(200);
                     }
                 }
-                _ => OnlineSaveSynced { ok: true, unchanged: true, version: Some(base_version), error: None },
-            };
-            let _ = app.emit("online-save-synced", result);
+            })
+        };
+        let on_exit: Box<dyn FnOnce(&tauri::AppHandle) + Send> = Box::new(move |app| {
+            tunnel.stop();
+            stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            let _ = watcher.join();
+            // The last save at once, only if it changed since the last one sent.
+            let app = app.clone();
+            ONLINE_SAVE_RETRYING.store(true, std::sync::atomic::Ordering::SeqCst);
+            std::thread::spawn(move || online_save_final(app, auto, root, base));
         });
         finish_play(app, on_play, reserved, child, spawn, Some(on_exit));
         Ok(OnlinePlayState {
@@ -2601,7 +2690,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_submit_report])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_save_progress, online_submit_report])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }

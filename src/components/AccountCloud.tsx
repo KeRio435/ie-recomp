@@ -54,6 +54,7 @@ import {
   onlineMyMatches,
   onlineMyTrades,
   onlinePlay,
+  onlineSaveProgress,
   onlinePlayBlocker,
   onlineQueueLeave,
   onlineRemoveFriend,
@@ -84,6 +85,7 @@ import {
   type OnlineMyMatches,
   type OnlinePlayState,
   type OnlineSaveSynced,
+  type OnlineSaveProgress,
   type OnlineServerStatus,
   type OnlineTradeReceipt,
   type SignInProvider,
@@ -998,6 +1000,8 @@ export function OnlineHub({
   const [playQueue, setPlayQueue] = useState<OnlinePlayState | null>(null);
   const [playError, setPlayError] = useState<string | null>(null);
   const [playNote, setPlayNote] = useState<string | null>(null);
+  // The online save during the session: sent each time the game saves (at most every 3 minutes).
+  const [saveProgress, setSaveProgress] = useState<OnlineSaveProgress | null>(null);
   const queueTimer = useRef<number | null>(null);
   const [liveMatches, setLiveMatches] = useState<OnlineLiveMatches | null>(null);
   const [leaderboard, setLeaderboard] = useState<OnlineLeaderboard | null>(null);
@@ -1410,6 +1414,10 @@ export function OnlineHub({
       if (!mounted.current) return;
       setPlayPhase("idle");
       const r = ev.payload;
+      if (!r.ok && r.retryInSecs) {
+        setPlayError(t("online.play.saveRetry", { seconds: r.retryInSecs }));
+        return;
+      }
       if (r.ok && !r.unchanged) setPlayNote(t("online.play.saved"));
       else if (r.ok) setPlayNote(t("online.play.ended"));
       else setPlayError(t("online.play.saveFailed", { error: cloudErrorText(r.error ?? "", t) }));
@@ -1423,6 +1431,27 @@ export function OnlineHub({
     };
   }, [t]);
 
+
+  // The online save sent while the game runs (signal written by the game at each save).
+  useEffect(() => {
+    if (!inTauri) return;
+    let off: (() => void) | null = null;
+    let alive = true;
+    void onlineSaveProgress().then((p) => { if (alive && mounted.current) setSaveProgress(p); }).catch(() => {});
+    void listen<OnlineSaveProgress>("online-save-progress", (ev) => {
+      if (!mounted.current) return;
+      setSaveProgress(ev.payload);
+      if (ev.payload.state === "uploaded") {
+        void onlineCharacterMe().then((ch) => { if (mounted.current) setCharacter(ch); }).catch(() => {});
+      }
+    })
+      .then((f) => { if (alive) off = f; else f(); })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, []);
 
   if (!status.configured) return null;
 
@@ -1577,6 +1606,38 @@ export function OnlineHub({
               <p>{t("multi.save.noneDesc")}</p>
             )}
           </div>
+          {saveProgress && (
+            <div className="cloud-section mp-save-session">
+              <div className="pvp-head">
+                <div className="pvp-head-title">
+                  <h3>{t(saveProgress.running ? "multi.save.session.titleRunning" : "multi.save.session.titleLast")}</h3>
+                  <Tag tone={saveProgress.stopped || saveProgress.state === "error" ? "warn" : saveProgress.state === "uploaded" ? "ok" : "muted"}>
+                    {t(saveProgress.stopped ? "multi.save.session.stopped" : `multi.save.session.state.${saveProgress.state}`)}
+                  </Tag>
+                </div>
+              </div>
+              <dl className="cloud-kv">
+                <dt>{t("multi.save.session.lastSent")}</dt>
+                <dd title={saveProgress.lastUploadMs ? formatDate(saveProgress.lastUploadMs, i18n.language) : undefined}>
+                  {saveProgress.lastUploadMs
+                    ? ago(t, new Date(saveProgress.lastUploadMs).toISOString(), i18n.language)
+                    : t("multi.save.session.notYet")}
+                </dd>
+                <dt>{t("multi.save.session.sent")}</dt>
+                <dd>{saveProgress.uploads}</dd>
+                {saveProgress.nextTryMs !== null && saveProgress.running && !saveProgress.stopped && (
+                  <>
+                    <dt>{t("multi.save.session.nextTry")}</dt>
+                    <dd>{new Date(saveProgress.nextTryMs).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" })}</dd>
+                  </>
+                )}
+              </dl>
+              {saveProgress.error && (saveProgress.stopped || saveProgress.state === "error") && (
+                <div className="cloud-bar-err">{cloudErrorText(saveProgress.error, t)}</div>
+              )}
+              {saveProgress.stopped && <p className="cloud-muted">{t("multi.save.session.stoppedDesc")}</p>}
+            </div>
+          )}
           <div className="online-notice">
             <b>{t("online.separateTitle")}</b> — {t("online.separateDesc")}
           </div>

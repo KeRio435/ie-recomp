@@ -1946,7 +1946,8 @@
       "wrongCartridge": "Your online character uses the {{character}} cartridge, not {{current}}. Pick that edition to play online.",
       "tunnelFailed": "The launcher could not open the online connection for the game ({{detail}}).",
       "saveConflict": "Your online save changed on the server in the meantime: start the game online again to get the latest one.",
-      "saveRefused": "The server refused this online save ({{reason}})."
+      "saveRefused": "The server refused this online save ({{reason}}).",
+      "savePending": "Your last online save is still waiting for the server. Try again in a moment."
     },
     "play": {
       "title": "Play online",
@@ -1964,7 +1965,8 @@
       "saveFailed": "Your online save could not be sent to the server: {{error}}",
       "needAge": "Declare your birth year on your account first: it is needed to play online.",
       "needEmail": "Confirm your e-mail address on your account first: it is needed to play online.",
-      "wrongGame": "Your online character uses the {{character}} cartridge, and this game is {{current}}. Pick the {{character}} edition in the launcher to play online."
+      "wrongGame": "Your online character uses the {{character}} cartridge, and this game is {{current}}. Pick the {{character}} edition in the launcher to play online.",
+      "saveRetry": "The server is busy: your online save will be sent again in {{seconds}} s. Keep the launcher open."
     }
   },
   "multi": {
@@ -2038,13 +2040,30 @@
       "title": "Your online save",
       "stored": "Version {{version}}",
       "none": "Not saved yet",
-      "noneDesc": "Your online adventure has not been saved yet: it is sent to the server when you leave the game.",
+      "noneDesc": "Your online adventure has not been saved yet: each time you save in the game, it is sent to the server.",
       "lastUpload": "Last upload",
       "playTime": "Play time",
       "chapter": "Chapter",
       "level": "Level",
       "members": "Players",
-      "rules": "The online save stays on the server: it cannot be edited, imported or exported, and it is sent back each time you leave an online session."
+      "rules": "The online save stays on the server: it cannot be edited, imported or exported. Each time you save in the game it is sent to the server (at most every 3 minutes), and once more when you leave the game.",
+      "session": {
+        "titleRunning": "During this session",
+        "titleLast": "Last session",
+        "state": {
+          "idle": "Waiting for a save in the game",
+          "pending": "Waiting to be sent",
+          "uploading": "Being sent…",
+          "uploaded": "Sent to the server",
+          "error": "Not sent yet: trying again"
+        },
+        "stopped": "Sending stopped",
+        "stoppedDesc": "Nothing more is sent during this session, so the server's copy is never overwritten.",
+        "lastSent": "Last sent",
+        "notYet": "Not yet",
+        "sent": "Saves sent",
+        "nextTry": "Next try"
+      }
     }
   }
 }

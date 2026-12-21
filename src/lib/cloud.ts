@@ -292,6 +292,22 @@ export interface OnlineSaveSynced {
   unchanged: boolean;
   version: number | null;
   error: string | null;
+  /** The server asked to wait (`429`): the launcher tries again after this many seconds. */
+  retryInSecs?: number | null;
+}
+
+/** The online save of the current (or last) online session (`online-save-progress`). */
+export interface OnlineSaveProgress {
+  running: boolean;
+  state: "idle" | "pending" | "uploading" | "uploaded" | "error";
+  version: number | null;
+  /** When the save was last sent during the session (Unix ms). */
+  lastUploadMs: number | null;
+  uploads: number;
+  error: string | null;
+  /** Sending stopped for the session (the server's copy changed, or the save was refused). */
+  stopped: boolean;
+  nextTryMs: number | null;
 }
 
 export interface OnlineTicketResult {
@@ -1136,6 +1152,12 @@ export function onlinePlayBlocker(
 export async function onlinePlay(): Promise<OnlinePlayState> {
   if (!inTauri) throw new Error("Online play is only available in the desktop launcher");
   return invoke<OnlinePlayState>("online_play");
+}
+
+/** The online save of the current (or last) online session; null before any. */
+export async function onlineSaveProgress(): Promise<OnlineSaveProgress | null> {
+  if (!inTauri) return null;
+  return invoke<OnlineSaveProgress | null>("online_save_progress");
 }
 
 export async function onlineSubmitReport(

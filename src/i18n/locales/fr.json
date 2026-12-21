@@ -1946,7 +1946,8 @@
       "wrongCartridge": "Ton personnage en ligne utilise la cartouche {{character}}, pas {{current}}. Choisis cette édition pour jouer en ligne.",
       "tunnelFailed": "Le launcher n’a pas pu ouvrir la connexion en ligne du jeu ({{detail}}).",
       "saveConflict": "Ta sauvegarde en ligne a changé sur le serveur entre-temps : relance le jeu en ligne pour récupérer la plus récente.",
-      "saveRefused": "Le serveur a refusé cette sauvegarde en ligne ({{reason}})."
+      "saveRefused": "Le serveur a refusé cette sauvegarde en ligne ({{reason}}).",
+      "savePending": "Ta dernière sauvegarde en ligne attend encore le serveur. Réessaie dans un instant."
     },
     "play": {
       "title": "Jouer en ligne",
@@ -1964,7 +1965,8 @@
       "saveFailed": "Ta sauvegarde en ligne n’a pas pu être envoyée au serveur : {{error}}",
       "needAge": "Indique d’abord ton année de naissance sur ton compte : c’est nécessaire pour jouer en ligne.",
       "needEmail": "Confirme d’abord ton adresse e-mail sur ton compte : c’est nécessaire pour jouer en ligne.",
-      "wrongGame": "Ton personnage en ligne utilise la cartouche {{character}}, et ce jeu est {{current}}. Choisis l’édition {{character}} dans le launcher pour jouer en ligne."
+      "wrongGame": "Ton personnage en ligne utilise la cartouche {{character}}, et ce jeu est {{current}}. Choisis l’édition {{character}} dans le launcher pour jouer en ligne.",
+      "saveRetry": "Le serveur est occupé : ta sauvegarde en ligne sera renvoyée dans {{seconds}} s. Laisse le launcher ouvert."
     }
   },
   "multi": {
@@ -2038,13 +2040,30 @@
       "title": "Ta sauvegarde en ligne",
       "stored": "Version {{version}}",
       "none": "Pas encore sauvegardée",
-      "noneDesc": "Ton aventure en ligne n’a pas encore été sauvegardée : elle est envoyée au serveur quand tu quittes le jeu.",
+      "noneDesc": "Ton aventure en ligne n’a pas encore été sauvegardée : chaque fois que tu sauvegardes dans le jeu, elle est envoyée au serveur.",
       "lastUpload": "Dernier envoi",
       "playTime": "Temps de jeu",
       "chapter": "Chapitre",
       "level": "Niveau",
       "members": "Joueurs",
-      "rules": "La sauvegarde en ligne reste sur le serveur : elle ne se modifie pas, ne s’importe pas et ne s’exporte pas, et elle est renvoyée chaque fois que tu quittes une partie en ligne."
+      "rules": "La sauvegarde en ligne reste sur le serveur : elle ne se modifie pas, ne s’importe pas et ne s’exporte pas. Chaque fois que tu sauvegardes dans le jeu, elle est envoyée au serveur (au plus toutes les 3 minutes), puis une dernière fois quand tu quittes le jeu.",
+      "session": {
+        "titleRunning": "Pendant cette partie",
+        "titleLast": "Dernière partie",
+        "state": {
+          "idle": "En attente d’une sauvegarde dans le jeu",
+          "pending": "En attente d’envoi",
+          "uploading": "Envoi en cours…",
+          "uploaded": "Envoyée au serveur",
+          "error": "Pas encore envoyée : nouvel essai"
+        },
+        "stopped": "Envoi arrêté",
+        "stoppedDesc": "Plus rien n’est envoyé pendant cette partie, pour ne jamais écraser la copie du serveur.",
+        "lastSent": "Dernier envoi",
+        "notYet": "Pas encore",
+        "sent": "Sauvegardes envoyées",
+        "nextTry": "Prochain essai"
+      }
     }
   }
 }

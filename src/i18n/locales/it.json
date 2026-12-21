@@ -1946,7 +1946,8 @@
       "wrongCartridge": "Il tuo personaggio online usa la cartuccia {{character}}, non {{current}}. Scegli quell’edizione per giocare online.",
       "tunnelFailed": "Il launcher non è riuscito ad aprire la connessione online del gioco ({{detail}}).",
       "saveConflict": "Il tuo salvataggio online è cambiato sul server nel frattempo: riavvia il gioco online per avere il più recente.",
-      "saveRefused": "Il server ha rifiutato questo salvataggio online ({{reason}})."
+      "saveRefused": "Il server ha rifiutato questo salvataggio online ({{reason}}).",
+      "savePending": "Il tuo ultimo salvataggio online sta ancora aspettando il server. Riprova tra un momento."
     },
     "play": {
       "title": "Gioca online",
@@ -1964,7 +1965,8 @@
       "saveFailed": "Non è stato possibile inviare il salvataggio online al server: {{error}}",
       "needAge": "Indica prima il tuo anno di nascita nell’account: serve per giocare online.",
       "needEmail": "Conferma prima il tuo indirizzo e-mail nell’account: serve per giocare online.",
-      "wrongGame": "Il tuo personaggio online usa la cartuccia {{character}}, e questo gioco è {{current}}. Scegli l’edizione {{character}} nel launcher per giocare online."
+      "wrongGame": "Il tuo personaggio online usa la cartuccia {{character}}, e questo gioco è {{current}}. Scegli l’edizione {{character}} nel launcher per giocare online.",
+      "saveRetry": "Il server è occupato: il tuo salvataggio online verrà inviato di nuovo tra {{seconds}} s. Lascia aperto il launcher."
     }
   },
   "multi": {
@@ -2038,13 +2040,30 @@
       "title": "Il tuo salvataggio online",
       "stored": "Versione {{version}}",
       "none": "Non ancora salvato",
-      "noneDesc": "La tua avventura online non è ancora stata salvata: viene inviata al server quando esci dal gioco.",
+      "noneDesc": "La tua avventura online non è ancora stata salvata: ogni volta che salvi nel gioco, viene inviata al server.",
       "lastUpload": "Ultimo invio",
       "playTime": "Tempo di gioco",
       "chapter": "Capitolo",
       "level": "Livello",
       "members": "Giocatori",
-      "rules": "Il salvataggio online resta sul server: non si può modificare, importare né esportare, e viene inviato di nuovo ogni volta che esci da una sessione online."
+      "rules": "Il salvataggio online resta sul server: non si può modificare, importare né esportare. Ogni volta che salvi nel gioco viene inviato al server (al massimo ogni 3 minuti), e un'ultima volta quando esci dal gioco.",
+      "session": {
+        "titleRunning": "Durante questa sessione",
+        "titleLast": "Ultima sessione",
+        "state": {
+          "idle": "In attesa di un salvataggio nel gioco",
+          "pending": "In attesa di invio",
+          "uploading": "Invio in corso…",
+          "uploaded": "Inviato al server",
+          "error": "Non ancora inviato: nuovo tentativo"
+        },
+        "stopped": "Invio interrotto",
+        "stoppedDesc": "Durante questa sessione non viene inviato più nulla, così la copia del server non viene mai sovrascritta.",
+        "lastSent": "Ultimo invio",
+        "notYet": "Non ancora",
+        "sent": "Salvataggi inviati",
+        "nextTry": "Prossimo tentativo"
+      }
     }
   }
 }
