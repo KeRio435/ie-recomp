@@ -3,7 +3,7 @@ import { Icon, LineIcon } from "../icons/Icon";
 import { GameThumb } from "../lib/art";
 import { win } from "../lib/backend";
 import { openLink } from "../data/source";
-import { Region } from "./ui";
+import { Region, Tag } from "./ui";
 import { cartridgeSubtitle, cartridgeTitle, isPreview } from "../lib/cartridges";
 import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Game } from "../data/types";
@@ -44,7 +44,7 @@ export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, musi
           : <><GameThumb game={game} className="thumb" /><small>{t("app.game").toUpperCase()}</small>
             <span className="gsel-tx"><span className="gsel-main">{title}</span>{sub && <span className="gsel-sub">{sub}</span>}</span>
             <Region code={game.region} title={regionTitle} lang={cartridgeLanguagesCompact(game.languages)} />
-            {preview && <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>}
+            {preview && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
             <LineIcon name="down" /></>}
       </button>
       <button className="sk search" onClick={onSearch}><LineIcon name="search" /> {t("app.search")}<i className="key">{t("keys.ctrlK")}</i></button>

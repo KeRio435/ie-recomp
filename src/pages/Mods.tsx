@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { inTauri } from "../lib/backend";
 import { useTranslation } from "react-i18next";
-import { Empty, Region, Sk, Toggle } from "../components/ui";
+import { Empty, Region, Sk, Tag, Toggle } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { gameName, gameOfCode, openFolder } from "../data/source";
 import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
@@ -195,9 +195,9 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                 <div className="mod-row-tx">
                   <b>
                     {txt(x, x.name)}
-                    {x.hasUpdate && <i className="badge">{t("mods.update").toUpperCase()}</i>}
-                    {x.builtin && <i className="badge">{t("mods.builtin").toUpperCase()}</i>}
-                    {hasConflicts && <i className="badge conflict" title={t("mods.conflictTitle")}>{t("mods.conflict").toUpperCase()} · {filesInConflict}</i>}
+                    {x.hasUpdate && <Tag tone="solid">{t("mods.update")}</Tag>}
+                    {x.builtin && <Tag tone="solid">{t("mods.builtin")}</Tag>}
+                    {hasConflicts && <Tag tone="conflict" title={t("mods.conflictTitle")}>{t("mods.conflict")} · {filesInConflict}</Tag>}
                   </b>
                   <small>{txt(x, x.description)}</small>
                 </div>

@@ -68,10 +68,29 @@ export function Empty({ icon, title, text, action }: { icon: FilledName; title: 
   );
 }
 
+/** What a tag says, by its colour: neutral (cyan), ok (green), warn (amber), danger (red), muted
+ *  (grey), info (blue); region (a version's region or edition, its text as written); preview and
+ *  soon (a version's state); solid and conflict (filled, on a list row: edited, built in…). */
+export type TagTone = "neutral" | "ok" | "warn" | "danger" | "muted" | "info" | "region" | "preview" | "soon" | "solid" | "conflict";
+
+/** The tone of a status class from the cloud helpers ("ok", "warn", "err" or ""). */
+export function toneOf(cls: string | null | undefined): TagTone {
+  return cls === "err" ? "danger" : cls === "ok" || cls === "warn" ? cls : "neutral";
+}
+
+/** A small slanted label (status, mark, region, count). Every tag of the launcher is one: same
+ *  shape, height and font, always whole (never wraps, shrinks or gets cut); `count` for a number. */
+export function Tag({ tone = "neutral", count, size, title, className, children }: {
+  tone?: TagTone; count?: boolean; size?: "sm" | "lg"; title?: string; className?: string; children: ReactNode;
+}) {
+  const cls = ["tag", `tag-${tone}`, count && "tag-count", size && `tag-${size}`, className].filter(Boolean).join(" ");
+  return <span className={cls} title={title}>{children}</span>;
+}
+
 /** A version's region, as a small slanted badge beside its name: FR, EU, IT, JP; with `lang`,
  *  the language of its cartridge after it, in that language ("EU · English"). */
 export function Region({ code, title, lang }: { code: string; title?: string; lang?: string }) {
   if (!code) return null;
-  const badge = <i className="rg" title={title}>{code}</i>;
+  const badge = <Tag tone="region" title={title}>{code}</Tag>;
   return lang ? <span className="rgl">{badge}<span className="rl">{lang}</span></span> : badge;
 }

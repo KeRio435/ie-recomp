@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Act, Chapters, Region, Sk } from "../components/ui";
+import { Act, Chapters, Region, Sk, Tag } from "../components/ui";
 import { Icon, LineIcon } from "../icons/Icon";
 import { Art } from "../lib/art";
 import { ago, cartridgeLanguages, isOtherVersion, playTime, saveName, saveOrigin } from "../lib/format";
@@ -87,7 +87,7 @@ function GameHeading({ game, regions, onRegion, info, onToggleInfo }: {
       <div className="gname-row">
         <span className="gname-main">{title}</span>
         <Region code={game.region} title={regionTip} lang={fullLangs} />
-        {isPreview(game) && <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>}
+        {isPreview(game) && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
         <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={onToggleInfo}><Icon name="info" /></button>
       </div>
       {(sub || hasSwitch) && (
@@ -129,7 +129,7 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
             <div className="lab">{hasMetadata ? t("home.selected") : t("home.ie3SaveFolder")}</div>
             <b>{hasMetadata ? saveName(t, save) : hasSave ? t("home.ie3HasSave", { game: gameName(t, game) }) : t("home.ie3NoSave")}</b>
             <small>
-              {hasSave && isOtherVersion(save, game.id) && <span className="origin" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</span>}
+              {hasSave && isOtherVersion(save, game.id) && <Tag tone="region" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</Tag>}
               {hasMetadata
                 ? [save.location, t("home.cardInfo", { team: save.team, members: save.members, time: playTime(t, save.playMinutes), when: when! })].filter(Boolean).join(" · ")
                 : when ? t("home.lastPlayed", { when }) : t("home.ie3SaveHint")}

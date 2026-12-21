@@ -2,7 +2,7 @@
 // building of the game (Rust side: src-tauri/src/prepare.rs).
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Act, Bar, Sk } from "./ui";
+import { Act, Bar, Sk, Tag } from "./ui";
 import { Icon, LineIcon } from "../icons/Icon";
 import { UpdateProgress } from "./News";
 import type { Running } from "../lib/updates";
@@ -141,8 +141,8 @@ export function Preparation({ visible, state, game, asks, cartridges = [], prep,
       <div className="page prep soon" hidden={!visible}>
         <h2 className="prep-h">{cartridgeTitle(game, "full", t)} <Region code={game.region} lang={cartridgeLanguages(game.languages)} /></h2>
         <div className="prep-tags">
-          <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>
-          <span className="preview-tag soon-tag" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</span>
+          <Tag tone="preview" size="lg" title={t("games.previewHint")}>{t("games.preview")}</Tag>
+          <Tag tone="soon" size="lg" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</Tag>
         </div>
         <p className="prep-sub">{t("prep.comingSoonText")}</p>
         {offer && k3 && (<>

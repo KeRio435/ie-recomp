@@ -2780,7 +2780,7 @@ describe("cartridge UX, title rule, strict Fire/Ice switching, YEEJ preview & Ct
     const uiSrc = readFileSync(join(srcDir, "components", "ui.tsx"), "utf8");
     assert.ok(prepSrc.includes("isComingSoon(game)") && prepSrc.includes("prep.comingSoonText") && /<Act [^>]*disabled/.test(prepSrc),
       "Preparation must show the Coming soon screen with a disabled (not hidden) Play button");
-    assert.ok(menusSrc.includes("games.comingSoonReady") && menusSrc.includes("soon-tag"), "GameMenu must tag IE3 Coming soon");
+    assert.ok(menusSrc.includes("games.comingSoonReady") && menusSrc.includes('<Tag tone="soon"'), "GameMenu must tag IE3 Coming soon");
     assert.ok(uiSrc.includes("disabled={busy || disabled}"), "Act must accept disabled");
 
     const expected = {
@@ -3033,5 +3033,24 @@ describe("cartridge switching: Feu FR → Glace → Feu FR always lands on the v
     await assert.rejects(picker.choose("BEBF"), /alreadyRunning/);
     assert.equal(shown.find((g) => g.current).id, "BEEF");
     assert.equal(picker.shown(), "BEEF");
+  });
+});
+
+// ---------- Tags: one component, one style (roadmap 2.3.e) ----------
+describe("Tag component", () => {
+  test("every small label uses <Tag>, the old per-page tag classes are gone, and a tag can never be cut", () => {
+    const { readdirSync } = process.getBuiltinModule("node:fs");
+    const files = [];
+    const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(tsx|css)$/.test(e.name)) files.push(p); } };
+    walk(srcDir);
+    const old = /\bcloud-pill\b|\bpreview-tag\b|\bsoon-tag\b|className="(?:rg|origin|origin mark|badge|badge conflict)"|\.compat-total\b/;
+    for (const f of files) assert.doesNotMatch(readFileSync(f, "utf8"), old, `${f} still uses an old tag class`);
+    const ui = readFileSync(join(srcDir, "components", "ui.tsx"), "utf8");
+    assert.match(ui, /export function Tag\(/);
+    const css = readFileSync(join(srcDir, "styles", "app.css"), "utf8");
+    const base = css.match(/\n\.tag \{([^}]*)\}/)?.[1] ?? "";
+    for (const rule of ["flex: none", "white-space: nowrap", "overflow: visible", "max-width: none", "transform: skewX(var(--skew-icon))"]) {
+      assert.ok(base.includes(rule), `.tag must keep "${rule}"`);
+    }
   });
 });

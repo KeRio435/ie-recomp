@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
-import { Empty, Region, Sk, Toggle } from "../components/ui";
+import { Empty, Region, Sk, Tag, Toggle } from "../components/ui";
 import { SaveEditor } from "../components/SaveEditor";
 import { VirtualList } from "../components/VirtualList";
 import { Icon, LineIcon } from "../icons/Icon";
@@ -313,7 +313,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
               return (
                 <button className={`row ed-row${r.id === p?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
                   <span className="ed-pos">{v.position}</span>
-                  <div><b>{v.name}{changedP(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{v.short} · {el(v.element)}</small></div>
+                  <div><b>{v.name}{changedP(r) && <Tag tone="solid">{t("editor.edited")}</Tag>}</b><small>{v.short} · {el(v.element)}</small></div>
                   <span className="ver">#{r.id}</span>
                 </button>
               );
@@ -325,7 +325,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
               return (
                 <button className={`row ed-row${r.id === x?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
                   <span className="ed-pos">{t(`editor.kinds.${v.kind}`)}</span>
-                  <div><b>{v.name}{changedT(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{el(v.element)} · {t("editor.power")} {v.power} · {t("editor.tp")} {v.tp}</small></div>
+                  <div><b>{v.name}{changedT(r) && <Tag tone="solid">{t("editor.edited")}</Tag>}</b><small>{el(v.element)} · {t("editor.power")} {v.power} · {t("editor.tp")} {v.tp}</small></div>
                   <span className="ver">#{r.id}</span>
                 </button>
               );
@@ -337,7 +337,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
               return (
                 <button className={`row ed-row${r.id === tm?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
                   <span className="ed-pos">{t("editor.members", { count: v.places.filter(([u]) => u).length })}</span>
-                  <div><b>{v.name}{changedTm(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.captain")}{t("editor.colon")}{byUid.get(v.captain) ?? "—"}</small></div>
+                  <div><b>{v.name}{changedTm(r) && <Tag tone="solid">{t("editor.edited")}</Tag>}</b><small>{t("editor.captain")}{t("editor.colon")}{byUid.get(v.captain) ?? "—"}</small></div>
                   <span className="ver">#{r.id}</span>
                 </button>
               );
@@ -349,7 +349,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
               return (
                 <button className={`row ed-row${r.id === mt?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
                   <span className="ed-pos">{t("editor.matchNumber", { number: r.number })}</span>
-                  <div><b>{opponent(v.opponent)}{changedM(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.opponent")} · {t("editor.opponentLevel")} {v.level}{ie1 && ` · ${musicOf(v)}`}</small></div>
+                  <div><b>{opponent(v.opponent)}{changedM(r) && <Tag tone="solid">{t("editor.edited")}</Tag>}</b><small>{t("editor.opponent")} · {t("editor.opponentLevel")} {v.level}{ie1 && ` · ${musicOf(v)}`}</small></div>
                   <span className="ver">#{r.id}</span>
                 </button>
               );
@@ -361,7 +361,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
               return (
                 <button className={`row ed-row${r.id === it?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
                   <span className="ed-pos">{t(`editor.itemKinds.${v.kind}`)}</span>
-                  <div><b>{v.name}{changedI(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{t("editor.price")} {v.price}</small></div>
+                  <div><b>{v.name}{changedI(r) && <Tag tone="solid">{t("editor.edited")}</Tag>}</b><small>{t("editor.price")} {v.price}</small></div>
                   <span className="ver">#{r.id}</span>
                 </button>
               );
@@ -373,7 +373,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
               return (
                 <button className={`row ed-row${r.id === sh?.id ? " selected" : ""}`} onClick={() => setSel(r.id)}>
                   <span className="ed-pos">{t("editor.itemCount", { count: v.items.length })}</span>
-                  <div><b>{v.name || `#${r.id}`}{changedS(r) && <i className="badge">{t("editor.edited").toUpperCase()}</i>}</b><small>{v.items.slice(0, 3).map((i) => itemName.get(i) ?? `#${i}`).join(", ")}</small></div>
+                  <div><b>{v.name || `#${r.id}`}{changedS(r) && <Tag tone="solid">{t("editor.edited")}</Tag>}</b><small>{v.items.slice(0, 3).map((i) => itemName.get(i) ?? `#${i}`).join(", ")}</small></div>
                   <span className="ver">#{r.id}</span>
                 </button>
               );

@@ -4,7 +4,7 @@
 // its own version, whatever entry it was added from.
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
-import { Region, Sk } from "./ui";
+import { Region, Sk, Tag } from "./ui";
 import { cartridgeLanguages } from "../lib/format";
 import { useModalClose } from "../lib/nav";
 import {
@@ -147,7 +147,7 @@ export function Compatible({ games, only }: { games: Game[]; only?: string }) {
           <div key={f} className="compat-game">
             <div className="compat-head">
               <b>{t(`games.family.${f}`, { defaultValue: f })}</b>
-              <span className={`compat-total ${totalClass}`}>{t("cartridges.addedProgress", { have: ownedTotal, total: supportedTotal })}</span>
+              <Tag tone={totalClass === "full" ? "ok" : totalClass === "part" ? "neutral" : "muted"}>{t("cartridges.addedProgress", { have: ownedTotal, total: supportedTotal })}</Tag>
             </div>
             <ul>
               {regs.map((r) => {
@@ -171,8 +171,8 @@ export function Compatible({ games, only }: { games: Game[]; only?: string }) {
                       <span className="ed-tx">
                         <span className="ed-top">
                           <span className="ed-main">{cartridgeTitle(v, "short", t)}</span>
-                          {prev && <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>}
-                          {isComingSoon(v) && <span className="preview-tag soon-tag" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</span>}
+                          {prev && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
+                          {isComingSoon(v) && <Tag tone="soon" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</Tag>}
                         </span>
                         {sub && <span className="ed-sub">{sub}</span>}
                       </span>
@@ -191,9 +191,9 @@ export function Compatible({ games, only }: { games: Game[]; only?: string }) {
                       ) : st.state === "unsupported" ? (
                         <em>{t("games.notSupported")}</em>
                       ) : (
-                        <span className={`compat-ratio ${st.state}`} title={t("cartridges.addedProgress", { have: st.ownedCount, total: st.totalCount })}>
+                        <Tag className="compat-ratio" tone={st.state === "full" ? "ok" : st.state === "partial" ? "warn" : "muted"} title={t("cartridges.addedProgress", { have: st.ownedCount, total: st.totalCount })}>
                           {st.ownedCount}/{st.totalCount}
-                        </span>
+                        </Tag>
                       )}
                     </div>
                     {!single && (
