@@ -844,6 +844,24 @@ export async function accountDelete(password?: string, totp?: string): Promise<D
   return res;
 }
 
+export interface TotpSetup {
+  secret: string;
+  otpauthUri: string;
+  qrSvg: string;
+}
+
+export async function accountTotpSetup(password?: string): Promise<TotpSetup> {
+  if (!inTauri) throw new Error("Two-factor setup is only available in the desktop launcher");
+  return invoke<TotpSetup>("account_totp_setup", { password: password?.trim() ? password : null });
+}
+
+export async function accountTotpEnable(code: string): Promise<string[]> {
+  if (!inTauri) throw new Error("Two-factor setup is only available in the desktop launcher");
+  const codes = await invoke<string[]>("account_totp_enable", { code: code.trim() });
+  notifyCloudChanged();
+  return codes;
+}
+
 export async function accountCancelDeletion(): Promise<void> {
   if (!inTauri) return;
   await invoke("account_cancel_deletion");

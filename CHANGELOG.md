@@ -4,6 +4,12 @@ All notable changes to the launcher. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- **Two-factor authentication from the launcher** (roadmap 5.1): the account page offers to turn it on (scan a QR code or type the key, confirm a 6-digit code, then the recovery codes are shown once with a Copy button), through the server's `/v1/account/2fa/setup` and `/enable`; the QR code is drawn in Rust (`qrcode` crate, SVG). All 6 languages.
+
+### Fixed
+- **Account page**: an account made with Discord or Google no longer shows its internal id in place of the e-mail (it shows the provider's verified address, or « No e-mail on this account »), the Verified / Not verified badge is no longer cut, and it is hidden when there is no address.
+
 ## [0.1.33] - 2026-12-21
 
 ### Added

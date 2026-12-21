@@ -1712,6 +1712,57 @@ pub fn cancel_deletion(data_dir: &Path, base_url: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Two-factor step 1: a new secret, not active until a right code is sent back.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TotpSetup {
+    pub secret: String,
+    pub otpauth_uri: String,
+    /// The same link as a QR code (SVG), for the authenticator app on the phone.
+    pub qr_svg: String,
+}
+
+pub fn totp_setup(data_dir: &Path, base_url: &str, password: Option<&str>) -> Result<TotpSetup, String> {
+    let url = format!("{}/v1/account/2fa/setup", base_url.trim_end_matches('/'));
+    let mut payload = serde_json::Map::new();
+    if let Some(p) = password.filter(|s| !s.is_empty()) {
+        payload.insert("password".into(), serde_json::Value::String(p.to_string()));
+    }
+    let body_val = serde_json::Value::Object(payload);
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&body_val))?;
+    let text = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &text));
+    }
+    let v: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable two-factor response"))?;
+    let field = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let uri = field("otpauth_uri");
+    let qr_svg = qrcode::QrCode::new(uri.as_bytes())
+        .map(|q| q.render::<qrcode::render::svg::Color>().min_dimensions(180, 180).quiet_zone(true).build())
+        .unwrap_or_default();
+    Ok(TotpSetup { secret: field("secret"), otpauth_uri: uri, qr_svg })
+}
+
+/// Two-factor step 2: a right code turns it on; the recovery codes come back once.
+pub fn totp_enable(data_dir: &Path, base_url: &str, code: &str) -> Result<Vec<String>, String> {
+    let url = format!("{}/v1/account/2fa/enable", base_url.trim_end_matches('/'));
+    let body_val = serde_json::json!({ "code": code.trim() });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&body_val))?;
+    let text = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &text));
+    }
+    let v: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable two-factor response"))?;
+    Ok(v.get("recovery_codes")
+        .and_then(|x| x.as_array())
+        .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
+        .unwrap_or_default())
+}
+
 // ---------- IE1 Online multiplayer endpoints (strictly separated from solo saves) ----------
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

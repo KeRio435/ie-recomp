@@ -87,6 +87,9 @@ import {
   type OnlineTradeReceipt,
   type SignInProvider,
   type SyncConflict,
+  accountTotpSetup,
+  accountTotpEnable,
+  type TotpSetup,
 } from "../lib/cloud";
 import { useModalClose } from "../lib/nav";
 import "../styles/cloud.css";
@@ -199,6 +202,41 @@ function AccountPanel({
       onRefresh();
     } catch (e) {
       setError(cloudErrorText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const [totpSetup, setTotpSetup] = useState<TotpSetup | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [totpPw, setTotpPw] = useState("");
+  const [recovery, setRecovery] = useState<string[] | null>(null);
+
+  const startTotp = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setTotpSetup(await accountTotpSetup(totpPw));
+      setTotpPw("");
+    } catch (err) {
+      setError(cloudErrorText(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmTotp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setRecovery(await accountTotpEnable(totpCode));
+      setTotpSetup(null);
+      setTotpCode("");
+      setNotice(t("account.twoFactor.enabled"));
+      onRefresh();
+    } catch (err) {
+      setError(cloudErrorText(err, t));
     } finally {
       setBusy(false);
     }
@@ -401,8 +439,8 @@ function AccountPanel({
             <dl className="cloud-kv">
               <dt>{t("account.emailLabel")}</dt>
               <dd>
-                {profile?.email ?? profile?.id ?? "—"}
-                {profile && (
+                {profile ? (profile.email ?? <span className="cloud-muted">{t("account.noEmail")}</span>) : "—"}
+                {profile?.email && (
                   <>
                     {" "}
                     <span className={`cloud-pill ${profile.emailVerified ? "ok" : "warn"}`}>
@@ -422,6 +460,37 @@ function AccountPanel({
                 <span className={`cloud-pill ${profile?.totpEnabled ? "ok" : ""}`}>
                   {t(profile?.totpEnabled ? "account.twoFactorOn" : "account.twoFactorOff")}
                 </span>
+                {profile && !profile.totpEnabled && !totpSetup && (
+                  <div className="cloud-totp">
+                    <div className="cloud-muted">{t("account.twoFactorHint")}</div>
+                    {profile.signInMethods.includes("password") && (
+                      <input type="password" className="field sm" autoComplete="current-password" placeholder={t("account.deletePassword")}
+                        value={totpPw} onChange={(e) => setTotpPw(e.target.value)} />
+                    )}
+                    <Sk size="sm" disabled={busy} onClick={() => void startTotp()}>{t("account.twoFactor.start")}</Sk>
+                  </div>
+                )}
+                {totpSetup && (
+                  <form className="cloud-totp" onSubmit={(e) => void confirmTotp(e)}>
+                    <div>{t("account.twoFactor.scan")}</div>
+                    <div className="cloud-qr" dangerouslySetInnerHTML={{ __html: totpSetup.qrSvg }} />
+                    <div className="cloud-muted">{t("account.twoFactor.orKey")} <code className="cloud-code">{totpSetup.secret}</code></div>
+                    <input className="field sm" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder={t("account.twoFactor.codePh")}
+                      value={totpCode} onChange={(e) => setTotpCode(e.target.value)} />
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <Sk size="sm" disabled={busy || totpCode.trim().length < 6} type="submit">{t("account.twoFactor.confirm")}</Sk>
+                      <Sk size="sm" disabled={busy} onClick={() => { setTotpSetup(null); setTotpCode(""); }}>{t("account.twoFactor.cancel")}</Sk>
+                    </div>
+                  </form>
+                )}
+                {recovery && (
+                  <div className="cloud-totp">
+                    <div>{t("account.twoFactor.recovery")}</div>
+                    <code className="cloud-code cloud-recovery">{recovery.join("\n")}</code>
+                    <Sk size="sm" onClick={() => void navigator.clipboard?.writeText(recovery.join("\n"))}>{t("account.twoFactor.copy")}</Sk>
+                    <Sk size="sm" onClick={() => setRecovery(null)}>{t("account.twoFactor.done")}</Sk>
+                  </div>
+                )}
               </dd>
             </dl>
             {status.offline && <p style={{ marginTop: 8 }}>{t("account.offlineCached")}</p>}
