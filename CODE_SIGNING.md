@@ -31,7 +31,9 @@ The program only performs network activity in the following cases:
 2. **Discord Rich Presence:** Communicates over local IPC with the Discord desktop application already running on the user's machine to display game status while playing. When Discord is not running, nothing is sent.
 3. **Bug reports (opt-in only):** Sends a bug report payload (description, optional logs/screenshots, and version metadata) to the project's Discord bot **only** when the user explicitly fills out and submits the **Report a bug** form.
 
-For GitHub and Discord, please refer to their respective privacy policies.
+4. **IE Recomp account (optional, off by default):** Only when the user signs in (Discord, Google or e-mail), the launcher talks to the project's server (`api.ierecomp.com`) for that account: sign-in, cloud copies of saves the user chooses to sync, and online play. The data kept and the user's rights (export, deletion) are described in the server's privacy page (`https://api.ierecomp.com/privacy`). Without an account, nothing is sent.
+
+For GitHub, Discord and Google, please refer to their respective privacy policies.
 
 ## Release verification and VirusTotal
 

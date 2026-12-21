@@ -17,6 +17,9 @@ All notable changes to the launcher. Format: [Keep a Changelog](https://keepacha
 - **Account page**: an account made with Discord or Google no longer shows its internal id in place of the e-mail (it shows the provider's verified address, or « No e-mail on this account »), the Verified / Not verified badge is no longer cut, and it is hidden when there is no address.
 - **Settings › Display named the DS for Inazuma Eleven 3** (roadmap 7.6): the screen layout of a 3DS edition now speaks of the two 3DS screens and offers « Stacked (3DS) », in all 6 languages.
 
+### Changed
+- **Code signing policy** (`CODE_SIGNING.md`): the privacy section now lists the optional IE Recomp account (off by default) and its server.
+
 ## [0.1.33] - 2026-12-21
 
 ### Added
