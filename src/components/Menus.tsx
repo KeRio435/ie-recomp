@@ -7,7 +7,7 @@ import { ago, cartridgeLanguages, cartridgeLanguagesCompact, isOtherVersion, sav
 import type { Game, Language, Save } from "../data/types";
 import { FireIce } from "./FireIce";
 import { RegionBadge } from "./Cartridges";
-import { Region } from "./ui";
+import { Region, Tag } from "./ui";
 import {
   cartridgeSubtitle,
   cartridgeTitle,
@@ -40,7 +40,7 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
         <button className={`mi${s.id === current ? " on" : ""}`} onClick={() => onPick(s.id)}>
           <Art id={s.art} className="mthumb" />
           <div className="tx"><b>{saveName(t, s)}</b>
-            <small className="chips-line">{others.includes(s) && <span className="origin" title={t("saves.originTitle", { code: s.code })}>{saveOrigin(t, s.code, game)}</span>}
+            <small className="chips-line">{others.includes(s) && <Tag tone="region" title={t("saves.originTitle", { code: s.code })}>{saveOrigin(t, s.code, game)}</Tag>}
               <span className="tx-cut">{t("home.menuInfo", { team: s.team, level: s.level, when: ago(t, s.lastPlayed, i18n.language) })}</span></small></div>
           {s.id === current && <Icon name="check" />}
         </button>
@@ -91,8 +91,8 @@ export function GameMenu({ games, current, onPick, onAdd }: { games: Game[]; cur
         <div className="tx">
           <div className="tx-title">
             <b>{title}</b>
-            {isPreview(g) && <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>}
-            {isComingSoon(g) && <span className="preview-tag soon-tag" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</span>}
+            {isPreview(g) && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
+            {isComingSoon(g) && <Tag tone="soon" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</Tag>}
           </div>
           {sub && <span className="sub-ed">{sub}</span>}
           <small className="tx-meta">

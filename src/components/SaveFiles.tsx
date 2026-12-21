@@ -3,7 +3,7 @@
 // version played, by set of mods, to delete.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sk } from "./ui";
+import { Sk, Tag } from "./ui";
 import { Confirm } from "./Dialogs";
 import { Art } from "../lib/art";
 import { ago, cssUrl, playTime, saveName, size } from "../lib/format";
@@ -83,7 +83,7 @@ export function QuickSaves({ list, onDelete, onClose, ctr = false }: {
                   {group.map((s) => (
                     <div key={s.id} className="brow">
                       {s.src ? <i className="bthumb real" style={{ backgroundImage: cssUrl(s.src) }} /> : <Art id={s.art ?? ""} className="bthumb" />}
-                      <div className="tx"><b>{t("saves.states.slot", { n: s.slot })}{s.damaged && <i className="badge">{t("saves.states.damaged").toUpperCase()}</i>}</b>
+                      <div className="tx"><b>{t("saves.states.slot", { n: s.slot })}{s.damaged && <Tag tone="solid">{t("saves.states.damaged")}</Tag>}</b>
                         <small>{[when(s.saved), s.place, size(t, s.size, i18n.language)].filter(Boolean).join(" · ")}</small></div>
                       <Sk size="sm" red icon="trash" className="icon-only" title={t("saves.delete")}
                         onClick={() => setAsking({ ids: [s.id], text: t("saves.states.deleteText", { n: s.slot, set: setName(mods) }) })} />

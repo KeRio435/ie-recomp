@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Act, Chapters, Empty, Sk } from "../components/ui";
+import { Act, Chapters, Empty, Sk, Tag } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { Art } from "../lib/art";
 import { ago, cartridgeLanguages, isOtherVersion, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
@@ -42,9 +42,9 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   usePageKeys({ a: onPlay, x: () => actions.onDuplicate(s.id), up: () => step(-1), down: () => step(1) });
   const tag = (x: Save) => (
     <>
-      {origin(x) && <span className="origin" title={t("saves.originTitle", { code: x.code })}>{origin(x)}</span>}
-      {x.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
-      {x.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
+      {origin(x) && <Tag tone="region" title={t("saves.originTitle", { code: x.code })}>{origin(x)}</Tag>}
+      {x.marks?.modified && <Tag tone="warn" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</Tag>}
+      {x.marks?.imported && <Tag tone="warn" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</Tag>}
     </>
   );
   return (
@@ -55,7 +55,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
           {t("saves.count", { count: saves.length, game: gameName(t, game) })}
           {sub && <span className="sub-ed-inline">({sub})</span>}
           <Region code={game.region} title={[t(`regions.${game.region}`, { defaultValue: game.region }), cartridgeLanguages(game.languages)].filter(Boolean).join(" · ")} lang={cartridgeLanguages(game.languages)} />
-          {isPreview(game) && <span className="preview-tag" title={t("games.previewHint")}>{t("games.preview")}</span>}
+          {isPreview(game) && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
         </span>
       </div>
       <div className="tools">
@@ -133,7 +133,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
   // A save another edition made (imported from its `ina3?_save.dat`) is shown as on DS, under
   // « Other versions », and only played after « Play anyway ».
   const other = hasSave && isOtherVersion(save, game.id);
-  const originTag = other && <span className="origin" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</span>;
+  const originTag = other && <Tag tone="region" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</Tag>;
   usePageKeys({ a: onPlay });
   return (
     <>
@@ -160,8 +160,8 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
                 <b className="nm2" title={saveName(t, save)}><span>{saveNameParts(t, save)[0]}</span></b>
                 <div className="sub">
                   {originTag}
-                  {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
-                  {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
+                  {save.marks?.modified && <Tag tone="warn" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</Tag>}
+                  {save.marks?.imported && <Tag tone="warn" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</Tag>}
                   {[save.team, save.location, playTime(t, save.playMinutes), when].filter(Boolean).join(" · ")}
                 </div>
               </div>
@@ -185,8 +185,8 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
                 <span>{save.location ? `${t("saves.selected")} · ${save.location}` : t("saves.selected")}</span>
                 <b>{saveName(t, save)}</b>
                 {originTag}
-                {save.marks?.modified && <span className="origin mark" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</span>}
-                {save.marks?.imported && <span className="origin mark" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</span>}
+                {save.marks?.modified && <Tag tone="warn" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</Tag>}
+                {save.marks?.imported && <Tag tone="warn" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</Tag>}
               </div>
             </Art>
             <div className="stats">

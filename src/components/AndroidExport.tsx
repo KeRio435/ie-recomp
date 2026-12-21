@@ -4,7 +4,7 @@
 // nothing of the NDK is downloaded before that.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Bar, Sk } from "./ui";
+import { Bar, Sk, Tag } from "./ui";
 import { errorText } from "../lib/errors";
 import { size } from "../lib/format";
 import { useModalClose } from "../lib/nav";
@@ -54,7 +54,7 @@ export function AndroidSection({ onNote }: { onNote: (n: Note) => void }) {
   return (
     <>
       <div className="opt">
-        <div className="tx"><b>{t("settings.android.name")}<i className="badge">{t("settings.android.preview").toUpperCase()}</i></b>
+        <div className="tx"><b>{t("settings.android.name")}<Tag tone="solid">{t("settings.android.preview")}</Tag></b>
           <small>{st.gameReady ? t("settings.android.desc") : t("settings.android.notReady")}</small></div>
         {running
           ? <Sk size="sm" onClick={() => { void androidCancel(); }}>{t("settings.android.cancel")}</Sk>

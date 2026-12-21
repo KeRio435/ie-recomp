@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
-import { Sk } from "./ui";
+import { Sk, Tag, toneOf } from "./ui";
 import { ago, playTime, size } from "../lib/format";
 import type { Game, Save } from "../data/types";
 import {
@@ -424,7 +424,7 @@ function AccountPanel({
                   <div key={doc.kind} className="cloud-legal-row">
                     <div className="cloud-legal-info">
                       <span>{t(`account.legal.docs.${doc.kind}`)}</span>
-                      <span className="cloud-pill warn">{doc.requiredVersion}</span>
+                      <Tag tone="warn">{doc.requiredVersion}</Tag>
                     </div>
                     <div className="cloud-legal-actions">
                       <Sk size="sm" icon="news" disabled={busy} onClick={() => void openLegal(doc.kind)}>
@@ -449,9 +449,9 @@ function AccountPanel({
                 {profile?.email && (
                   <>
                     {" "}
-                    <span className={`cloud-pill ${profile.emailVerified ? "ok" : "warn"}`}>
+                    <Tag tone={profile.emailVerified ? "ok" : "warn"}>
                       {t(profile.emailVerified ? "account.verified" : "account.unverified")}
-                    </span>
+                    </Tag>
                   </>
                 )}
               </dd>
@@ -463,9 +463,9 @@ function AccountPanel({
               </dd>
               <dt>{t("account.twoFactorLabel")}</dt>
               <dd>
-                <span className={`cloud-pill ${profile?.totpEnabled ? "ok" : ""}`}>
+                <Tag tone={profile?.totpEnabled ? "ok" : "neutral"}>
                   {t(profile?.totpEnabled ? "account.twoFactorOn" : "account.twoFactorOff")}
-                </span>
+                </Tag>
                 {profile && !profile.totpEnabled && !totpSetup && (
                   <div className="cloud-totp">
                     <div className="cloud-muted">{t("account.twoFactorHint")}</div>
@@ -568,11 +568,11 @@ function AccountPanel({
                   return (
                     <div key={s.id} className={`cloud-sanction${state === "active" ? " is-active" : ""}`}>
                       <div className="cloud-sanction-head">
-                        <span className="cloud-pill">{t(`account.sanctions.kinds.${s.kind}`, { defaultValue: s.kind })}</span>
-                        <span className={`cloud-pill ${stateCls}`}>{t(`account.sanctions.state.${state}`)}</span>
-                        <span className={`cloud-pill ${appealCls}`}>
+                        <Tag>{t(`account.sanctions.kinds.${s.kind}`, { defaultValue: s.kind })}</Tag>
+                        <Tag tone={toneOf(stateCls)}>{t(`account.sanctions.state.${state}`)}</Tag>
+                        <Tag tone={toneOf(appealCls)}>
                           {t(`account.sanctions.appealState.${s.appealStatus}`, { defaultValue: s.appealStatus })}
-                        </span>
+                        </Tag>
                       </div>
                       {reason ? (
                         <div className="cloud-sanction-reason">{t(reason.key, reason.values)}</div>
@@ -697,7 +697,7 @@ function AccountPanel({
                     <div className="cloud-device-tx">
                       <b>
                         {d.name}{" "}
-                        {d.current && <span className="cloud-pill ok">{t("account.currentDevice")}</span>}
+                        {d.current && <Tag tone="ok">{t("account.currentDevice")}</Tag>}
                       </b>
                       <small>
                         {d.platform} · {formatDate(d.lastSeenAt, i18n.language)}
@@ -882,8 +882,8 @@ function ConflictModal({
               <small>{t("cloud.conflictModifiedAt", { date: formatDate(conflict.localModified, i18n.language) })}</small>
               <div className="conflict-sha">SHA-256: {conflict.localSha256.slice(0, 12)}…</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {conflict.localMarks.modified && <span className="cloud-pill warn">{t("cloud.markModified")}</span>}
-                {conflict.localMarks.imported && <span className="cloud-pill warn">{t("cloud.markImported")}</span>}
+                {conflict.localMarks.modified && <Tag tone="warn">{t("cloud.markModified")}</Tag>}
+                {conflict.localMarks.imported && <Tag tone="warn">{t("cloud.markImported")}</Tag>}
               </div>
             </div>
             <div className="conflict-card">
@@ -894,8 +894,8 @@ function ConflictModal({
                 v{conflict.remoteSeq} · SHA-256: {conflict.remoteSha256.slice(0, 12)}…
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {conflict.remoteMarks.modified && <span className="cloud-pill warn">{t("cloud.markModified")}</span>}
-                {conflict.remoteMarks.imported && <span className="cloud-pill warn">{t("cloud.markImported")}</span>}
+                {conflict.remoteMarks.modified && <Tag tone="warn">{t("cloud.markModified")}</Tag>}
+                {conflict.remoteMarks.imported && <Tag tone="warn">{t("cloud.markImported")}</Tag>}
               </div>
             </div>
           </div>
@@ -1412,7 +1412,7 @@ function OnlineIe1Modal({
             >
               <span>{t("online.tabs.pvp")}</span>
               {liveMatches && liveMatches.activeCount > 0 && (
-                <span className="cloud-pill ok">{liveMatches.activeCount}</span>
+                <Tag tone="ok" count>{liveMatches.activeCount}</Tag>
               )}
             </button>
             {hasCharacter && (
@@ -1424,7 +1424,7 @@ function OnlineIe1Modal({
                 onClick={() => setTab("social")}
               >
                 <span>{t("online.tabs.social")}</span>
-                {incomingCount > 0 && <span className="cloud-pill warn">{incomingCount}</span>}
+                {incomingCount > 0 && <Tag tone="warn" count>{incomingCount}</Tag>}
               </button>
             )}
           </div>
@@ -1476,8 +1476,8 @@ function OnlineIe1Modal({
                 <dl className="cloud-kv">
                   <dt>{t("online.characterName")}</dt>
                   <dd>
-                    {character.name} <span className="cloud-pill">{character.cartridge}</span>
-                    {club && <> <span className="cloud-pill warn">[{club.tag}]</span></>}
+                    {character.name} <Tag>{character.cartridge}</Tag>
+                    {club && <> <Tag tone="warn">[{club.tag}]</Tag></>}
                   </dd>
                   <dt>{t("online.teamName")}</dt>
                   <dd>{character.teamName}</dd>
@@ -1533,7 +1533,7 @@ function OnlineIe1Modal({
                 <div className="cloud-section pvp-rating" role="region" aria-label={t("online.pvp.ratingTitle")}>
                   <div className="pvp-head">
                     <h3>{t("online.pvp.ratingTitle")}</h3>
-                    <span className="cloud-pill">{t("online.pvp.seasonBadge", { season: myMatches.rating.season })}</span>
+                    <Tag>{t("online.pvp.seasonBadge", { season: myMatches.rating.season })}</Tag>
                   </div>
                   <div className="online-stats">
                     <div className="online-stat">
@@ -1563,12 +1563,12 @@ function OnlineIe1Modal({
                   <div className="pvp-head-title">
                     <h3>{t("online.pvp.liveTitle")}</h3>
                     {liveMatches && (
-                      <span className={`cloud-pill${liveMatches.activeCount > 0 ? " ok" : ""}`}>
+                      <Tag tone={liveMatches.activeCount > 0 ? "ok" : "neutral"}>
                         {t("online.pvp.liveSummary", {
                           active: liveMatches.activeCount,
                           spectators: liveMatches.totalSpectators,
                         })}
-                      </span>
+                      </Tag>
                     )}
                   </div>
                   <div className="pvp-head-actions">
@@ -1591,23 +1591,23 @@ function OnlineIe1Modal({
                             <div className="pvp-live-matchup">
                               <span className="pvp-player">
                                 <b>{m.home.name}</b>
-                                <span className="cloud-pill">{m.home.cartridge}</span>
+                                <Tag>{m.home.cartridge}</Tag>
                               </span>
                               <span className="pvp-vs">{t("online.pvp.vs")}</span>
                               <span className="pvp-player">
                                 <b>{m.away.name}</b>
-                                <span className="cloud-pill">{m.away.cartridge}</span>
+                                <Tag>{m.away.cartridge}</Tag>
                               </span>
                             </div>
                             <span className="pvp-score">{formatMatchScore(m.scoreHome, m.scoreAway)}</span>
                           </div>
                           <div className="pvp-live-meta">
-                            <span className={`cloud-pill${m.rated ? " warn" : ""}`}>
+                            <Tag tone={m.rated ? "warn" : "neutral"}>
                               {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
-                            </span>
-                            <span className="cloud-pill ok">
+                            </Tag>
+                            <Tag tone="ok">
                               {t(`online.pvp.phases.${m.phase}`, { defaultValue: m.phase })}
-                            </span>
+                            </Tag>
                             <small>
                               {t("online.pvp.liveSpectators", {
                                 count: m.spectatorCount,
@@ -1627,9 +1627,9 @@ function OnlineIe1Modal({
                   <div className="pvp-head-title">
                     <h3>{t("online.pvp.leaderboardTitle")}</h3>
                     {leaderboard && (
-                      <span className="cloud-pill">
+                      <Tag>
                         {t("online.pvp.seasonBadge", { season: leaderboard.season })}
-                      </span>
+                      </Tag>
                     )}
                   </div>
                   <div className="pvp-head-actions">
@@ -1660,8 +1660,8 @@ function OnlineIe1Modal({
                               <td>
                                 <span className="pvp-player">
                                   <b>{entry.name}</b>
-                                  <span className="cloud-pill">{entry.cartridge}</span>
-                                  {isSelf && <span className="cloud-pill ok">{t("online.pvp.youBadge")}</span>}
+                                  <Tag>{entry.cartridge}</Tag>
+                                  {isSelf && <Tag tone="ok">{t("online.pvp.youBadge")}</Tag>}
                                 </span>
                               </td>
                               <td className="pvp-col-num pvp-elo">{entry.elo}</td>
@@ -1707,21 +1707,21 @@ function OnlineIe1Modal({
                               <div className="pvp-history-main">
                                 <span className="pvp-vs">{t("online.pvp.vs")}</span>
                                 <b className="pvp-opp-name">{m.opponentName}</b>
-                                <span className="cloud-pill">{m.opponentCartridge}</span>
+                                <Tag>{m.opponentCartridge}</Tag>
                               </div>
                               <span className="pvp-score">{formatMatchScore(m.myScore, m.opponentScore)}</span>
                             </div>
                             <div className="pvp-history-meta">
-                              <span className={`cloud-pill${m.mode === "ranked" ? " warn" : ""}`}>
+                              <Tag tone={m.mode === "ranked" ? "warn" : "neutral"}>
                                 {t(`online.pvp.modes.${m.mode}`, { defaultValue: m.mode })}
-                              </span>
-                              <span className={`cloud-pill${statusCls ? ` ${statusCls}` : ""}`}>
+                              </Tag>
+                              <Tag tone={toneOf(statusCls)}>
                                 {t(`online.pvp.statuses.${m.status}`, { defaultValue: m.status })}
-                              </span>
+                              </Tag>
                               {showDelta && (
-                                <span className={`cloud-pill${deltaCls ? ` ${deltaCls}` : ""}`}>
+                                <Tag tone={toneOf(deltaCls)}>
                                   {formatEloDelta(m.eloDelta)}
-                                </span>
+                                </Tag>
                               )}
                               <small title={formatDate(ts, i18n.language)}>
                                 {formatRelativeDate(ts, t, i18n.language)}
@@ -1748,12 +1748,12 @@ function OnlineIe1Modal({
                   <div className="pvp-head-title">
                     <h3>{t("online.social.friendsTitle")}</h3>
                     {friends && (
-                      <span className={`cloud-pill${onlineFriendsCount > 0 ? " ok" : ""}`}>
+                      <Tag tone={onlineFriendsCount > 0 ? "ok" : "neutral"}>
                         {t("online.social.friendsCount", {
                           online: onlineFriendsCount,
                           total: sortedFriends.length,
                         })}
-                      </span>
+                      </Tag>
                     )}
                   </div>
                   <div className="pvp-head-actions">
@@ -1787,7 +1787,7 @@ function OnlineIe1Modal({
                         <div key={req.id} className="social-row">
                           <div className="social-row-main">
                             <b>{req.name}</b>
-                            {req.cartridge && <span className="cloud-pill">{req.cartridge}</span>}
+                            {req.cartridge && <Tag>{req.cartridge}</Tag>}
                             <small title={formatDate(req.createdAt, i18n.language)}>
                               {formatRelativeDate(req.createdAt, t, i18n.language)}
                             </small>
@@ -1813,16 +1813,16 @@ function OnlineIe1Modal({
                       {sortedFriends.map((f) => (
                         <div key={f.id} className={`social-row${f.online ? " is-online" : ""}`}>
                           <div className="social-row-main">
-                            <span className={`cloud-pill${f.online ? " ok" : ""}`}>
+                            <Tag tone={f.online ? "ok" : "neutral"}>
                               {t(f.online ? "online.social.statusOnline" : "online.social.statusOffline")}
-                            </span>
+                            </Tag>
                             <b>{f.name}</b>
-                            {f.cartridge && <span className="cloud-pill">{f.cartridge}</span>}
+                            {f.cartridge && <Tag>{f.cartridge}</Tag>}
                             {f.online && f.channelId != null && (
-                              <span className="cloud-pill">{t("online.social.channelBadge", { channel: f.channelId })}</span>
+                              <Tag>{t("online.social.channelBadge", { channel: f.channelId })}</Tag>
                             )}
                             {f.online && f.mapId != null && (
-                              <span className="cloud-pill">{t("online.social.mapBadge", { map: f.mapId })}</span>
+                              <Tag>{t("online.social.mapBadge", { map: f.mapId })}</Tag>
                             )}
                           </div>
                           <div className="social-row-actions">
@@ -1844,7 +1844,7 @@ function OnlineIe1Modal({
                         <div key={req.id} className="social-row">
                           <div className="social-row-main">
                             <b>{req.name}</b>
-                            {req.cartridge && <span className="cloud-pill">{req.cartridge}</span>}
+                            {req.cartridge && <Tag>{req.cartridge}</Tag>}
                             <small title={formatDate(req.createdAt, i18n.language)}>
                               {formatRelativeDate(req.createdAt, t, i18n.language)}
                             </small>
@@ -1870,11 +1870,11 @@ function OnlineIe1Modal({
                 <div className="pvp-head">
                   <div className="pvp-head-title">
                     <h3>{t("online.social.clubTitle")}</h3>
-                    {club && <span className="cloud-pill warn">[{club.tag}]</span>}
+                    {club && <Tag tone="warn">[{club.tag}]</Tag>}
                     {club && (
-                      <span className={`cloud-pill${clubRoleTone(club.myRole) ? ` ${clubRoleTone(club.myRole)}` : ""}`}>
+                      <Tag tone={toneOf(clubRoleTone(club.myRole))}>
                         {t(`online.social.roles.${club.myRole}`, { defaultValue: club.myRole })}
-                      </span>
+                      </Tag>
                     )}
                   </div>
                   <div className="pvp-head-actions">
@@ -1920,15 +1920,15 @@ function OnlineIe1Modal({
                           return (
                             <div key={m.characterId} className={`social-row${m.online ? " is-online" : ""}`}>
                               <div className="social-row-main">
-                                <span className={`cloud-pill${m.online ? " ok" : ""}`}>
+                                <Tag tone={m.online ? "ok" : "neutral"}>
                                   {t(m.online ? "online.social.statusOnline" : "online.social.statusOffline")}
-                                </span>
+                                </Tag>
                                 <b>{m.name}</b>
-                                {m.cartridge && <span className="cloud-pill">{m.cartridge}</span>}
-                                <span className={`cloud-pill${roleCls ? ` ${roleCls}` : ""}`}>
+                                {m.cartridge && <Tag>{m.cartridge}</Tag>}
+                                <Tag tone={toneOf(roleCls)}>
                                   {t(`online.social.roles.${m.role}`, { defaultValue: m.role })}
-                                </span>
-                                {isSelf && <span className="cloud-pill ok">{t("online.pvp.youBadge")}</span>}
+                                </Tag>
+                                {isSelf && <Tag tone="ok">{t("online.pvp.youBadge")}</Tag>}
                               </div>
                             </div>
                           );
@@ -2003,7 +2003,7 @@ function OnlineIe1Modal({
                 <div className="pvp-head">
                   <div className="pvp-head-title">
                     <h3>{t("online.social.tradesTitle")}</h3>
-                    {trades && <span className="cloud-pill">{trades.length}</span>}
+                    {trades && <Tag count>{trades.length}</Tag>}
                   </div>
                   <div className="pvp-head-actions">
                     <Sk size="sm" disabled={socialBusy !== null} onClick={() => setTradesOpen((v) => !v)}>
@@ -2024,7 +2024,7 @@ function OnlineIe1Modal({
                           <div className="pvp-history-top">
                             <div className="pvp-history-main">
                               <b className="pvp-opp-name">{t("online.social.tradeWith", { name: tr.partnerName })}</b>
-                              {tr.partnerCartridge && <span className="cloud-pill">{tr.partnerCartridge}</span>}
+                              {tr.partnerCartridge && <Tag>{tr.partnerCartridge}</Tag>}
                             </div>
                             <small title={formatDate(tr.completedAt, i18n.language)}>
                               {formatRelativeDate(tr.completedAt, t, i18n.language)}
@@ -2050,7 +2050,7 @@ function OnlineIe1Modal({
                 <div className="pvp-head">
                   <div className="pvp-head-title">
                     <h3>{t("online.social.coopTitle")}</h3>
-                    {coopMilestones && <span className="cloud-pill">{coopMilestones.length}</span>}
+                    {coopMilestones && <Tag count>{coopMilestones.length}</Tag>}
                   </div>
                   <div className="pvp-head-actions">
                     <Sk size="sm" disabled={socialBusy !== null} onClick={() => setCoopOpen((v) => !v)}>
@@ -2072,18 +2072,18 @@ function OnlineIe1Modal({
                           <div key={ms.id} className="pvp-history-row">
                             <div className="pvp-history-top">
                               <div className="pvp-history-main">
-                                <span className="cloud-pill ok">{t("online.social.coopChapter", { chapter: ms.chapter })}</span>
+                                <Tag tone="ok">{t("online.social.coopChapter", { chapter: ms.chapter })}</Tag>
                                 <b className="pvp-opp-name">{t("online.social.coopMilestone", { id: ms.milestoneId })}</b>
-                                {isLeader && <span className="cloud-pill warn">{t("online.social.coopLeaderBadge")}</span>}
+                                {isLeader && <Tag tone="warn">{t("online.social.coopLeaderBadge")}</Tag>}
                               </div>
                               <small title={formatDate(ms.recordedAt, i18n.language)}>
                                 {formatRelativeDate(ms.recordedAt, t, i18n.language)}
                               </small>
                             </div>
                             <div className="pvp-history-meta">
-                              <span className="cloud-pill">
+                              <Tag>
                                 {t("online.social.coopParticipants", { count: ms.participantCount })}
-                              </span>
+                              </Tag>
                             </div>
                           </div>
                         );
@@ -2306,7 +2306,7 @@ export function AccountCloud({
 
   const statusPill = (s: CloudOverview["saves"][number]["status"]) => {
     const cls = s === "synced" ? "ok" : s === "conflict" ? "err" : "warn";
-    return <span className={`cloud-pill ${cls}`}>{t(`cloud.status.${s}`)}</span>;
+    return <Tag tone={toneOf(cls)}>{t(`cloud.status.${s}`)}</Tag>;
   };
 
   return (
@@ -2377,8 +2377,8 @@ export function AccountCloud({
                   <div className="cloud-slot-title">
                     <span>{slot.label || slot.summary?.player || slot.localId || slot.id.slice(0, 8)}</span>
                     {statusPill(slot.status)}
-                    {slot.modified && <span className="cloud-pill warn">{t("cloud.markModified")}</span>}
-                    {slot.imported && <span className="cloud-pill warn">{t("cloud.markImported")}</span>}
+                    {slot.modified && <Tag tone="warn">{t("cloud.markModified")}</Tag>}
+                    {slot.imported && <Tag tone="warn">{t("cloud.markImported")}</Tag>}
                   </div>
                   <div className="cloud-slot-sub">
                     {slot.localId && <span>{slot.localId}</span>}

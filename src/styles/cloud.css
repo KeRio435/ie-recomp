@@ -26,13 +26,6 @@
 .cloud-slot-sub { font-size: 11.5px; color: #9fb4dc; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cloud-slot-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-.cloud-pill { display: inline-flex; align-items: center; vertical-align: middle; white-space: nowrap; line-height: 16px; padding: 1px 7px; border-radius: 2px; font-family: BR; font-weight: 700;
-  font-size: 10.5px; letter-spacing: .3px; text-transform: uppercase; background: rgba(58, 208, 255, .15); color: #9fdfff;
-  border: 1px solid rgba(58, 208, 255, .35); }
-.cloud-pill.ok { background: rgba(70, 210, 130, .16); color: #9ef0be; border-color: rgba(110, 230, 160, .4); }
-.cloud-pill.warn { background: rgba(255, 174, 46, .18); color: #ffd48a; border-color: rgba(255, 190, 80, .5); }
-.cloud-pill.err { background: rgba(220, 60, 75, .24); color: #ffb8be; border-color: rgba(255, 110, 120, .5); }
-
 .modal.confirm.cloud-modal { width: 660px; max-width: calc(100vw - 48px); top: 64px; }
 .modal.confirm.cloud-modal .bd { max-height: calc(100vh - 220px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 

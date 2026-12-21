@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "../lib/backend";
 import { useTranslation } from "react-i18next";
-import { Bar, Sk, Toggle } from "../components/ui";
+import { Bar, Sk, Tag, Toggle } from "../components/ui";
 import type { FilledName } from "../icons/Icon";
 import { getPadChoice, padChoices, setPadChoice, takeGameChoice } from "../lib/pad";
 import { Binder } from "../components/Binder";
@@ -244,7 +244,7 @@ function AdvancedSection({ onNote, onTool }: { onNote: (n: Note) => void; onTool
 /** The kit comes from IE_RECOMP_DEV_KIT (a kit built by hand, docs/development.md). */
 function DevKitBadge({ version }: { version?: string | null }) {
   const { t } = useTranslation();
-  return <i className="badge" title={t("settings.updates.devKitHint")}>{t("settings.updates.devKit", { version: version ?? "—" }).toUpperCase()}</i>;
+  return <Tag tone="solid" title={t("settings.updates.devKitHint")}>{t("settings.updates.devKit", { version: version ?? "—" })}</Tag>;
 }
 
 function UpdatesSection({ onNews }: { onNews: () => void }) {
