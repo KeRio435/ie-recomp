@@ -22,6 +22,7 @@ pub mod migrate;
 pub mod mods;
 pub mod music;
 pub mod nds;
+pub mod online_tunnel;
 pub mod paths;
 #[cfg(target_os = "linux")]
 mod player;
@@ -326,45 +327,222 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
             Some(s) => game::choose_save(&root, s).map(|()| s.clone()),
             None => game::new_save(&root),
         };
-        // The version's data pack says which version the game plays (ie2firestorm.pak, ie2blizzard.pak).
-        let pak = prepare::pak(&d, v);
-        // A game built from a kit older than the version's file names (ie2firestorm.ini) still
-        // reads ie2.ini: it is given the version's settings file instead.
-        let old_kit = sdk.as_ref().is_some_and(|s| !s.version_files);
-        // The game's output goes to a log for the bug reports (report.rs); with the diagnostic mode
-        // (Settings › Advanced), the game writes its detailed logs too.
-        let diagnostic = app_settings.launcher.diagnostic;
+        let (mut spawn, exe_shown) = ds_spawner(&d, v, sdk.as_ref(), &app_settings, exe, |_| Ok(()));
         let on_play = app_settings.launcher.on_play;
-        let header = report::header(env!("CARGO_PKG_VERSION"), sdk.as_ref().map(|s| s.version.as_str()), v, diagnostic);
-        let exe_shown = exe.clone();
-        let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
-        // Builds and starts the game's process; used again when the game asks to be restarted
-        // from its pause menu (process::RESTART_ENV), so the session goes on with the same log.
-        let game_dir = d.game();
-        let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
-        let spawn = move || {
-            let mut cmd = std::process::Command::new(&exe);
-            // The player's environment, not the AppImage's (host_env.rs).
-            host_env::apply(&mut cmd);
-            cmd.arg(&pak).current_dir(&game_dir).env("NTR_DATA_DIR", &data_dir).env("NTR_SHOTS_DIR", &shots_dir);
-            configure_restart_env(&mut cmd, on_play);
-            if old_kit {
-                cmd.env("NTR_CONFIG", game::ini(&data_dir));
-            }
-            if diagnostic {
-                cmd.envs(report::DIAGNOSTIC_ENV.iter().copied());
-            }
-            if let Some((file, _)) = &log {
-                if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
-                    cmd.stdout(out).stderr(err);
-                }
-            }
-            cmd.spawn()
-        };
         let started = chosen.and_then(|name| spawn().map(|c| (c, name)).map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e).into()));
         let (child, name) = started?;
-        finish_play(app, on_play, reserved, child, spawn);
+        finish_play(app, on_play, reserved, child, spawn, None);
         Ok(name)
+    })
+    .await
+}
+
+/// Builds the DS game's process (its data pack, folders, settings file for old kits, diagnostic
+/// mode, log), for solo play and online play alike. `extra` adds what one launch needs on top
+/// (online: the save path, the tunnel address and a fresh ticket); it runs again on each restart
+/// asked from the pause menu.
+fn ds_spawner(
+    d: &paths::Paths,
+    v: &'static cartridge::Version,
+    sdk: Option<&prepare::Sdk>,
+    app_settings: &settings::Settings,
+    exe: PathBuf,
+    mut extra: impl FnMut(&mut std::process::Command) -> std::io::Result<()> + Send + 'static,
+) -> (impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static, PathBuf) {
+    // The version's data pack says which version the game plays (ie2firestorm.pak, ie2blizzard.pak).
+    let pak = prepare::pak(d, v);
+    // A game built from a kit older than the version's file names (ie2firestorm.ini) still
+    // reads ie2.ini: it is given the version's settings file instead.
+    let old_kit = sdk.is_some_and(|s| !s.version_files);
+    // The game's output goes to a log for the bug reports (report.rs); with the diagnostic mode
+    // (Settings › Advanced), the game writes its detailed logs too.
+    let diagnostic = app_settings.launcher.diagnostic;
+    let on_play = app_settings.launcher.on_play;
+    let header = report::header(env!("CARGO_PKG_VERSION"), sdk.map(|s| s.version.as_str()), v, diagnostic);
+    let exe_shown = exe.clone();
+    let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
+    // Builds and starts the game's process; used again when the game asks to be restarted
+    // from its pause menu (process::RESTART_ENV), so the session goes on with the same log.
+    let game_dir = d.game();
+    let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
+    let spawn = move || {
+        let mut cmd = std::process::Command::new(&exe);
+        // The player's environment, not the AppImage's (host_env.rs).
+        host_env::apply(&mut cmd);
+        cmd.arg(&pak).current_dir(&game_dir).env("NTR_DATA_DIR", &data_dir).env("NTR_SHOTS_DIR", &shots_dir);
+        configure_restart_env(&mut cmd, on_play);
+        if old_kit {
+            cmd.env("NTR_CONFIG", game::ini(&data_dir));
+        }
+        if diagnostic {
+            cmd.envs(report::DIAGNOSTIC_ENV.iter().copied());
+        }
+        if let Some((file, _)) = &log {
+            if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
+                cmd.stdout(out).stderr(err);
+            }
+        }
+        extra(&mut cmd)?;
+        cmd.spawn()
+    };
+    (spawn, exe_shown)
+}
+
+/// Where online play keeps the character's save: `<data>/online/<code>.sav`, apart from the solo
+/// saves (never listed, imported or synced as a solo save; the server holds the reference copy).
+fn online_save_path(data: &std::path::Path, v: &cartridge::Version) -> PathBuf {
+    data.join("online").join(format!("{}.sav", v.code))
+}
+
+/// What « Play online » did: the game started, or the server is full and the player waits.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OnlinePlayState {
+    /// `started` or `queued`.
+    status: String,
+    position: Option<usize>,
+    queue_len: Option<usize>,
+    online_players: Option<usize>,
+    max_players: Option<usize>,
+    estimated_wait_secs: Option<u64>,
+}
+
+/// Result of sending the online save back after a session (`online-save-synced` event).
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OnlineSaveSynced {
+    ok: bool,
+    /// Nothing changed or nothing to send (a new game quit before its first save).
+    unchanged: bool,
+    version: Option<i32>,
+    error: Option<String>,
+}
+
+/// « Play online » (IE1, roadmap 5.2), one step for the player: checks the cartridge and the
+/// character, fetches the server's online save, asks for the one-time session ticket (which also
+/// takes the place in the waiting queue: `queued` is returned with the position and the window
+/// asks again a few seconds later), starts the local tunnel to the server and starts the game
+/// with `NTR_SAVE`, `NTR_ONLINE_SERVER`, `NTR_ONLINE_TICKET` and `NTR_ONLINE_CHARACTER_ID`
+/// (engine `docs/online/IE1-PROTOCOL.md`). When the game closes, the tunnel stops and a changed
+/// save is sent to the server (`online-save-synced`). A restart from the pause menu asks for a
+/// fresh ticket, the first one being spent.
+#[tauri::command]
+async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
+    blocking(move || {
+        let base = account::require_server_url()?;
+        let d = dirs();
+        let root = d.data.clone();
+        let v = game::version();
+        if v.is_3ds() || !account::ONLINE_IE1_CARTRIDGES.contains(&v.code) {
+            return Err(account::api_err(
+                "online.errors.unsupportedCartridge",
+                "Online mode supports European Inazuma Eleven cartridges (YEEF, YEEP, YEEI, YEES)",
+            ));
+        }
+        if OPS.game.running() {
+            return Err(fail("game.alreadyRunning").into());
+        }
+        let character = account::online_character_me(&root, &base)?
+            .ok_or_else(|| account::api_err("online.errors.noCharacter", "Create your online character first"))?;
+        if !character.cartridge.eq_ignore_ascii_case(v.code) {
+            return Err(account::api_err_with(
+                "online.errors.wrongCartridge",
+                &[("character", character.cartridge.clone()), ("current", v.code.to_string())],
+                "Your online character belongs to another cartridge",
+            ));
+        }
+        let sdk = prepare::Sdk::open(prepare::sdk_dir(&d));
+        let exe = prepare::exe_of(&d, sdk.as_ref(), v);
+        if !exe.is_file() {
+            return Err(fail("game.notFound").with("path", exe.display()).into());
+        }
+        // The server's copy is the reference: it replaces the local file (kept once as .previous).
+        let save_path = online_save_path(&root, v);
+        if let Some(dir) = save_path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| fail("fs.createFailed").with("path", dir.display()).detail(e))?;
+        }
+        let base_version = match account::online_save_download(&root, &base)? {
+            Some(copy) => {
+                if std::fs::read(&save_path).ok().as_deref() != Some(copy.data.as_slice()) {
+                    if save_path.is_file() {
+                        let _ = std::fs::copy(&save_path, save_path.with_extension("previous.sav"));
+                    }
+                    std::fs::write(&save_path, &copy.data)
+                        .map_err(|e| fail("fs.writeFailed").with("path", save_path.display()).detail(e))?;
+                }
+                copy.version
+            }
+            None => 0,
+        };
+        let before = std::fs::read(&save_path).ok();
+        // The ticket last: it is valid 60 s and spent by the game's first connection.
+        let first = account::online_request_ticket(&root, &base)?;
+        if first.status != "admitted" {
+            return Ok(OnlinePlayState {
+                status: "queued".into(),
+                position: first.position,
+                queue_len: first.queue_len,
+                online_players: first.online_players,
+                max_players: first.max_players,
+                estimated_wait_secs: first.estimated_wait_secs,
+            });
+        }
+        let ticket = first
+            .ticket
+            .filter(|t| !t.is_empty())
+            .ok_or_else(|| account::api_err("account.errors.badResponse", "Ticket response without ticket"))?;
+        let ws_path = first.ws_path.unwrap_or_else(|| "/v1/online/ws".into());
+        let upstream = online_tunnel::upstream_of(&base).map_err(|e| account::api_err_with("online.errors.tunnelFailed", &[("detail", e.to_string())], "Could not open the local online connection"))?;
+        let tunnel = online_tunnel::start(upstream, &ws_path).map_err(|e| account::api_err_with("online.errors.tunnelFailed", &[("detail", e.to_string())], "Could not open the local online connection"))?;
+        let server_ws = tunnel.ws_url(&ws_path);
+        let reserved = OPS.reserve_game().map_err(fail)?;
+        let app_settings = settings::load(&d.data);
+        let mut pending_ticket = Some(ticket);
+        let (env_root, env_base, env_save, character_id) = (root.clone(), base.clone(), save_path.clone(), character.id.clone());
+        let (mut spawn, exe_shown) = ds_spawner(&d, v, sdk.as_ref(), &app_settings, exe, move |cmd| {
+            let ticket = match pending_ticket.take() {
+                Some(t) => t,
+                // A restart from the pause menu: the first ticket is spent, ask for another.
+                None => {
+                    let next = account::online_request_ticket(&env_root, &env_base).map_err(std::io::Error::other)?;
+                    next.ticket.filter(|_| next.status == "admitted").ok_or_else(|| std::io::Error::other("server full: waiting queue"))?
+                }
+            };
+            cmd.env("NTR_SAVE", &env_save)
+                .env("NTR_ONLINE_SERVER", &server_ws)
+                .env("NTR_ONLINE_TICKET", ticket)
+                .env("NTR_ONLINE_CHARACTER_ID", &character_id)
+                .env_remove("NTR_ONLINE_RECONNECT_MATCH_ID");
+            Ok(())
+        });
+        let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
+        let on_play = app_settings.launcher.on_play;
+        let on_exit: Box<dyn FnOnce(&tauri::AppHandle) + Send> = Box::new(move |app| {
+            tunnel.stop();
+            let after = std::fs::read(&save_path).ok();
+            let result = match after {
+                Some(data) if Some(&data) != before.as_ref() && { let s = saves::read(&data); s.valid && !s.empty } => {
+                    match account::online_save_upload(&root, &base, base_version, &data) {
+                        Ok(version) => OnlineSaveSynced { ok: true, unchanged: false, version: Some(version), error: None },
+                        Err(e) => {
+                            eprintln!("[online] the online save was not sent: {e}");
+                            OnlineSaveSynced { ok: false, unchanged: false, version: None, error: Some(e) }
+                        }
+                    }
+                }
+                _ => OnlineSaveSynced { ok: true, unchanged: true, version: Some(base_version), error: None },
+            };
+            let _ = app.emit("online-save-synced", result);
+        });
+        finish_play(app, on_play, reserved, child, spawn, Some(on_exit));
+        Ok(OnlinePlayState {
+            status: "started".into(),
+            position: None,
+            queue_len: None,
+            online_players: first.online_players,
+            max_players: first.max_players,
+            estimated_wait_secs: None,
+        })
     })
     .await
 }
@@ -434,7 +612,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
         cmd.spawn()
     };
     let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
-    finish_play(app, on_play, reserved, child, spawn);
+    finish_play(app, on_play, reserved, child, spawn, None);
     Ok(v.stem.to_string())
 }
 
@@ -444,6 +622,7 @@ fn finish_play(
     reserved: process::Starting<'_>,
     child: std::process::Child,
     spawn: impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static,
+    on_exit: Option<Box<dyn FnOnce(&tauri::AppHandle) + Send>>,
 ) {
     OPS.game.started(reserved, child);
     discord::set_game_running(true); // the game shows its own presence
@@ -467,6 +646,9 @@ fn finish_play(
     std::thread::spawn(move || {
         let code = OPS.game.follow(spawn);
         discord::set_game_running(false);
+        if let Some(done) = on_exit {
+            done(&app);
+        }
         // Controls and button icons changed in the pause menu go to the game's other versions.
         if let Err(e) = game_settings::sync_shared(&data, played) {
             eprintln!("[settings] {e}");
@@ -2419,7 +2601,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_submit_report])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_submit_report])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }

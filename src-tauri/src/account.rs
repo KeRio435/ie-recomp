@@ -3180,6 +3180,74 @@ pub fn online_request_ticket(data_dir: &Path, base_url: &str) -> Result<OnlineTi
     })
 }
 
+/// The IE1 cartridges of the shared online world (European editions; `YEEJ` stays out).
+pub const ONLINE_IE1_CARTRIDGES: &[&str] = &["YEEF", "YEEP", "YEEI", "YEES"];
+
+/// The server's copy of the character's online save (`GET /v1/online/saves/current`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineSaveCopy {
+    pub version: i32,
+    pub data: Vec<u8>,
+}
+
+/// Downloads the online save the server keeps for the character; `None` before the first one.
+pub fn online_save_download(data_dir: &Path, base_url: &str) -> Result<Option<OnlineSaveCopy>, String> {
+    let url = format!("{}/v1/online/saves/current", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    if status == StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &String::from_utf8_lossy(&bytes)));
+    }
+    let version = headers
+        .get("x-online-version")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<i32>().ok())
+        .ok_or_else(|| api_err("account.errors.badResponse", "Online save without version"))?;
+    Ok(Some(OnlineSaveCopy { version, data: bytes }))
+}
+
+/// Sends the online save after a session (`PUT /v1/online/saves/current`); the server checks it
+/// (same cartridge, no solo import, progression limits) and returns its new version.
+pub fn online_save_upload(data_dir: &Path, base_url: &str, base_version: i32, data: &[u8]) -> Result<i32, String> {
+    let url = format!("{}/v1/online/saves/current", base_url.trim_end_matches('/'));
+    let sha = sha256_hex(data);
+    let body = data.to_vec();
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| {
+        c.put(&url)
+            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+            .header("X-Online-Base-Version", base_version.to_string())
+            .header("X-Online-Sha256", sha.clone())
+            .body(body.clone())
+    })?;
+    let text = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let (code, _) = parse_server_error(&text);
+        if status == StatusCode::CONFLICT && code.as_deref() == Some("version_mismatch") {
+            return Err(api_err("online.errors.saveConflict", "The online save changed on the server meanwhile"));
+        }
+        if status == StatusCode::UNPROCESSABLE_ENTITY || status == StatusCode::BAD_REQUEST {
+            if let Some(code) = code.filter(|c| c != "missing_base_version") {
+                return Err(api_err_with(
+                    "online.errors.saveRefused",
+                    &[("reason", code.clone())],
+                    &format!("The server refused the online save ({code})"),
+                ));
+            }
+        }
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &text));
+    }
+    let v: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable save response"))?;
+    v.get("version")
+        .and_then(|x| x.as_i64())
+        .map(|x| x as i32)
+        .ok_or_else(|| api_err("account.errors.badResponse", "Online save response without version"))
+}
+
 fn validate_context_node(val: &serde_json::Value, depth: usize) -> bool {
     if depth > REPORT_CONTEXT_MAX_DEPTH {
         return false;
@@ -6241,6 +6309,46 @@ mod tests {
         assert!(load_session(&dir, base).is_some());
         assert!(clear_session_if_refresh(&dir, base, "ier_newer"));
         assert!(load_session(&dir, base).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_save_download_and_upload_follow_the_server_contract() {
+        let dir = tmp_dir("online-save");
+        let (base_url, join) = spawn_mock(5, |req| match (req.method.as_str(), req.target.as_str()) {
+            ("GET", "/v1/online/saves/current") if req.headers.get("authorization").map(String::as_str) == Some("Bearer iea_1") => {
+                let mut r = MockResp::text("404 Not Found", r#"{"error":"not_found"}"#);
+                r.content_type = "application/json";
+                r
+            }
+            ("GET", "/v1/online/saves/current") => MockResp {
+                status: "200 OK",
+                content_type: "application/octet-stream",
+                body: b"SAVE".to_vec(),
+                retry_after: None,
+            },
+            ("PUT", "/v1/online/saves/current") => {
+                assert_eq!(req.headers.get("content-type").map(String::as_str), Some("application/octet-stream"));
+                assert_eq!(req.headers.get("x-online-sha256").map(String::as_str), Some(sha256_hex(&req.body).as_str()));
+                match req.headers.get("x-online-base-version").map(String::as_str) {
+                    Some("0") => MockResp::json("201 Created", serde_json::json!({ "version": 1, "sha256": "x" })),
+                    Some("1") => MockResp::json("409 Conflict", serde_json::json!({ "error": "version_mismatch" })),
+                    _ => MockResp::json("422 Unprocessable Entity", serde_json::json!({ "error": "initial_chapter_too_high" })),
+                }
+            }
+            _ => MockResp::empty("404 Not Found"),
+        });
+        seed_session(&dir, &base_url, now_secs() + 600);
+        assert_eq!(online_save_download(&dir, &base_url).unwrap(), None);
+        assert_eq!(online_save_upload(&dir, &base_url, 0, b"new game").unwrap(), 1);
+        let err = online_save_upload(&dir, &base_url, 1, b"again").unwrap_err();
+        assert!(err.contains("online.errors.saveConflict"), "{err}");
+        let err = online_save_upload(&dir, &base_url, 7, b"solo").unwrap_err();
+        assert!(err.contains("online.errors.saveRefused") && err.contains("initial_chapter_too_high"), "{err}");
+        // A save without its version header is not taken.
+        update_session(&dir, &base_url, |s| s.access_token = "iea_other".into());
+        assert!(online_save_download(&dir, &base_url).is_err());
+        join.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

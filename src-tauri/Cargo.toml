@@ -26,6 +26,10 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
 # Updates (updates.rs): the public releases on GitHub, over HTTPS.
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls-native-roots"] }
+# IE1 online play (online_tunnel.rs): the game's local ws:// connection carried to the server over
+# TLS. The same rustls (ring) and system root certificates reqwest already uses: nothing new built.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+rustls-native-certs = "0.8"
 semver = "1"
 # The illustrations read from the cartridge (art.rs).
 png = "0.17"
