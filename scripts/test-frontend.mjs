@@ -1738,6 +1738,40 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     assert.equal(updated[1].appealStatus, "overturned");
   });
 
+  test("sanctionReason and sanctionRemaining explain the automatic chat mute in the player's language", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+    const autoMute = {
+      id: "s-9", kind: "mute", scope: "online", reasonCode: "chat_filter_repeated",
+      reasonText: "Automatic mute for 60 minutes: 5 messages blocked by the chat filter within 10 minutes.",
+      issuedAt: "2026-12-21T10:00:00Z", expiresAt: "2026-12-21T11:00:00Z", revokedAt: null,
+      active: true, appealStatus: "none", appealText: null, appealedAt: null, decidedAt: null, decidedNote: null,
+    };
+    assert.deepEqual(cloud.sanctionReason(autoMute), {
+      key: "account.sanctions.reasons.chat_filter_repeated",
+      values: { minutes: 60 },
+    });
+    assert.deepEqual(cloud.sanctionReason({ ...autoMute, expiresAt: null }), {
+      key: "account.sanctions.reasons.chat_filter_repeated_open",
+      values: {},
+    });
+    assert.equal(cloud.sanctionReason({ ...autoMute, reasonCode: "chat_abuse" }), null, "moderator reasons keep the server text");
+
+    const at = (iso) => Date.parse(iso);
+    assert.deepEqual(cloud.sanctionRemaining(autoMute, at("2026-12-21T10:15:30Z")), { hours: 0, minutes: 45 });
+    assert.deepEqual(
+      cloud.sanctionRemaining({ ...autoMute, expiresAt: "2026-12-22T10:00:00Z" }, at("2026-12-21T10:00:00Z")),
+      { hours: 24, minutes: 0 },
+    );
+    assert.equal(cloud.sanctionRemaining(autoMute, at("2026-12-21T11:00:00Z")), null, "over");
+    assert.equal(cloud.sanctionRemaining({ ...autoMute, active: false }, at("2026-12-21T10:00:00Z")), null);
+    assert.equal(cloud.sanctionRemaining({ ...autoMute, revokedAt: "2026-12-21T10:05:00Z" }, at("2026-12-21T10:10:00Z")), null);
+    assert.equal(cloud.sanctionRemaining({ ...autoMute, expiresAt: null }, at("2026-12-21T10:10:00Z")), null);
+
+    const en = JSON.parse(readFileSync(join(srcDir, "i18n/locales/en.json"), "utf8"));
+    assert.ok(en.account.sanctions.reasons.chat_filter_repeated.includes("{{minutes}}"));
+    assert.ok(en.online.errors.muted && en.online.errors.profanityBlocked && en.online.errors.linksNotAllowed);
+  });
+
   test("cloudErrorText translates both account.errors.* and error.rs errors.account.* codes", async () => {
     const cloud = await import("../src/lib/cloud.ts");
 

@@ -1690,6 +1690,12 @@
         "pending": "Einspruch ausstehend",
         "upheld": "Maßnahme bestätigt",
         "overturned": "Aufgehoben"
+      },
+      "remainingMinutes": "Endet in {{minutes}} Min.",
+      "remainingHours": "Endet in {{hours}} Std. {{minutes}} Min.",
+      "reasons": {
+        "chat_filter_repeated": "Automatische Chat-Stummschaltung für {{minutes}} Min.: 5 Nachrichten wurden innerhalb von 10 Minuten vom Chatfilter abgelehnt. Wenn du das für einen Fehler hältst, kannst du Einspruch einlegen.",
+        "chat_filter_repeated_open": "Automatische Chat-Stummschaltung: 5 Nachrichten wurden innerhalb von 10 Minuten vom Chatfilter abgelehnt. Wenn du das für einen Fehler hältst, kannst du Einspruch einlegen."
       }
     },
     "errors": {
@@ -1948,7 +1954,10 @@
       "clubTagTaken": "Dieser Club-Tag ist bereits vergeben.",
       "clubFull": "Dieser Club ist bereits voll (50 Mitglieder).",
       "clubNotFound": "Kein Club mit dieser Kennung gefunden.",
-      "notInClub": "Du bist derzeit in keinem Club."
+      "notInClub": "Du bist derzeit in keinem Club.",
+      "muted": "Dein Chat ist vorerst stummgeschaltet. Die Maßnahme und wie du Einspruch einlegst, findest du unter Einstellungen › Konto.",
+      "profanityBlocked": "Der Chatfilter hat diesen Text blockiert.",
+      "linksNotAllowed": "Links und Einladungen in andere Apps sind nicht erlaubt."
     }
   }
 }

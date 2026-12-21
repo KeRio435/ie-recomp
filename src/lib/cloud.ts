@@ -664,6 +664,40 @@ export function sanctionLifecycleState(
   return sanction.active ? "active" : "expired";
 }
 
+/** Sanction reason codes the launcher explains in the player's language (server `reason_code`). */
+export const KNOWN_SANCTION_REASONS = ["chat_filter_repeated"] as const;
+
+/**
+ * The translated reason of a sanction: the i18n key and its values, or null to show the server's
+ * own `reasonText`. `chat_filter_repeated` is the server's automatic chat mute (5 messages refused
+ * by the filter in 10 minutes: 15 min, then 1 h, then 24 h); its length is `expiresAt - issuedAt`.
+ */
+export function sanctionReason(
+  sanction: Pick<AccountSanction, "reasonCode" | "issuedAt" | "expiresAt">,
+): { key: string; values: Record<string, number> } | null {
+  if (!(KNOWN_SANCTION_REASONS as readonly string[]).includes(sanction.reasonCode)) return null;
+  const issued = Date.parse(sanction.issuedAt);
+  const expires = sanction.expiresAt ? Date.parse(sanction.expiresAt) : NaN;
+  const minutes = Number.isFinite(issued) && Number.isFinite(expires) ? Math.round((expires - issued) / 60000) : NaN;
+  if (!(minutes > 0)) return { key: `account.sanctions.reasons.${sanction.reasonCode}_open`, values: {} };
+  return { key: `account.sanctions.reasons.${sanction.reasonCode}`, values: { minutes } };
+}
+
+/**
+ * Time left on an active sanction that ends, as whole hours and minutes (rounded up to the
+ * minute); null when it is not active, has no end, or has already ended.
+ */
+export function sanctionRemaining(
+  sanction: Pick<AccountSanction, "active" | "revokedAt" | "expiresAt">,
+  nowMs: number,
+): { hours: number; minutes: number } | null {
+  if (!sanction.active || sanction.revokedAt || !sanction.expiresAt) return null;
+  const end = Date.parse(sanction.expiresAt);
+  if (!Number.isFinite(end) || end <= nowMs) return null;
+  const total = Math.ceil((end - nowMs) / 60000);
+  return { hours: Math.floor(total / 60), minutes: total % 60 };
+}
+
 /** Returns true when a sanction is eligible for a DSA Art. 17 human-reviewed appeal (not lifted and not yet appealed). */
 export function canAppealSanction(
   sanction: Pick<AccountSanction, "revokedAt" | "appealStatus">,

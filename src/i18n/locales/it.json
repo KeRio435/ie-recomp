@@ -1690,6 +1690,12 @@
         "pending": "Ricorso in attesa",
         "upheld": "Decisione confermata",
         "overturned": "Revocata"
+      },
+      "remainingMinutes": "Termina tra {{minutes}} min",
+      "remainingHours": "Termina tra {{hours}} h {{minutes}} min",
+      "reasons": {
+        "chat_filter_repeated": "Silenziamento automatico della chat per {{minutes}} min: 5 messaggi sono stati rifiutati dal filtro della chat in 10 minuti. Se pensi che sia un errore, puoi fare ricorso.",
+        "chat_filter_repeated_open": "Silenziamento automatico della chat: 5 messaggi sono stati rifiutati dal filtro della chat in 10 minuti. Se pensi che sia un errore, puoi fare ricorso."
       }
     },
     "errors": {
@@ -1948,7 +1954,10 @@
       "clubTagTaken": "Questo tag club è già in uso.",
       "clubFull": "Questo club è già al completo (50 membri).",
       "clubNotFound": "Nessun club corrisponde a questo identificatore.",
-      "notInClub": "Attualmente non fai parte di alcun club."
+      "notInClub": "Attualmente non fai parte di alcun club.",
+      "muted": "Per ora la tua chat è silenziata. La sanzione e come fare ricorso sono in Impostazioni › Account.",
+      "profanityBlocked": "Il filtro della chat ha bloccato questo testo.",
+      "linksNotAllowed": "Link e inviti verso altre app non sono ammessi."
     }
   }
 }

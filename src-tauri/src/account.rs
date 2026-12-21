@@ -105,6 +105,16 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::FORBIDDEN, Some("blocked")) => {
             api_err("online.errors.blocked", "This action is blocked between these accounts")
         }
+        (_, Some("muted")) => api_err(
+            "online.errors.muted",
+            "Your chat is muted for now; see Settings > Account for the sanction and how to appeal it",
+        ),
+        (_, Some("profanity_blocked")) => {
+            api_err("online.errors.profanityBlocked", "The chat filter blocked this text")
+        }
+        (_, Some("links_not_allowed")) => {
+            api_err("online.errors.linksNotAllowed", "Links and invitations to other apps are not allowed")
+        }
         (StatusCode::UNAUTHORIZED, Some("password_required")) => {
             api_err("account.errors.passwordRequired", "Enter your account password to confirm")
         }
@@ -3149,6 +3159,23 @@ mod tests {
     use std::io::{BufRead, BufReader};
     use std::net::TcpStream;
     use std::sync::{Arc, Mutex as StdMutex};
+
+    #[test]
+    fn chat_moderation_codes_map_to_translated_errors() {
+        let code = |status, body: &str| crate::error::code_of(&map_http_error(status, None, body));
+        assert_eq!(
+            code(StatusCode::FORBIDDEN, r#"{"error":"muted"}"#).as_deref(),
+            Some("online.errors.muted")
+        );
+        assert_eq!(
+            code(StatusCode::UNPROCESSABLE_ENTITY, r#"{"error":"profanity_blocked"}"#).as_deref(),
+            Some("online.errors.profanityBlocked")
+        );
+        assert_eq!(
+            code(StatusCode::BAD_REQUEST, r#"{"error":"links_not_allowed"}"#).as_deref(),
+            Some("online.errors.linksNotAllowed")
+        );
+    }
 
     fn tmp_dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("ie-account-{name}-{}-{}", std::process::id(), now_ms()));

@@ -1690,6 +1690,12 @@
         "pending": "Recurso pendiente",
         "upheld": "Sanción mantenida",
         "overturned": "Anulada"
+      },
+      "remainingMinutes": "Termina en {{minutes}} min",
+      "remainingHours": "Termina en {{hours}} h {{minutes}} min",
+      "reasons": {
+        "chat_filter_repeated": "Silencio automático del chat durante {{minutes}} min: el filtro del chat rechazó 5 mensajes en 10 minutos. Si crees que es un error, puedes apelar.",
+        "chat_filter_repeated_open": "Silencio automático del chat: el filtro del chat rechazó 5 mensajes en 10 minutos. Si crees que es un error, puedes apelar."
       }
     },
     "errors": {
@@ -1948,7 +1954,10 @@
       "clubTagTaken": "Esa etiqueta de club ya está en uso.",
       "clubFull": "Este club ya está completo (50 miembros).",
       "clubNotFound": "No existe ningún club con ese identificador.",
-      "notInClub": "Actualmente no perteneces a ningún club."
+      "notInClub": "Actualmente no perteneces a ningún club.",
+      "muted": "Tu chat está silenciado por ahora. La sanción y cómo apelarla están en Ajustes › Cuenta.",
+      "profanityBlocked": "El filtro del chat ha bloqueado este texto.",
+      "linksNotAllowed": "No se permiten enlaces ni invitaciones a otras apps."
     }
   }
 }

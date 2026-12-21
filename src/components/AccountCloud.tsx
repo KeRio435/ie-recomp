@@ -62,6 +62,8 @@ import {
   onlineStatus,
   pendingLegalConsents,
   sanctionLifecycleState,
+  sanctionReason,
+  sanctionRemaining,
   sortOnlineFriends,
   summarizeTradeOffer,
   validateAppealText,
@@ -550,6 +552,8 @@ function AccountPanel({
                           ? "warn"
                           : "";
                   const appealable = canAppealSanction(s);
+                  const reason = sanctionReason(s);
+                  const remaining = sanctionRemaining(s, Date.now());
                   return (
                     <div key={s.id} className={`cloud-sanction${state === "active" ? " is-active" : ""}`}>
                       <div className="cloud-sanction-head">
@@ -559,7 +563,11 @@ function AccountPanel({
                           {t(`account.sanctions.appealState.${s.appealStatus}`, { defaultValue: s.appealStatus })}
                         </span>
                       </div>
-                      {s.reasonText && <div className="cloud-sanction-reason">{s.reasonText}</div>}
+                      {reason ? (
+                        <div className="cloud-sanction-reason">{t(reason.key, reason.values)}</div>
+                      ) : (
+                        s.reasonText && <div className="cloud-sanction-reason">{s.reasonText}</div>
+                      )}
                       <div className="cloud-sanction-meta">
                         <span>{t("account.sanctions.issuedAt", { date: formatDate(s.issuedAt, i18n.language) })}</span>
                         <span>
@@ -567,6 +575,13 @@ function AccountPanel({
                             ? t("account.sanctions.expiresAt", { date: formatDate(s.expiresAt, i18n.language) })
                             : t("account.sanctions.permanent")}
                         </span>
+                        {remaining && (
+                          <span>
+                            {remaining.hours > 0
+                              ? t("account.sanctions.remainingHours", remaining)
+                              : t("account.sanctions.remainingMinutes", remaining)}
+                          </span>
+                        )}
                         {s.revokedAt && (
                           <span>{t("account.sanctions.revokedAt", { date: formatDate(s.revokedAt, i18n.language) })}</span>
                         )}

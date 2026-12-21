@@ -1690,6 +1690,12 @@
         "pending": "Appeal pending",
         "upheld": "Decision upheld",
         "overturned": "Overturned"
+      },
+      "remainingMinutes": "Ends in {{minutes}} min",
+      "remainingHours": "Ends in {{hours}} h {{minutes}} min",
+      "reasons": {
+        "chat_filter_repeated": "Automatic chat mute for {{minutes}} min: 5 messages were refused by the chat filter within 10 minutes. If you think it is a mistake, you can appeal.",
+        "chat_filter_repeated_open": "Automatic chat mute: 5 messages were refused by the chat filter within 10 minutes. If you think it is a mistake, you can appeal."
       }
     },
     "errors": {
@@ -1948,7 +1954,10 @@
       "clubTagTaken": "That club tag is already taken.",
       "clubFull": "This club is already full (50 members).",
       "clubNotFound": "No club matches that identifier.",
-      "notInClub": "You are not currently in a club."
+      "notInClub": "You are not currently in a club.",
+      "muted": "Your chat is muted for now. The sanction and how to appeal it are under Settings › Account.",
+      "profanityBlocked": "The chat filter blocked this text.",
+      "linksNotAllowed": "Links and invitations to other apps are not allowed."
     }
   }
 }

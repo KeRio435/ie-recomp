@@ -1690,6 +1690,12 @@
         "pending": "Recours en examen",
         "upheld": "Décision maintenue",
         "overturned": "Annulée"
+      },
+      "remainingMinutes": "Fin dans {{minutes}} min",
+      "remainingHours": "Fin dans {{hours}} h {{minutes}} min",
+      "reasons": {
+        "chat_filter_repeated": "Sourdine automatique du chat pendant {{minutes}} min : 5 messages ont été refusés par le filtre du chat en 10 minutes. Si tu penses que c'est une erreur, tu peux faire appel.",
+        "chat_filter_repeated_open": "Sourdine automatique du chat : 5 messages ont été refusés par le filtre du chat en 10 minutes. Si tu penses que c'est une erreur, tu peux faire appel."
       }
     },
     "errors": {
@@ -1948,7 +1954,10 @@
       "clubTagTaken": "Ce tag de club est déjà pris.",
       "clubFull": "Ce club est déjà complet (50 membres).",
       "clubNotFound": "Aucun club ne correspond à cet identifiant.",
-      "notInClub": "Tu ne fais actuellement partie d’aucun club."
+      "notInClub": "Tu ne fais actuellement partie d’aucun club.",
+      "muted": "Ton chat est en sourdine pour l'instant. La sanction et la façon de faire appel sont dans Paramètres › Compte.",
+      "profanityBlocked": "Le filtre du chat a bloqué ce texte.",
+      "linksNotAllowed": "Les liens et les invitations vers d'autres applis ne sont pas autorisés."
     }
   }
 }
