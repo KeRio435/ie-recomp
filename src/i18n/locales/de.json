@@ -966,6 +966,8 @@
     "ready": "Das Spiel ist bereit",
     "kitDownloading": "Der Launcher lädt das Spiel-Kit herunter (einige MB). Danach fragt er nach deinem Modul.",
     "kitError": "Der Download wurde nicht abgeschlossen",
+    "kit3dsAvailable": "Das Spiel-Kit für Inazuma Eleven 3 ({{version}}) ist verfügbar. Lade es herunter, um das Spiel aus deinem Modul vorzubereiten.",
+    "kit3dsDownload": "Spiel-Kit herunterladen",
     "download": "Spiel herunterladen",
     "forVersion": "Gesuchtes Modul: {{game}}",
     "hideAccepted": "Akzeptierte Module ausblenden",
@@ -983,7 +985,8 @@
     "running": "Wird aktualisiert…",
     "target": {
       "kit": "Spiel",
-      "launcher": "Launcher"
+      "launcher": "Launcher",
+      "kit3ds": "Inazuma Eleven 3"
     },
     "step": {
       "check": "Version wird gesucht…",

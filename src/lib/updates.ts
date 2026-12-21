@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { inTauri } from "./backend";
 import { launcherSettings, newer, runUpdate, updateStatus, type LauncherSettings, type UpdateDone, type UpdateStatus, type UpdateStep } from "../data/source";
 
-export type Target = "kit" | "launcher";
+export type Target = "kit" | "kit3ds" | "launcher";
 export interface Running { target: Target; step: UpdateStep | null }
 
 const CACHE_TTL_MS = 5 * 60_000;

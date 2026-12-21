@@ -14,7 +14,7 @@ import { cartridgeLanguages } from "../lib/format";
 import { Compatible } from "./Cartridges";
 import { cartridgeTitle, isComingSoon, otherThanAsked } from "../lib/cartridges";
 import type { Prep, PrepActions } from "../lib/preparation";
-import { gameName, gameOfCode, openFolder, pickCartridge, type PrepStep, type Readiness } from "../data/source";
+import { gameName, gameOfCode, openFolder, pickCartridge, type Kit3dsStatus, type PrepStep, type Readiness } from "../data/source";
 
 /** The four phases of the preparation, and the share of each in the bar. */
 const phases = [
@@ -60,9 +60,12 @@ type Props = {
   onImportInstall: () => void;
   /** Without a kit: the kit download (updates, updates.rs). */
   kit: { running: Running | null; error: string | null; onDownload: () => void };
+  /** Inazuma Eleven 3 without its kit: the 3DS kit, once published (updates.rs, `kit3ds_status`).
+   *  Offered, never downloaded on its own. */
+  kit3ds?: { status: Kit3dsStatus | null; running: Running | null; error: string | null; onDownload: () => void };
 };
 
-export function Preparation({ visible, state, game, asks, cartridges = [], prep, returning, onImportInstall, kit }: Props) {
+export function Preparation({ visible, state, game, asks, cartridges = [], prep, returning, onImportInstall, kit, kit3ds }: Props) {
   const { t } = useTranslation();
   const { busy, step, error, detected, asked, cancelling } = prep;
   const [over, setOver] = useState(false);
@@ -129,8 +132,11 @@ export function Preparation({ visible, state, game, asks, cartridges = [], prep,
   }
 
   // Inazuma Eleven 3 without a 3DS kit (decision of 2026-12-19): its cartridge is recognised and
-  // kept, the game comes in its own release. The action stays visible, disabled.
+  // kept, the game comes in its own release. The action stays visible, disabled. Once the 3DS kit
+  // is published (game3ds-vX.Y.Z), its download is offered here; the game then prepares itself.
   if (state === "noGameKit" && !busy && game && isComingSoon(game)) {
+    const k3 = kit3ds;
+    const offer = !!k3 && (k3.status?.offer || !!k3.running || !!k3.error);
     return (
       <div className="page prep soon" hidden={!visible}>
         <h2 className="prep-h">{cartridgeTitle(game, "full", t)} <Region code={game.region} lang={cartridgeLanguages(game.languages)} /></h2>
@@ -139,6 +145,17 @@ export function Preparation({ visible, state, game, asks, cartridges = [], prep,
           <span className="preview-tag soon-tag" title={t("games.comingSoonHint")}>{t("games.comingSoon")}</span>
         </div>
         <p className="prep-sub">{t("prep.comingSoonText")}</p>
+        {offer && k3 && (<>
+          {k3.status?.latest && <p className="prep-sub">{t("prep.kit3dsAvailable", { version: k3.status.latest })}</p>}
+          {k3.error && (
+            <div className="prep-card err">
+              <Icon name="info" />
+              <div className="tx"><b>{t("prep.kitError")}</b><p>{errorText(k3.error, t)}</p></div>
+            </div>
+          )}
+          {k3.running ? <div className="prep-run"><UpdateProgress running={k3.running} /></div>
+            : <Act label={t(k3.error ? "prep.retry" : "prep.kit3dsDownload")} icon={k3.error ? "refresh" : "import"} onClick={k3.onDownload} />}
+        </>)}
         <Act label={t("saves.play")} disabled />
       </div>
     );
