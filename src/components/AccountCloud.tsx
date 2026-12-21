@@ -10,6 +10,7 @@ import { ago, playTime, size } from "../lib/format";
 import type { Game, Save } from "../data/types";
 import {
   CLOUD_CHANGED,
+  GAME_STARTED,
   accountAcceptConsent,
   accountAppealSanction,
   accountCancelDeletion,
@@ -53,11 +54,10 @@ import {
   onlineMyCoopMilestones,
   onlineMyMatches,
   onlineMyTrades,
-  onlineQueueJoin,
+  onlinePlay,
+  onlinePlayBlocker,
   onlineQueueLeave,
-  onlineQueueStatus,
   onlineRemoveFriend,
-  onlineRequestTicket,
   onlineSendFriendRequest,
   onlineStatus,
   pendingLegalConsents,
@@ -83,9 +83,9 @@ import {
   type OnlineLeaderboard,
   type OnlineLiveMatches,
   type OnlineMyMatches,
-  type OnlineQueueState,
+  type OnlinePlayState,
+  type OnlineSaveSynced,
   type OnlineServerStatus,
-  type OnlineTicketResult,
   type OnlineTradeReceipt,
   type SignInProvider,
   type SyncConflict,
@@ -94,6 +94,8 @@ import {
   type TotpSetup,
 } from "../lib/cloud";
 import { useModalClose } from "../lib/nav";
+import { inTauri } from "../lib/backend";
+import { listen } from "@tauri-apps/api/event";
 import "../styles/cloud.css";
 
 function formatDate(isoOrMs: string | number | null | undefined, lang: string): string {
@@ -932,6 +934,77 @@ function formatTradeOffer(offer: unknown, t: TFunction): string {
   return t("online.social.tradeItems", { count: s.items, qty: s.totalQty });
 }
 
+type OnlinePlayPhase = "idle" | "checking" | "queued" | "playing";
+
+/** How often the window asks again while the server is full (the place is kept meanwhile). */
+const ONLINE_QUEUE_RETRY_MS = 5000;
+
+/** The single « Play online » action, with a plain sentence for each step. */
+function OnlinePlayCard({
+  game,
+  status,
+  character,
+  phase,
+  queue,
+  error,
+  note,
+  onPlay,
+  onCancel,
+  onOpenAccount,
+}: {
+  game: Game;
+  status: AccountStatus;
+  character: OnlineCharacter;
+  phase: OnlinePlayPhase;
+  queue: OnlinePlayState | null;
+  error: string | null;
+  note: string | null;
+  onPlay: () => void;
+  onCancel: () => void;
+  onOpenAccount: () => void;
+}) {
+  const { t } = useTranslation();
+  const blocker = onlinePlayBlocker(status.profile, game.id, character.cartridge);
+  const waitMinutes = queue?.estimatedWaitSecs ? Math.max(1, Math.round(queue.estimatedWaitSecs / 60)) : null;
+  return (
+    <div className="online-play">
+      <h3>{t("online.play.title")}</h3>
+      <p>{t("online.play.desc")}</p>
+      {blocker === "age" && <div className="cloud-bar-err">{t("online.play.needAge")}</div>}
+      {blocker === "email" && <div className="cloud-bar-err">{t("online.play.needEmail")}</div>}
+      {blocker === "cartridge" && (
+        <div className="cloud-bar-err">{t("online.play.wrongGame", { character: character.cartridge, current: game.id })}</div>
+      )}
+      {phase === "checking" && <div className="cloud-bar-note">{t("online.play.checking")}</div>}
+      {phase === "queued" && queue && (
+        <div className="cloud-bar-note">
+          {t("online.play.queued", { position: queue.position ?? 1, total: queue.queueLen ?? queue.position ?? 1 })}
+          {waitMinutes !== null && <> {t("online.play.queuedWait", { minutes: waitMinutes })}</>}
+        </div>
+      )}
+      {phase === "playing" && <div className="cloud-bar-note">{t("online.play.started")}</div>}
+      {error && <div className="cloud-bar-err">{error}</div>}
+      {note && phase === "idle" && <div className="cloud-bar-note">{note}</div>}
+      <div className="online-play-actions">
+        {(blocker === "age" || blocker === "email") && (
+          <Sk size="sm" icon="lock" onClick={onOpenAccount}>
+            {t("account.openAccount")}
+          </Sk>
+        )}
+        {phase === "queued" ? (
+          <Sk size="sm" onClick={onCancel}>
+            {t("online.play.cancel")}
+          </Sk>
+        ) : (
+          <Sk size="lg" on icon="bolt" disabled={blocker !== null || phase !== "idle"} onClick={onPlay}>
+            {error ? t("online.play.retry") : t("online.play.button")}
+          </Sk>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OnlineIe1Modal({
   game,
   status,
@@ -948,8 +1021,12 @@ function OnlineIe1Modal({
   const [tab, setTab] = useState<OnlineModalTab>("overview");
   const [server, setServer] = useState<OnlineServerStatus | null>(null);
   const [character, setCharacter] = useState<OnlineCharacter | null | undefined>(undefined);
-  const [queue, setQueue] = useState<OnlineQueueState | null>(null);
-  const [ticket, setTicket] = useState<OnlineTicketResult | null>(null);
+  // « Play online »: one action that does every step (checks, queue, ticket, game).
+  const [playPhase, setPlayPhase] = useState<OnlinePlayPhase>("idle");
+  const [playQueue, setPlayQueue] = useState<OnlinePlayState | null>(null);
+  const [playError, setPlayError] = useState<string | null>(null);
+  const [playNote, setPlayNote] = useState<string | null>(null);
+  const queueTimer = useRef<number | null>(null);
   const [liveMatches, setLiveMatches] = useState<OnlineLiveMatches | null>(null);
   const [leaderboard, setLeaderboard] = useState<OnlineLeaderboard | null>(null);
   const [myMatches, setMyMatches] = useState<OnlineMyMatches | null>(null);
@@ -1012,13 +1089,9 @@ function OnlineIe1Modal({
       setLiveMatches(live);
       setLeaderboard(lb);
       if (status.signedIn) {
-        const [ch, q] = await Promise.all([
-          onlineCharacterMe().catch(() => null),
-          onlineQueueStatus().catch(() => null),
-        ]);
+        const ch = await onlineCharacterMe().catch(() => null);
         if (!mounted.current) return;
         setCharacter(ch);
-        setQueue(q);
         if (ch) {
           const [mine] = await Promise.all([
             onlineMyMatches().catch(() => null),
@@ -1035,7 +1108,6 @@ function OnlineIe1Modal({
         }
       } else {
         setCharacter(null);
-        setQueue(null);
         setMyMatches(null);
         setFriends(null);
         setClub(null);
@@ -1306,53 +1378,80 @@ function OnlineIe1Modal({
     }
   };
 
-  const joinQueue = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const q = await onlineQueueJoin();
-      if (!mounted.current) return;
-      setQueue(q);
-      const st = await onlineStatus().catch(() => server);
-      if (mounted.current) setServer(st);
-    } catch (e) {
-      if (mounted.current) setError(cloudErrorText(e, t));
-    } finally {
-      if (mounted.current) setBusy(false);
+  const stopQueueTimer = () => {
+    if (queueTimer.current !== null) {
+      window.clearTimeout(queueTimer.current);
+      queueTimer.current = null;
     }
   };
 
-  const leaveQueue = async () => {
-    setBusy(true);
-    setError(null);
+  // Each attempt asks the launcher to do everything; while the server is full it answers with
+  // the place in the queue and the window simply asks again a few seconds later.
+  const attemptPlay = async (first: boolean) => {
+    stopQueueTimer();
+    if (first) {
+      setPlayError(null);
+      setPlayNote(null);
+      setPlayPhase("checking");
+    }
     try {
-      await onlineQueueLeave();
-      const q = await onlineQueueStatus().catch(() => null);
+      const res = await onlinePlay();
       if (!mounted.current) return;
-      setQueue(q);
-      setTicket(null);
+      if (res.status === "queued") {
+        setPlayQueue(res);
+        setPlayPhase("queued");
+        queueTimer.current = window.setTimeout(() => void attemptPlay(false), ONLINE_QUEUE_RETRY_MS);
+      } else {
+        setPlayQueue(null);
+        setPlayPhase("playing");
+        window.dispatchEvent(new Event(GAME_STARTED));
+      }
     } catch (e) {
-      if (mounted.current) setError(cloudErrorText(e, t));
-    } finally {
-      if (mounted.current) setBusy(false);
+      if (!mounted.current) return;
+      setPlayQueue(null);
+      setPlayPhase("idle");
+      setPlayError(cloudErrorText(e, t));
     }
   };
 
-  const requestTicket = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await onlineRequestTicket();
-      if (!mounted.current) return;
-      setTicket(res);
-      const q = await onlineQueueStatus().catch(() => queue);
-      if (mounted.current) setQueue(q);
-    } catch (e) {
-      if (mounted.current) setError(cloudErrorText(e, t));
-    } finally {
-      if (mounted.current) setBusy(false);
-    }
+  const cancelQueue = async () => {
+    stopQueueTimer();
+    setPlayPhase("idle");
+    setPlayQueue(null);
+    setPlayNote(t("online.play.leftQueue"));
+    await onlineQueueLeave().catch(() => {});
   };
+
+  // Leaving the window while waiting gives the place back.
+  useEffect(() => () => {
+    if (queueTimer.current !== null) {
+      window.clearTimeout(queueTimer.current);
+      queueTimer.current = null;
+      void onlineQueueLeave().catch(() => {});
+    }
+  }, []);
+
+  // After an online session the launcher sends the save back and says how it went.
+  useEffect(() => {
+    if (!inTauri) return;
+    let off: (() => void) | null = null;
+    let alive = true;
+    void listen<OnlineSaveSynced>("online-save-synced", (ev) => {
+      if (!mounted.current) return;
+      setPlayPhase("idle");
+      const r = ev.payload;
+      if (r.ok && !r.unchanged) setPlayNote(t("online.play.saved"));
+      else if (r.ok) setPlayNote(t("online.play.ended"));
+      else setPlayError(t("online.play.saveFailed", { error: cloudErrorText(r.error ?? "", t) }));
+      void onlineCharacterMe().then((ch) => { if (mounted.current) setCharacter(ch); }).catch(() => {});
+    })
+      .then((f) => { if (alive) off = f; else f(); })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, [t]);
 
   if (!status.configured) return null;
 
@@ -1483,44 +1582,19 @@ function OnlineIe1Modal({
                   <dd>{character.teamName}</dd>
                   <dt>{t("online.saveVersion")}</dt>
                   <dd>{character.save ? `v${character.save.version}` : t("online.freshSave")}</dd>
-                  {queue && (
-                    <>
-                      <dt>{t("online.queueStatusLabel")}</dt>
-                      <dd>
-                        {queue.status === "ready"
-                          ? t("online.queueReady")
-                          : queue.status === "queued"
-                            ? t("online.queuePosition", { position: queue.position ?? 1, total: queue.queueLen ?? 1 })
-                            : t("online.queueNotJoined")}
-                      </dd>
-                    </>
-                  )}
                 </dl>
-                <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {queue?.status !== "queued" && (
-                    <Sk size="sm" icon="bolt" disabled={busy} onClick={() => void joinQueue()}>
-                      {t("online.joinQueue")}
-                    </Sk>
-                  )}
-                  {queue?.status === "queued" && (
-                    <Sk size="sm" disabled={busy} onClick={() => void leaveQueue()}>
-                      {t("online.leaveQueue")}
-                    </Sk>
-                  )}
-                  <Sk size="sm" icon="refresh" disabled={busy} onClick={() => void loadAll()}>
-                    {t("online.refresh")}
-                  </Sk>
-                  <Sk size="sm" on disabled={busy} onClick={() => void requestTicket()}>
-                    {t("online.requestTicket")}
-                  </Sk>
-                </div>
-                {ticket && (
-                  <div className="cloud-bar-note" style={{ marginTop: 10 }}>
-                    {ticket.status === "admitted"
-                      ? t("online.ticketAdmitted", { seconds: ticket.expiresIn ?? 60 })
-                      : t("online.ticketQueued", { position: ticket.position ?? 1 })}
-                  </div>
-                )}
+                <OnlinePlayCard
+                  game={game}
+                  status={status}
+                  character={character}
+                  phase={playPhase}
+                  queue={playQueue}
+                  error={playError}
+                  note={playNote}
+                  onPlay={() => void attemptPlay(true)}
+                  onCancel={() => void cancelQueue()}
+                  onOpenAccount={() => { onClose(); onOpenAccount(); }}
+                />
               </div>
             ) : null
           )}

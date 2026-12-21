@@ -251,6 +251,8 @@ export type {
   OnlineReportReceipt,
   OnlineServerStatus,
   OnlineTicketResult,
+  OnlinePlayState,
+  OnlineSaveSynced,
   OnlineTradeItem,
   OnlineTradeReceipt,
   PendingLegalDoc,

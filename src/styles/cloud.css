@@ -95,6 +95,11 @@
 .online-notice { padding: 10px 12px; border-left: 3px solid var(--yellow); background: rgba(65, 48, 8, .48); border-radius: 3px;
   color: #ffefc4; font-size: 12.5px; line-height: 1.45; }
 .online-notice b { color: var(--yellow); font-weight: 700; }
+/* « Play online »: one action, one plain sentence per step. */
+.online-play { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(120, 190, 255, .14); display: flex; flex-direction: column; gap: 8px; }
+.online-play h3 { margin: 0; }
+.online-play p { margin: 0; }
+.online-play-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .online-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .online-stat { padding: 8px 10px; border-radius: 3px; background: rgba(10, 24, 62, .7); border: 1px solid rgba(120, 190, 255, .18); }
 .online-stat small { display: block; font-size: 11px; color: #8fa3cb; }

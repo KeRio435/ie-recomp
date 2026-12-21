@@ -10,6 +10,8 @@ import { errorText } from "./errors";
 
 export const CLOUD_CHANGED = "ie-cloud-changed";
 export const SAVES_CHANGED = "ie-saves-changed";
+/** The game was started from somewhere else than the Play button (online play). */
+export const GAME_STARTED = "ie-game-started";
 
 export function notifyCloudChanged() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CLOUD_CHANGED));
@@ -271,6 +273,24 @@ export interface OnlineQueueState {
   onlinePlayers: number;
   maxPlayers: number;
   estimatedWaitSecs: number | null;
+}
+
+/** What « Play online » did (`online_play`): the game started, or the server is full. */
+export interface OnlinePlayState {
+  status: "started" | "queued";
+  position: number | null;
+  queueLen: number | null;
+  onlinePlayers: number | null;
+  maxPlayers: number | null;
+  estimatedWaitSecs: number | null;
+}
+
+/** Sent after an online session (`online-save-synced`): was the online save sent back. */
+export interface OnlineSaveSynced {
+  ok: boolean;
+  unchanged: boolean;
+  version: number | null;
+  error: string | null;
 }
 
 export interface OnlineTicketResult {
@@ -1093,6 +1113,24 @@ export async function onlineQueueLeave(): Promise<void> {
 export async function onlineRequestTicket(): Promise<OnlineTicketResult> {
   if (!inTauri) throw new Error("Online ticket is only available in the desktop launcher");
   return invoke<OnlineTicketResult>("online_request_ticket");
+}
+
+/** What still keeps this account from playing online, in the order to fix it (none: ready). */
+export function onlinePlayBlocker(
+  profile: Pick<AccountProfile, "ageDeclared" | "emailVerified"> | null | undefined,
+  gameId: string,
+  characterCartridge: string,
+): "age" | "email" | "cartridge" | null {
+  if (profile && !profile.ageDeclared) return "age";
+  if (profile && !profile.emailVerified) return "email";
+  if (characterCartridge.toUpperCase() !== gameId.toUpperCase()) return "cartridge";
+  return null;
+}
+
+/** One step « Play online »: account checks, online save, queue place and ticket, then the game. */
+export async function onlinePlay(): Promise<OnlinePlayState> {
+  if (!inTauri) throw new Error("Online play is only available in the desktop launcher");
+  return invoke<OnlinePlayState>("online_play");
 }
 
 export async function onlineSubmitReport(

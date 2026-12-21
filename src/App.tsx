@@ -28,6 +28,7 @@ import { Search, type SearchItem } from "./components/Search";
 import { searchableSettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./lib/backend";
+import { GAME_STARTED } from "./lib/cloud";
 import { achievementsFor } from "./data/achievements";
 import type { Game, Mod, Save, Shot } from "./data/types";
 import { Backdrop, reloadArt } from "./lib/art";
@@ -381,6 +382,12 @@ export default function App() {
   // which is chosen once the game closes.
   const [confirmNew, setConfirmNew] = useState(false);
   const newGameFile = useRef<string | null>(null);
+  // Online play starts the game from its own window: the Play button shows it running too.
+  useEffect(() => {
+    const on = () => setRunning(inTauri);
+    window.addEventListener(GAME_STARTED, on);
+    return () => window.removeEventListener(GAME_STARTED, on);
+  }, []);
   // A save made by another cartridge (another region, the other half of IE2) is never started
   // silently: it asks first, and « Play anyway » forces it (the Rust side checks it too).
   const [otherSave, setOtherSave] = useState<Save | null>(null);

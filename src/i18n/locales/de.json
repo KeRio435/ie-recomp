@@ -1812,16 +1812,6 @@
     "characterTitle": "Dein Online-Charakter",
     "saveVersion": "Online-Spielstand",
     "freshSave": "Neues Abenteuer (noch kein Spielstand)",
-    "queueStatusLabel": "Warteschlangen-Status",
-    "queueReady": "Zugelassen — bereit für das Ticket",
-    "queuePosition": "Platz #{{position}} von {{total}}",
-    "queueNotJoined": "Nicht in der Warteschlange",
-    "joinQueue": "Warteschlange beitreten",
-    "leaveQueue": "Warteschlange verlassen",
-    "refresh": "Status aktualisieren",
-    "requestTicket": "Sitzungsticket anfordern",
-    "ticketAdmitted": "Einmaliges Online-Sitzungsticket ausgestellt (gültig für {{seconds}} s) für die IE1-Online-Laufzeit.",
-    "ticketQueued": "Der Server ist ausgelastet: Du stehst auf Platz #{{position}} der Warteschlange.",
     "pvp": {
       "ratingTitle": "Saisonale PvP-Wertung",
       "season": "Saison",
@@ -1958,7 +1948,30 @@
       "notInClub": "Du bist derzeit in keinem Club.",
       "muted": "Dein Chat ist vorerst stummgeschaltet. Die Maßnahme und wie du Einspruch einlegst, findest du unter Einstellungen › Konto.",
       "profanityBlocked": "Der Chatfilter hat diesen Text blockiert.",
-      "linksNotAllowed": "Links und Einladungen in andere Apps sind nicht erlaubt."
+      "linksNotAllowed": "Links und Einladungen in andere Apps sind nicht erlaubt.",
+      "noCharacter": "Erstelle zuerst deine Online-Figur.",
+      "wrongCartridge": "Deine Online-Figur nutzt das Modul {{character}}, nicht {{current}}. Wähle diese Edition, um online zu spielen.",
+      "tunnelFailed": "Der Launcher konnte die Online-Verbindung des Spiels nicht öffnen ({{detail}}).",
+      "saveConflict": "Dein Online-Spielstand hat sich inzwischen auf dem Server geändert: Starte das Spiel erneut online, um den neuesten zu erhalten.",
+      "saveRefused": "Der Server hat diesen Online-Spielstand abgelehnt ({{reason}})."
+    },
+    "play": {
+      "title": "Online spielen",
+      "desc": "Ein Klick: Der Launcher prüft dein Konto, reiht dich in die Warteschlange ein, wenn der Server voll ist, und startet dann das Spiel mit dem Server verbunden. Dein Online-Abenteuer hat einen eigenen Spielstand, getrennt von deinen Solo-Spielständen.",
+      "button": "Online spielen",
+      "retry": "Erneut versuchen",
+      "checking": "Dein Konto wird geprüft und dein Online-Spielstand geladen …",
+      "queued": "Der Server ist voll: Du bist Nummer {{position}} von {{total}} in der Warteschlange. Das Spiel startet von selbst, sobald ein Platz frei wird; lass dieses Fenster offen.",
+      "queuedWait": "Etwa {{minutes}} Min. Wartezeit.",
+      "cancel": "Warteschlange verlassen",
+      "leftQueue": "Du hast die Warteschlange verlassen.",
+      "started": "Das Spiel läuft online. Wenn du es schließt, wird dein Online-Spielstand an den Server gesendet.",
+      "saved": "Spiel geschlossen: Dein Online-Spielstand wurde an den Server gesendet.",
+      "ended": "Spiel geschlossen: nichts Neues an den Server zu senden.",
+      "saveFailed": "Dein Online-Spielstand konnte nicht an den Server gesendet werden: {{error}}",
+      "needAge": "Gib zuerst dein Geburtsjahr in deinem Konto an: Es wird zum Online-Spielen benötigt.",
+      "needEmail": "Bestätige zuerst deine E-Mail-Adresse in deinem Konto: Sie wird zum Online-Spielen benötigt.",
+      "wrongGame": "Deine Online-Figur nutzt das Modul {{character}}, und dieses Spiel ist {{current}}. Wähle die Edition {{character}} im Launcher, um online zu spielen."
     }
   }
 }

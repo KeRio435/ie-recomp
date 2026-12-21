@@ -1812,16 +1812,6 @@
     "characterTitle": "Tu personaje en línea",
     "saveVersion": "Partida en línea",
     "freshSave": "Aventura nueva (aún sin partida guardada)",
-    "queueStatusLabel": "Estado de la cola",
-    "queueReady": "Admitido — listo para el pase",
-    "queuePosition": "Posición #{{position}} de {{total}}",
-    "queueNotJoined": "Fuera de la cola",
-    "joinQueue": "Entrar en la cola",
-    "leaveQueue": "Salir de la cola",
-    "refresh": "Actualizar estado",
-    "requestTicket": "Solicitar pase de sesión",
-    "ticketAdmitted": "Pase de sesión en línea de un solo uso emitido (válido durante {{seconds}} s) para el entorno en línea de IE1.",
-    "ticketQueued": "El servidor está al máximo de capacidad: ocupas el puesto #{{position}} en la lista de espera.",
     "pvp": {
       "ratingTitle": "Clasificación JcJ de temporada",
       "season": "Temporada",
@@ -1958,7 +1948,30 @@
       "notInClub": "Actualmente no perteneces a ningún club.",
       "muted": "Tu chat está silenciado por ahora. La sanción y cómo apelarla están en Ajustes › Cuenta.",
       "profanityBlocked": "El filtro del chat ha bloqueado este texto.",
-      "linksNotAllowed": "No se permiten enlaces ni invitaciones a otras apps."
+      "linksNotAllowed": "No se permiten enlaces ni invitaciones a otras apps.",
+      "noCharacter": "Crea primero tu personaje en línea.",
+      "wrongCartridge": "Tu personaje en línea usa el cartucho {{character}}, no {{current}}. Elige esa edición para jugar en línea.",
+      "tunnelFailed": "El launcher no pudo abrir la conexión en línea del juego ({{detail}}).",
+      "saveConflict": "Tu partida en línea cambió en el servidor mientras tanto: vuelve a iniciar el juego en línea para obtener la más reciente.",
+      "saveRefused": "El servidor rechazó esta partida en línea ({{reason}})."
+    },
+    "play": {
+      "title": "Jugar en línea",
+      "desc": "Un solo clic: el launcher revisa tu cuenta, te pone en la cola si el servidor está lleno y luego inicia el juego conectado al servidor. Tu aventura en línea tiene su propia partida, aparte de tus partidas en solitario.",
+      "button": "Jugar en línea",
+      "retry": "Reintentar",
+      "checking": "Revisando tu cuenta y descargando tu partida en línea…",
+      "queued": "El servidor está lleno: eres el número {{position}} de {{total}} en la cola. El juego se inicia solo en cuanto quede un sitio libre; deja esta ventana abierta.",
+      "queuedWait": "Unos {{minutes}} min de espera.",
+      "cancel": "Salir de la cola",
+      "leftQueue": "Has salido de la cola.",
+      "started": "El juego está en marcha en línea. Al cerrarlo, tu partida en línea se envía al servidor.",
+      "saved": "Juego cerrado: tu partida en línea se ha enviado al servidor.",
+      "ended": "Juego cerrado: nada nuevo que enviar al servidor.",
+      "saveFailed": "No se pudo enviar tu partida en línea al servidor: {{error}}",
+      "needAge": "Indica primero tu año de nacimiento en tu cuenta: es necesario para jugar en línea.",
+      "needEmail": "Confirma primero tu dirección de correo en tu cuenta: es necesario para jugar en línea.",
+      "wrongGame": "Tu personaje en línea usa el cartucho {{character}} y este juego es {{current}}. Elige la edición {{character}} en el launcher para jugar en línea."
     }
   }
 }

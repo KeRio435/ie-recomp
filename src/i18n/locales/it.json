@@ -1812,16 +1812,6 @@
     "characterTitle": "Il tuo personaggio online",
     "saveVersion": "Salvataggio online",
     "freshSave": "Nuova avventura (nessun salvataggio)",
-    "queueStatusLabel": "Stato coda",
-    "queueReady": "Ammesso — pronto per il ticket",
-    "queuePosition": "Posizione #{{position}} su {{total}}",
-    "queueNotJoined": "Non in coda",
-    "joinQueue": "Entra in coda",
-    "leaveQueue": "Esci dalla coda",
-    "refresh": "Aggiorna stato",
-    "requestTicket": "Richiedi ticket di sessione",
-    "ticketAdmitted": "Ticket monouso emesso (valido per {{seconds}} s) per il motore online di IE1.",
-    "ticketQueued": "Il server è pieno: sei #{{position}} nella coda d’attesa.",
     "pvp": {
       "ratingTitle": "Valutazione PvP stagionale",
       "season": "Stagione",
@@ -1958,7 +1948,30 @@
       "notInClub": "Attualmente non fai parte di alcun club.",
       "muted": "Per ora la tua chat è silenziata. La sanzione e come fare ricorso sono in Impostazioni › Account.",
       "profanityBlocked": "Il filtro della chat ha bloccato questo testo.",
-      "linksNotAllowed": "Link e inviti verso altre app non sono ammessi."
+      "linksNotAllowed": "Link e inviti verso altre app non sono ammessi.",
+      "noCharacter": "Crea prima il tuo personaggio online.",
+      "wrongCartridge": "Il tuo personaggio online usa la cartuccia {{character}}, non {{current}}. Scegli quell’edizione per giocare online.",
+      "tunnelFailed": "Il launcher non è riuscito ad aprire la connessione online del gioco ({{detail}}).",
+      "saveConflict": "Il tuo salvataggio online è cambiato sul server nel frattempo: riavvia il gioco online per avere il più recente.",
+      "saveRefused": "Il server ha rifiutato questo salvataggio online ({{reason}})."
+    },
+    "play": {
+      "title": "Gioca online",
+      "desc": "Un solo clic: il launcher controlla il tuo account, ti mette in coda se il server è pieno, poi avvia il gioco collegato al server. La tua avventura online ha un suo salvataggio, separato dai salvataggi in solitario.",
+      "button": "Gioca online",
+      "retry": "Riprova",
+      "checking": "Controllo del tuo account e recupero del salvataggio online…",
+      "queued": "Il server è pieno: sei il numero {{position}} su {{total}} in coda. Il gioco parte da solo appena si libera un posto; lascia aperta questa finestra.",
+      "queuedWait": "Circa {{minutes}} min di attesa.",
+      "cancel": "Esci dalla coda",
+      "leftQueue": "Sei uscito dalla coda.",
+      "started": "Il gioco è avviato online. Quando lo chiudi, il tuo salvataggio online viene inviato al server.",
+      "saved": "Gioco chiuso: il tuo salvataggio online è stato inviato al server.",
+      "ended": "Gioco chiuso: niente di nuovo da inviare al server.",
+      "saveFailed": "Non è stato possibile inviare il salvataggio online al server: {{error}}",
+      "needAge": "Indica prima il tuo anno di nascita nell’account: serve per giocare online.",
+      "needEmail": "Conferma prima il tuo indirizzo e-mail nell’account: serve per giocare online.",
+      "wrongGame": "Il tuo personaggio online usa la cartuccia {{character}}, e questo gioco è {{current}}. Scegli l’edizione {{character}} nel launcher per giocare online."
     }
   }
 }

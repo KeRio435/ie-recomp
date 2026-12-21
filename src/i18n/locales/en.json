@@ -1812,16 +1812,6 @@
     "characterTitle": "Your online character",
     "saveVersion": "Online save",
     "freshSave": "Fresh adventure (no save yet)",
-    "queueStatusLabel": "Queue status",
-    "queueReady": "Admitted — ready for ticket",
-    "queuePosition": "Position #{{position}} of {{total}}",
-    "queueNotJoined": "Not in queue",
-    "joinQueue": "Join queue",
-    "leaveQueue": "Leave queue",
-    "refresh": "Refresh status",
-    "requestTicket": "Request session ticket",
-    "ticketAdmitted": "One-time online session ticket issued (valid for {{seconds}} s) for the IE1 online runtime.",
-    "ticketQueued": "Server is at capacity: you are #{{position}} in the waiting queue.",
     "pvp": {
       "ratingTitle": "Seasonal PvP rating",
       "season": "Season",
@@ -1958,7 +1948,30 @@
       "notInClub": "You are not currently in a club.",
       "muted": "Your chat is muted for now. The sanction and how to appeal it are under Settings › Account.",
       "profanityBlocked": "The chat filter blocked this text.",
-      "linksNotAllowed": "Links and invitations to other apps are not allowed."
+      "linksNotAllowed": "Links and invitations to other apps are not allowed.",
+      "noCharacter": "Create your online character first.",
+      "wrongCartridge": "Your online character uses the {{character}} cartridge, not {{current}}. Pick that edition to play online.",
+      "tunnelFailed": "The launcher could not open the online connection for the game ({{detail}}).",
+      "saveConflict": "Your online save changed on the server in the meantime: start the game online again to get the latest one.",
+      "saveRefused": "The server refused this online save ({{reason}})."
+    },
+    "play": {
+      "title": "Play online",
+      "desc": "One click: the launcher checks your account, takes your place in the queue if the server is full, then starts the game connected to the server. Your online adventure has its own save, apart from your solo saves.",
+      "button": "Play online",
+      "retry": "Try again",
+      "checking": "Checking your account and fetching your online save…",
+      "queued": "The server is full: you are number {{position}} of {{total}} in the queue. The game starts by itself as soon as a place is free; keep this window open.",
+      "queuedWait": "About {{minutes}} min to wait.",
+      "cancel": "Leave the queue",
+      "leftQueue": "You left the queue.",
+      "started": "The game is running online. When you close it, your online save is sent to the server.",
+      "saved": "Game closed: your online save was sent to the server.",
+      "ended": "Game closed: nothing new to send to the server.",
+      "saveFailed": "Your online save could not be sent to the server: {{error}}",
+      "needAge": "Declare your birth year on your account first: it is needed to play online.",
+      "needEmail": "Confirm your e-mail address on your account first: it is needed to play online.",
+      "wrongGame": "Your online character uses the {{character}} cartridge, and this game is {{current}}. Pick the {{character}} edition in the launcher to play online."
     }
   }
 }

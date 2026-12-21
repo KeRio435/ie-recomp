@@ -836,6 +836,7 @@ export {
   onlineLeaderboard,
   onlineLeaveClub,
   onlineLiveMatches,
+  onlinePlay,
   onlineMyClub,
   onlineMyCoopMilestones,
   onlineMyMatches,

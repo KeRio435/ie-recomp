@@ -388,6 +388,120 @@ fn ds_spawner(
     (spawn, exe_shown)
 }
 
+/// Starts a 3DS game (Inazuma Eleven 3): resolves the dump path, backs up `<data>/saves/<stem>/`,
+/// and runs `clockwork --play <dump>` with the launcher's environment and restart handling.
+/// An edition's save made by another IE3 cartridge (its origin marker, `saves.rs`) is refused with
+/// `saves.otherVersion` unless `force`, as on DS; otherwise this cartridge claims the save.
+fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Version, force: bool) -> Result<String, String> {
+    let app_settings = settings::load(&d.data);
+    // Asked in the window first (« Play anyway »), unless the player turned the warning off.
+    if !force && app_settings.launcher.warn_other_version {
+        if let Some(code) = saves::other_version_3ds(&d.saves(), v) {
+            let of = cartridge::version_of(&code);
+            return Err(fail("saves.otherVersion")
+                .with("game", of.map_or("Inazuma Eleven 3", |o| o.title))
+                .with("region", of.map_or("", |o| o.region))
+                .with("code", &code)
+                .with("version", of.map_or(code.as_str(), |o| o.code))
+                .with("current", v.code)
+                .into());
+        }
+    }
+    let exe = prepare_3ds::clockwork_exe(&d);
+    if !exe.is_file() {
+        return Err(fail("game.notFound").with("path", exe.display()).into());
+    }
+    let module = prepare_3ds::module_path(&d, v);
+    if !module.is_file() {
+        return Err(fail("game.notFound").with("path", module.display()).into());
+    }
+    let dump = cartridge_3ds::resolve_dump(&d, v).ok_or_else(|| fail("prepare.cartridgeMissing"))?;
+    let reserved = OPS.reserve_game().map_err(fail)?;
+    if let Err(e) = saves::claim_ie3_origin(&d.saves(), v) {
+        eprintln!("[saves] {e}");
+    }
+    let conf = app_settings.backups;
+    if conf.enabled {
+        let dir = d.backups();
+        if let Err(e) = backups::backup_dir(&dir, &d.saves(), v.stem) {
+            eprintln!("[backups] {e}");
+        }
+        // The quick saves too, as on DS (Settings › Saves, « copies of the quick saves »).
+        if conf.states {
+            let _ = backups::backup_states(&dir, &d.data.join("savestates"));
+        }
+        backups::recycle(&dir, &conf);
+    }
+    let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
+    let diagnostic = app_settings.launcher.diagnostic;
+    let on_play = app_settings.launcher.on_play;
+    let header = report::header(env!("CARGO_PKG_VERSION"), sdk3.as_ref().map(|s| s.version.as_str()), v, diagnostic);
+    let exe_shown = exe.clone();
+    let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
+    let game_dir = d.game();
+    let mod_dir = prepare_3ds::module_dir(&d, v);
+    let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
+    let config_path = game::ini_of(&data_dir, v);
+    let spawn = move || {
+        let mut cmd = prepare_3ds::launch_command(&exe, &dump, &data_dir, &shots_dir, &config_path, &mod_dir, &game_dir, diagnostic);
+        configure_restart_env(&mut cmd, on_play);
+        if let Some((file, _)) = &log {
+            if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
+                cmd.stdout(out).stderr(err);
+            }
+        }
+        cmd.spawn()
+    };
+    let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
+    finish_play(app, on_play, reserved, child, spawn, None);
+    Ok(v.stem.to_string())
+}
+
+fn finish_play(
+    app: tauri::AppHandle,
+    on_play: settings::OnPlay,
+    reserved: process::Starting<'_>,
+    child: std::process::Child,
+    spawn: impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static,
+    on_exit: Option<Box<dyn FnOnce(&tauri::AppHandle) + Send>>,
+) {
+    OPS.game.started(reserved, child);
+    discord::set_game_running(true); // the game shows its own presence
+    // The version played and its folder: the game cannot change version while it runs.
+    let (data, played) = (root(), game::version());
+    let window = app.get_webview_window("main");
+    match (on_play, &window) {
+        (settings::OnPlay::Minimize, Some(w)) => {
+            let _ = w.minimize();
+        }
+        (settings::OnPlay::Close, _) => {
+            // The game goes on alone; the answer reaches the interface first.
+            let quit = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                quit.exit(0);
+            });
+        }
+        _ => {}
+    }
+    std::thread::spawn(move || {
+        let code = OPS.game.follow(spawn);
+        discord::set_game_running(false);
+        if let Some(done) = on_exit {
+            done(&app);
+        }
+        // Controls and button icons changed in the pause menu go to the game's other versions.
+        if let Err(e) = game_settings::sync_shared(&data, played) {
+            eprintln!("[settings] {e}");
+        }
+        if let (settings::OnPlay::Minimize, Some(w)) = (on_play, &window) {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+        let _ = app.emit("game-exited", code);
+    });
+}
+
 /// Where online play keeps the character's save: `<data>/online/<code>.sav`, apart from the solo
 /// saves (never listed, imported or synced as a solo save; the server holds the reference copy).
 fn online_save_path(data: &std::path::Path, v: &cartridge::Version) -> PathBuf {
@@ -545,120 +659,6 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         })
     })
     .await
-}
-
-/// Starts a 3DS game (Inazuma Eleven 3): resolves the dump path, backs up `<data>/saves/<stem>/`,
-/// and runs `clockwork --play <dump>` with the launcher's environment and restart handling.
-/// An edition's save made by another IE3 cartridge (its origin marker, `saves.rs`) is refused with
-/// `saves.otherVersion` unless `force`, as on DS; otherwise this cartridge claims the save.
-fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Version, force: bool) -> Result<String, String> {
-    let app_settings = settings::load(&d.data);
-    // Asked in the window first (« Play anyway »), unless the player turned the warning off.
-    if !force && app_settings.launcher.warn_other_version {
-        if let Some(code) = saves::other_version_3ds(&d.saves(), v) {
-            let of = cartridge::version_of(&code);
-            return Err(fail("saves.otherVersion")
-                .with("game", of.map_or("Inazuma Eleven 3", |o| o.title))
-                .with("region", of.map_or("", |o| o.region))
-                .with("code", &code)
-                .with("version", of.map_or(code.as_str(), |o| o.code))
-                .with("current", v.code)
-                .into());
-        }
-    }
-    let exe = prepare_3ds::clockwork_exe(&d);
-    if !exe.is_file() {
-        return Err(fail("game.notFound").with("path", exe.display()).into());
-    }
-    let module = prepare_3ds::module_path(&d, v);
-    if !module.is_file() {
-        return Err(fail("game.notFound").with("path", module.display()).into());
-    }
-    let dump = cartridge_3ds::resolve_dump(&d, v).ok_or_else(|| fail("prepare.cartridgeMissing"))?;
-    let reserved = OPS.reserve_game().map_err(fail)?;
-    if let Err(e) = saves::claim_ie3_origin(&d.saves(), v) {
-        eprintln!("[saves] {e}");
-    }
-    let conf = app_settings.backups;
-    if conf.enabled {
-        let dir = d.backups();
-        if let Err(e) = backups::backup_dir(&dir, &d.saves(), v.stem) {
-            eprintln!("[backups] {e}");
-        }
-        // The quick saves too, as on DS (Settings › Saves, « copies of the quick saves »).
-        if conf.states {
-            let _ = backups::backup_states(&dir, &d.data.join("savestates"));
-        }
-        backups::recycle(&dir, &conf);
-    }
-    let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
-    let diagnostic = app_settings.launcher.diagnostic;
-    let on_play = app_settings.launcher.on_play;
-    let header = report::header(env!("CARGO_PKG_VERSION"), sdk3.as_ref().map(|s| s.version.as_str()), v, diagnostic);
-    let exe_shown = exe.clone();
-    let log = report::create(&report::logs_dir(&d.data), v.stem, &header).map_err(|e| eprintln!("[logs] {e}")).ok();
-    let game_dir = d.game();
-    let mod_dir = prepare_3ds::module_dir(&d, v);
-    let (data_dir, shots_dir) = (d.data.clone(), d.shots.clone());
-    let config_path = game::ini_of(&data_dir, v);
-    let spawn = move || {
-        let mut cmd = prepare_3ds::launch_command(&exe, &dump, &data_dir, &shots_dir, &config_path, &mod_dir, &game_dir, diagnostic);
-        configure_restart_env(&mut cmd, on_play);
-        if let Some((file, _)) = &log {
-            if let (Ok(out), Ok(err)) = (file.try_clone(), file.try_clone()) {
-                cmd.stdout(out).stderr(err);
-            }
-        }
-        cmd.spawn()
-    };
-    let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
-    finish_play(app, on_play, reserved, child, spawn, None);
-    Ok(v.stem.to_string())
-}
-
-fn finish_play(
-    app: tauri::AppHandle,
-    on_play: settings::OnPlay,
-    reserved: process::Starting<'_>,
-    child: std::process::Child,
-    spawn: impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static,
-    on_exit: Option<Box<dyn FnOnce(&tauri::AppHandle) + Send>>,
-) {
-    OPS.game.started(reserved, child);
-    discord::set_game_running(true); // the game shows its own presence
-    // The version played and its folder: the game cannot change version while it runs.
-    let (data, played) = (root(), game::version());
-    let window = app.get_webview_window("main");
-    match (on_play, &window) {
-        (settings::OnPlay::Minimize, Some(w)) => {
-            let _ = w.minimize();
-        }
-        (settings::OnPlay::Close, _) => {
-            // The game goes on alone; the answer reaches the interface first.
-            let quit = app.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(400));
-                quit.exit(0);
-            });
-        }
-        _ => {}
-    }
-    std::thread::spawn(move || {
-        let code = OPS.game.follow(spawn);
-        discord::set_game_running(false);
-        if let Some(done) = on_exit {
-            done(&app);
-        }
-        // Controls and button icons changed in the pause menu go to the game's other versions.
-        if let Err(e) = game_settings::sync_shared(&data, played) {
-            eprintln!("[settings] {e}");
-        }
-        if let (settings::OnPlay::Minimize, Some(w)) = (on_play, &window) {
-            let _ = w.unminimize();
-            let _ = w.set_focus();
-        }
-        let _ = app.emit("game-exited", code);
-    });
 }
 
 /// Imports a save chosen by the player; returns its name in saves/.

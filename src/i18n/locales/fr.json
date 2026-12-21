@@ -1812,16 +1812,6 @@
     "characterTitle": "Ton personnage en ligne",
     "saveVersion": "Sauvegarde en ligne",
     "freshSave": "Nouvelle aventure (pas encore sauvegardée)",
-    "queueStatusLabel": "File d’attente",
-    "queueReady": "Admis — prêt pour un ticket",
-    "queuePosition": "Position n°{{position}} sur {{total}}",
-    "queueNotJoined": "Hors file d’attente",
-    "joinQueue": "Rejoindre la file",
-    "leaveQueue": "Quitter la file",
-    "refresh": "Actualiser",
-    "requestTicket": "Demander un ticket de session",
-    "ticketAdmitted": "Ticket à usage unique émis (valide {{seconds}} s) pour le moteur en ligne d’IE1.",
-    "ticketQueued": "Le serveur est complet : tu es n°{{position}} dans la file d’attente.",
     "pvp": {
       "ratingTitle": "Classement JcJ de la saison",
       "season": "Saison",
@@ -1958,7 +1948,30 @@
       "notInClub": "Tu ne fais actuellement partie d’aucun club.",
       "muted": "Ton chat est en sourdine pour l'instant. La sanction et la façon de faire appel sont dans Paramètres › Compte.",
       "profanityBlocked": "Le filtre du chat a bloqué ce texte.",
-      "linksNotAllowed": "Les liens et les invitations vers d'autres applis ne sont pas autorisés."
+      "linksNotAllowed": "Les liens et les invitations vers d'autres applis ne sont pas autorisés.",
+      "noCharacter": "Crée d’abord ton personnage en ligne.",
+      "wrongCartridge": "Ton personnage en ligne utilise la cartouche {{character}}, pas {{current}}. Choisis cette édition pour jouer en ligne.",
+      "tunnelFailed": "Le launcher n’a pas pu ouvrir la connexion en ligne du jeu ({{detail}}).",
+      "saveConflict": "Ta sauvegarde en ligne a changé sur le serveur entre-temps : relance le jeu en ligne pour récupérer la plus récente.",
+      "saveRefused": "Le serveur a refusé cette sauvegarde en ligne ({{reason}})."
+    },
+    "play": {
+      "title": "Jouer en ligne",
+      "desc": "Un seul clic : le launcher vérifie ton compte, te place dans la file d’attente si le serveur est plein, puis lance le jeu connecté au serveur. Ton aventure en ligne a sa propre sauvegarde, à part de tes sauvegardes solo.",
+      "button": "Jouer en ligne",
+      "retry": "Réessayer",
+      "checking": "Vérification de ton compte et récupération de ta sauvegarde en ligne…",
+      "queued": "Le serveur est plein : tu es n° {{position}} sur {{total}} dans la file d’attente. Le jeu se lance tout seul dès qu’une place se libère ; laisse cette fenêtre ouverte.",
+      "queuedWait": "Environ {{minutes}} min d’attente.",
+      "cancel": "Quitter la file d’attente",
+      "leftQueue": "Tu as quitté la file d’attente.",
+      "started": "Le jeu est lancé en ligne. Quand tu le fermes, ta sauvegarde en ligne est envoyée au serveur.",
+      "saved": "Jeu fermé : ta sauvegarde en ligne a été envoyée au serveur.",
+      "ended": "Jeu fermé : rien de nouveau à envoyer au serveur.",
+      "saveFailed": "Ta sauvegarde en ligne n’a pas pu être envoyée au serveur : {{error}}",
+      "needAge": "Indique d’abord ton année de naissance sur ton compte : c’est nécessaire pour jouer en ligne.",
+      "needEmail": "Confirme d’abord ton adresse e-mail sur ton compte : c’est nécessaire pour jouer en ligne.",
+      "wrongGame": "Ton personnage en ligne utilise la cartouche {{character}}, et ce jeu est {{current}}. Choisis l’édition {{character}} dans le launcher pour jouer en ligne."
     }
   }
 }

@@ -1861,6 +1861,20 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     assert.match(settingsSrc, /accountSt\?\.configured/);
   });
 
+  test("onlinePlayBlocker names the first thing to fix before « Play online », and the old ticket buttons are gone", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+    const ok = { ageDeclared: true, emailVerified: true };
+    assert.equal(cloud.onlinePlayBlocker(ok, "YEEF", "YEEF"), null);
+    assert.equal(cloud.onlinePlayBlocker(ok, "yeef", "YEEF"), null);
+    assert.equal(cloud.onlinePlayBlocker({ ageDeclared: false, emailVerified: false }, "YEEF", "YEEP"), "age");
+    assert.equal(cloud.onlinePlayBlocker({ ageDeclared: true, emailVerified: false }, "YEEF", "YEEF"), "email");
+    assert.equal(cloud.onlinePlayBlocker(ok, "YEEF", "YEEP"), "cartridge");
+    assert.equal(cloud.onlinePlayBlocker(null, "YEES", "YEES"), null);
+    const src = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    assert.doesNotMatch(src, /online\.(requestTicket|joinQueue|ticketAdmitted)/, "no raw ticket or manual queue in the window");
+    assert.match(src, /onlinePlay\(\)/);
+  });
+
   test("isOnlineIe1Game includes YEES and cloudGroupForGame covers all 13 DS and 6 EU 3DS codes", async () => {
     const cloud = await import("../src/lib/cloud.ts");
     const mk = (id, game, platform = "nds", region = "EU") => ({ id, game, platform, nameKey: "games.ie1", region, art: "a12", ready: true });
