@@ -536,9 +536,10 @@ function AccountPanel({
             </div>
           </div>
 
-          {sanctions && sanctions.length > 0 && (
+          {sanctions && (
             <div className="cloud-section cloud-sanctions" role="region" aria-label={t("account.sanctions.title")}>
               <h3>{t("account.sanctions.title")}</h3>
+              {sanctions.length === 0 && <p className="cloud-muted">{t("account.sanctions.none")}</p>}
               <div className="cloud-sanctions-list">
                 {sanctions.map((s) => {
                   const state = sanctionLifecycleState(s);

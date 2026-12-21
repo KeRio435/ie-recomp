@@ -1662,6 +1662,7 @@
     },
     "sanctions": {
       "title": "Moderazione e sanzioni",
+      "none": "Nessuna sanzione sul tuo account. Se un giorno ne arriva una, appare qui con il motivo e puoi contestarla.",
       "issuedAt": "Applicata: {{date}}",
       "expiresAt": "Scade: {{date}}",
       "permanent": "Senza scadenza",
