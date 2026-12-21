@@ -277,7 +277,7 @@ describe("Settings section jump focus, sidebar navigation, and compact diagrams"
     assert.ok(src.includes("if (!open) return;"), "Search section jump must move focus cleanly");
     assert.ok(src.includes('role="tablist" aria-orientation="vertical"'), "Settings sidebar must expose vertical tablist semantics");
     assert.ok(src.includes('e.key === "PageDown"') && src.includes('e.key === "PageUp"'), "Settings must support PageUp/PageDown scrolling");
-    assert.ok(src.includes("<Binder settings={g} onChange={save} is3ds={ctr} />"), "Settings must render both DS and 3DS controls diagrams");
+    assert.ok(src.includes("<Binder settings={g} onChange={save} is3ds={ctr} online={multi} />"), "Settings must render both DS and 3DS controls diagrams");
   });
 
   test("rendererApis excludes d3d12 on 3DS Windows, keeps d3d12 for DS and metal on macOS, and falls back legacy 3DS d3d12 to auto", () => {

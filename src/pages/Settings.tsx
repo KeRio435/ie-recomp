@@ -223,7 +223,7 @@ function LauncherSection({ onNote, onRebuild }: { onNote: (n: Note) => void; onR
 }
 
 /** Advanced: the diagnostic mode, the game's logs and the bug report (decision 0008). */
-function AdvancedSection({ onNote, onTool }: { onNote: (n: Note) => void; onTool: (tool: "logs" | "report") => void }) {
+function AdvancedSection({ onNote, onTool, multi = false }: { onNote: (n: Note) => void; onTool: (tool: "logs" | "report") => void; multi?: boolean }) {
   const { t } = useTranslation();
   const [conf, setConf] = useState<LauncherSettings | null>(null);
   const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
@@ -231,7 +231,7 @@ function AdvancedSection({ onNote, onTool }: { onNote: (n: Note) => void; onTool
   if (!conf) return null;
   return (
     <>
-      <Opt k="warnOtherVersion"><Toggle on={conf.warnOtherVersion !== false} onChange={(v) => { const c = { ...conf, warnOtherVersion: v }; setConf(c); setLauncherSettings(c).catch(fail); }} /></Opt>
+      {!multi && <Opt k="warnOtherVersion"><Toggle on={conf.warnOtherVersion !== false} onChange={(v) => { const c = { ...conf, warnOtherVersion: v }; setConf(c); setLauncherSettings(c).catch(fail); }} /></Opt>}
       <Opt k="diagnostic"><Toggle on={conf.diagnostic} onChange={(v) => { const c = { ...conf, diagnostic: v }; setConf(c); setLauncherSettings(c).catch(fail); }} /></Opt>
       <Opt k="gameLogs"><Sk size="sm" icon="news" onClick={() => onTool("logs")}>{t("settings.gameLogs.button")}</Sk></Opt>
       <Opt k="report"><Sk size="sm" icon="bug" onClick={() => onTool("report")}>{t("settings.report.button")}</Sk></Opt>
@@ -356,6 +356,10 @@ function FoldersSection({ onNote }: { onNote: (n: Note) => void }) {
   );
 }
 
+/** The Settings pages of the Solo side only: the Multiplayer side has no solo saves, folders or
+ *  Android export, and its account is a page of its own. */
+export const soloOnlySettings = ["saves", "folders", "android", "account"];
+
 /** The settings the search finds: page, translation key (settings.<key>.name), icon. */
 export const searchableSettings: [string, string, FilledName][] = [
   ...["mode", "widescreen", "secondWindow", "layout", "swap", "resolution3d", "filter", "fpsCap", "interpolate", "textures", "vsync", "renderer", "antialiasing", "upscaler"].map((k): [string, string, FilledName] => ["display", k, "monitor"]),
@@ -372,7 +376,9 @@ export const searchableSettings: [string, string, FilledName][] = [
   ["credits", "licences", "medal"],
 ];
 
-export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
+export function Settings({ game, open, multi = false, onNote, onNews, onRebuild, onTool }: {
+  /** The Multiplayer side: only what applies online (no solo saves, folders, cheat shortcuts). */
+  multi?: boolean;
   /** The version played: the game's settings shown and changed are its own (its settings file,
    *  one per region's engine game); read again when another one is played. */
   game?: Game; open?: string; onNote: (n: Note) => void; onNews: () => void;
@@ -443,14 +449,16 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
 
   const ctr = is3ds(game);
   const ctrLanguages = ["auto", "en", "fr", "de", "it", "es"];
-  const visibleSections: [string, FilledName][] = accountSt?.configured
+  const visibleSections: [string, FilledName][] = multi
+    ? sections.filter(([id]) => !soloOnlySettings.includes(id))
+    : accountSt?.configured
     ? [
         ...sections.slice(0, sections.findIndex(([id]) => id === "advanced")),
         ["account", "lock"],
         ...sections.slice(sections.findIndex(([id]) => id === "advanced")),
       ]
     : sections;
-  const activeSection = section === "account" && !accountSt?.configured ? "display" : section;
+  const activeSection = visibleSections.some(([id]) => id === section) ? section : "display";
   const optsRef = useRef<HTMLDivElement>(null);
   const sideMenuRef = useRef<HTMLDivElement>(null);
   const sectionIds = visibleSections.map(([id]) => id);
@@ -510,7 +518,7 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
   else if (activeSection === "folders") body = <FoldersSection onNote={onNote} />;
   else if (activeSection === "updates") body = <UpdatesSection onNews={onNews} />;
   else if (activeSection === "account" && accountSt?.configured) body = <AccountSettingsSection status={accountSt} game={game} onRefresh={refreshAccount} />;
-  else if (activeSection === "advanced") body = <AdvancedSection onNote={onNote} onTool={onTool} />;
+  else if (activeSection === "advanced") body = <AdvancedSection onNote={onNote} onTool={onTool} multi={multi} />;
   else if (activeSection === "android") body = <AndroidSection onNote={onNote} />;
   else if (activeSection === "launcher") body = <LauncherSection onNote={onNote} onRebuild={onRebuild} />;
   else if (activeSection === "credits") body = <Credits />;
@@ -540,7 +548,7 @@ export function Settings({ game, open, onNote, onNews, onRebuild, onTool }: {
       <Opt k="buttonIcons" scope="all"><Seg items={padChoices.map((c) => t(`settings.buttonIcons.choices.${c}`))} value={padChoices.indexOf(pad)}
         onChange={(i) => { setPad(padChoices[i]); setPadChoice(padChoices[i]); }} /></Opt>
       <p className="opt-note">{t("settings.inGameNote")}</p>
-      {g && <Binder settings={g} onChange={save} is3ds={ctr} />}
+      {g && <Binder settings={g} onChange={save} is3ds={ctr} online={multi} />}
       {!ctr && g && <StylusSection g={g} save={save} />}
     </>
   );

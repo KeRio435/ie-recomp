@@ -1795,8 +1795,6 @@
     }
   },
   "online": {
-    "title": "Inazuma Eleven — Multigiocatore",
-    "openButton": "Modalità online",
     "separateTitle": "Singolo e Online separati",
     "separateDesc": "Il multigiocatore avvia una nuova avventura gestita dal server per le cartucce europee di Inazuma Eleven (FR, EN, IT, ES insieme). I salvataggi in singolo, modificati o importati non entrano mai online.",
     "capacity": "Giocatori online",
@@ -1855,11 +1853,6 @@
         "disputed": "Contestata",
         "cancelled": "Annullata"
       }
-    },
-    "tabs": {
-      "overview": "Panoramica",
-      "pvp": "PvP",
-      "social": "Social e Co-op"
     },
     "social": {
       "friendsTitle": "Amici",
@@ -1972,6 +1965,86 @@
       "needAge": "Indica prima il tuo anno di nascita nell’account: serve per giocare online.",
       "needEmail": "Conferma prima il tuo indirizzo e-mail nell’account: serve per giocare online.",
       "wrongGame": "Il tuo personaggio online usa la cartuccia {{character}}, e questo gioco è {{current}}. Scegli l’edizione {{character}} nel launcher per giocare online."
+    }
+  },
+  "multi": {
+    "switch": {
+      "label": "Lato del launcher",
+      "hint": "Giocatore singolo o Multigiocatore (M sulla tastiera, Visualizza sul controller)",
+      "solo": "Singolo",
+      "multi": "Multigiocatore",
+      "toMulti": "Passa al Multigiocatore",
+      "toSolo": "Passa al Giocatore singolo"
+    },
+    "tabs": {
+      "online": "Home",
+      "onlineSave": "Salvataggio online",
+      "character": "Personaggio",
+      "friends": "Amici",
+      "club": "Club",
+      "matches": "Partite",
+      "account": "Account"
+    },
+    "titles": {
+      "online": "Gioca online",
+      "onlineSave": "Salvataggio online",
+      "character": "Personaggio",
+      "friends": "Amici",
+      "club": "Club",
+      "matches": "Classifica e partite",
+      "account": "Account e sanzioni"
+    },
+    "subtitles": {
+      "online": "Inazuma Eleven · cartucce europee",
+      "onlineSave": "Conservato dal server",
+      "character": "Il tuo giocatore online",
+      "friends": "I giocatori che conosci",
+      "club": "La tua squadra di giocatori",
+      "matches": "Stagione, partite in diretta, cronologia",
+      "account": "Accesso, profilo, dispositivi"
+    },
+    "badge": "ONLINE",
+    "loading": "Caricamento…",
+    "unavailableTitle": "Multigiocatore non disponibile",
+    "unavailable": "Questo launcher non è collegato al server online.",
+    "signIn": {
+      "title": "Accedi per giocare online",
+      "desc": "Il multigiocatore richiede un account IE Recomp con un indirizzo e-mail verificato e un anno di nascita dichiarato. I tuoi salvataggi in singolo non vanno mai online."
+    },
+    "eligible": {
+      "title": "Scegli una cartuccia online",
+      "desc": "Il multigiocatore si gioca con una cartuccia europea di Inazuma Eleven (francese, inglese, italiana o spagnola; online le regioni sono mescolate):",
+      "switch": "Ne hai una: passa a quella.",
+      "none": "Non ne hai ancora nessuna: aggiungi la tua cartuccia.",
+      "add": "Aggiungi una cartuccia"
+    },
+    "server": {
+      "title": "Server",
+      "open": "Aperto",
+      "closed": "Chiuso",
+      "unknown": "Non raggiungibile"
+    },
+    "play": {
+      "friendsOnline_one": "{{count}} amico online",
+      "friendsOnline_other": "{{count}} amici online",
+      "requests_one": "{{count}} richiesta di amicizia",
+      "requests_other": "{{count}} richieste di amicizia",
+      "search": "Gioca online"
+    },
+    "profile": {
+      "since": "Creato il"
+    },
+    "save": {
+      "title": "Il tuo salvataggio online",
+      "stored": "Versione {{version}}",
+      "none": "Non ancora salvato",
+      "noneDesc": "La tua avventura online non è ancora stata salvata: viene inviata al server quando esci dal gioco.",
+      "lastUpload": "Ultimo invio",
+      "playTime": "Tempo di gioco",
+      "chapter": "Capitolo",
+      "level": "Livello",
+      "members": "Giocatori",
+      "rules": "Il salvataggio online resta sul server: non si può modificare, importare né esportare, e viene inviato di nuovo ogni volta che esci da una sessione online."
     }
   }
 }

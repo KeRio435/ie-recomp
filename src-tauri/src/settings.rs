@@ -59,6 +59,16 @@ pub enum OnPlay {
     Close,
 }
 
+/// The launcher's two sides (owner's decision of 2026-12-21): Solo (the games, their saves, mods,
+/// editor…) or Multiplayer (IE1 online only). The last one used comes back at the next start.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+    #[default]
+    Solo,
+    Multi,
+}
+
 /// The launcher's own behaviour.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -71,11 +81,13 @@ pub struct Launcher {
     /// Ask before importing or playing a save made with another version of the game (the
     /// dialog's « Don't show this message again » turns it off; Settings › Advanced turns it on).
     pub warn_other_version: bool,
+    /// The side shown: Solo or Multiplayer (the title bar's switch).
+    pub mode: Mode,
 }
 
 impl Default for Launcher {
     fn default() -> Self {
-        Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true }
+        Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo }
     }
 }
 
@@ -146,13 +158,18 @@ mod tests {
         std::fs::write(file(&d), "{\"backups\":{\"enabled\":false},\"unknown\":1}").unwrap();
         assert_eq!(load(&d).backups, backups::Settings { enabled: false, ..backups::Settings::default() });
         // The launcher's behaviour: on by default, kept, an unknown value gives the default.
-        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true });
+        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo });
         std::fs::write(file(&d), "{\"launcher\":{\"onPlay\":\"minimize\"}}").unwrap();
-        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Minimize, check_updates: true, diagnostic: false, warn_other_version: true });
+        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Minimize, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo });
         std::fs::write(file(&d), "{\"launcher\":{\"diagnostic\":true}}").unwrap();
         assert!(load(&d).launcher.diagnostic);
         std::fs::write(file(&d), "{\"launcher\":{\"checkUpdates\":false}}").unwrap();
         assert!(!load(&d).launcher.check_updates);
+        // The side last used comes back; an unknown one gives Solo.
+        std::fs::write(file(&d), "{\"launcher\":{\"mode\":\"multi\"}}").unwrap();
+        assert_eq!(load(&d).launcher.mode, Mode::Multi);
+        std::fs::write(file(&d), "{\"launcher\":{\"mode\":\"other\"}}").unwrap();
+        assert_eq!(load(&d).launcher.mode, Mode::Solo);
         std::fs::write(file(&d), "not json").unwrap();
         assert_eq!(load(&d), Settings::default());
         std::fs::remove_dir_all(&d).unwrap();

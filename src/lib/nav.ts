@@ -176,8 +176,9 @@ function arrow(dir: Dir) {
   else move(dir);
 }
 
-/** The keys and the controller for the whole window. `onBack` is Esc (B), `onTab` LB / RB. */
-export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void) {
+/** The keys and the controller for the whole window. `onBack` is Esc (B), `onTab` LB / RB,
+ *  `onMode` the controller's View (Select) button: Solo or Multiplayer. */
+export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void, onMode?: () => void) {
   useEffect(() => {
     const goBack = () => dispatchBack(onBack);
     const onKey = (e: KeyboardEvent) => {
@@ -237,7 +238,7 @@ export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void)
       const b = (i: number) => !!pad.buttons[i]?.pressed;
       const ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;
       const state: Record<string, boolean> = {
-        a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5),
+        a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), view: b(8),
         up: b(12) || ay < -0.6, down: b(13) || ay > 0.6, left: b(14) || ax < -0.6, right: b(15) || ax > 0.6,
       };
       const now = performance.now();
@@ -258,6 +259,7 @@ export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void)
         else if (name === "y") { if (!modalOpen()) page.y?.(); }
         else if (name === "lb") { if (!pageSide(-1) && !modalOpen()) onTab(-1); }
         else if (name === "rb") { if (!pageSide(1) && !modalOpen()) onTab(1); }
+        else if (name === "view") { if (!modalOpen()) onMode?.(); }
       }
     };
     const syncLoop = () => {
@@ -276,5 +278,5 @@ export function useNavigation(onBack: () => void, onTab: (step: 1 | -1) => void)
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("mousedown", onMouse);
     };
-  }, [onBack, onTab]);
+  }, [onBack, onTab, onMode]);
 }

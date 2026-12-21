@@ -1795,8 +1795,6 @@
     }
   },
   "online": {
-    "title": "Inazuma Eleven — Multijoueur",
-    "openButton": "Mode en ligne",
     "separateTitle": "Solo et Multijoueur séparés",
     "separateDesc": "Le multijoueur démarre une nouvelle aventure gérée par le serveur pour les cartouches européennes d’Inazuma Eleven (FR, EN, IT, ES mélangées). Les sauvegardes solo, modifiées ou importées n’entrent jamais en ligne.",
     "capacity": "Joueurs en ligne",
@@ -1855,11 +1853,6 @@
         "disputed": "Contesté",
         "cancelled": "Annulé"
       }
-    },
-    "tabs": {
-      "overview": "Aperçu",
-      "pvp": "JcJ",
-      "social": "Social et Coop"
     },
     "social": {
       "friendsTitle": "Amis",
@@ -1972,6 +1965,86 @@
       "needAge": "Indique d’abord ton année de naissance sur ton compte : c’est nécessaire pour jouer en ligne.",
       "needEmail": "Confirme d’abord ton adresse e-mail sur ton compte : c’est nécessaire pour jouer en ligne.",
       "wrongGame": "Ton personnage en ligne utilise la cartouche {{character}}, et ce jeu est {{current}}. Choisis l’édition {{character}} dans le launcher pour jouer en ligne."
+    }
+  },
+  "multi": {
+    "switch": {
+      "label": "Côté du launcher",
+      "hint": "Solo ou Multijoueur (M au clavier, Affichage à la manette)",
+      "solo": "Solo",
+      "multi": "Multijoueur",
+      "toMulti": "Passer en Multijoueur",
+      "toSolo": "Passer en Solo"
+    },
+    "tabs": {
+      "online": "Accueil",
+      "onlineSave": "Sauvegarde en ligne",
+      "character": "Personnage",
+      "friends": "Amis",
+      "club": "Club",
+      "matches": "Matchs",
+      "account": "Compte"
+    },
+    "titles": {
+      "online": "Jouer en ligne",
+      "onlineSave": "Sauvegarde en ligne",
+      "character": "Personnage",
+      "friends": "Amis",
+      "club": "Club",
+      "matches": "Classement et matchs",
+      "account": "Compte et sanctions"
+    },
+    "subtitles": {
+      "online": "Inazuma Eleven · cartouches européennes",
+      "onlineSave": "Gardée par le serveur",
+      "character": "Ton joueur en ligne",
+      "friends": "Les joueurs que tu connais",
+      "club": "Ton équipe de joueurs",
+      "matches": "Saison, matchs en direct, historique",
+      "account": "Connexion, profil, appareils"
+    },
+    "badge": "EN LIGNE",
+    "loading": "Chargement…",
+    "unavailableTitle": "Multijoueur indisponible",
+    "unavailable": "Ce launcher n’est pas relié au serveur en ligne.",
+    "signIn": {
+      "title": "Connecte-toi pour jouer en ligne",
+      "desc": "Le multijoueur demande un compte IE Recomp avec une adresse e-mail vérifiée et une année de naissance déclarée. Tes sauvegardes solo ne vont jamais en ligne."
+    },
+    "eligible": {
+      "title": "Choisis une cartouche en ligne",
+      "desc": "Le multijoueur se joue avec une cartouche européenne d’Inazuma Eleven (française, anglaise, italienne ou espagnole ; les régions sont mélangées en ligne) :",
+      "switch": "Tu en as une : passe dessus.",
+      "none": "Tu n’en as encore aucune : ajoute ta propre cartouche.",
+      "add": "Ajouter une cartouche"
+    },
+    "server": {
+      "title": "Serveur",
+      "open": "Ouvert",
+      "closed": "Fermé",
+      "unknown": "Injoignable"
+    },
+    "play": {
+      "friendsOnline_one": "{{count}} ami en ligne",
+      "friendsOnline_other": "{{count}} amis en ligne",
+      "requests_one": "{{count}} demande d’ami",
+      "requests_other": "{{count}} demandes d’ami",
+      "search": "Jouer en ligne"
+    },
+    "profile": {
+      "since": "Créé le"
+    },
+    "save": {
+      "title": "Ta sauvegarde en ligne",
+      "stored": "Version {{version}}",
+      "none": "Pas encore sauvegardée",
+      "noneDesc": "Ton aventure en ligne n’a pas encore été sauvegardée : elle est envoyée au serveur quand tu quittes le jeu.",
+      "lastUpload": "Dernier envoi",
+      "playTime": "Temps de jeu",
+      "chapter": "Chapitre",
+      "level": "Niveau",
+      "members": "Joueurs",
+      "rules": "La sauvegarde en ligne reste sur le serveur : elle ne se modifie pas, ne s’importe pas et ne s’exporte pas, et elle est renvoyée chaque fois que tu quittes une partie en ligne."
     }
   }
 }

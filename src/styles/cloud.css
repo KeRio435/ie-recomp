@@ -214,3 +214,41 @@
 .cloud-qr svg { width: 180px; height: 180px; }
 .cloud-code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #eaf1ff; word-break: break-all; }
 .cloud-recovery { white-space: pre; padding: 6px 8px; background: rgba(6, 16, 44, .9); border: 1px solid rgba(120, 190, 255, .2); border-radius: 3px; }
+
+/* ---------- Solo / Multiplayer (owner's decision of 2026-12-21) ----------
+   The switch in the title bar, and the Multiplayer side's own accent: the online green. */
+.app { --mp: #3ee08a; --mp2: #19a85c; }
+.mode-switch { display: inline-flex; gap: 2px; flex-shrink: 0; margin-left: -8px; }
+.tbar .mode-switch .sk { height: 28px; padding: 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; }
+.tbar .mode-switch .sk.on { padding: 0 10px 0 14px; }
+.mode-switch .sk.mode-multi.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
+  border-color: #b5ffd3; }
+.mode-switch .sk.mode-multi:not(.on) { color: #9ef0be; }
+.mode-switch .sk:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+.mode-multi .tbar::after, .mode-multi .foot::after { background: linear-gradient(90deg, var(--mp), var(--mp2)); }
+.mode-multi .nav .sk.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
+  border-color: #b5ffd3; }
+.mode-multi .nav .sk.on { filter: drop-shadow(0 6px 16px rgba(62, 224, 138, .45)); }
+.mode-multi .nav .sk.on .ic { --i2: #138a4a; }
+.mode-multi .nav .sk .ic { color: #8fe6a8; }
+.mode-multi .vt { color: var(--mp); }
+.mode-multi .side-menu .sk.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
+  border-color: #b5ffd3; }
+.mode-multi .cloud-section h3 { color: var(--mp); }
+.mode-multi .online-play-actions .sk.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
+  border-color: #b5ffd3; }
+
+.mp-ttl .tag { align-self: center; margin-bottom: 0; }
+.mp-page { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 6px; }
+.mp-page[hidden] { display: none; }
+.mp-hub, .mp-signin { display: flex; flex-direction: column; gap: 12px; max-width: 980px; }
+.mp-server .online-stat b { color: #d9ffe8; }
+.mp-play-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: KS; font-size: 15px; color: #eaf1ff; }
+.mp-play-who span { color: #9fb4dc; font-size: 13px; }
+.mp-play .online-play h3 { font-size: 16px; }
+.mp-carts { display: flex; gap: 6px; margin: 4px 0 10px; }
+.mp-eligible, .mp-signin-intro { max-width: 980px; }
+.mp-page > .empty-card { max-width: 980px; }
+.mp-play .online-play-actions .sk.lg { height: 54px; font-size: 17px; padding: 0 30px 0 34px; }
+.mp-play .online-play-actions .sk.lg .ic { width: 20px; height: 20px; }

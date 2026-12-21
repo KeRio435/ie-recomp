@@ -7,6 +7,7 @@ import * as mock from "../data/mock";
 import type { Game, SaveMarks } from "../data/types";
 import { inTauri } from "./backend";
 import { errorText } from "./errors";
+import * as preview from "./onlinePreview";
 
 export const CLOUD_CHANGED = "ie-cloud-changed";
 export const SAVES_CHANGED = "ie-saves-changed";
@@ -800,7 +801,7 @@ const unconfiguredOverview = (group: string | null): CloudOverview => ({
 });
 
 export async function accountStatus(): Promise<AccountStatus> {
-  if (!inTauri) return unconfiguredStatus;
+  if (!inTauri) return preview.previewOnline !== null ? preview.previewStatus() : unconfiguredStatus;
   return invoke<AccountStatus>("account_status");
 }
 
@@ -968,23 +969,27 @@ export async function cloudSyncAll(group?: CloudGroup | null): Promise<SyncAllRe
 }
 
 export async function onlineStatus(): Promise<OnlineServerStatus> {
-  if (!inTauri) throw new Error("Online status is only available in the desktop launcher");
+  if (!inTauri) {
+    if (preview.previewOnline !== null) return preview.previewServer;
+    throw new Error("Online status is only available in the desktop launcher");
+  }
   return invoke<OnlineServerStatus>("online_status");
 }
 
 export async function onlineLiveMatches(): Promise<OnlineLiveMatches> {
-  if (!inTauri) return { activeCount: 0, totalSpectators: 0, matches: [] };
+  if (!inTauri) return preview.previewLive;
   return invoke<OnlineLiveMatches>("online_live_matches");
 }
 
 export async function onlineLeaderboard(season?: number | null): Promise<OnlineLeaderboard> {
   const normalized = season != null && Number.isFinite(season) ? Math.max(1, Math.trunc(season)) : null;
-  if (!inTauri) return { season: normalized ?? 1, entries: [] };
+  if (!inTauri) return preview.previewOnline !== null ? preview.previewLeaderboard : { season: normalized ?? 1, entries: [] };
   return invoke<OnlineLeaderboard>("online_leaderboard", { season: normalized });
 }
 
 export async function onlineMyMatches(): Promise<OnlineMyMatches> {
   if (!inTauri) {
+    if (preview.previewCharacter()) return preview.previewMyMatches;
     return {
       rating: { season: 1, elo: 1000, wins: 0, losses: 0, draws: 0 },
       matches: [],
@@ -998,7 +1003,7 @@ function structuredOnlineError(code: string, message: string): Error {
 }
 
 export async function onlineFriends(): Promise<OnlineFriends> {
-  if (!inTauri) return { friends: [], incomingRequests: [], outgoingRequests: [] };
+  if (!inTauri) return preview.previewCharacter() ? preview.previewFriends : { friends: [], incomingRequests: [], outgoingRequests: [] };
   return invoke<OnlineFriends>("online_friends");
 }
 
@@ -1041,7 +1046,7 @@ export async function onlineRemoveFriend(id: string): Promise<void> {
 }
 
 export async function onlineMyClub(): Promise<OnlineClub | null> {
-  if (!inTauri) return null;
+  if (!inTauri) return preview.previewCharacter() ? preview.previewClub : null;
   return invoke<OnlineClub | null>("online_my_club");
 }
 
@@ -1086,7 +1091,7 @@ export async function onlineMyCoopMilestones(): Promise<OnlineCoopMilestone[]> {
 }
 
 export async function onlineCharacterMe(): Promise<OnlineCharacter | null> {
-  if (!inTauri) return null;
+  if (!inTauri) return preview.previewCharacter();
   return invoke<OnlineCharacter | null>("online_character_me");
 }
 

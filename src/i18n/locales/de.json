@@ -1795,8 +1795,6 @@
     }
   },
   "online": {
-    "title": "Inazuma Eleven — Mehrspieler",
-    "openButton": "Online-Modus",
     "separateTitle": "Solo vs. Online (getrennte Spielstände)",
     "separateDesc": "Der Online-Mehrspieler startet ein neues, vom Server verwaltetes Abenteuer für europäische Module von Inazuma Eleven (FR, EN, IT, ES gemischt). Solo-Spielstände sowie bearbeitete oder importierte Spielstände werden niemals in den Online-Modus übernommen.",
     "capacity": "Spieler online",
@@ -1855,11 +1853,6 @@
         "disputed": "Strittig",
         "cancelled": "Abgebrochen"
       }
-    },
-    "tabs": {
-      "overview": "Übersicht",
-      "pvp": "PvP",
-      "social": "Soziales & Koop"
     },
     "social": {
       "friendsTitle": "Freunde",
@@ -1972,6 +1965,86 @@
       "needAge": "Gib zuerst dein Geburtsjahr in deinem Konto an: Es wird zum Online-Spielen benötigt.",
       "needEmail": "Bestätige zuerst deine E-Mail-Adresse in deinem Konto: Sie wird zum Online-Spielen benötigt.",
       "wrongGame": "Deine Online-Figur nutzt das Modul {{character}}, und dieses Spiel ist {{current}}. Wähle die Edition {{character}} im Launcher, um online zu spielen."
+    }
+  },
+  "multi": {
+    "switch": {
+      "label": "Launcher-Bereich",
+      "hint": "Einzelspieler oder Mehrspieler (M auf der Tastatur, Ansicht-Taste am Controller)",
+      "solo": "Einzelspieler",
+      "multi": "Mehrspieler",
+      "toMulti": "Zu Mehrspieler wechseln",
+      "toSolo": "Zu Einzelspieler wechseln"
+    },
+    "tabs": {
+      "online": "Start",
+      "onlineSave": "Online-Spielstand",
+      "character": "Figur",
+      "friends": "Freunde",
+      "club": "Club",
+      "matches": "Spiele",
+      "account": "Konto"
+    },
+    "titles": {
+      "online": "Online spielen",
+      "onlineSave": "Online-Spielstand",
+      "character": "Figur",
+      "friends": "Freunde",
+      "club": "Club",
+      "matches": "Rangliste und Spiele",
+      "account": "Konto und Sanktionen"
+    },
+    "subtitles": {
+      "online": "Inazuma Eleven · europäische Module",
+      "onlineSave": "Vom Server verwahrt",
+      "character": "Dein Online-Spieler",
+      "friends": "Spieler, die du kennst",
+      "club": "Dein Team aus Spielern",
+      "matches": "Saison, Live-Spiele, Verlauf",
+      "account": "Anmeldung, Profil, Geräte"
+    },
+    "badge": "ONLINE",
+    "loading": "Wird geladen…",
+    "unavailableTitle": "Mehrspieler nicht verfügbar",
+    "unavailable": "Dieser Launcher ist nicht mit dem Online-Server verbunden.",
+    "signIn": {
+      "title": "Melde dich an, um online zu spielen",
+      "desc": "Für den Mehrspielermodus brauchst du ein IE-Recomp-Konto mit bestätigter E-Mail-Adresse und angegebenem Geburtsjahr. Deine Einzelspieler-Spielstände gehen nie online."
+    },
+    "eligible": {
+      "title": "Wähle ein Online-Modul",
+      "desc": "Mehrspieler läuft mit einem europäischen Inazuma-Eleven-Modul (Französisch, Englisch, Italienisch oder Spanisch; online werden die Regionen gemischt):",
+      "switch": "Du hast eines: wechsle dazu.",
+      "none": "Du hast noch keines: füge dein eigenes Modul hinzu.",
+      "add": "Modul hinzufügen"
+    },
+    "server": {
+      "title": "Server",
+      "open": "Offen",
+      "closed": "Geschlossen",
+      "unknown": "Nicht erreichbar"
+    },
+    "play": {
+      "friendsOnline_one": "{{count}} Freund online",
+      "friendsOnline_other": "{{count}} Freunde online",
+      "requests_one": "{{count}} Freundschaftsanfrage",
+      "requests_other": "{{count}} Freundschaftsanfragen",
+      "search": "Online spielen"
+    },
+    "profile": {
+      "since": "Erstellt am"
+    },
+    "save": {
+      "title": "Dein Online-Spielstand",
+      "stored": "Version {{version}}",
+      "none": "Noch nicht gespeichert",
+      "noneDesc": "Dein Online-Abenteuer wurde noch nicht gespeichert: Es wird an den Server gesendet, wenn du das Spiel verlässt.",
+      "lastUpload": "Letzte Übertragung",
+      "playTime": "Spielzeit",
+      "chapter": "Kapitel",
+      "level": "Stufe",
+      "members": "Spieler",
+      "rules": "Der Online-Spielstand bleibt auf dem Server: Er lässt sich weder bearbeiten noch importieren oder exportieren und wird jedes Mal zurückgesendet, wenn du eine Online-Sitzung verlässt."
     }
   }
 }

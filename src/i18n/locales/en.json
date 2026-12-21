@@ -1795,8 +1795,6 @@
     }
   },
   "online": {
-    "title": "Inazuma Eleven — Multiplayer",
-    "openButton": "Online mode",
     "separateTitle": "Solo vs Online (separate saves)",
     "separateDesc": "Online multiplayer starts a fresh server-managed adventure for European Inazuma Eleven cartridges (FR, EN, IT, ES mixed together). Solo saves and modified or imported saves are never imported into online mode.",
     "capacity": "Players online",
@@ -1855,11 +1853,6 @@
         "disputed": "Disputed",
         "cancelled": "Cancelled"
       }
-    },
-    "tabs": {
-      "overview": "Overview",
-      "pvp": "PvP",
-      "social": "Social & Co-op"
     },
     "social": {
       "friendsTitle": "Friends",
@@ -1972,6 +1965,86 @@
       "needAge": "Declare your birth year on your account first: it is needed to play online.",
       "needEmail": "Confirm your e-mail address on your account first: it is needed to play online.",
       "wrongGame": "Your online character uses the {{character}} cartridge, and this game is {{current}}. Pick the {{character}} edition in the launcher to play online."
+    }
+  },
+  "multi": {
+    "switch": {
+      "label": "Launcher side",
+      "hint": "Solo or Multiplayer (M on the keyboard, View on a controller)",
+      "solo": "Solo",
+      "multi": "Multiplayer",
+      "toMulti": "Switch to Multiplayer",
+      "toSolo": "Switch to Solo"
+    },
+    "tabs": {
+      "online": "Home",
+      "onlineSave": "Online save",
+      "character": "Character",
+      "friends": "Friends",
+      "club": "Club",
+      "matches": "Matches",
+      "account": "Account"
+    },
+    "titles": {
+      "online": "Play online",
+      "onlineSave": "Online save",
+      "character": "Character",
+      "friends": "Friends",
+      "club": "Club",
+      "matches": "Ranking & matches",
+      "account": "Account & sanctions"
+    },
+    "subtitles": {
+      "online": "Inazuma Eleven · European cartridges",
+      "onlineSave": "Kept by the server",
+      "character": "Your online player",
+      "friends": "Players you know",
+      "club": "Your team of players",
+      "matches": "Season, live matches, history",
+      "account": "Sign-in, profile, devices"
+    },
+    "badge": "ONLINE",
+    "loading": "Loading…",
+    "unavailableTitle": "Multiplayer unavailable",
+    "unavailable": "This launcher is not linked to the online server.",
+    "signIn": {
+      "title": "Sign in to play online",
+      "desc": "Multiplayer needs an IE Recomp account with a verified e-mail address and a declared birth year. Your solo saves never go online."
+    },
+    "eligible": {
+      "title": "Choose an online cartridge",
+      "desc": "Multiplayer plays with a European Inazuma Eleven cartridge (French, English, Italian or Spanish; regions are mixed online):",
+      "switch": "You have one: switch to it.",
+      "none": "You have none of them yet: add your own cartridge.",
+      "add": "Add a cartridge"
+    },
+    "server": {
+      "title": "Server",
+      "open": "Open",
+      "closed": "Closed",
+      "unknown": "Unreachable"
+    },
+    "play": {
+      "friendsOnline_one": "{{count}} friend online",
+      "friendsOnline_other": "{{count}} friends online",
+      "requests_one": "{{count}} friend request",
+      "requests_other": "{{count}} friend requests",
+      "search": "Play online"
+    },
+    "profile": {
+      "since": "Created"
+    },
+    "save": {
+      "title": "Your online save",
+      "stored": "Version {{version}}",
+      "none": "Not saved yet",
+      "noneDesc": "Your online adventure has not been saved yet: it is sent to the server when you leave the game.",
+      "lastUpload": "Last upload",
+      "playTime": "Play time",
+      "chapter": "Chapter",
+      "level": "Level",
+      "members": "Players",
+      "rules": "The online save stays on the server: it cannot be edited, imported or exported, and it is sent back each time you leave an online session."
     }
   }
 }

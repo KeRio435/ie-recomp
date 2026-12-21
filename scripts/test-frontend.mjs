@@ -2198,20 +2198,20 @@ describe("Online PvP Hub (5.3 leaderboard, live matches, personal history)", () 
     );
   });
 
-  test("AccountCloud OnlineIe1Modal wires PvP Overview strictly gated behind status.configured with full 6-locale coverage", () => {
+  test("AccountCloud OnlineHub wires PvP Overview strictly gated behind status.configured with full 6-locale coverage", () => {
     const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    const modalIdx = accountCloudSrc.indexOf("function OnlineIe1Modal");
-    assert.ok(modalIdx > 0, "OnlineIe1Modal must exist in AccountCloud.tsx");
+    const modalIdx = accountCloudSrc.indexOf("function OnlineHub");
+    assert.ok(modalIdx > 0, "OnlineHub must exist in AccountCloud.tsx");
     const badgeIdx = accountCloudSrc.indexOf("export function AccountBadge", modalIdx);
     const modalSrc = accountCloudSrc.slice(modalIdx, badgeIdx);
 
     assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return;/);
     assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return null;/);
-    assert.ok(modalSrc.includes("onlineLiveMatches()"), "OnlineIe1Modal must fetch live matches");
-    assert.ok(modalSrc.includes("onlineLeaderboard()"), "OnlineIe1Modal must fetch seasonal leaderboard");
-    assert.ok(modalSrc.includes("onlineMyMatches()"), "OnlineIe1Modal must fetch personal matches");
-    assert.ok(!modalSrc.includes("profile?.email"), "OnlineIe1Modal must never render player emails");
-    assert.ok(!modalSrc.includes("profile?.id"), "OnlineIe1Modal must never render account IDs");
+    assert.ok(modalSrc.includes("onlineLiveMatches()"), "OnlineHub must fetch live matches");
+    assert.ok(modalSrc.includes("onlineLeaderboard()"), "OnlineHub must fetch seasonal leaderboard");
+    assert.ok(modalSrc.includes("onlineMyMatches()"), "OnlineHub must fetch personal matches");
+    assert.ok(!modalSrc.includes("profile?.email"), "OnlineHub must never render player emails");
+    assert.ok(!modalSrc.includes("profile?.id"), "OnlineHub must never render account IDs");
 
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
@@ -2412,17 +2412,19 @@ describe("Online Social & Co-op Hub (5.2 friends, clubs, trades; 5.4 co-op miles
     );
   });
 
-  test("OnlineIe1Modal gates Social & Co-op hub behind status.configured & character, leaks zero private fields, and covers all 6 locales", () => {
+  test("OnlineHub gates Social & Co-op hub behind status.configured & character, leaks zero private fields, and covers all 6 locales", () => {
     const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    const modalIdx = accountCloudSrc.indexOf("function OnlineIe1Modal");
-    assert.ok(modalIdx > 0, "OnlineIe1Modal must exist in AccountCloud.tsx");
+    const modalIdx = accountCloudSrc.indexOf("function OnlineHub");
+    assert.ok(modalIdx > 0, "OnlineHub must exist in AccountCloud.tsx");
     const badgeIdx = accountCloudSrc.indexOf("export function AccountBadge", modalIdx);
     const modalSrc = accountCloudSrc.slice(modalIdx, badgeIdx);
 
     assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return;/);
     assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return null;/);
     assert.match(modalSrc, /const hasCharacter = Boolean\(status\.signedIn && character\);/);
-    assert.match(modalSrc, /activeTab === "social" && hasCharacter && character/);
+    // Friends and Club are pages of the Multiplayer side: shown only once a character exists.
+    assert.match(modalSrc, /section === "friends" && \(gate \?\? \(character &&/);
+    assert.match(modalSrc, /section === "club" && \(gate \?\? \(character &&/);
     for (const fn of [
       "onlineFriends()",
       "onlineSendFriendRequest(",
@@ -2435,15 +2437,17 @@ describe("Online Social & Co-op Hub (5.2 friends, clubs, trades; 5.4 co-op miles
       "onlineMyTrades()",
       "onlineMyCoopMilestones()",
     ]) {
-      assert.ok(modalSrc.includes(fn), `OnlineIe1Modal must wire ${fn}`);
+      assert.ok(modalSrc.includes(fn), `OnlineHub must wire ${fn}`);
     }
-    assert.ok(!modalSrc.includes("profile?.email"), "OnlineIe1Modal must never render player emails");
-    assert.ok(!modalSrc.includes("profile?.id"), "OnlineIe1Modal must never render account IDs");
-    assert.ok(!modalSrc.includes("accountId"), "OnlineIe1Modal must never render account IDs");
+    assert.ok(!modalSrc.includes("profile?.email"), "OnlineHub must never render player emails");
+    assert.ok(!modalSrc.includes("profile?.id"), "OnlineHub must never render account IDs");
+    assert.ok(!modalSrc.includes("accountId"), "OnlineHub must never render account IDs");
 
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
-      assert.ok(cat.online?.tabs?.overview && cat.online?.tabs?.pvp && cat.online?.tabs?.social, `${loc}.json missing online.tabs`);
+      for (const tab of ["online", "onlineSave", "character", "friends", "club", "matches", "account"]) {
+        assert.equal(typeof cat.multi?.tabs?.[tab], "string", `${loc}.json missing multi.tabs.${tab}`);
+      }
       for (const role of ["leader", "officer", "member"]) {
         assert.equal(typeof cat.online?.social?.roles?.[role], "string", `${loc}.json missing online.social.roles.${role}`);
       }
@@ -3065,6 +3069,30 @@ describe("Tag component", () => {
     const base = css.match(/\n\.tag \{([^}]*)\}/)?.[1] ?? "";
     for (const rule of ["flex: none", "white-space: nowrap", "overflow: visible", "max-width: none", "transform: skewX(var(--skew-icon))"]) {
       assert.ok(base.includes(rule), `.tag must keep "${rule}"`);
+    }
+  });
+});
+
+// ---------- Solo / Multiplayer: two sides of the launcher (owner's decision of 2026-12-21) ----------
+describe("Solo and Multiplayer sides", () => {
+  test("the Multiplayer side has no solo page, hides the offline shortcuts and solo settings, and is remembered", () => {
+    const nav = readFileSync(join(srcDir, "components", "Nav.tsx"), "utf8");
+    const multi = nav.match(/export const multiPages[^=]*=\s*\[([\s\S]*?)\];/)?.[1] ?? "";
+    for (const id of ["online", "onlineSave", "character", "friends", "club", "matches", "account", "settings"]) assert.ok(multi.includes(`"${id}"`), `multiPages must list ${id}`);
+    for (const id of ["saves", "mods", "gallery", "editor", "achievements"]) assert.ok(!multi.includes(`"${id}"`), `multiPages must not list ${id}`);
+    const binder = readFileSync(join(srcDir, "components", "Binder.tsx"), "utf8");
+    for (const a of ["fast_forward", "rewind", "save_state", "load_state", "turbo"]) assert.ok(binder.includes(`"${a}"`), `offlineShortcuts must hide ${a}`);
+    const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    assert.match(settings, /soloOnlySettings = \["saves", "folders", "android", "account"\]/);
+    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    assert.match(app, /setLauncherSettings\(\{ \.\.\.c, mode: m \}\)/);
+    assert.match(app, /onMode=\{online \? setMode : undefined\}/);
+    // The old « Online mode » button and modal are gone: the Multiplayer pages replace them.
+    const cloud = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    assert.ok(!cloud.includes("online.openButton") && !cloud.includes("OnlineIe1Modal"));
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      for (const k of ["solo", "multi", "label", "hint"]) assert.equal(typeof cat.multi?.switch?.[k], "string", `${loc}.json missing multi.switch.${k}`);
     }
   });
 });

@@ -160,7 +160,13 @@ const labelOrder = sortLabels(dsButtons, spots);
 const labelOrder3ds = sortLabels(consoleButtons3ds, spots3ds);
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
-export function Binder({ settings, onChange, is3ds = false }: { settings: GameSettings; onChange: (changes: GameSettings) => void; is3ds?: boolean }) {
+/** The shortcuts the game turns off online (fast forward, rewind, quick saves…): never shown on the
+ *  Multiplayer side. */
+export const offlineShortcuts: Action[] = ["fast_forward", "fast_forward_toggle", "turbo", "turbo_toggle", "rewind", "save_state", "load_state", "state_slot_prev", "state_slot_next", "debug_dump"];
+
+export function Binder({ settings, onChange, is3ds = false, online = false }: { settings: GameSettings; onChange: (changes: GameSettings) => void; is3ds?: boolean;
+  /** The Multiplayer side: the shortcuts turned off online are not shown. */
+  online?: boolean }) {
   const { t } = useTranslation();
   const style = usePadStyle();
   const [device, setDevice] = useState<Device>(() => ((navigator.getGamepads?.() ?? []).some(Boolean) ? "gamepad" : "keyboard"));
@@ -381,7 +387,7 @@ export function Binder({ settings, onChange, is3ds = false }: { settings: GameSe
         {chips(activeChosen)}
       </div>
       <div className="vt binder-vt">{t("settings.binder.shortcuts")}</div>
-      {(is3ds ? [...shortcuts3ds] : [...shortcuts, ...stylus]).map((a) => (
+      {(is3ds ? [...shortcuts3ds] : [...shortcuts, ...stylus]).filter((a) => !online || !offlineShortcuts.includes(a)).map((a) => (
         <div key={a} className="opt bind-row">
           {/* The port's own features say in a sentence what they do (as in the pause menu). */}
           <div className="tx"><b>{name(a)}</b>{t(`settings.binder.help.${a}`, { defaultValue: "" }) && <small>{t(`settings.binder.help.${a}`)}</small>}</div>

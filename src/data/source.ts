@@ -345,8 +345,12 @@ export async function importInstall(): Promise<ImportReport | null> {
 export type OnPlay = "stay" | "minimize" | "close";
 /** `diagnostic`: the game writes its detailed logs (Settings › Advanced, report.rs).
  *  `warnOtherVersion`: ask before importing or playing a save made with another version. */
-export interface LauncherSettings { onPlay: OnPlay; checkUpdates: boolean; diagnostic: boolean; warnOtherVersion: boolean }
-const mockLauncher: LauncherSettings = { onPlay: "stay", checkUpdates: true, diagnostic: new URLSearchParams(typeof location !== "undefined" ? location.search : "").has("diag"), warnOtherVersion: true };
+/** The launcher's two sides (the title bar's switch): Solo, or Multiplayer (IE1 online). */
+export type LauncherMode = "solo" | "multi";
+export interface LauncherSettings { onPlay: OnPlay; checkUpdates: boolean; diagnostic: boolean; warnOtherVersion: boolean; mode?: LauncherMode }
+// In the browser, "?mode=multi" opens the Multiplayer side (screenshots).
+const launcherParams = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
+const mockLauncher: LauncherSettings = { onPlay: "stay", checkUpdates: true, diagnostic: launcherParams.has("diag"), warnOtherVersion: true, mode: launcherParams.get("mode") === "multi" ? "multi" : "solo" };
 
 export async function launcherSettings(): Promise<LauncherSettings> {
   return inTauri ? invoke<LauncherSettings>("launcher_settings") : { ...mockLauncher };

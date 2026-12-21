@@ -1795,8 +1795,6 @@
     }
   },
   "online": {
-    "title": "Inazuma Eleven — Multijugador",
-    "openButton": "Modo en línea",
     "separateTitle": "Solitario y En línea (partidas separadas)",
     "separateDesc": "El multijugador en línea empieza una aventura nueva gestionada por el servidor para los cartuchos europeos de Inazuma Eleven (FR, EN, IT, ES mezclados). Las partidas en solitario y las partidas modificadas o importadas nunca se importan al modo en línea.",
     "capacity": "Jugadores en línea",
@@ -1855,11 +1853,6 @@
         "disputed": "En disputa",
         "cancelled": "Cancelado"
       }
-    },
-    "tabs": {
-      "overview": "Resumen",
-      "pvp": "JcJ",
-      "social": "Social y Coop"
     },
     "social": {
       "friendsTitle": "Amigos",
@@ -1972,6 +1965,86 @@
       "needAge": "Indica primero tu año de nacimiento en tu cuenta: es necesario para jugar en línea.",
       "needEmail": "Confirma primero tu dirección de correo en tu cuenta: es necesario para jugar en línea.",
       "wrongGame": "Tu personaje en línea usa el cartucho {{character}} y este juego es {{current}}. Elige la edición {{character}} en el launcher para jugar en línea."
+    }
+  },
+  "multi": {
+    "switch": {
+      "label": "Modo del launcher",
+      "hint": "Un jugador o Multijugador (M en el teclado, Vista en el mando)",
+      "solo": "Un jugador",
+      "multi": "Multijugador",
+      "toMulti": "Pasar a Multijugador",
+      "toSolo": "Pasar a Un jugador"
+    },
+    "tabs": {
+      "online": "Inicio",
+      "onlineSave": "Partida en línea",
+      "character": "Personaje",
+      "friends": "Amigos",
+      "club": "Club",
+      "matches": "Partidos",
+      "account": "Cuenta"
+    },
+    "titles": {
+      "online": "Jugar en línea",
+      "onlineSave": "Partida en línea",
+      "character": "Personaje",
+      "friends": "Amigos",
+      "club": "Club",
+      "matches": "Clasificación y partidos",
+      "account": "Cuenta y sanciones"
+    },
+    "subtitles": {
+      "online": "Inazuma Eleven · cartuchos europeos",
+      "onlineSave": "Guardada por el servidor",
+      "character": "Tu jugador en línea",
+      "friends": "Los jugadores que conoces",
+      "club": "Tu equipo de jugadores",
+      "matches": "Temporada, partidos en directo, historial",
+      "account": "Inicio de sesión, perfil, dispositivos"
+    },
+    "badge": "EN LÍNEA",
+    "loading": "Cargando…",
+    "unavailableTitle": "Multijugador no disponible",
+    "unavailable": "Este launcher no está conectado al servidor en línea.",
+    "signIn": {
+      "title": "Inicia sesión para jugar en línea",
+      "desc": "El multijugador necesita una cuenta de IE Recomp con un correo verificado y un año de nacimiento declarado. Tus partidas de un jugador nunca van en línea."
+    },
+    "eligible": {
+      "title": "Elige un cartucho en línea",
+      "desc": "El multijugador se juega con un cartucho europeo de Inazuma Eleven (francés, inglés, italiano o español; en línea las regiones se mezclan):",
+      "switch": "Tienes uno: cambia a él.",
+      "none": "Todavía no tienes ninguno: añade tu propio cartucho.",
+      "add": "Añadir un cartucho"
+    },
+    "server": {
+      "title": "Servidor",
+      "open": "Abierto",
+      "closed": "Cerrado",
+      "unknown": "Sin conexión"
+    },
+    "play": {
+      "friendsOnline_one": "{{count}} amigo en línea",
+      "friendsOnline_other": "{{count}} amigos en línea",
+      "requests_one": "{{count}} solicitud de amistad",
+      "requests_other": "{{count}} solicitudes de amistad",
+      "search": "Jugar en línea"
+    },
+    "profile": {
+      "since": "Creado el"
+    },
+    "save": {
+      "title": "Tu partida en línea",
+      "stored": "Versión {{version}}",
+      "none": "Aún sin guardar",
+      "noneDesc": "Tu aventura en línea todavía no se ha guardado: se envía al servidor cuando sales del juego.",
+      "lastUpload": "Último envío",
+      "playTime": "Tiempo de juego",
+      "chapter": "Capítulo",
+      "level": "Nivel",
+      "members": "Jugadores",
+      "rules": "La partida en línea se queda en el servidor: no se puede modificar, importar ni exportar, y se vuelve a enviar cada vez que sales de una sesión en línea."
     }
   }
 }

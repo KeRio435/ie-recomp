@@ -3,7 +3,7 @@ import { music as musicPlayer, useMusicPause, useMusicState } from "./lib/music"
 import { MusicMenu } from "./components/MusicMenu";
 import { useTranslation } from "react-i18next";
 import { TitleBar } from "./components/TitleBar";
-import { Nav, pages, type PageId } from "./components/Nav";
+import { Nav, multiPages, pageLabel, pages, pagesOf, type MultiPageId, type PageId } from "./components/Nav";
 import { Footer, type Hint } from "./components/Footer";
 import { GameMenu, LangMenu, SaveMenu } from "./components/Menus";
 import { News } from "./components/News";
@@ -14,6 +14,7 @@ import { Mods } from "./pages/Mods";
 import { Achievements } from "./pages/Achievements";
 import { Gallery } from "./pages/Gallery";
 import { Settings } from "./pages/Settings";
+import { Multiplayer } from "./pages/Multiplayer";
 import { Editor } from "./pages/Editor";
 import { Editor3ds } from "./pages/Editor3ds";
 import { useUpdates } from "./lib/updates";
@@ -25,10 +26,10 @@ import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
 import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isComingSoon, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
-import { searchableSettings } from "./pages/Settings";
+import { searchableSettings, soloOnlySettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./lib/backend";
-import { GAME_STARTED } from "./lib/cloud";
+import { CLOUD_CHANGED, GAME_STARTED, accountStatus, type AccountStatus } from "./lib/cloud";
 import { achievementsFor } from "./data/achievements";
 import type { Game, Mod, Save, Shot } from "./data/types";
 import { Backdrop, reloadArt } from "./lib/art";
@@ -37,7 +38,7 @@ import { errorCode, errorParams, errorText } from "./lib/errors";
 import { usePreparation, type Prep } from "./lib/preparation";
 import i18nInstance, { gameLanguages, languages, setLanguage } from "./i18n";
 import { takeGameChoice } from "./lib/pad";
-import type { LogFile } from "./data/source";
+import type { LauncherMode, LogFile } from "./data/source";
 import { mockReportDraft } from "./data/mock";
 
 /** In the browser, "?logs" opens the logs window, "?bug" the bug report ("?bug=filled": filled
@@ -50,7 +51,10 @@ type Menu = "save" | "lang" | "game" | "music" | null;
 /** Before the versions are read (Rust `versions`): IE2 Tempête de Feu. */
 const defaultGame: Game = { id: "BEEF", nameKey: "games.fire", region: "FR", art: "a18", ready: true, current: true };
 
+const multiHints: [Hint, string][] = [["UD", "hints.select"], ["A", "hints.edit"], ["B", "hints.back"], ["LR", "hints.tabs"]];
 const hints: Record<PageId, [Hint, string][]> = {
+  online: [["A", "hints.play"], ["B", "hints.back"], ["LR", "hints.tabs"], ["K", "hints.search"]],
+  onlineSave: multiHints, character: multiHints, friends: multiHints, club: multiHints, matches: multiHints, account: multiHints,
   home: [["A", "hints.play"], ["B", "hints.back"], ["LR", "hints.tabs"], ["K", "hints.search"]],
   saves: [["A", "hints.play"], ["UD", "hints.select"], ["X", "hints.duplicate"], ["B", "hints.back"], ["LR", "hints.tabs"]],
   mods: [["A", "hints.toggle"], ["UD", "hints.select"], ["B", "hints.back"], ["LR", "hints.tabs"]],
@@ -65,7 +69,7 @@ const hints3dsSaves: [Hint, string][] = [["A", "hints.play"], ["B", "hints.back"
 /** Reads the initial state from the address (#page/menu), handy for screenshots and development. */
 function fromHash(): { page: PageId; menu: Menu; news: boolean } {
   const [p, m] = location.hash.slice(1).split("/");
-  const page = (pages.some(([id]) => id === p) ? p : "home") as PageId;
+  const page = ([...pages, ...multiPages].some(([id]) => id === p) ? p : "home") as PageId;
   return { page, menu: (["save", "lang", "game"].includes(m) ? m : null) as Menu, news: m === "news" };
 }
 
@@ -109,6 +113,36 @@ export default function App() {
   const { t, i18n } = useTranslation();
   const init = useMemo(fromHash, []);
   const [page, setPage] = useState<PageId>(init.page);
+  // The side shown (Solo or Multiplayer), the last one used (launcher settings). The switch is
+  // there only when the launcher has an online server (the account is configured).
+  const [mode, setModeState] = useState<LauncherMode>("solo");
+  const modeRef = useRef<LauncherMode>("solo");
+  modeRef.current = mode;
+  const [account, setAccount] = useState<AccountStatus | null>(null);
+  const refreshAccount = useCallback(() => { accountStatus().then(setAccount).catch(() => setAccount({ configured: false, signedIn: false, profile: null, policy: null, offline: true })); }, []);
+  useEffect(() => {
+    refreshAccount();
+    window.addEventListener(CLOUD_CHANGED, refreshAccount);
+    return () => window.removeEventListener(CLOUD_CHANGED, refreshAccount);
+  }, [refreshAccount]);
+  const online = !!account?.configured;
+  useEffect(() => {
+    launcherSettings().then((c) => {
+      if (c.mode !== "multi") return;
+      setModeState("multi");
+      setPage((p) => (multiPages.some(([id]) => id === p) ? p : "online"));
+    }).catch(() => {});
+  }, []);
+  // No online server: the Solo side only.
+  useEffect(() => { if (account && !account.configured && mode === "multi") { setModeState("solo"); setPage("home"); } }, [account, mode]);
+  const setMode = useCallback((m: LauncherMode) => {
+    if (m === modeRef.current) return;
+    setModeState(m);
+    setMenu(null);
+    // Settings is on both sides; any other page goes to the side's home.
+    setPage((p) => (p === "settings" ? p : m === "multi" ? "online" : "home"));
+    launcherSettings().then((c) => setLauncherSettings({ ...c, mode: m })).catch(() => {});
+  }, []);
   const [menu, setMenu] = useState<Menu>(init.menu);
   const [news, setNews] = useState(init.news);
   const [saves, setSaves] = useState<Save[] | null>(null);
@@ -315,9 +349,10 @@ export default function App() {
     if (!chosen) return;
     chosen.then((latest) => {
       versionChanged();
-      return readiness().then((r) => { if (latest && picker.shown() === id) { setReady(r); setPage("home"); } });
+      return readiness().then((r) => { if (latest && picker.shown() === id) { setReady(r); setPage(modeRef.current === "multi" ? "online" : "home"); } });
     }).catch(fail);
   };
+  const pickOnline = pickGame;
   // The region in use of each game is the one played last.
   useEffect(() => { if (game.ready && games.length) rememberRegion(game); }, [game, games.length]);
   /** Another region of the game played (the compact switch): that region's cartridge. */
@@ -467,9 +502,11 @@ export default function App() {
   }, []);
   const tab = useCallback((step: 1 | -1) => {
     setMenu(null);
-    setPage((p) => pages[(pages.findIndex(([id]) => id === p) + step + pages.length) % pages.length][0]);
+    const list = pagesOf(modeRef.current);
+    setPage((p) => list[(list.findIndex(([id]) => id === p) + step + list.length) % list.length][0]);
   }, []);
-  useNavigation(back, tab);
+  const toggleMode = useCallback(() => { if (online) setMode(modeRef.current === "solo" ? "multi" : "solo"); }, [online, setMode]);
+  useNavigation(back, tab, toggleMode);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (navigationPaused()) return;
@@ -483,32 +520,44 @@ export default function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === "KeyQ" || e.code === "KeyE") { const step = e.code === "KeyE" ? 1 : -1; if (!pageSide(step) && !modalOpen()) tab(step); }
+      // M switches between Solo and Multiplayer.
+      if (e.code === "KeyM" && !modalOpen()) toggleMode();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [back, tab]);
+  }, [back, tab, toggleMode]);
 
-  // What the search can reach: actions, pages, settings, saves, mods, languages.
-  const searchItems = useMemo((): SearchItem[] => {
+  /** The Solo side's own actions (saves, mods, screenshots): never shown on the Multiplayer side. */
+  const soloSearch = (): SearchItem[] => {
     const g = (k: string) => t(`search.groups.${k}`);
-    const goSettings = (section: string) => { setPage("settings"); setSettingsAt((a) => ({ section, n: (a?.n ?? 0) + 1 })); };
     return [
-      { id: "action:play", group: g("actions"), label: t("search.play"), icon: "ball", run: () => { setPage("home"); play(); } },
       ...(!ctr && saves?.length ? [{ id: "action:newGame", group: g("actions"), label: t("home.newFile"), icon: "ball", run: () => setConfirmNew(true) } as SearchItem] : []),
-      { id: "action:updates", group: g("actions"), label: t("search.updates"), icon: "refresh", run: () => setNews(true) },
       { id: "action:importSave", group: g("actions"), label: t("search.importSave"), icon: "import", run: saveActions.onImport },
       { id: "action:installMod", group: g("actions"), label: t("search.installMod"), icon: "mods", run: () => { setPage("mods"); onInstallMod(); } },
       { id: "action:shots", group: g("actions"), label: t("search.openShots"), icon: "image", run: () => void openFolder("shots") },
       { id: "action:data", group: g("actions"), label: t("search.openData"), icon: "folder", run: () => void openFolder("data") },
-      ...pages.map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(`tabs.${id}`), icon, run: () => setPage(id),
+    ];
+  };
+  // What the search can reach: actions, pages, settings, saves, mods, languages.
+  const searchItems = useMemo((): SearchItem[] => {
+    const g = (k: string) => t(`search.groups.${k}`);
+    const goSettings = (section: string) => { setPage("settings"); setSettingsAt((a) => ({ section, n: (a?.n ?? 0) + 1 })); };
+    const solo = mode === "solo";
+    return [
+      solo ? { id: "action:play", group: g("actions"), label: t("search.play"), icon: "ball", run: () => { setPage("home"); play(); } } as SearchItem
+        : { id: "action:playOnline", group: g("actions"), label: t("multi.play.search"), icon: "bolt", run: () => setPage("online") } as SearchItem,
+      ...(online ? [{ id: "action:mode", group: g("actions"), label: t(solo ? "multi.switch.toMulti" : "multi.switch.toSolo"), icon: "globe", run: () => setMode(solo ? "multi" : "solo") } as SearchItem] : []),
+      ...(solo ? soloSearch() : []),
+      { id: "action:updates", group: g("actions"), label: t("search.updates"), icon: "refresh", run: () => setNews(true) },
+      ...pagesOf(mode).map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(pageLabel(id, mode)), icon, run: () => setPage(id),
         // The editor is found by what it changes too ("players", "growth"…), for IE3 as for the DS games.
         keywords: id === "editor" ? (ctr ? ["players", "name", "short", "position", "element", "curve", "techniques", "items", "curves"] : ["players", "techniques", "teams", "matches", "items", "shops"]).map((k) => t(`editor.${k}`)).join(" ") : undefined })),
-      ...searchableSettings.map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
+      ...searchableSettings.filter(([section]) => solo || !soloOnlySettings.includes(section)).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
         hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
-      ...(saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
-        run: () => { setSaveId(sv.id); setPage("saves"); } })),
-      ...mods.map((m): SearchItem => ({ id: `mod:${m.id}`, group: g("mods"), label: m.example ? t(m.name) : m.name,
-        hint: m.example ? t(m.description) : m.description, icon: "mods", run: () => setPage("mods") })),
+      ...(solo ? (saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
+        run: () => { setSaveId(sv.id); setPage("saves"); } })) : []),
+      ...(solo ? mods.map((m): SearchItem => ({ id: `mod:${m.id}`, group: g("mods"), label: m.example ? t(m.name) : m.name,
+        hint: m.example ? t(m.description) : m.description, icon: "mods", run: () => setPage("mods") })) : []),
       ...langs.map((l): SearchItem => ({ id: `lang:${l.code}`, group: g("languages"), label: l.name, icon: "globe", run: () => setLanguage(l.code) })),
       // Each game's owned cartridges across all regions (plus unowned ones of its region in use),
       // searchable by BOTH original cartridge title and UI-translated edition name, region, or code.
@@ -536,19 +585,23 @@ export default function App() {
       { id: "action:addCartridge", group: g("games"), label: t("cartridges.title"), icon: "import", run: () => addCartridge({}) },
     ];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, saves, mods, langs, ready, running, games]);
+  }, [t, saves, mods, langs, ready, running, games, mode, online]);
 
-  const home = page === "home";
+  const solo = mode === "solo";
+  const home = solo && page === "home";
   return (
-    <div className="app">
+    <div className={`app${solo ? "" : " mode-multi"}`}>
       <Backdrop className={`backdrop${home ? "" : " banner"}`} neutral={noGame} />
       <div className={`speed${home ? "" : " banner"}`} />
       <TitleBar game={game} noGame={noGame} langName={langs.find((l) => l.code === i18n.language)?.name ?? i18n.language} menu={menu}
-        hasUpdate={!!upd.available} music={music} onMenu={toggleMenu} onUpdate={() => setNews(true)} onMusic={() => toggleMenu("music")} onSearch={() => { setMenu(null); setSearch(true); }} />
-      <Nav page={page} onPage={(p) => { setPage(p); setMenu(null); }} />
+        hasUpdate={!!upd.available} music={music} onMenu={toggleMenu} onUpdate={() => setNews(true)} onMusic={() => toggleMenu("music")} onSearch={() => { setMenu(null); setSearch(true); }}
+        mode={mode} onMode={online ? setMode : undefined} />
+      <Nav page={page} mode={mode} onPage={(p) => { setPage(p); setMenu(null); }} />
 
       {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} kit3ds={kit3dsSetup} />}
-      {ctr ? (<>
+      {!solo && <Multiplayer page={page as MultiPageId} game={game} games={games} status={account} onPage={setPage}
+        onPick={pickOnline} onAdd={addCartridge} onRefresh={refreshAccount} />}
+      {!solo ? null : ctr ? (<>
         {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
         {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups}
           onExport={saveActions.onExport} states={states?.length ?? 0} onStates={() => setFiles("states")}
@@ -565,7 +618,7 @@ export default function App() {
       {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
         deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)} />}
       {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} chosenSave={save} running={running} onNote={setNote} />)}
-      {page === "settings" && <Settings key={settingsAt?.n ?? 0} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
+      {page === "settings" && <Settings key={`${mode}-${settingsAt?.n ?? 0}`} multi={!solo} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
 
       <Footer hints={ctr && page === "saves" ? hints3dsSaves : hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
