@@ -26,3 +26,7 @@ captures/
 build-kit/
 ie-recomp.AppImage
 appimage-plugin.AppImage
+
+# Test kits downloaded by hand (docs: owner test lists)
+kits/
+test-*/
