@@ -4,6 +4,22 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Launcher: newest of everything (test)",
+      "detail": "scripts\\dev-latest.ps1: git pull, newest DS and 3DS test kits from GitHub (downloaded only when newer), online server, then npm run tauri dev in ..\\test-latest",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\scripts\\dev-latest.ps1"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
       "label": "Kit: build on Windows",
       "detail": "git pull + py tools/release.py (every game: IE2 and IE1) in ..\\ie-recomp-engine; the kit lands in ..\\ie-recomp-engine\\build\\release",
       "type": "shell",
