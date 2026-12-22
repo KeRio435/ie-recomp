@@ -92,7 +92,66 @@ const SETTINGS: &[Setting] = &[
     Setting { section: "video", key: "pip", kind: BOOL, default: "true" },
     Setting { section: "audio", key: "mono", kind: BOOL, default: "false" },
     Setting { section: "audio", key: "latency", kind: Kind::Range(0, 2), default: "1" },
+    // Accessibility (the pause menu's General page, [accessibility] of the engine's config.cpp):
+    // colour-vision filter and its strength, the pause menu's size, high contrast, softer
+    // flashes, a press instead of a held key. A player's preference: common to every game.
+    Setting { section: "accessibility", key: "color_filter", kind: Kind::Choice(&["off", "protanopia", "deuteranopia", "tritanopia"]), default: "off" },
+    Setting { section: "accessibility", key: "color_strength", kind: Kind::Range(0, 100), default: "100" },
+    Setting { section: "accessibility", key: "ui_scale", kind: Kind::Range(75, 200), default: "100" },
+    Setting { section: "accessibility", key: "high_contrast", kind: BOOL, default: "false" },
+    Setting { section: "accessibility", key: "reduce_flashes", kind: BOOL, default: "false" },
+    Setting { section: "accessibility", key: "hold_toggles", kind: BOOL, default: "false" },
+    // Photo mode and goal replays (the pause menu's Photo page, [photo]; Solo only).
+    Setting { section: "photo", key: "size", kind: Kind::Range(1, 4), default: "4" },
+    Setting { section: "photo", key: "replay_offer", kind: BOOL, default: "true" },
+    Setting { section: "photo", key: "replay_seconds", kind: Kind::Range(4, 15), default: "10" },
+    Setting { section: "photo", key: "replay_speed", kind: Kind::Choice(&["100", "50", "25"]), default: "50" },
+    // Speedrun timer and match statistics (the pause menu's Speedrun and Match pages, [ui]).
+    Setting { section: "ui", key: "match_stats", kind: BOOL, default: "true" },
+    Setting { section: "ui", key: "speedrun_timer", kind: BOOL, default: "false" },
+    Setting { section: "ui", key: "speedrun_corner", kind: Kind::Choice(&["top_left", "top_right", "bottom_left", "bottom_right"]), default: "top_left" },
+    // Match difficulty (IE2 only, never online): the rival team presses, marks and makes runs.
+    Setting { section: "game", key: "match_difficulty", kind: Kind::Choice(&["normal", "hard", "expert"]), default: "normal" },
 ];
+
+/// The features a game's engine may not have yet (the 3DS engine gets them one by one): on a
+/// Nintendo 3DS game, a setting of these is read and written only when its file already holds
+/// the key the engine writes (`[accessibility]` for the whole section), and `has.<feature>` says
+/// so to the Settings page. The DS engine has them all.
+const FEATURES: &[(&str, &str, &str)] = &[
+    ("accessibility", "accessibility", ""),
+    ("photo", "photo", "size"),
+    ("speedrun", "ui", "speedrun_timer"),
+    ("match_stats", "ui", "match_stats"),
+    ("match_difficulty", "game", "match_difficulty"),
+];
+
+/// The feature of `FEATURES` a setting belongs to.
+fn feature_of(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
+    let name = match id.split_once('.')? {
+        ("accessibility", _) => "accessibility",
+        ("photo", _) => "photo",
+        ("ui", "speedrun_timer" | "speedrun_corner") => "speedrun",
+        ("ui", "match_stats") => "match_stats",
+        ("game", "match_difficulty") => "match_difficulty",
+        _ => return None,
+    };
+    FEATURES.iter().find(|(n, _, _)| *n == name)
+}
+
+/// Whether the file holds a feature's key (its section for `[accessibility]`).
+fn file_has(text: &str, section: &str, key: &str) -> bool {
+    if key.is_empty() {
+        let head = format!("[{section}]");
+        return text.lines().any(|l| l.trim().eq_ignore_ascii_case(&head));
+    }
+    ini_get(text, section, key).is_some()
+}
+
+/// Whether the game of this file takes the setting (a 3DS engine without the feature does not).
+fn takes(text: &str, id: &str, is_3ds: bool) -> bool {
+    !is_3ds || feature_of(id).is_none_or(|(_, s, k)| file_has(text, s, k))
+}
 
 fn find(id: &str) -> Option<&'static Setting> {
     SETTINGS.iter().find(|s| format!("{}.{}", s.section, s.key) == id)
@@ -121,6 +180,7 @@ pub fn for_all_games(id: &str) -> bool {
                 | "video.integer_scale"
                 | "game.rewind_seconds"
         )
+        || id.starts_with("accessibility.")
 }
 
 /// The settings written to the other versions of the game: all of them (each is common to a
@@ -167,6 +227,9 @@ const ACTIONS: &[Action] = &[
     Action { key: "rewind", keyboard: "R", gamepad: "lefttrigger", old_keyboard: "R" },
     Action { key: "pause", keyboard: "P", gamepad: "", old_keyboard: "P" },
     Action { key: "swap_screens", keyboard: "F4", gamepad: "", old_keyboard: "F4" },
+    // Solo only: photo mode and the last goal again (the pause menu's Photo page).
+    Action { key: "photo_mode", keyboard: "F10", gamepad: "", old_keyboard: "F10" },
+    Action { key: "goal_replay", keyboard: "G", gamepad: "", old_keyboard: "G" },
     // The stylus at the controller's cursor: held down, or a short tap.
     Action { key: "touch", keyboard: "", gamepad: "leftstick", old_keyboard: "" },
     Action { key: "touch_tap", keyboard: "", gamepad: "rightstick", old_keyboard: "" },
@@ -336,6 +399,9 @@ pub fn read_text_for(text: &str, is_3ds: bool) -> BTreeMap<String, String> {
     if is_3ds && out.get("video.api").map(String::as_str) == Some("d3d12") {
         out.insert("video.api".into(), "auto".into());
     }
+    for (name, section, key) in FEATURES {
+        out.insert(format!("has.{name}"), (!is_3ds || file_has(text, section, key)).to_string());
+    }
     read_controls(text, &mut out, is_3ds);
     out
 }
@@ -378,7 +444,7 @@ pub fn write_text_for(text: &str, changes: &BTreeMap<String, String>, is_3ds: bo
             continue;
         }
         let s = setting.ok_or_else(|| String::from(fail("settings.unknown").with("id", id)))?;
-        if is_3ds && id == "game.rewind_seconds" {
+        if (is_3ds && id == "game.rewind_seconds") || !takes(text, id, is_3ds) {
             return Err(fail("settings.unknown").with("id", id).into());
         }
         let value = value.trim().to_lowercase();
@@ -573,8 +639,55 @@ mod tests {
         assert_eq!(got["video.second_window"], "false");
         assert_eq!(read_text("[ui]\nlanguage = fr\n")["ui.language"], "fr", "a saved value is kept");
         // 2 settings, 17 display ones, 3 audio/game DS ones, 3 of the stylus cursor, 6 IE3/3DS ones,
-        // 35 keyboard and 35 gamepad actions, keyboard.by_position.
-        assert_eq!(got.len(), 2 + 17 + 3 + 3 + 6 + 35 * 2 + 1);
+        // 6 accessibility ones, 4 of the photo mode, 3 of the speedrun timer and match statistics,
+        // the match difficulty, 5 `has.` features, 37 keyboard and 37 gamepad actions,
+        // keyboard.by_position.
+        assert_eq!(got.len(), 2 + 17 + 3 + 3 + 6 + 6 + 4 + 3 + 1 + 5 + 37 * 2 + 1);
+    }
+
+    #[test]
+    fn new_features_read_and_write() {
+        let got = read_text("");
+        assert_eq!(got["accessibility.color_filter"], "off");
+        assert_eq!(got["accessibility.ui_scale"], "100");
+        assert_eq!(got["photo.size"], "4");
+        assert_eq!(got["photo.replay_speed"], "50");
+        assert_eq!(got["ui.speedrun_corner"], "top_left");
+        assert_eq!(got["game.match_difficulty"], "normal");
+        assert_eq!(got["keyboard.photo_mode"], "F10");
+        assert_eq!(got["keyboard.goal_replay"], "G");
+        assert!(FEATURES.iter().all(|(n, _, _)| got[&format!("has.{n}")] == "true"), "the DS engine has them all");
+        let text = write_text("", &BTreeMap::from([
+            ("accessibility.color_filter".to_string(), "Tritanopia".to_string()),
+            ("game.match_difficulty".to_string(), "expert".to_string()),
+            ("keyboard.goal_replay".to_string(), "H".to_string()),
+        ])).unwrap();
+        let got = read_text(&text);
+        assert_eq!((got["accessibility.color_filter"].as_str(), got["game.match_difficulty"].as_str(), got["keyboard.goal_replay"].as_str()), ("tritanopia", "expert", "H"));
+        assert!(write_text("", &one("accessibility.ui_scale", "250")).is_err());
+        assert!(write_text("", &one("photo.replay_speed", "75")).is_err());
+        assert!(write_text("", &one("has.photo", "true")).is_err(), "not a setting");
+        assert!(for_all_games("accessibility.reduce_flashes"));
+        assert!(!for_all_games("game.match_difficulty") && !for_all_games("photo.size") && !for_all_games("ui.speedrun_timer"));
+    }
+
+    /// The 3DS engine gets the features one by one: a setting is taken only once its file holds
+    /// the feature's key, and the photo shortcuts are never IE3's.
+    #[test]
+    fn features_on_3ds_follow_the_file() {
+        let bare = read_text_for("[video]\nfullscreen = true\n", true);
+        assert!(FEATURES.iter().all(|(n, _, _)| bare[&format!("has.{n}")] == "false"));
+        assert!(write_text_for("", &one("accessibility.high_contrast", "true"), true).is_err());
+        assert!(write_text_for("", &one("game.match_difficulty", "hard"), true).is_err());
+        assert!(write_text_for("", &one("keyboard.photo_mode", "F10"), true).is_err());
+        let a11y = "[accessibility]\ncolor_filter = off\n";
+        let got = read_text_for(a11y, true);
+        assert_eq!((got["has.accessibility"].as_str(), got["has.photo"].as_str()), ("true", "false"));
+        let out = write_text_for(a11y, &one("accessibility.high_contrast", "true"), true).unwrap();
+        assert_eq!(read_text_for(&out, true)["accessibility.high_contrast"], "true");
+        // A change common to every game skips the 3DS file that does not take it.
+        let out = write_accepted("[video]\nfullscreen = true\n", &one("accessibility.reduce_flashes", "true"), true).unwrap();
+        assert!(!out.contains("accessibility"));
     }
 
     #[test]

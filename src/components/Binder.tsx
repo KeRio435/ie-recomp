@@ -160,9 +160,9 @@ const labelOrder = sortLabels(dsButtons, spots);
 const labelOrder3ds = sortLabels(consoleButtons3ds, spots3ds);
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
-/** The shortcuts the game turns off online (fast forward, rewind, quick saves…): never shown on the
- *  Multiplayer side. */
-export const offlineShortcuts: Action[] = ["fast_forward", "fast_forward_toggle", "turbo", "turbo_toggle", "rewind", "save_state", "load_state", "state_slot_prev", "state_slot_next", "debug_dump"];
+/** The shortcuts the game turns off online (fast forward, rewind, quick saves…) and those of Solo
+ *  only (photo mode, goal replays): never shown on the Multiplayer side. */
+export const offlineShortcuts: Action[] = ["fast_forward", "fast_forward_toggle", "turbo", "turbo_toggle", "rewind", "save_state", "load_state", "state_slot_prev", "state_slot_next", "debug_dump", "photo_mode", "goal_replay"];
 
 export function Binder({ settings, onChange, is3ds = false, online = false }: { settings: GameSettings; onChange: (changes: GameSettings) => void; is3ds?: boolean;
   /** The Multiplayer side: the shortcuts turned off online are not shown. */

@@ -533,16 +533,23 @@ const mockGame: GameSettings = {
   "video.pip": "true", "video.hud_size": "80", "video.camera_zoom": "90",
   "audio.mono": "false", "audio.latency": "1", "game.language": "auto",
   "gamepad.cursor_stick": "right", "gamepad.cursor_speed": "4", "gamepad.cursor_acceleration": "true",
+  // Accessibility, photo mode, speedrun timer, match statistics and difficulty (game_settings.rs).
+  "accessibility.color_filter": "off", "accessibility.color_strength": "100", "accessibility.ui_scale": "100", "accessibility.high_contrast": "false",
+  "accessibility.reduce_flashes": "false", "accessibility.hold_toggles": "false",
+  "photo.size": "4", "photo.replay_offer": "true", "photo.replay_seconds": "10", "photo.replay_speed": "50",
+  "ui.match_stats": "true", "ui.speedrun_timer": "false", "ui.speedrun_corner": "top_left", "game.match_difficulty": "normal",
+  ...Object.fromEntries(["accessibility", "photo", "speedrun", "match_stats", "match_difficulty"].map((f) => [`has.${f}`, "true"])),
   ...Object.fromEntries((["keyboard", "gamepad"] as const).flatMap((d) => Object.entries(keyDefaults[d]).map(([a, v]) => [`${d}.${a}`, v]))),
 };
 
 export async function gameSettings(): Promise<GameSettings> {
-  if (!inTauri) return { ...mockGame };
+  // The browser's IE3 has none of the features its engine gets one by one (game_settings.rs FEATURES).
+  if (!inTauri) return currentGame()?.platform === "3ds" ? { ...mockGame, ...Object.fromEntries(["photo", "speedrun", "match_stats", "match_difficulty"].map((f) => [`has.${f}`, "false"])) } : { ...mockGame };
   return invoke("game_settings");
 }
 
 export async function setGameSettings(changes: GameSettings): Promise<GameSettings> {
-  if (!inTauri) { Object.assign(mockGame, changes); return { ...mockGame }; }
+  if (!inTauri) { Object.assign(mockGame, changes); return gameSettings(); }
   return invoke("set_game_settings", { changes });
 }
 
