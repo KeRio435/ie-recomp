@@ -48,7 +48,7 @@ export function LauncherSection({ g, save, ctr, gameId, onNote, onNews }: {
   const langs = languages();
   return (
     <>
-      <Opt k="language" desc={t("settings.language.note")}><Seg items={langs.map((l) => (l.done < 100 ? `${l.name} ${l.done} %` : l.name))}
+      <Opt k="language" wide desc={t("settings.language.note")}><Seg items={langs.map((l) => (l.community ? `${l.name} · ${l.done} %` : l.name))}
         value={langs.findIndex((l) => l.code === i18n.language)} onChange={(i) => setLanguage(langs[i].code)} /></Opt>
       {ctr ? g && <Opt k="gameLanguage" desc={t("settings.gameLanguage.note")}>
         <Pick values={ctrLanguages} labels={ctrLanguages.map((l) => (l === "auto" ? t("settings.gameLanguage.auto") : languageName(l)))}

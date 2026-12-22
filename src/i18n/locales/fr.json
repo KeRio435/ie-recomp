@@ -134,7 +134,8 @@
   "languages": {
     "title": "Langue du launcher",
     "community": "Communauté · {{pct}} %",
-    "note": "Le texte du jeu garde la langue de la cartouche ; le menu pause suit ce choix."
+    "communityBy": "Communauté · {{authors}} · {{pct}} %",
+    "note": "Le texte du jeu garde la langue de la cartouche ; le menu pause suit ce choix, en anglais pour une langue de la communauté."
   },
   "home": {
     "lastPlayed": "Dernière partie · {{when}}",
@@ -645,6 +646,8 @@
       "baseText": "La recompilation est partie de ie3ogre-nds-recomp de matheus2x, sous licence MIT :",
       "game": "Dans le jeu",
       "gameText": "Leurs licences complètes sont dans le dossier licenses du kit du jeu.",
+      "translations": "Traductions de la communauté",
+      "translationsText": "Les textes pas encore traduits s’affichent en anglais.",
       "launcher": "Dans le launcher",
       "font": "police",
       "launcherText": "Fait avec Tauri et React : {{count}} composants libres en tout, chacun sous sa licence.",

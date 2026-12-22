@@ -1,8 +1,10 @@
 // 3-way i18n check (roadmap 2.3.e, LCH-I-02):
 // 1. Translation catalogs (src/i18n/locales/*.json) vs English:
-//    - missing key: error for fullLanguages (src/i18n/index.ts), warning for community catalogs;
-//    - extra key: error;
-//    - {{...}} variables differing from English on each exact key (including _one / _other): error.
+//    - the project's languages (fullLanguages in src/i18n/index.ts): a missing key, an extra key or
+//      {{...}} variables differing from English on any key (including _one / _other) is an error;
+//    - the community's (every other file): never an error, what cannot be used shows in English.
+//      One line each; `npm run check-i18n -- pl` lists the texts to translate, or to translate
+//      again because their English changed (src/i18n/sources/<code>.json, `npm run i18n:record`).
 // 2. Rust error bijection (src-tauri/src/error.rs MESSAGES <-> en.json errors.*) and static
 //    fail("...") calls across src-tauri/src/**/*.rs: every code must match in both directions.
 // 3. Static t("...") / i18n.t("...") string literals across src/**/*.{ts,tsx}: every static key
@@ -11,12 +13,14 @@
 //    literals, dynamic `t(\`...\${...}\`)` templates, or documented dynamic namespaces (add
 //    `--strict-orphans` to fail with exit code 1 when orphans exist).
 // Zero external dependencies (Node built-ins only). Exit code 1 on error.
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
+import { authorsOf, englishOf, outdated, pluralForms, readLanguage, textsOf } from "../src/i18n/catalog.ts";
 
 const root = join(import.meta.dirname, "..");
 const localesDir = join(root, "src", "i18n", "locales");
+const sourcesDir = join(root, "src", "i18n", "sources");
 const plural = /_(zero|one|two|few|many|other)$/;
 
 const leaves = (o, p = "") =>
@@ -520,7 +524,28 @@ export function findOrphanKeys({
     .sort();
 }
 
-export function runCheck({ orphans = false, strictOrphans = false } = {}) {
+/** The lines about a community language: its progress, then with `detail` every text to look at. */
+export function communityReport(code, file, enFile, sources, detail = false) {
+  const texts = textsOf(file), english = textsOf(enFile), forms = pluralForms(code);
+  const { done, missing, unknown, badVariables } = readLanguage(code, texts, english);
+  const changed = outdated(code, texts, english, sources ?? {});
+  const unrecorded = Object.keys(texts).filter((k) => englishOf(english, k, forms) !== undefined && !sources?.[k]).length;
+  const counts = [[missing, "in English"], [changed, "with a new English text"], [badVariables, "with wrong {{variables}}"], [unknown, "no longer used"]]
+    .filter(([list]) => list.length).map(([list, what]) => `${list.length} ${what}`);
+  const lines = [`${`${code}.json`.padEnd(10)} ${String(done).padStart(3)} %  community, by ${authorsOf(file).join(", ") || "?"}${counts.length ? `: ${counts.join(", ")}` : ""}`];
+  if (unrecorded) lines.push(`  ⚠ ${unrecorded} text(s) not recorded yet: npm run i18n:record -- ${code}`);
+  if (detail) {
+    const wrong = new Set(badVariables);
+    const show = (title, keys) => { if (keys.length) lines.push("", `${title} (${keys.length})`, ...keys.flatMap((k) => [`  ${k}`, `    English: ${englishOf(english, k, forms) ?? "—"}`, ...(k in texts ? [`    Now:     ${texts[k]}`] : [])])); };
+    show("To translate", missing.filter((k) => !wrong.has(k)));
+    show("The English text changed: translate again", changed);
+    show("The words between {{ }} must be those of the English text", badVariables);
+    show("No longer used: can be deleted", unknown);
+  }
+  return lines;
+}
+
+export function runCheck({ orphans = false, strictOrphans = false, detail = [] } = {}) {
   const indexSrc = readFileSync(join(root, "src", "i18n", "index.ts"), "utf8");
   const fullLanguages = new Set(
     (indexSrc.match(/export\s+const\s+fullLanguages\s*=\s*\[([^\]]*)\]/)?.[1] ?? "")
@@ -538,6 +563,12 @@ export function runCheck({ orphans = false, strictOrphans = false } = {}) {
   // 1. Locale parity against en.json
   for (const f of readdirSync(localesDir).filter((f) => f.endsWith(".json") && f !== "en.json").sort()) {
     const code = f.slice(0, -5);
+    if (!fullLanguages.has(code)) {
+      const sources = join(sourcesDir, f);
+      const recorded = existsSync(sources) ? JSON.parse(readFileSync(sources, "utf8")) : undefined;
+      for (const line of communityReport(code, load(f), enObj, recorded, detail.includes(code))) console.log(line);
+      continue;
+    }
     const categories = new Set(new Intl.PluralRules(code).resolvedOptions().pluralCategories);
     const lang = new Map(leaves(load(f)));
     const expected = [...ref.keys()].filter((k) => {
@@ -556,11 +587,7 @@ export function runCheck({ orphans = false, strictOrphans = false } = {}) {
     });
     const pct = Math.round((100 * (expected.length - missing.length)) / expected.length);
     console.log(`${f.padEnd(10)} ${String(pct).padStart(3)} %  (${expected.length - missing.length}/${expected.length})`);
-    const required = fullLanguages.has(code);
-    for (const k of missing) {
-      console.log(`  ${required ? "✗" : "⚠"} missing: ${k}`);
-      if (required) errors++;
-    }
+    for (const k of missing) { console.log(`  ✗ missing: ${k}`); errors++; }
     for (const k of extra) { console.log(`  ✗ extra: ${k}`); errors++; }
     for (const k of badVars) {
       const rv = ref.get(k) ?? ref.get(`${k.replace(plural, "")}_other`);
@@ -648,5 +675,5 @@ export function runCheck({ orphans = false, strictOrphans = false } = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = new Set(process.argv.slice(2));
-  runCheck({ orphans: args.has("--orphans"), strictOrphans: args.has("--strict-orphans") });
+  runCheck({ orphans: args.has("--orphans"), strictOrphans: args.has("--strict-orphans"), detail: [...args].filter((a) => !a.startsWith("--")) });
 }

@@ -134,7 +134,8 @@
   "languages": {
     "title": "Launcher language",
     "community": "Community · {{pct}} %",
-    "note": "The game's text keeps the cartridge's language; the pause menu follows this choice."
+    "communityBy": "Community · {{authors}} · {{pct}} %",
+    "note": "The game's text keeps the cartridge's language; the pause menu follows this choice, in English for a community language."
   },
   "home": {
     "lastPlayed": "Last played · {{when}}",
@@ -645,6 +646,8 @@
       "baseText": "The recompilation started from ie3ogre-nds-recomp by matheus2x, under the MIT licence:",
       "game": "In the game",
       "gameText": "Their full licences are in the licenses folder of the game kit.",
+      "translations": "Translations by the community",
+      "translationsText": "Texts not translated yet show in English.",
       "launcher": "In the launcher",
       "font": "font",
       "launcherText": "Made with Tauri and React: {{count}} open-source components in all, each under its own licence.",

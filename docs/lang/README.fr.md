@@ -283,6 +283,8 @@ Le jeu DS (et, dans la prochaine version, *Inazuma Eleven 3* européen sur 3DS) 
 
 Le launcher, le menu pause du jeu, la documentation et le site web sont disponibles dans **6 langues complètes** : **anglais**, **français**, **italien**, **japonais**, **espagnol** et **allemand**. Le launcher démarre en anglais par défaut, et Paramètres › Langue change la langue (ainsi que celle du menu pause du jeu). Le texte du jeu lui-même reste dans la langue de ta cartouche ; les mods de traduction le changent. Les corrections de locuteurs natifs sont les bienvenues, et tout le monde peut [ajouter une langue](../adding-a-language.md) (en anglais) sans programmer.
 
+**Langues de la communauté** (launcher seulement ; un texte pas encore traduit s’affiche en anglais) : **polonais** par [KeRio435](https://github.com/KeRio435) et **portugais du Brésil** par [Alonsojrr14](https://github.com/Alonsojrr14).
+
 ## Compiler depuis les sources
 
 Le launcher utilise [Tauri 2](https://tauri.app) (Rust) avec React et TypeScript. Les dossiers, les variables, le processus de publication et l'organisation du code : [docs/development.md](../development.md) (en anglais). Contribuer : [CONTRIBUTING.md](../../CONTRIBUTING.md).

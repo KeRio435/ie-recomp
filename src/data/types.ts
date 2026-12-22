@@ -157,8 +157,12 @@ export interface Language {
   code: string;
   /** Name of the language in that language. */
   name: string;
-  /** Percentage of translated keys (computed by scripts/check-i18n.mjs). */
+  /** Percentage of translated texts (i18n/catalog.ts); the others show in English. */
   done: number;
+  /** Made by players, not one of the project's own languages. */
+  community: boolean;
+  /** The GitHub names of its translators. */
+  authors: string[];
 }
 
 /** A player of the editor (Rust editor.rs): FP, TP and stats are [level 1, level 99, growth curve]. */

@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Sk } from "./ui";
+import { languages } from "../i18n";
 import licenses from "../data/licenses.json";
 
 type Entry = [name: string, version: string, licence: string];
@@ -23,6 +24,7 @@ export function Credits({ version, kit, badge }: { version?: string | null; kit?
   const direct = (list: Entry[], names: string[]) => list.filter(([n]) => names.includes(n));
   const used = [...direct(js, licenses.direct.js), ...direct(rust, licenses.direct.rust)];
   const count = rust.length + js.length;
+  const translated = languages().filter((l) => l.community && l.authors.length);
   const line = ([n, v, l]: Entry) => <li key={`${n}@${v}`}><b>{n}</b> <span>{v}</span> <em>{l}</em></li>;
   return (
     <div className="credits">
@@ -30,6 +32,9 @@ export function Credits({ version, kit, badge }: { version?: string | null; kit?
         <small className="path">github.com/NassCT/ie-recomp</small></div></div>
       <div className="opt"><div className="tx"><b>{t("settings.credits.base")}</b><small>{t("settings.credits.baseText")}</small>
         <small className="path">github.com/matheus2x/ie3ogre-nds-recomp</small></div></div>
+      {translated.length > 0 && <div className="opt"><div className="tx"><b>{t("settings.credits.translations")}</b>
+        <ul className="lic">{translated.map((l) => <li key={l.code}><b>{l.authors.join(", ")}</b> <span lang={l.code}>{l.name}</span></li>)}</ul>
+        <small>{t("settings.credits.translationsText")}</small></div></div>}
       <div className="opt"><div className="tx"><b>{t("settings.credits.game")}</b>
         <ul className="lic">{engine.map(([n, l]) => <li key={n}><b>{n}</b>{l && <em>{l}</em>}</li>)}</ul>
         <small>{t("settings.credits.gameText")}</small></div></div>

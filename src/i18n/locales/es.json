@@ -134,7 +134,8 @@
   "languages": {
     "title": "Idioma del lanzador",
     "community": "Comunidad · {{pct}} %",
-    "note": "El texto del juego mantiene el idioma del cartucho; el menú de pausa sigue esta elección."
+    "communityBy": "Comunidad · {{authors}} · {{pct}} %",
+    "note": "El texto del juego mantiene el idioma del cartucho; el menú de pausa sigue esta elección, en inglés para un idioma de la comunidad."
   },
   "home": {
     "lastPlayed": "Última partida · {{when}}",
@@ -645,6 +646,8 @@
       "baseText": "La recompilación partió de ie3ogre-nds-recomp de matheus2x, bajo licencia MIT:",
       "game": "En el juego",
       "gameText": "Sus licencias completas están en la carpeta licenses del kit del juego.",
+      "translations": "Traducciones de la comunidad",
+      "translationsText": "Los textos aún sin traducir aparecen en inglés.",
       "launcher": "En el lanzador",
       "font": "fuente",
       "launcherText": "Creado con Tauri y React: {{count}} componentes de código abierto en total, cada uno bajo su propia licencia.",

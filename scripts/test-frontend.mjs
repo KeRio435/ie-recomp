@@ -256,6 +256,7 @@ const editor3dsLib = await import("../src/lib/editor3ds.ts");
 const nativeModsLib = await import("../src/lib/nativeMods.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
+const i18nCatalog = await import("../src/i18n/catalog.ts");
 const notesCheck = await import("./check-version-notes.mjs");
 
 // ---------- 1. src/lib/format.ts ----------
@@ -3430,5 +3431,57 @@ describe("src/lib/nativeMods.ts", () => {
     for (const s of ["mods.native.badge", "NativeDetails", "nativeBlocked(", "mods.native.depsWarn"]) assert.ok(page.includes(s), s);
     const fr = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8")).mods.native;
     assert.ok(/n’installe que des mods de sources de confiance/.test(fr.trustText), "French says « tu »");
+  });
+});
+
+// ---------- Community languages (src/i18n/catalog.ts) ----------
+
+describe("community languages", () => {
+  const { readLanguage, textsOf, authorsOf, nested, outdated, record } = i18nCatalog;
+  const english = textsOf({ home: { play: "Play", by: "By {{name}}", old: "Old" }, saves: { count_one: "{{count}} save", count_other: "{{count}} saves" } });
+
+  test("a text that is missing, empty or has other variables is left to English, and counted so", () => {
+    const pl = textsOf({ _meta: { authors: ["someone"] }, home: { play: "Graj", by: "Autor {{imie}}", old: " " }, gone: "x", toString: "x" });
+    const r = readLanguage("pl", pl, english);
+    assert.deepEqual(r.usable, { "home.play": "Graj" });
+    assert.deepEqual(r.badVariables, ["home.by"]);
+    assert.deepEqual(r.unknown, ["gone", "toString"]);
+    assert.deepEqual(r.missing, ["home.by", "home.old", "saves.count_one", "saves.count_other"]);
+    assert.equal(r.done, 25, "one of four texts, plural forms counted as one");
+    assert.deepEqual(nested(r.usable), { home: { play: "Graj" } });
+  });
+
+  test("a plural form left out takes the language's own general form", () => {
+    const r = readLanguage("pl", { "saves.count_one": "{{count}} zapis", "saves.count_few": "{{count}} zapisy", "saves.count_other": "{{count}} zapisów" }, english);
+    assert.equal(r.usable["saves.count_few"], "{{count}} zapisy");
+    assert.equal(r.usable["saves.count_many"], "{{count}} zapisów");
+    assert.deepEqual(r.unknown, []);
+  });
+
+  test("a changed English text is noticed until the translation changes too, or is read again", () => {
+    const pl = { "home.play": "Graj", "home.old": "Stary" };
+    const sources = record("pl", pl, english, {});
+    assert.deepEqual(outdated("pl", pl, english, sources), []);
+    const later = { ...english, "home.play": "Play now" };
+    assert.deepEqual(outdated("pl", pl, later, sources), ["home.play"]);
+    assert.deepEqual(outdated("pl", pl, later, record("pl", pl, later, sources)), ["home.play"], "recording alone does not hide it");
+    assert.deepEqual(outdated("pl", pl, later, record("pl", pl, later, sources, ["home.play"])), []);
+    const redone = { ...pl, "home.play": "Graj teraz" };
+    assert.deepEqual(outdated("pl", redone, later, record("pl", redone, later, sources)), []);
+  });
+
+  test("the check reports a language made of one bare file, without an error", () => {
+    const lines = i18nCheck.communityReport("nl", { home: { play: "Spelen" } }, { home: { play: "Play", stop: "Stop" } }, undefined, true).join("\n");
+    assert.match(lines, /nl\.json\s+50 %\s+community, by \?: 1 in English/);
+    assert.match(lines, /To translate \(1\)\n  home\.stop\n    English: Stop/);
+  });
+
+  test("every community file has a language code as its name, and its translators GitHub names", () => {
+    const project = ["en", "fr", "it", "ja", "es", "de"];
+    const community = readdirSync(join(srcDir, "i18n", "locales")).map((f) => f.replace(".json", "")).filter((c) => !project.includes(c));
+    for (const code of community) {
+      assert.doesNotThrow(() => new Intl.DisplayNames([code], { type: "language" }).of(code), code);
+      authorsOf(JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${code}.json`), "utf8"))).forEach((a) => assert.match(a, /^[\w-]+$/));
+    }
   });
 });

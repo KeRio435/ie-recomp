@@ -133,7 +133,8 @@
   "languages": {
     "title": "ランチャーの言語",
     "community": "コミュニティ · {{pct}} %",
-    "note": "ゲーム本編のテキストはカートリッジの言語のままです。ポーズメニューはこの設定に従います。"
+    "communityBy": "コミュニティ · {{authors}} · {{pct}} %",
+    "note": "ゲーム本編のテキストはカートリッジの言語のままです。ポーズメニューはこの設定に従い、コミュニティの言語では英語になります。"
   },
   "home": {
     "lastPlayed": "最終プレイ · {{when}}",
@@ -623,6 +624,8 @@
       "baseText": "この再コンパイルは、matheus2x による ie3ogre-nds-recomp（MIT ライセンス）から始まりました:",
       "game": "ゲーム内",
       "gameText": "各ライセンスの全文はゲームキットの licenses フォルダーにあります。",
+      "translations": "コミュニティによる翻訳",
+      "translationsText": "未翻訳のテキストは英語で表示されます。",
       "launcher": "ランチャー内",
       "font": "フォント",
       "launcherText": "Tauri と React で作られています。合計 {{count}}個のオープンソースコンポーネントが、それぞれのライセンスのもとで使われています。",

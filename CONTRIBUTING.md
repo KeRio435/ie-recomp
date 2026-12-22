@@ -15,7 +15,7 @@ Look first at the [troubleshooting](docs/player-guide.md#troubleshooting): many 
 
 ## Translate the launcher
 
-Anyone can add a language, without programming: see [Add a language](docs/adding-a-language.md).
+Anyone can add a language, without programming: see [Translate the launcher](docs/adding-a-language.md).
 
 ## Change the code
 

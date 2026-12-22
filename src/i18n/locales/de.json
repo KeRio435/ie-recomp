@@ -134,7 +134,8 @@
   "languages": {
     "title": "Launcher-Sprache",
     "community": "Community · {{pct}} %",
-    "note": "Der Spieltext behält die Sprache des Moduls; das Pausenmenü folgt dieser Auswahl."
+    "communityBy": "Community · {{authors}} · {{pct}} %",
+    "note": "Der Spieltext behält die Sprache des Moduls; das Pausenmenü folgt dieser Auswahl, bei einer Community-Sprache auf Englisch."
   },
   "home": {
     "lastPlayed": "Zuletzt gespielt · {{when}}",
@@ -645,6 +646,8 @@
       "baseText": "Die Neukompilierung begann auf Basis von ie3ogre-nds-recomp von matheus2x unter der MIT-Lizenz:",
       "game": "Im Spiel",
       "gameText": "Die vollständigen Lizenzen liegen im Ordner licenses des Spiel-Kits.",
+      "translations": "Übersetzungen der Community",
+      "translationsText": "Noch nicht übersetzte Texte erscheinen auf Englisch.",
       "launcher": "Im Launcher",
       "font": "Schriftart",
       "launcherText": "Erstellt mit Tauri und React: insgesamt {{count}} Open-Source-Komponenten, jeweils unter eigener Lizenz.",

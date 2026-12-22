@@ -273,6 +273,8 @@ Das DS-Spiel (und in der nächsten Version das europäische 3DS-Spiel *Inazuma E
 
 Der Launcher, das Pausenmenü des Spiels, die Dokumentation und die Website sind in **6 vollständigen Sprachen** verfügbar: **Englisch**, **Französisch**, **Italienisch**, **Japanisch**, **Spanisch** und **Deutsch**. Standardmäßig startet der Launcher auf Englisch, und Einstellungen › Sprache ändert die Sprache (auch im Pausenmenü des Spiels). Der Spieltext selbst bleibt in der Sprache deines Moduls; Übersetzungs-Mods ändern ihn. Korrekturen von Muttersprachlern sind willkommen, und jeder kann ohne Programmierkenntnisse [eine Sprache hinzufügen](../adding-a-language.md) (Englisch).
 
+**Sprachen der Community** (nur der Launcher; ein noch nicht übersetzter Text erscheint auf Englisch): **Polnisch** von [KeRio435](https://github.com/KeRio435) und **brasilianisches Portugiesisch** von [Alonsojrr14](https://github.com/Alonsojrr14).
+
 ## Aus dem Quellcode bauen
 
 Der Launcher nutzt [Tauri 2](https://tauri.app) (Rust) mit React und TypeScript. Ordner, Variablen, Release-Ablauf und Code-Aufbau: [docs/development.md](../development.md) (Englisch). Mitwirken: [CONTRIBUTING.md](../../CONTRIBUTING.md).

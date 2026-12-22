@@ -4,38 +4,29 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import type { Language } from "../data/types";
+import { authorsOf, nested, readLanguage, textsOf } from "./catalog";
+
+/** The languages of the project: those of the supported cartridges, complete and checked by
+ *  `npm run check-i18n`. Every other file of ./locales is a community language. */
+export const fullLanguages = ["en", "fr", "it", "ja", "es", "de"];
 
 // Loads every file in ./locales automatically (fr.json, en.json, es.json…).
 const files = import.meta.glob<{ default: Record<string, unknown> }>("./locales/*.json", { eager: true });
+const catalogs = Object.fromEntries(Object.entries(files).map(([path, mod]) => [path.match(/\/([\w-]+)\.json$/)![1], mod.default]));
+const english = textsOf(catalogs.en);
 
+const known: Language[] = [];
 export const resources: Record<string, Record<string, unknown>> = {};
-for (const [path, mod] of Object.entries(files)) {
-  const code = path.match(/\/([\w-]+)\.json$/)![1];
-  resources[code] = mod.default;
+for (const [code, file] of Object.entries(catalogs)) {
+  const { usable, done } = readLanguage(code, textsOf(file), english);
+  resources[code] = nested(usable);
+  const name = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+  known.push({ code, name: name.charAt(0).toUpperCase() + name.slice(1), done, community: !fullLanguages.includes(code), authors: authorsOf(file) });
 }
+known.sort((a, b) => Number(b.code === "en") - Number(a.code === "en") || Number(a.community) - Number(b.community) || a.name.localeCompare(b.name));
 
-/** The "leaf" keys of a file (home.continue…), plurals grouped. */
-export function leafKeys(obj: unknown, prefix = ""): string[] {
-  if (typeof obj !== "object" || obj === null) return [prefix];
-  return Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) =>
-    leafKeys(v, prefix ? `${prefix}.${k}` : k));
-}
-const base = (k: string) => k.replace(/_(zero|one|two|few|many|other)$/, "");
-
-/** How complete each language is compared with English, for the Language menu. */
-export function languages(): Language[] {
-  const ref = new Set(leafKeys(resources.en).map(base));
-  return Object.entries(resources).map(([code, res]) => {
-    const have = new Set(leafKeys(res).map(base));
-    const done = Math.round((100 * [...ref].filter((k) => have.has(k)).length) / ref.size);
-    const name = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
-    return { code, name: name.charAt(0).toUpperCase() + name.slice(1), done };
-  }).sort((a, b) => (a.code === "en" ? -1 : b.code === "en" ? 1 : a.name.localeCompare(b.name)));
-}
-
-/** The languages of the project: those of the supported cartridges, complete and checked by
- *  `npm run check-i18n`. */
-export const fullLanguages = ["en", "fr", "it", "ja", "es", "de"];
+/** The languages of the Language menu: English, the project's, then the community's. */
+export const languages = (): Language[] => known;
 
 // The chosen language; defaults strictly to English at first launch (Settings › Language changes it).
 const saved = localStorage.getItem("language");
@@ -49,13 +40,16 @@ i18n.use(initReactI18next).init({
   returnNull: false,
 });
 
-/** The languages of the game's pause menu (`[ui] language` in ie2firestorm.ini): the full
- *  languages. A game kit without one shows its menu in English. */
+/** The languages of the game's pause menu (`[ui] language` in ie2firestorm.ini). */
 export const gameLanguages = ["en", "fr", "it", "ja", "es", "de"];
 
-/** Changes the launcher's language; the game's pause menu follows when it has it. */
+/** The pause menu's language for a launcher language: the same one, or English when the game
+ *  does not have it (a community language). */
+export const gameLanguageOf = (code: string) => (gameLanguages.includes(code) ? code : "en");
+
+/** Changes the launcher's language; the game's pause menu follows. */
 export function setLanguage(code: string) {
-  if (gameLanguages.includes(code)) void import("../data/source").then((s) => s.setGameSettings({ "ui.language": code })).catch(() => {});
+  void import("../data/source").then((s) => s.setGameSettings({ "ui.language": gameLanguageOf(code) })).catch(() => {});
   localStorage.setItem("language", code);
   void i18n.changeLanguage(code);
   document.documentElement.lang = code;

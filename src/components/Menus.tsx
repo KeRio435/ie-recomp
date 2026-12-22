@@ -54,12 +54,13 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
 export function LangMenu({ langs, current, onPick }: { langs: Language[]; current: string; onPick: (c: string) => void }) {
   const { t } = useTranslation();
   return (
-    <div className="menu" role="region" aria-label={t("languages.title")} style={{ right: 96, top: 50, width: 330 }}>
+    <div className="menu langs" role="region" aria-label={t("languages.title")} style={{ right: 96, top: 50, width: 330 }}>
       <div className="vt">{t("languages.title")}</div>
       {langs.map((l) => (
         <button key={l.code} className={`mi${l.code === current ? " on" : ""}`} onClick={() => onPick(l.code)}>
-          <div className="tx"><b>{l.name}</b>{l.done < 100 && <small>{t("languages.community", { pct: l.done })}</small>}</div>
-          {l.code === current ? <Icon name="check" /> : l.done < 100 && <i className="pct"><i style={{ width: `${l.done}%` }} /></i>}
+          <div className="tx"><b lang={l.code}>{l.name}</b>{l.community && <small>{l.authors.length
+            ? t("languages.communityBy", { authors: l.authors.join(", "), pct: l.done }) : t("languages.community", { pct: l.done })}</small>}</div>
+          {l.code === current ? <Icon name="check" /> : l.community && <i className="pct"><i style={{ width: `${l.done}%` }} /></i>}
         </button>
       ))}
       <p className="note">{t("languages.note")}</p>

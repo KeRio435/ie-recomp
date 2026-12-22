@@ -35,7 +35,7 @@ import { Backdrop, reloadArt } from "./lib/art";
 import { cartridgeLanguages, isOtherVersion } from "./lib/format";
 import { errorCode, errorText } from "./lib/errors";
 import { usePreparation, type Prep } from "./lib/preparation";
-import i18nInstance, { gameLanguages, languages, setLanguage } from "./i18n";
+import i18nInstance, { gameLanguageOf, languages, setLanguage } from "./i18n";
 import { DontAsk } from "./app/DontAsk";
 import { NoSave } from "./app/NoSave";
 import { useMods } from "./app/useMods";
@@ -84,8 +84,7 @@ function fromHash(): { page: PageId; menu: Menu; news: boolean } {
 /** The pause menu of the version played speaks the launcher's language (Settings › Language),
  *  even when that version's settings file was made before, or by the game itself. */
 function syncGameLanguage() {
-  const lang = i18nInstance.language;
-  if (!gameLanguages.includes(lang)) return;
+  const lang = gameLanguageOf(i18nInstance.language);
   gameSettings().then((g) => { if (g["ui.language"] !== lang) return setGameSettings({ "ui.language": lang }); }).catch(() => {});
 }
 
