@@ -44,7 +44,7 @@ pub struct Conflict {
     pub id: String,
     pub name: String,
     /// What both replace, as in the mod ("data_iz/logic/x.bin", "overlays/ov012.bin",
-    /// "hd/textures/x.png", "romfs/ie3_a.fa", "include/x.bin", "music/x.wav"), in lower case;
+    /// "hd/textures/x.png", "romfs/ie3_a.fa", "include/x.bin", "music/x.wav", "arm9.bin"), in lower case;
     /// at most `MAX_FILES`.
     pub files: Vec<String>,
     /// How many there are in all.
@@ -58,8 +58,8 @@ const MAX_FILES: usize = 30;
 
 /// What a mod replaces in the game, as the engine reads it: `files/<path>` and `overlays/ovNNN.bin`
 /// (or their `.bps` patch), HD textures (`hd/textures/` or 3DS `textures/`, normalized to
-/// `hd/textures/` so cross-layout packs detect conflicts), 3DS `romfs/` and `include/`, and music;
-/// the path from the mod's root, in lower case, without `.bps`. A `.zip`'s root is where its
+/// `hd/textures/` so cross-layout packs detect conflicts), 3DS `romfs/` and `include/`, music, and
+/// the data of the main program (`arm9.bin.bps` at the root, only ever a patch); the path from the mod's root, in lower case, without `.bps`. A `.zip`'s root is where its
 /// mod.ini is.
 pub fn replaced(path: &Path, zip: bool) -> std::collections::BTreeSet<String> {
     let mut entries: Vec<String> = Vec::new();
@@ -92,7 +92,7 @@ pub fn replaced(path: &Path, zip: bool) -> std::collections::BTreeSet<String> {
     entries
         .into_iter()
         .map(|e| e.replace('\\', "/").to_lowercase())
-        .filter(|e| ["files/", "overlays/", "hd/textures/", "textures/", "romfs/", "include/", "music/"].iter().any(|p| e.starts_with(p)))
+        .filter(|e| e == "arm9.bin.bps" || ["files/", "overlays/", "hd/textures/", "textures/", "romfs/", "include/", "music/"].iter().any(|p| e.starts_with(p)))
         .map(|e| {
             let e = e.strip_suffix(".bps").map(String::from).unwrap_or(e);
             if let Some(rest) = e.strip_prefix("files/") {
@@ -1128,6 +1128,27 @@ mod tests {
         assert_eq!(enabled_list(&r), ["b.zip", "a"]);
         assert!(list(&r).iter().find(|m| m.id == "a").unwrap().conflicts[0].wins);
         assert_eq!(code_of(&move_enabled(&r, "c", 1).unwrap_err()).as_deref(), Some("mods.notEnabled"));
+        std::fs::remove_dir_all(&r).unwrap();
+    }
+
+    /// Two translations that both change the main program's texts (`arm9.bin.bps`): the game uses the
+    /// later one, whole. The file only counts at the mod's root.
+    #[test]
+    fn main_program_conflict() {
+        let r = root("main-program");
+        folder_mod(&r, "a", "[mod]\nname = A\n");
+        std::fs::write(r.join("mods/a/ARM9.bin.bps"), b"p").unwrap();
+        let mut z = zip::ZipWriter::new(std::fs::File::create(r.join("mods/b.zip")).unwrap());
+        for name in ["b/mod.ini", "b/arm9.bin.bps", "b/notes/arm9.bin.bps"] {
+            z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"[mod]\nname = B\n").unwrap();
+        }
+        z.finish().unwrap();
+        assert_eq!(replaced(&r.join("mods/b.zip"), true).into_iter().collect::<Vec<_>>(), ["arm9.bin"]);
+        std::fs::write(r.join("ie2firestorm.ini"), "[mods]\nenabled = a,b.zip\n").unwrap();
+        let l = list(&r);
+        let a = l.iter().find(|m| m.id == "a").unwrap();
+        assert_eq!(a.conflicts, [Conflict { id: "b.zip".into(), name: "B".into(), files: vec!["arm9.bin".into()], count: 1, wins: false }]);
         std::fs::remove_dir_all(&r).unwrap();
     }
 
