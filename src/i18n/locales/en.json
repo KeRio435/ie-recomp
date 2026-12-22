@@ -1837,14 +1837,28 @@
     "deleteButton": "Schedule account deletion",
     "deletionScheduledNotice": "Account deletion scheduled for {{date}}. All devices have been signed out.",
     "legal": {
-      "title": "Updated legal documents",
-      "desc": "Review and explicitly accept the current legal documents for your IE Recomp Account.",
-      "readDoc": "Read",
-      "accept": "Accept",
+      "accept": "I accept",
       "acceptedNotice": "Consent recorded for {{doc}} ({{version}}).",
       "docs": {
         "terms": "Terms of Service",
         "privacy": "Privacy Policy"
+      },
+      "gotIt": "Got it",
+      "later": "Not now",
+      "termsTitle": "Before you play online",
+      "termsRest": "If you say no, you just don't play online. Solo play, your cloud saves, the export of your data and the deletion of your account stay available, and you can change your mind at any time.",
+      "declined": "You did not accept the terms, so the online game did not start. Everything else works as before.",
+      "read": {
+        "terms": "Read the terms",
+        "privacy": "Read the page"
+      },
+      "changed": {
+        "terms": "The terms for playing online have changed. In short:",
+        "privacy": "The privacy page has changed. Nothing to accept, here is what is different:"
+      },
+      "first": {
+        "terms": "Playing online needs your agreement to the terms. In short:",
+        "privacy": "What the server keeps about you, in short. Nothing to accept:"
       }
     },
     "sanctions": {
@@ -1884,7 +1898,8 @@
       "reasons": {
         "chat_filter_repeated": "Automatic chat mute for {{minutes}} min: 5 messages were refused by the chat filter within 10 minutes. If you think it is a mistake, you can appeal.",
         "chat_filter_repeated_open": "Automatic chat mute: 5 messages were refused by the chat filter within 10 minutes. If you think it is a mistake, you can appeal."
-      }
+      },
+      "discord": "You can also open a support ticket on our Discord, even after a refused appeal."
     },
     "errors": {
       "notConfigured": "Online account services are not configured in this build.",
@@ -2149,7 +2164,8 @@
       "ie2OnlineOnly": "This online character takes Inazuma Eleven 2 saves only.",
       "ie1OnlineOnly": "This online character takes Inazuma Eleven saves only.",
       "cartridgeMismatch": "This cartridge cannot play this online character (another game or another language).",
-      "avatarUnsupported": "Made-to-measure characters are not available for this game yet."
+      "avatarUnsupported": "Made-to-measure characters are not available for this game yet.",
+      "termsNotAccepted": "Accept the terms before playing online: they are on your account page."
     },
     "play": {
       "title": "Play online",

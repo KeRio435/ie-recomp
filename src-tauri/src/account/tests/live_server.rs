@@ -465,6 +465,9 @@ fn live_server_cross_repo_e2e() {
     assert_eq!(q_join.status, "ready");
     let q_st = online_queue_status(&dir_a.0, &base_url).expect("GET /v1/online/queue/status");
     assert_eq!(q_st.status, "ready");
+    // The current terms are accepted before the first game.
+    let terms = list_consents(&dir_a.0, &base_url).expect("GET /v1/account/consents").current_versions.terms;
+    accept_consent(&dir_a.0, &base_url, "terms", &terms).expect("POST /v1/account/consents");
     let ticket = online_request_ticket(&dir_a.0, &base_url).expect("POST /v1/online/ticket");
     assert_eq!(ticket.status, "admitted");
     assert!(ticket.ticket.as_deref().unwrap_or("").starts_with("iet_"));

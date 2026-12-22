@@ -1837,14 +1837,28 @@
     "deleteButton": "Programma eliminazione account",
     "deletionScheduledNotice": "Eliminazione dell’account programmata per il {{date}}. Tutti i dispositivi sono stati disconnessi.",
     "legal": {
-      "title": "Documenti legali aggiornati",
-      "desc": "Consulta e accetta esplicitamente i documenti legali vigenti per il tuo Account IE Recomp.",
-      "readDoc": "Leggi",
-      "accept": "Accetta",
+      "accept": "Accetto",
       "acceptedNotice": "Consenso registrato per {{doc}} ({{version}}).",
       "docs": {
         "terms": "Termini di servizio",
         "privacy": "Informativa sulla privacy"
+      },
+      "gotIt": "Capito",
+      "later": "Non ora",
+      "termsTitle": "Prima di giocare online",
+      "termsRest": "Se dici di no, semplicemente non giochi online. Il gioco in solitaria, i salvataggi cloud, l’esportazione dei dati e l’eliminazione dell’account restano disponibili, e puoi cambiare idea in qualsiasi momento.",
+      "declined": "Non hai accettato i termini, quindi la partita online non è partita. Tutto il resto funziona come prima.",
+      "read": {
+        "terms": "Leggi i termini",
+        "privacy": "Leggi la pagina"
+      },
+      "changed": {
+        "terms": "I termini per giocare online sono cambiati. In breve:",
+        "privacy": "La pagina sulla privacy è cambiata. Niente da accettare, ecco cosa c’è di diverso:"
+      },
+      "first": {
+        "terms": "Per giocare online serve il tuo accordo sui termini. In breve:",
+        "privacy": "Cosa conserva il server su di te, in breve. Niente da accettare:"
       }
     },
     "sanctions": {
@@ -1884,7 +1898,8 @@
       "reasons": {
         "chat_filter_repeated": "Silenziamento automatico della chat per {{minutes}} min: 5 messaggi sono stati rifiutati dal filtro della chat in 10 minuti. Se pensi che sia un errore, puoi fare ricorso.",
         "chat_filter_repeated_open": "Silenziamento automatico della chat: 5 messaggi sono stati rifiutati dal filtro della chat in 10 minuti. Se pensi che sia un errore, puoi fare ricorso."
-      }
+      },
+      "discord": "Puoi anche aprire un ticket di supporto sul nostro Discord, anche dopo un ricorso respinto."
     },
     "errors": {
       "notConfigured": "I servizi di account online non sono configurati in questa versione.",
@@ -2149,7 +2164,8 @@
       "ie2OnlineOnly": "Questo personaggio online accetta solo salvataggi di Inazuma Eleven 2.",
       "ie1OnlineOnly": "Questo personaggio online accetta solo salvataggi di Inazuma Eleven.",
       "cartridgeMismatch": "Questa cartuccia non può giocare questo personaggio online (altro gioco o altra lingua).",
-      "avatarUnsupported": "Il personaggio su misura non è ancora disponibile per questo gioco."
+      "avatarUnsupported": "Il personaggio su misura non è ancora disponibile per questo gioco.",
+      "termsNotAccepted": "Accetta i termini prima di giocare online: sono nella pagina del tuo account."
     },
     "play": {
       "title": "Gioca online",

@@ -1837,14 +1837,28 @@
     "deleteButton": "Programar eliminación de la cuenta",
     "deletionScheduledNotice": "Eliminación de la cuenta programada para el {{date}}. Se ha cerrado sesión en todos los dispositivos.",
     "legal": {
-      "title": "Documentos legales actualizados",
-      "desc": "Revisa y acepta explícitamente los documentos legales vigentes de tu cuenta de IE Recomp.",
-      "readDoc": "Leer",
-      "accept": "Aceptar",
+      "accept": "Acepto",
       "acceptedNotice": "Consentimiento registrado para {{doc}} ({{version}}).",
       "docs": {
         "terms": "Condiciones de uso",
         "privacy": "Política de privacidad"
+      },
+      "gotIt": "Entendido",
+      "later": "Ahora no",
+      "termsTitle": "Antes de jugar en línea",
+      "termsRest": "Si dices que no, simplemente no juegas en línea. El juego en solitario, tus partidas en la nube, la exportación de tus datos y la eliminación de tu cuenta siguen disponibles, y puedes cambiar de opinión en cualquier momento.",
+      "declined": "No has aceptado las condiciones, así que la partida en línea no ha empezado. Todo lo demás funciona como antes.",
+      "read": {
+        "terms": "Leer las condiciones",
+        "privacy": "Leer la página"
+      },
+      "changed": {
+        "terms": "Las condiciones para jugar en línea han cambiado. En resumen:",
+        "privacy": "La página de privacidad ha cambiado. No hay nada que aceptar, esto es lo diferente:"
+      },
+      "first": {
+        "terms": "Para jugar en línea hace falta tu acuerdo con las condiciones. En resumen:",
+        "privacy": "Lo que el servidor guarda sobre ti, en resumen. No hay nada que aceptar:"
       }
     },
     "sanctions": {
@@ -1884,7 +1898,8 @@
       "reasons": {
         "chat_filter_repeated": "Silencio automático del chat durante {{minutes}} min: el filtro del chat rechazó 5 mensajes en 10 minutos. Si crees que es un error, puedes apelar.",
         "chat_filter_repeated_open": "Silencio automático del chat: el filtro del chat rechazó 5 mensajes en 10 minutos. Si crees que es un error, puedes apelar."
-      }
+      },
+      "discord": "También puedes abrir un ticket de ayuda en nuestro Discord, incluso tras un recurso rechazado."
     },
     "errors": {
       "notConfigured": "Los servicios de cuenta en línea no están configurados en esta compilación.",
@@ -2149,7 +2164,8 @@
       "ie2OnlineOnly": "Este personaje en línea solo acepta partidas guardadas de Inazuma Eleven 2.",
       "ie1OnlineOnly": "Este personaje en línea solo acepta partidas guardadas de Inazuma Eleven.",
       "cartridgeMismatch": "Este cartucho no puede jugar con este personaje en línea (otro juego u otro idioma).",
-      "avatarUnsupported": "El personaje a medida aún no está disponible para este juego."
+      "avatarUnsupported": "El personaje a medida aún no está disponible para este juego.",
+      "termsNotAccepted": "Acepta las condiciones antes de jugar en línea: están en la página de tu cuenta."
     },
     "play": {
       "title": "Jugar en línea",

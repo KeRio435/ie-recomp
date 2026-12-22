@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Act, Sk, Tag } from "../ui";
 import { CartLabel, useLookName } from "./OnlineLook";
 import type { Game } from "../../data/types";
+import { TermsDialog } from "../account/LegalNotices";
 import { versionText } from "../../lib/format";
 import { cloudErrorText, onlinePlayBlocker, type AccountStatus, type OnlineCharacter, type OnlineFriends, type OnlineServerStatus } from "../../lib/cloud";
 import type { OnlinePlay } from "./useOnlinePlay";
@@ -65,6 +66,7 @@ export function OnlineHome({ game, character, friends, server, status, oneLook, 
       </div>
       {blocker === "age" && <div className="cloud-bar-err">{t("online.play.needAge")} <Sk size="sm" icon="lock" onClick={onAccount}>{t("account.openAccount")}</Sk></div>}
       {blocker === "email" && <div className="cloud-bar-err">{t("online.play.needEmail")} <Sk size="sm" icon="lock" onClick={onAccount}>{t("account.openAccount")}</Sk></div>}
+      {play.terms.notice && <TermsDialog notice={play.terms.notice} status={status} onAccepted={play.terms.accepted} onLater={play.terms.later} />}
       {play.edition.ask && (
         <div className="cloud-bar-note mp-edition" role="alertdialog" aria-label={t("online.ie2.editionTitle")}>
           <b>{t("online.ie2.editionTitle")}</b>

@@ -6,7 +6,8 @@ import { Icon } from "../../icons/Icon";
 import { More, Sk, Tag } from "../ui";
 import type { Game } from "../../data/types";
 import { formatDate } from "../../lib/format";
-import { accountAcceptConsent, accountConsents, accountDelete, accountDevices, accountOpenLegal, accountRemoveDevice, accountSanctions, accountSignIn, cloudErrorText, cloudGroupForGame, cloudOverview, cloudPull, pendingLegalConsents, type AccountConsents, type AccountSanction, type AccountStatus, type CloudGroup, type CloudOverview, type DeviceInfo, type LegalDocKind, type SignInProvider } from "../../lib/cloud";
+import { accountDelete, accountDevices, accountRemoveDevice, accountSanctions, accountSignIn, cloudErrorText, cloudGroupForGame, cloudOverview, cloudPull, type AccountSanction, type AccountStatus, type CloudGroup, type CloudOverview, type DeviceInfo, type SignInProvider } from "../../lib/cloud";
+import { LegalDocuments } from "./LegalNotices";
 import { Card, Said } from "./parts";
 import { Profile } from "./Profile";
 import { Sanctions } from "./Sanctions";
@@ -28,37 +29,6 @@ function SignIn({ req, onRefresh }: { req: Request; onRefresh: () => void }) {
         <Sk size="sm" icon="discord" disabled={req.busy} onClick={() => void signIn("discord")}>{t("account.signInDiscord")}</Sk>
         <Sk size="sm" icon="globe" disabled={req.busy} onClick={() => void signIn("google")}>{t("account.signInGoogle")}</Sk>
         <Sk size="sm" icon="lock" disabled={req.busy} onClick={() => void signIn("password")}>{t("account.signInEmail")}</Sk>
-      </div>
-    </Card>
-  );
-}
-
-/** The legal documents that changed since the player accepted them. */
-function LegalDocuments({ status, req, onRefresh }: { status: AccountStatus; req: Request; onRefresh: () => void }) {
-  const { t, i18n } = useTranslation();
-  const mounted = useMounted();
-  const [consents, setConsents] = useState<AccountConsents | null>(null);
-  useEffect(() => { accountConsents().then((c) => { if (mounted.current) setConsents(c); }).catch(() => {}); }, [mounted]);
-  const pending = pendingLegalConsents(consents, status.policy?.legalVersions);
-  if (!pending.length) return null;
-  const read = (kind: LegalDocKind) => accountOpenLegal(kind, i18n.language, status.serverUrl).catch((e) => req.setError(cloudErrorText(e, t)));
-  const accept = (kind: LegalDocKind, version: string) => req.run(async () => {
-    const rec = await accountAcceptConsent(kind, version);
-    setConsents((was) => was && { ...was, consents: [rec, ...was.consents.filter((c) => !(c.docKind === rec.docKind && c.docVersion === rec.docVersion))] });
-    onRefresh();
-    return t("account.legal.acceptedNotice", { doc: t(`account.legal.docs.${kind}`), version });
-  });
-  return (
-    <Card title={t("account.legal.title")} className="cloud-legal-banner">
-      <p>{t("account.legal.desc")}</p>
-      <div className="items">
-        {pending.map((doc) => (
-          <div key={doc.kind} className="item">
-            <div className="item-tx"><b>{t(`account.legal.docs.${doc.kind}`)} <Tag tone="warn">{doc.requiredVersion}</Tag></b></div>
-            <Sk size="sm" icon="news" disabled={req.busy} onClick={() => void read(doc.kind)}>{t("account.legal.readDoc")}</Sk>
-            <Sk size="sm" on icon="check" disabled={req.busy} onClick={() => void accept(doc.kind, doc.requiredVersion)}>{t("account.legal.accept")}</Sk>
-          </div>
-        ))}
       </div>
     </Card>
   );

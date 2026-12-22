@@ -333,11 +333,18 @@ fn online_preferences_env_never_asks_global_chat_under_16() {
 }
 
 #[test]
+fn a_ticket_refused_for_the_terms_says_so() {
+    let e = map_http_error(StatusCode::FORBIDDEN, None, r#"{"error":"terms_not_accepted","doc_version":"2026-12-22"}"#);
+    assert!(e.contains("online.errors.termsNotAccepted"), "{e}");
+}
+
+#[test]
 fn online_ticket_refresh_returns_the_server_answer_or_signed_out() {
     let dir = tmp_dir("online-ticket-refresh");
     let (base_url, server_join) = spawn_mock(2, move |req| {
         assert_eq!((req.method.as_str(), req.target.as_str()), ("POST", "/v1/online/ticket"));
         assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_valid"));
+        assert_eq!(req.headers.get("x-legal-notices").map(String::as_str), Some("1"));
         MockResp::json("202 Accepted", serde_json::json!({ "status": "queued", "position": 4 }))
     });
     assert_eq!(online_ticket_refresh(&dir, &base_url), TicketRefresh::SignedOut);

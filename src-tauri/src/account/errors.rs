@@ -60,6 +60,9 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::FORBIDDEN, Some("account_banned")) => {
             api_err("online.errors.banned", "This account is currently restricted from online play")
         }
+        (StatusCode::FORBIDDEN, Some("terms_not_accepted")) => {
+            api_err("online.errors.termsNotAccepted", "Accept the terms on your account before playing online")
+        }
         (StatusCode::FORBIDDEN, Some("too_young")) => {
             api_err("account.errors.tooYoung", "You must be at least 13 years old to use online services")
         }

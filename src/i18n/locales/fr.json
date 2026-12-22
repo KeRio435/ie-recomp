@@ -1837,14 +1837,28 @@
     "deleteButton": "Programmer la suppression du compte",
     "deletionScheduledNotice": "Suppression du compte programmée pour le {{date}}. Tous les appareils ont été déconnectés.",
     "legal": {
-      "title": "Documents légaux mis à jour",
-      "desc": "Consulte et accepte explicitement les documents légaux en vigueur pour ton Compte IE Recomp.",
-      "readDoc": "Lire",
-      "accept": "Accepter",
+      "accept": "J’accepte",
       "acceptedNotice": "Consentement enregistré pour {{doc}} ({{version}}).",
       "docs": {
         "terms": "Conditions d’utilisation",
         "privacy": "Politique de confidentialité"
+      },
+      "gotIt": "Compris",
+      "later": "Pas maintenant",
+      "termsTitle": "Avant de jouer en ligne",
+      "termsRest": "Si tu dis non, tu ne joues simplement pas en ligne. Le jeu solo, tes sauvegardes cloud, l’export de tes données et la suppression de ton compte restent possibles, et tu peux changer d’avis à tout moment.",
+      "declined": "Tu n’as pas accepté les conditions, donc la partie en ligne n’a pas démarré. Tout le reste marche comme avant.",
+      "read": {
+        "terms": "Lire les conditions",
+        "privacy": "Lire la page"
+      },
+      "changed": {
+        "terms": "Les conditions pour jouer en ligne ont changé. En bref :",
+        "privacy": "La page de confidentialité a changé. Rien à accepter, voici ce qui est différent :"
+      },
+      "first": {
+        "terms": "Pour jouer en ligne, il faut ton accord sur les conditions. En bref :",
+        "privacy": "Ce que le serveur garde sur toi, en bref. Rien à accepter :"
       }
     },
     "sanctions": {
@@ -1884,7 +1898,8 @@
       "reasons": {
         "chat_filter_repeated": "Sourdine automatique du chat pendant {{minutes}} min : 5 messages ont été refusés par le filtre du chat en 10 minutes. Si tu penses que c'est une erreur, tu peux faire appel.",
         "chat_filter_repeated_open": "Sourdine automatique du chat : 5 messages ont été refusés par le filtre du chat en 10 minutes. Si tu penses que c'est une erreur, tu peux faire appel."
-      }
+      },
+      "discord": "Tu peux aussi ouvrir un ticket d’aide sur notre Discord, même après un recours refusé."
     },
     "errors": {
       "notConfigured": "Les services de compte en ligne ne sont pas configurés dans cette version.",
@@ -2149,7 +2164,8 @@
       "ie2OnlineOnly": "Ce personnage en ligne n’accepte que des sauvegardes d’Inazuma Eleven 2.",
       "ie1OnlineOnly": "Ce personnage en ligne n’accepte que des sauvegardes d’Inazuma Eleven.",
       "cartridgeMismatch": "Cette cartouche ne peut pas jouer ce personnage en ligne (autre jeu ou autre langue).",
-      "avatarUnsupported": "Le personnage sur mesure n’est pas encore disponible pour ce jeu."
+      "avatarUnsupported": "Le personnage sur mesure n’est pas encore disponible pour ce jeu.",
+      "termsNotAccepted": "Accepte les conditions avant de jouer en ligne : elles sont sur la page de ton compte."
     },
     "play": {
       "title": "Jouer en ligne",

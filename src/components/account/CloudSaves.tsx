@@ -1,4 +1,5 @@
 // The cloud saves of the Solo side: up to three per game, their state, and what to do with each.
+import { PrivacyNotice } from "./LegalNotices";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../../icons/Icon";
@@ -81,6 +82,7 @@ export function CloudSaves({ game, selected, running }: { game: Game; selected?:
 
   return (
     <>
+      {status.signedIn && <PrivacyNotice status={status} />}
       <div className="cloud-bar">
         <div className="cloud-bar-meta">
           <Icon name="globe" />
