@@ -439,7 +439,8 @@
       "display": "Anzeige",
       "advanced": "Erweitert",
       "android": "Android",
-      "account": "Konto"
+      "account": "Konto",
+      "online": "Online"
     },
     "buttonIcons": {
       "name": "Tastensymbole",
@@ -838,6 +839,52 @@
     "pip": {
       "name": "Bild-in-Bild",
       "desc": "Zeigt den zweiten 3DS-Bildschirm als kleines Fenster über dem Hauptbildschirm."
+    },
+    "online": {
+      "privacy": "Privatsphäre und Freunde",
+      "inGame": "Im Spiel",
+      "appearOffline": {
+        "name": "Offline erscheinen",
+        "desc": "Deine Freunde und dein Club sehen dich offline und werden nicht benachrichtigt, wenn du spielst"
+      },
+      "friendRequests": {
+        "name": "Freundschaftsanfragen",
+        "desc": "Wer dir eine Freundschaftsanfrage schicken kann",
+        "choices": {
+          "everyone": "Alle",
+          "friends_of_friends": "Freunde von Freunden",
+          "nobody": "Niemand"
+        }
+      },
+      "friendOnlineNotify": {
+        "name": "Freund online",
+        "desc": "Eine Zeile im Chat, wenn einer deiner Freunde online kommt"
+      },
+      "showNames": {
+        "name": "Spielernamen",
+        "desc": "Die Namen über den anderen Spielern auf der Karte"
+      },
+      "chatBubbles": {
+        "name": "Chat über dem Spiel",
+        "desc": "Die Nachrichten der Spieler über dem Spiel; aus, siehst du sie, wenn du den Chat öffnest"
+      },
+      "chatChannel": {
+        "name": "Chat-Kanal",
+        "desc": "Wohin deine Nachrichten gehen, wenn du den Chat öffnest; Tab wechselt ihn im Spiel",
+        "descYoung": "Wohin deine Nachrichten gehen, wenn du den Chat öffnest; der globale Chat öffnet ab 16",
+        "choices": {
+          "local": "Diese Karte",
+          "lang": "Meine Sprache",
+          "global": "Alle"
+        }
+      },
+      "chatFilter": {
+        "name": "Chat-Filter",
+        "desc": "Beleidigungen und Links werden immer blockiert, für alle",
+        "always": "Immer an"
+      },
+      "note": "Auf deinem Konto gespeichert. Die Privatsphäre gilt sofort; das Spiel übernimmt den Rest beim nächsten Start.",
+      "unavailable": "Melde dich an und erstelle deinen Online-Charakter, um diese Einstellungen zu ändern."
     }
   },
   "logs": {
@@ -1949,7 +1996,11 @@
       "saveConflict": "Dein Online-Spielstand hat sich inzwischen auf dem Server geändert: Starte das Spiel erneut online, um den neuesten zu erhalten.",
       "saveRefused": "Der Server hat diesen Online-Spielstand abgelehnt ({{reason}}).",
       "savePending": "Dein letzter Online-Spielstand wartet noch auf den Server. Versuch es gleich noch einmal.",
-      "badLook": "Dieses Aussehen kann nicht gewählt werden."
+      "badLook": "Dieses Aussehen kann nicht gewählt werden.",
+      "friendRequestsClosed": "Dieser Spieler nimmt keine Freundschaftsanfragen an.",
+      "friendRequestsFriendsOfFriends": "Dieser Spieler nimmt nur Anfragen von Freunden seiner Freunde an.",
+      "globalChatAge": "Der globale Chat öffnet ab 16.",
+      "badPreference": "Diese Auswahl ist nicht verfügbar."
     },
     "play": {
       "title": "Online spielen",
