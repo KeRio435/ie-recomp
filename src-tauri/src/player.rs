@@ -249,7 +249,7 @@ mod tests {
             let mut n = 0usize;
             for _sample in queue_rx {
                 n += 1;
-                if n % 2048 == 0 {
+                if n.is_multiple_of(2048) {
                     std::thread::sleep(Duration::from_millis(1));
                 }
             }

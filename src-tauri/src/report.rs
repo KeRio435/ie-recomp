@@ -244,7 +244,7 @@ fn prepare_homes(env_homes: &[&str]) -> Vec<(String, &'static str, bool)> {
         if trimmed.len() < 2 {
             continue;
         }
-        let is_win = trimmed.as_bytes().len() >= 2 && trimmed.as_bytes()[0].is_ascii_alphabetic() && trimmed.as_bytes()[1] == b':';
+        let is_win = trimmed.len() >= 2 && trimmed.as_bytes()[0].is_ascii_alphabetic() && trimmed.as_bytes()[1] == b':';
         if is_win && !trimmed[2..].contains(['/', '\\']) {
             // Never treat a bare drive root (e.g. `C:\` -> `C:`) as a user profile path.
             continue;
@@ -260,7 +260,7 @@ fn prepare_homes(env_homes: &[&str]) -> Vec<(String, &'static str, bool)> {
             push(escaped, repl, true);
         }
     }
-    homes.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    homes.sort_by_key(|h| std::cmp::Reverse(h.0.len()));
     homes
 }
 

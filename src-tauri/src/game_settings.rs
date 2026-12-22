@@ -275,7 +275,7 @@ fn read_controls(text: &str, out: &mut BTreeMap<String, String>, is_3ds: bool) {
     // the new one (the game rewrites it at its next start).
     let old_pad = !is_3ds
         && ini_get(text, "gamepad", "turbo").is_some_and(|v| v.trim().eq_ignore_ascii_case("lefttrigger"))
-        && ini_get(text, "gamepad", "rewind").map_or(true, |v| v.trim().is_empty());
+        && ini_get(text, "gamepad", "rewind").is_none_or(|v| v.trim().is_empty());
     for a in ACTIONS {
         let kb_default = if is_3ds { default_3ds_binding("keyboard", a.key).unwrap_or(a.keyboard) } else { a.keyboard };
         let mut key = ini_get(text, "keyboard", a.key).and_then(|v| binding_value("keyboard", &v)).unwrap_or_else(|| kb_default.to_string());

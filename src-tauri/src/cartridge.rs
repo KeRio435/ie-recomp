@@ -1300,7 +1300,7 @@ mod tests {
     #[test]
     fn versions() {
         assert_eq!(version_of("BEBF").map(|v| (v.stem, v.id)), Some(("ie2blizzard", "ice")));
-        assert_eq!(version_of("BEEF").map(|v| file(v)).as_deref(), Some("ie2firestorm.nds"));
+        assert_eq!(version_of("BEEF").map(file).as_deref(), Some("ie2firestorm.nds"));
         assert!(version_of("BOEJ").is_none());
         // Every known dump belongs to a version; each version has its own files.
         assert!(KNOWN.iter().all(|k| version_of(k.code).is_some()));

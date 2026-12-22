@@ -458,13 +458,16 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
     Ok(v.stem.to_string())
 }
 
+/// What runs once the game has closed (launched from the launcher).
+type OnGameExit = Box<dyn FnOnce(&tauri::AppHandle) + Send>;
+
 fn finish_play(
     app: tauri::AppHandle,
     on_play: settings::OnPlay,
     reserved: process::Starting<'_>,
     child: std::process::Child,
     spawn: impl FnMut() -> std::io::Result<std::process::Child> + Send + 'static,
-    on_exit: Option<Box<dyn FnOnce(&tauri::AppHandle) + Send>>,
+    on_exit: Option<OnGameExit>,
 ) {
     OPS.game.started(reserved, child);
     discord::set_game_running(true); // the game shows its own presence
@@ -739,7 +742,7 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
                 }
             })
         };
-        let on_exit: Box<dyn FnOnce(&tauri::AppHandle) + Send> = Box::new(move |app| {
+        let on_exit: OnGameExit = Box::new(move |app| {
             tunnel.stop();
             stop.store(true, std::sync::atomic::Ordering::SeqCst);
             let _ = watcher.join();

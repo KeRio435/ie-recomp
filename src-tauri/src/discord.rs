@@ -91,7 +91,7 @@ pub fn start(on_join: impl Fn() + Send + 'static) {
                 conn = None; // closing clears the presence
                 sent = Default::default();
             } else {
-                if conn.is_none() && last_try.map_or(true, |t| t.elapsed() >= RETRY) {
+                if conn.is_none() && last_try.is_none_or(|t| t.elapsed() >= RETRY) {
                     last_try = Some(Instant::now());
                     conn = Conn::open();
                     sent = Default::default();

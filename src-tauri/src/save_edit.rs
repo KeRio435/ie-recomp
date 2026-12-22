@@ -2029,7 +2029,9 @@ mod tests {
         d[IE3_LOCATION_BODY..IE3_LOCATION_BODY + 11].copy_from_slice(b"Raimon Gate");
 
         // 3 recruited players at 0x11F8 (stride 0x6C): uid 1 (Lv 3), uid 7 (Lv 2) active; uid 9 (Lv 50) bench.
-        let roster: &[(u16, u32, u8, [u16; 6], [u8; 6], Ie3PlayerStats)] = &[
+        // (uid, experience, level, techniques, technique levels, stats)
+        type Recruit = (u16, u32, u8, [u16; 6], [u8; 6], Ie3PlayerStats);
+        let roster: &[Recruit] = &[
             (
                 1,
                 45,

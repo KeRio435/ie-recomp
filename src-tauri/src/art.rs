@@ -1235,7 +1235,9 @@ pub(crate) mod tests {
         let green_still = synthetic_sszl_ctpk_rgba5551(16, 16, 12, 8, 31u16 << 6); // green (Spark)
         let pac_fallback = synthetic_pac_still(0x001F); // DS-format red fallback for edu05
 
-        let cases: &[(&str, u64, &str, &str, &str, &[u8], [u8; 3])] = &[
+        // (code, title id, archive, ending arc path, edu05 picture path, still, expected colour)
+        type Case<'a> = (&'a str, u64, &'a str, &'a str, &'a str, &'a [u8], [u8; 3]);
+        let cases: &[Case] = &[
             ("AXGP", 0x0004_0000_000F_7F00, "archive_op.fa", "en/inazuma3_ogre/data_iz/a_data_replace/ending/data/ie03o_end_edu00f.arc", "inazuma3_ogre/data_iz/pic2d/ending/edu05.pac_", &blue_still, [0, 0, 255]),
             ("AXGZ", 0x0004_0000_000F_8000, "archive_oz.fa", "es/inazuma3_ogre/data_iz/a_data_replace/ending/data/ie03o_end_edu00f.arc", "inazuma3_ogre/data_iz/pic2d/ending/edu05.pac_", &blue_still, [0, 0, 255]),
             ("AXBP", 0x0004_0000_000F_7B00, "archive_bp.fa", "en/inazuma3/data_iz/a_data_replace/ending/data/ie3_end_edu00b.arc", "inazuma3/data_iz/pic2d/ending/edu05.pac_", &orange_still, [255, 123, 0]),

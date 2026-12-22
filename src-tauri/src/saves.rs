@@ -715,7 +715,7 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
 fn summary_3ds(folder: &Path, v: &crate::cartridge::Version) -> (Summary, Vec<String>) {
     {
         let mut unlocked_achievements = read_3ds_achievements(folder);
-        let summary = if let Some(dat_path) = find_ie3_save_file(&folder, v.code) {
+        let summary = if let Some(dat_path) = find_ie3_save_file(folder, v.code) {
             let data = std::fs::metadata(&dat_path)
                 .ok()
                 .filter(|m| m.len() <= MAX_IMPORT_BYTES)
@@ -824,7 +824,7 @@ pub fn list(dir: &Path) -> Vec<SaveFile> {
             })
         })
         .collect();
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out.sort_by_key(|s| std::cmp::Reverse(s.modified));
     out
 }
 
@@ -1216,7 +1216,7 @@ pub fn list_deleted_3ds(dir: &Path, v: &crate::cartridge::Version) -> Vec<SaveFi
             Some(SaveFile { id: name, modified, label: Label::default(), marks, unlocked_achievements, summary })
         })
         .collect();
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out.sort_by_key(|s| std::cmp::Reverse(s.modified));
     out
 }
 
@@ -1348,7 +1348,7 @@ mod tests {
     fn story_finished() {
         let s = read(&save(Some(11), true));
         assert_eq!((s.chapter, s.finished), (10, true));
-        assert_eq!(read(&save(Some(10), true)).finished, false);
+        assert!(!read(&save(Some(10), true)).finished);
     }
 
     #[test]
@@ -1720,9 +1720,12 @@ mod tests {
         assert!(!ie3_ds.valid && ie3_ds.empty);
     }
 
+    /// One slot of `make_yeej_save`: active flag, then (save count, frames, chapter, player, team, good CRC).
+    type YeejSlot<'a> = (bool, Option<(u32, u32, u8, &'a [u8], &'a [u8], bool)>);
+
     /// Builds a realistic Japanese IE1 (`YEEJ`, `INAZUMA_ELEVEN\0\0`) 3-slot EEPROM image with
     /// active flags at `0x24..0x27` and slot summaries at `0x0040`, `0x5580`, and `0xAAC0`.
-    fn make_yeej_save(slots: [(bool, Option<(u32, u32, u8, &[u8], &[u8], bool)>); 3]) -> Vec<u8> {
+    fn make_yeej_save(slots: [YeejSlot<'_>; 3]) -> Vec<u8> {
         let mut d = vec![0xFFu8; SAVE_SIZE];
         d[4..0x40].fill(0);
         d[4..0x14].copy_from_slice(b"INAZUMA_ELEVEN\0\0");

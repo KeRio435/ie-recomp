@@ -1187,17 +1187,23 @@ fn idempotency_key(save_id: &str, base: Option<&str>, sav_sha: &str, marks: save
 
 // ---------- 3-way conflict detection ----------
 
+/// The local side of a conflict: which save, its hash, time, summary and marks.
+struct LocalSide<'a> {
+    id: &'a str,
+    sha: String,
+    mtime: u64,
+    summary: Option<ConflictSummary>,
+    marks: saves::Marks,
+}
+
 fn build_conflict(
     group: &str,
     save_id: &str,
-    local_id: &str,
-    local_sha: String,
-    local_mtime: u64,
-    local_summary: Option<ConflictSummary>,
-    local_marks: saves::Marks,
+    local: LocalSide<'_>,
     remote_marks: saves::Marks,
     head: &CloudVersion,
 ) -> SyncConflict {
+    let LocalSide { id: local_id, sha: local_sha, mtime: local_mtime, summary: local_summary, marks: local_marks } = local;
     SyncConflict {
         save_id: save_id.to_string(),
         local_id: local_id.to_string(),
@@ -1246,12 +1252,14 @@ fn classify_linked_save(
             let conflict = build_conflict(
                 &remote.group,
                 &remote.id,
-                &link.local_id,
-                local_sha,
-                local_mtime,
-                (local_summary.valid && !local_summary.empty && !local_summary.unknown)
-                    .then(|| ConflictSummary::from_local(&local_summary)),
-                local_marks,
+                LocalSide {
+                    id: &link.local_id,
+                    sha: local_sha,
+                    mtime: local_mtime,
+                    summary: (local_summary.valid && !local_summary.empty && !local_summary.unknown)
+                        .then(|| ConflictSummary::from_local(&local_summary)),
+                    marks: local_marks,
+                },
                 remote_marks,
                 head,
             );
@@ -1407,11 +1415,13 @@ pub fn push_save(
                 let conflict = build_conflict(
                     group,
                     &remote.id,
-                    local_id,
-                    bundle.sav_sha256,
-                    bundle.mtime_ms,
-                    Some(ConflictSummary::from_local(&bundle.summary)),
-                    bundle.marks,
+                    LocalSide {
+                        id: local_id,
+                        sha: bundle.sav_sha256,
+                        mtime: bundle.mtime_ms,
+                        summary: Some(ConflictSummary::from_local(&bundle.summary)),
+                        marks: bundle.marks,
+                    },
                     remote_marks,
                     head,
                 );
@@ -1526,11 +1536,13 @@ pub fn push_save(
             let conflict = build_conflict(
                 group,
                 &remote_id,
-                local_id,
-                bundle.sav_sha256,
-                bundle.mtime_ms,
-                Some(ConflictSummary::from_local(&bundle.summary)),
-                bundle.marks,
+                LocalSide {
+                    id: local_id,
+                    sha: bundle.sav_sha256,
+                    mtime: bundle.mtime_ms,
+                    summary: Some(ConflictSummary::from_local(&bundle.summary)),
+                    marks: bundle.marks,
+                },
                 remote_marks,
                 &head,
             );
@@ -1636,12 +1648,14 @@ pub fn pull_save_for(
                     let conflict = build_conflict(
                         &remote.group,
                         &remote.id,
-                        &link.local_id,
-                        local_sha,
-                        local_mtime,
-                        (local_summary.valid && !local_summary.empty && !local_summary.unknown)
-                            .then(|| ConflictSummary::from_local(&local_summary)),
-                        local_marks,
+                        LocalSide {
+                            id: &link.local_id,
+                            sha: local_sha,
+                            mtime: local_mtime,
+                            summary: (local_summary.valid && !local_summary.empty && !local_summary.unknown)
+                                .then(|| ConflictSummary::from_local(&local_summary)),
+                            marks: local_marks,
+                        },
                         remote_marks,
                         head,
                     );
@@ -2075,8 +2089,8 @@ pub fn sync_all_for(
                     }
                 }
             }
-            "remote_ahead" | "remote_only" => {
-                if item.head_version_id.is_some() {
+            "remote_ahead" | "remote_only"
+                if item.head_version_id.is_some() => {
                     let res = pull_save_for(data_dir, base_url, group, &item.id, preferred_local_id)?;
                     match res.status.as_str() {
                         "downloaded" => pulled += 1,
@@ -2089,7 +2103,6 @@ pub fn sync_all_for(
                         _ => {}
                     }
                 }
-            }
             _ => {}
         }
     }

@@ -451,7 +451,7 @@ fn set_aside(mods: &Path, id: &str) -> Result<(), String> {
 }
 
 fn write_enabled_in(path: &Path, list: &[String]) -> Result<(), String> {
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let text = std::fs::read_to_string(path).unwrap_or_default();
     std::fs::write(path, game::ini_set(&text, "mods", "enabled", &list.join(","))).map_err(|e| fail("fs.writeFailed").with("path", path.display()).detail(e).into())
 }
 
@@ -1133,7 +1133,7 @@ mod tests {
             let mut z = zip::ZipWriter::new(std::fs::File::create(&big).unwrap());
             z.start_file("mod.ini", zip::write::SimpleFileOptions::default()).unwrap();
             let mut payload = String::from("[mod]\nname = Big\n; ");
-            payload.extend(std::iter::repeat('a').take(128 * 1024));
+            payload.extend(std::iter::repeat_n('a', 128 * 1024));
             z.write_all(payload.as_bytes()).unwrap();
             z.finish().unwrap();
         }

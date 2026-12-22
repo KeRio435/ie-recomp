@@ -2945,7 +2945,7 @@ pub fn online_create_club(
 ) -> Result<OnlineClub, String> {
     let trimmed_name = name.trim();
     let name_len = trimmed_name.chars().count();
-    if name_len < 3 || name_len > 20 || trimmed_name.chars().any(|c| c.is_control()) {
+    if !(3..=20).contains(&name_len) || trimmed_name.chars().any(|c| c.is_control()) {
         return Err(api_err("online.errors.badClubName", "Club name must be 3 to 20 allowed characters"));
     }
     let upper_tag = tag.trim().to_ascii_uppercase();
@@ -5745,11 +5745,11 @@ pub(crate) mod tests {
         } else {
             let id = format!(
                 "{}-{}-{}-{}-{}",
-                &random_hex(4),
-                &random_hex(2),
-                &random_hex(2),
-                &random_hex(2),
-                &random_hex(6)
+                random_hex(4),
+                random_hex(2),
+                random_hex(2),
+                random_hex(2),
+                random_hex(6)
             );
             run_live_psql(
                 pg_name,
@@ -5939,7 +5939,7 @@ pub(crate) mod tests {
         assert!(online_my_club(&dir_a.0, &base_url).expect("my_club before create").is_none());
 
         let club_name = format!("Raimon Live {}", &run_tag[..4]);
-        let club_tag = format!("R{}", &run_tag[..3].to_ascii_uppercase());
+        let club_tag = format!("R{}", run_tag[..3].to_ascii_uppercase());
         let created_club = online_create_club(&dir_a.0, &base_url, &club_name, &club_tag.to_ascii_lowercase())
             .expect("POST /v1/online/clubs");
         assert_eq!(created_club.name, club_name);

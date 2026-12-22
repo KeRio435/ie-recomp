@@ -432,7 +432,7 @@ pub fn latest_of(list: &[Release], kind: Kind) -> Option<Release> {
 /// Every published version of a series, most recent first (the notes of past versions).
 pub fn history_of(list: &[Release], kind: Kind) -> Vec<Release> {
     let mut v: Vec<Release> = list.iter().filter(|r| !r.draft && !r.prerelease && r.kind() == Some(kind) && r.version().is_some()).cloned().collect();
-    v.sort_by(|a, b| b.version().cmp(&a.version()));
+    v.sort_by_key(|r| std::cmp::Reverse(r.version()));
     v
 }
 

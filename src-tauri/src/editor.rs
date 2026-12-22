@@ -514,7 +514,7 @@ impl Tables {
             scout: read(&format!("{COMMON}/ScoutData.dat")).unwrap_or_default(),
         };
         let n = t.unit.len() / UNIT;
-        (t.unit.len() % UNIT == 0 && t.stat.len() >= n * STAT && t.command.len() % COMMAND == 0 && t.uids.len() >= n * 2 && t.team.len() % TEAM == 0).then_some(t)
+        (t.unit.len().is_multiple_of(UNIT) && t.stat.len() >= n * STAT && t.command.len().is_multiple_of(COMMAND) && t.uids.len() >= n * 2 && t.team.len().is_multiple_of(TEAM)).then_some(t)
     }
 
     pub fn from_rom(rom: &[u8]) -> Option<Tables> {
@@ -763,7 +763,7 @@ impl Tables {
         let second: std::collections::HashSet<u8> = played.clone().map(|r| r[0x13]).chain([0]).collect();
         let (music_now, layout) = (self.music_of(&self.games[m.id as usize * MATCH..][..MATCH]), self.layout);
         let scripts: std::collections::HashSet<u32> = played.map(|r| u32_at(r, 0x14)).collect();
-        let rule_ok = m.rule % RULE_STEP == 0 && (m.rule as usize) < self.gamerule.len() / RULE && self.gamerule[m.rule as usize * RULE..][..RULE].iter().any(|&b| b != 0);
+        let rule_ok = m.rule.is_multiple_of(RULE_STEP) && (m.rule as usize) < self.gamerule.len() / RULE && self.gamerule[m.rule as usize * RULE..][..RULE].iter().any(|&b| b != 0);
         let r = &mut self.games[m.id as usize * MATCH..][..MATCH];
         if m.field != u16_at(r, 4) && !fields.contains(&m.field) {
             return Err(fail("editor.badValue").with("what", "field").with("value", m.field).into());
@@ -1706,7 +1706,7 @@ pub(crate) mod tests {
         let techs = t.techniques();
         let dragon = techs.iter().find(|x| x.name == "Tornade du dragon").unwrap();
         assert_eq!(dragon.partner_technique.map(|i| t.technique(i).name), Some("Tornade de feu".to_string()));
-        assert_eq!(techs.iter().find(|x| x.name == "Feu glacé").unwrap().partner_element.is_some(), true);
+        assert!(techs.iter().find(|x| x.name == "Feu glacé").unwrap().partner_element.is_some());
         let first = t.game_match(35); // the first match of the story: number 37, team 70 ("???")
         assert_eq!((first.number, first.opponent), (37, 70));
         assert!(t.matches().len() > 100);

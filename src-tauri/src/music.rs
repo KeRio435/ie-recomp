@@ -396,7 +396,7 @@ mod tests {
         sad[0..4].copy_from_slice(b"sadl");
         sad[0x32] = 2;
         sad[0x33] = 0xB4;
-        sad.extend(std::iter::repeat(0x80u8).take(32));
+        sad.extend(std::iter::repeat_n(0x80u8, 32));
         let pcm = decode(&sad).unwrap();
         assert_eq!((pcm.channels, pcm.rate, pcm.samples.len()), (2, 32728, 60));
         assert!(pcm.samples.iter().all(|s| *s == 0));
@@ -440,7 +440,7 @@ mod tests {
             s[0x32] = 2;
             s[0x33] = 0xB4;
             // 32728 Hz, 30 samples a frame: 1091 frames of 32 bytes (two channels) a second.
-            s.extend(std::iter::repeat(0x80u8).take(secs * 1091 * 32));
+            s.extend(std::iter::repeat_n(0x80u8, secs * 1091 * 32));
             s
         };
         // Directories: root (F000) > data_iz (F001) > sound (F002) > <lang> (F003) > files 0..n.
@@ -549,7 +549,7 @@ mod tests {
         sad[0..4].copy_from_slice(b"sadl");
         sad[0x32] = 2;
         sad[0x33] = 0xB4;
-        sad.extend(std::iter::repeat(0x80u8).take(2 * 1091 * 32));
+        sad.extend(std::iter::repeat_n(0x80u8, 2 * 1091 * 32));
         let mut fnt = Vec::new();
         let dirs = 3usize; // root (F000) > data_iz (F001) > sound (F002) > TITLE.SAD
         let mut subs: Vec<Vec<u8>> = Vec::new();
@@ -603,7 +603,7 @@ mod tests {
         s[0x48..0x4C].copy_from_slice(&0x100u32.to_le_bytes());
         s[0x58..0x5C].copy_from_slice(&end.to_le_bytes());
         for _ in 0..(secs * 1091 * 2) {
-            s.extend(std::iter::repeat(fill_byte).take(15));
+            s.extend(std::iter::repeat_n(fill_byte, 15));
             // Predictor 1, shift 4 (XOR 0x80) for a deterministic non-silent waveform when fill_byte != 0x80.
             s.push(if fill_byte == 0x80 { 0x80 } else { 0x14 ^ 0x80 });
         }

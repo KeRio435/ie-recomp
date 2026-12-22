@@ -52,6 +52,9 @@ const ELEMENT_OFFSET: usize = 0x62;
 pub const NAME_MAX: usize = IE3_UNIT_NAME_LEN - 1;
 pub const SHORT_MAX: usize = SHORT_LEN - 1;
 
+/// One language's unit table after the edits: (language, game's table, edited table).
+pub type EditedTable<'a> = (String, &'a [u8], Vec<u8>);
+
 /// A player of `unitbase.dat`: its record number, its id (`unitno.dat`), names, experience curve,
 /// position, element and the girl flag.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -196,7 +199,7 @@ pub fn player_of(rec: &[u8], id: u16, uid: u16) -> Player {
         name: from_eu_text(&rec[..IE3_UNIT_NAME_LEN]),
         short: from_eu_text(&rec[SHORT_OFFSET..SHORT_OFFSET + SHORT_LEN]),
         curve: rec[IE3_UNIT_CURVE_OFFSET],
-        position: (pos % 2 == 0).then(|| POSITIONS.get(pos as usize / 2)).flatten().copied().unwrap_or_default().to_string(),
+        position: pos.is_multiple_of(2).then(|| POSITIONS.get(pos as usize / 2)).flatten().copied().unwrap_or_default().to_string(),
         element: ELEMENTS.get(rec[ELEMENT_OFFSET] as usize).copied().unwrap_or_default().to_string(),
         female: rec[GENDER_OFFSET] == 2,
     }
@@ -298,7 +301,7 @@ impl Units {
     }
 
     /// The tables with the edits: (language, game's table, edited table), every language.
-    pub fn apply(&self, edits: &Edits) -> Result<Vec<(String, &[u8], Vec<u8>)>, String> {
+    pub fn apply(&self, edits: &Edits) -> Result<Vec<EditedTable<'_>>, String> {
         let mut out = Vec::new();
         for (lang, table) in &self.copies {
             let mut now = table.clone();
@@ -353,7 +356,7 @@ fn curves_of(lvup: &[u8]) -> Vec<Curve> {
         .enumerate()
         .filter_map(|(i, c)| {
             let xp: Vec<u32> = c.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-            (i > 0 && i <= u8::MAX as usize && xp.iter().any(|&x| x > 0)).then(|| Curve { id: i as u8, xp, players: 0 })
+            (i > 0 && i <= u8::MAX as usize && xp.iter().any(|&x| x > 0)).then_some(Curve { id: i as u8, xp, players: 0 })
         })
         .collect()
 }
