@@ -244,6 +244,7 @@ const search = await import("../src/lib/search.ts");
 const keys = await import("../src/lib/keys.ts");
 const editorRules = await import("../src/lib/editorRules.ts");
 const randomizerLib = await import("../src/lib/randomizer.ts");
+const editor3dsLib = await import("../src/lib/editor3ds.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
 const notesCheck = await import("./check-version-notes.mjs");
@@ -3282,13 +3283,34 @@ describe("src/lib/randomizer.ts and Mods › Randomizer (roadmap 4.3)", () => {
     assert.ok(!seedOk("") && !seedOk("   ") && !seedOk("a\nb") && !seedOk("x".repeat(SEED_MAX + 1)));
   });
 
-  test("only IE1 and IE2 cartridges the editor knows get the randomizer", () => {
-    const { randomizerFor } = randomizerLib;
+  test("IE1 and IE2 cartridges the editor knows, and IE3, get the randomizer", () => {
+    const { randomizerFor, isIe3 } = randomizerLib;
     assert.equal(randomizerFor({ id: "BEEF", game: "ie2", platform: "nds", editor: true }), true);
     assert.equal(randomizerFor({ id: "YEEF", game: "ie1", platform: "nds", editor: true }), true);
     assert.equal(randomizerFor({ id: "YEEJ", game: "ie1", platform: "nds", editor: false }), false);
-    assert.equal(randomizerFor({ id: "AXGP", game: "ie3", platform: "3ds", editor: true }), false);
+    assert.equal(randomizerFor({ id: "AXGP", game: "ie3", platform: "3ds", editor: true }), true);
+    assert.equal(randomizerFor({ id: "AXGZ", game: "ie3", platform: "3ds" }), true);
     assert.equal(randomizerFor(undefined), false);
+    assert.ok(isIe3({ id: "AXGP", platform: "3ds" }) && !isIe3({ id: "BEEF", platform: "nds" }));
+  });
+
+  test("IE3: the tool's four options, all on, sent as they are (Rust randomizer_3ds.rs)", async () => {
+    const { OPTIONS_3DS, defaultOptions3ds } = randomizerLib;
+    assert.deepEqual([...OPTIONS_3DS], ["elements", "techniques", "stats", "power"]);
+    assert.deepEqual(defaultOptions3ds(), { elements: true, techniques: true, stats: true, power: true });
+    harness.resetInvoke(async (cmd, args) => (cmd === "randomizer_generate" ? { id: "randomizer-ie3ogre-42", name: `Randomizer ${args.seed}`, seed: args.seed, changed: { players: 2, techniques: 1 } } : null));
+    const opts = { ...defaultOptions3ds(), stats: false };
+    const r = await source.randomizerGenerate("42", opts);
+    assert.deepEqual(r.changed, { players: 2, techniques: 1 });
+    assert.deepEqual(harness.invokeCalls.at(-1), { cmd: "randomizer_generate", args: { seed: "42", options: opts } });
+    harness.resetInvoke();
+    const rando = readFileSync(join(srcDir, "components", "Randomizer.tsx"), "utf8");
+    assert.ok(rando.includes("ie3 ? opt3 : opt") && rando.includes("randomizer.changed3ds"));
+    for (const loc of ["en", "fr", "it", "es", "de", "ja"]) {
+      const l = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      for (const o of OPTIONS_3DS) assert.equal(typeof l.randomizer.opt3ds[o]?.help, "string", `${loc}: randomizer.opt3ds.${o}.help`);
+      assert.ok(l.randomizer.changed3ds.includes("{{techniques}}") && typeof l.randomizer.intro3ds === "string", loc);
+    }
   });
 
   test("generating and the spoiler go to the Rust commands with the seed and the options", async () => {
@@ -3326,5 +3348,41 @@ describe("src/lib/randomizer.ts and Mods › Randomizer (roadmap 4.3)", () => {
     }
     const fr = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8")).randomizer;
     assert.ok(/Partage la graine/.test(fr.intro) && /Lance une nouvelle partie/.test(fr.done), "French says « tu »");
+  });
+});
+
+describe("src/pages/Editor3ds.tsx: IE3 stats, special techniques and teams (roadmap 7.6)", () => {
+  test("a record is changed when it differs from the game's, deep", () => {
+    const { sameValue } = editor3dsLib;
+    const p = { id: 1, stats: { values: [[1, 2]], techniques: [{ id: 3, level: 1 }] }, name: "A" };
+    assert.ok(sameValue(p, structuredClone(p)));
+    assert.ok(sameValue({ a: 1, b: undefined }, { a: 1 }));
+    assert.ok(!sameValue(p, { ...p, stats: { ...p.stats, values: [[1, 3]] } }));
+    assert.ok(!sameValue(p, { ...p, stats: { ...p.stats, techniques: [{ id: 3, level: 2 }] } }));
+    assert.ok(!sameValue([1, 2], [1, 2, 3]) && !sameValue(null, {}) && !sameValue({ a: 1 }, { b: 1 }));
+  });
+
+  test("saving sends players, techniques, teams and the names' languages to editor_3ds_save", async () => {
+    const mock = await import("../src/data/mock.ts");
+    harness.resetInvoke(async (cmd, args) => (cmd === "editor_3ds_data" ? { ...structuredClone(mock.editor3ds), lang: args.lang, text_lang: args.lang } : null));
+    const d = await source.editor3dsData("fr");
+    assert.deepEqual(harness.invokeCalls.at(-1), { cmd: "editor_3ds_data", args: { lang: "fr" } });
+    assert.equal(d.text_lang, "fr");
+    assert.ok(d.stats && d.techniques_editable && d.teams_editable && d.teams.length > 0);
+    assert.equal(d.players[0].stats.values.length, 9);
+    assert.equal(d.teams[0].places.length, 36);
+    harness.resetInvoke(async (cmd) => (cmd === "editor_3ds_save" ? 3 : null));
+    const n = await source.editor3dsSave("fr", [d.players[0]], [d.techniques[0]], [d.teams[0]], "fr");
+    assert.equal(n, 3);
+    assert.deepEqual(harness.invokeCalls.at(-1), { cmd: "editor_3ds_save", args: { lang: "fr", players: [d.players[0]], techniques: [d.techniques[0]], teams: [d.teams[0]], textLang: "fr" } });
+    harness.resetInvoke();
+    const page = readFileSync(join(srcDir, "pages", "Editor3ds.tsx"), "utf8");
+    for (const s of ["\"teams\"", "m.stats!.values[s][i] = n", "m.stats!.techniques[i].level = n", "editor.ie3FormationNote", "editor.ie3TextNote", "data.text_lang"]) assert.ok(page.includes(s), s);
+    for (const loc of ["en", "fr", "it", "es", "de", "ja"]) {
+      const e = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8")).editor;
+      for (const k of ["ie3TextNote", "ie3FormationNote", "formationNo", "ie3StatsNote"]) assert.equal(typeof e[k], "string", `${loc}: editor.${k}`);
+    }
+    const fr = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8")).editor;
+    assert.ok(/choisis-la/.test(fr.ie3LangNote), "French says « tu »");
   });
 });

@@ -280,11 +280,36 @@ export type {
   TradeOfferSummary,
 } from "../lib/cloud";
 
-/** The editor's Inazuma Eleven 3 browser (Rust: editor_3ds.rs): the 3DS cartridge's tables, read only. */
+/** An Inazuma Eleven 3 player's unitstat.dat record (Rust editor_3ds.rs `Stats`): FP, TP, Kick, Body,
+ *  Control, Guard, Speed, Stamina, Guts as [level 1, level 99]; the nine growth curves (read only);
+ *  the four special techniques (id 0: none) with the level each is learnt at (100: not by level). */
+export interface Stats3ds {
+  values: [number, number][];
+  curves: number[];
+  techniques: { id: number; level: number }[];
+}
+
 /** An Inazuma Eleven 3 player (unitbase.dat): id the record, uid its unitno.dat id, curve its lvup_exp.dat curve (0: none). */
 export interface Player3ds {
   id: number; uid: number; name: string; short: string; curve: number;
   position: "" | "GK" | "DF" | "MF" | "FW"; element: Element; female: boolean;
+  /** Absent: the cartridge has no unitstat.dat. */
+  stats?: Stats3ds;
+}
+
+export type TechniqueKind3ds = "dribble" | "block" | "shoot" | "catch" | "skill";
+
+/** An Inazuma Eleven 3 special technique (command.dat, named from command.STR). */
+export interface Technique3ds {
+  id: number; name: string; kind: TechniqueKind3ds; element: Element; tp: number; power: number;
+  /** 0: played alone; 1 or 2: the partners it needs (read only). */
+  partners: number;
+}
+
+/** An Inazuma Eleven 3 team (team.pkb): 36 places of [player uid (0: empty), shirt number]. */
+export interface Team3ds {
+  id: number; number: number; name: string; formation: number; kit: number; captain: number;
+  places: [number, number][];
 }
 
 export interface Editor3dsData {
@@ -299,7 +324,15 @@ export interface Editor3dsData {
   game_players: Player3ds[];
   /** Every player the mod changes, in any language. */
   changed_ids: number[];
-  techniques: { id: number; name: string; kind: "dribble" | "block" | "shoot" | "catch" | "skill" }[];
+  techniques: Technique3ds[];
+  /** The game's records of the techniques the mod changes. */
+  game_techniques: Technique3ds[];
+  changed_techniques: number[];
+  teams: Team3ds[];
+  game_teams: Team3ds[];
+  changed_teams: number[];
+  /** The language the techniques' and teams' names are in. */
+  text_lang: string;
   items: { id: number; name: string }[];
   /** Experience needed for levels 2 to 99, and how many players use the curve. */
   curves: { id: number; xp: number[]; players: number }[];
@@ -307,4 +340,8 @@ export interface Editor3dsData {
   sources: string[];
   /** The players can be changed. */
   editable: boolean;
+  /** Their stats and special techniques can be changed too (unitstat.dat found). */
+  stats: boolean;
+  techniques_editable: boolean;
+  teams_editable: boolean;
 }

@@ -1246,7 +1246,7 @@
     "curves": "Curvas de experiencia",
     "curveOf": "Curva {{id}}",
     "readOnly": "Solo lectura",
-    "ie3Tip": "Las tablas de Inazuma Eleven 3, leídas de tu cartucho (nombres en {{lang}}). Por ahora solo se pueden cambiar los jugadores.",
+    "ie3Tip": "Las tablas de Inazuma Eleven 3, leídas de tu cartucho (nombres en {{lang}}).",
     "uid": "ID del jugador",
     "itemIndex": "N.º {{id}} en la bolsa",
     "itemNumber": "Número en la bolsa",
@@ -1259,8 +1259,8 @@
     "ie3NamesIn": "Nombres en",
     "ie3LangPending": "Guarda o deshaz tus cambios antes de elegir otro idioma",
     "ie3EditTip": "Se guarda como el mod «Editor», hecho a partir de tu propio cartucho: contiene las tablas del juego, así que guárdalo para ti (no lo compartas). Cambia el juego para todas las partidas de este cartucho, desde el próximo inicio. Cada partida conserva el nivel y las supertécnicas aprendidas de sus jugadores.",
-    "ie3LangNote": "El nombre y el nombre corto cambian solo en {{lang}} (elígelo junto a la búsqueda). El crecimiento, la posición, el elemento y «Chica» cambian en todos los idiomas del cartucho.",
-    "ie3StatsNote": "Las estadísticas y las supertécnicas aún no se pueden cambiar: su tabla todavía no se entiende.",
+    "ie3LangNote": "El nombre y el nombre corto cambian solo en {{lang}} (elígelo junto a la búsqueda). Todo lo demás cambia en todos los idiomas del cartucho.",
+    "ie3StatsNote": "PE, PT y estadísticas al nivel 1 y al nivel 99: el juego calcula los niveles intermedios. Una partida guarda los PE y PT actuales de sus jugadores y el entrenamiento que hicieron.",
     "formations": "Formaciones",
     "fmPlaces": "Puestos de la formación",
     "fmPlace": "{{n}} · {{role}}",
@@ -1307,7 +1307,10 @@
     "firstHalfNote": "{{seconds}} s. En los partidos de 4 contra 4 es el tiempo que se muestra ({{clock}}). En los partidos de 11, la duración del juego es 1800 (el descanso llega antes en el reloj si la bajas).",
     "ruleShared": "Los partidos {{matches}} también tienen esta regla: cambiarla aquí los cambia todos.",
     "ruleAlone": "Ningún otro partido tiene esta regla.",
-    "ruleTextNote": "El texto «Condición de victoria» no sigue al objetivo: cámbialo con una traducción si cambias el objetivo."
+    "ruleTextNote": "El texto «Condición de victoria» no sigue al objetivo: cámbialo con una traducción si cambias el objetivo.",
+    "ie3TextNote": "El nombre cambia solo en {{lang}}; los demás campos en todos los idiomas del cartucho.",
+    "formationNo": "Formación n.º {{id}}",
+    "ie3FormationNote": "Solo se pueden elegir las formaciones y equipaciones que ya usan los equipos del juego."
   },
   "saveEdit": {
     "button": "Editar esta partida",
@@ -1618,7 +1621,8 @@
     },
     "randomizer": {
       "badSeed": "Una semilla tiene de 1 a {{max}} caracteres, en una línea",
-      "noSpoiler": "Este randomizer no tiene spoiler en este PC (se hizo en otro sitio): vuelve a generarlo aquí para verlo"
+      "noSpoiler": "Este randomizer no tiene spoiler en este PC (se hizo en otro sitio): vuelve a generarlo aquí para verlo",
+      "badOptions": "No se pudieron leer las opciones del aleatorizador"
     }
   },
   "search": {
@@ -2358,6 +2362,26 @@
       "chaos_kits": {
         "name": "Equipación del Raimon",
         "help": "El Raimon también lleva la equipación de otro equipo."
+      }
+    },
+    "intro3ds": "Una semilla y unas opciones mezclan Inazuma Eleven 3: supertécnicas, elementos, estadísticas y potencia. Comparte la semilla: tus amigos obtienen el mismo juego con su propio cartucho.",
+    "changed3ds": "Cambiado: {{players}} jugadores, {{techniques}} supertécnicas",
+    "opt3ds": {
+      "elements": {
+        "name": "Elementos",
+        "help": "Jugadores y supertécnicas reciben un elemento al azar (aire, bosque, fuego, montaña)."
+      },
+      "techniques": {
+        "name": "Supertécnicas",
+        "help": "Cada supertécnica de un jugador pasa a ser otra del mismo tipo (un portero mantiene paradas), aprendida al mismo nivel."
+      },
+      "stats": {
+        "name": "Estadísticas",
+        "help": "PE, PT y las siete estadísticas varían de −20 % a +25 % (nivel 1 y nivel 99 a la vez)."
+      },
+      "power": {
+        "name": "Potencia",
+        "help": "La potencia de las supertécnicas varía de −15 % a +20 %."
       }
     }
   }

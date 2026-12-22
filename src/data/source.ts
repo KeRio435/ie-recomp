@@ -8,7 +8,7 @@ import { cartridgeTitle } from "../lib/cartridges";
 
 // In the browser, "?empty" in the address shows the screens without data (for screenshots).
 const none = typeof location !== "undefined" && new URLSearchParams(location.search).has("empty");
-import type { Formation, Item, Match, Rule, Shop, Editor3dsData, Player3ds, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
+import type { Formation, Item, Match, Rule, Shop, Editor3dsData, Player3ds, Technique3ds, Team3ds, EditorData, Game, Mod, Player, Save, SaveMarks, Shot, Team, Technique } from "./types";
 
 /** What the Rust command `list_saves` returns (src-tauri/src/saves.rs). */
 interface SaveFile {
@@ -145,13 +145,19 @@ export async function setModEnabled(id: string, on: boolean): Promise<void> {
 /** What Mods › Randomizer made (Rust randomizer.rs `Generated`). */
 export interface RandomizerResult {
   id: string; name: string; seed: string;
-  changed: { players?: number; teams?: number; shops?: number; matches?: number; transfer_prices?: number; search_prices?: number };
+  changed: { players?: number; teams?: number; shops?: number; matches?: number; transfer_prices?: number; search_prices?: number; techniques?: number };
 }
 
 /** Makes a randomizer mod from the cartridge of the version played, installs and enables it (and turns
  *  the version's other randomizer mods off). In the browser, an example mod is added. */
 export async function randomizerGenerate(seed: string, options: Record<string, boolean>): Promise<RandomizerResult> {
   if (inTauri) return invoke<RandomizerResult>("randomizer_generate", { seed, options });
+  if (currentGame()?.platform === "3ds") {
+    const id = `randomizer-ie3ogre-${seed.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+    mock.mods.forEach((m) => { if (m.randomizer) m.enabled = false; });
+    mock.mods.unshift({ id, name: `Randomizer ${seed}`, description: `Randomizer: seed ${seed}, default options.`, version: "1.0", enabled: true, author: "ie_randomizer", randomizer: seed, games: ["AXGP"] });
+    return { id, name: `Randomizer ${seed}`, seed, changed: { players: options.stats === false ? 1846 : 2290, techniques: options.power === false && options.elements === false ? undefined : 318 } };
+  }
   const id = `randomizer-ie2fr-${seed.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const name = `Randomizer ${seed}`;
   mock.mods.forEach((m) => { if (m.randomizer) m.enabled = false; });
@@ -653,13 +659,15 @@ export async function editor3dsData(lang: string): Promise<Editor3dsData> {
   if (inTauri) return invoke<Editor3dsData>("editor_3ds_data", { lang });
   const d = structuredClone(mock.editor3ds);
   const l = d.langs.find((x) => lang.toLowerCase().startsWith(x));
-  return l ? { ...d, lang: l } : d;
+  return l ? { ...d, lang: l, text_lang: l } : d;
 }
 
-/** Saves the IE3 editor's players (names in `lang`) in its mod, enabled; returns how many players it changes. */
-export async function editor3dsSave(lang: string, players: Player3ds[]): Promise<number> {
-  if (!inTauri) { console.info("Browser: save the IE3 editor mod", lang, players); return players.length; }
-  return invoke<number>("editor_3ds_save", { lang, players });
+/** Saves the IE3 editor's changes in its mod, enabled; returns how many records it changes. Players'
+ *  names are in `lang`, techniques' and teams' in `textLang`; each list holds every record of its kind
+ *  the mod changes or that was changed (Rust editor_3ds.rs `edits_from_all`). */
+export async function editor3dsSave(lang: string, players: Player3ds[], techniques: Technique3ds[] = [], teams: Team3ds[] = [], textLang: string = lang): Promise<number> {
+  if (!inTauri) { console.info("Browser: save the IE3 editor mod", lang, players, techniques, teams); return players.length + techniques.length + teams.length; }
+  return invoke<number>("editor_3ds_save", { lang, players, techniques, teams, textLang });
 }
 
 /** Saves the edited records in the editor mod (mods/editor), enabled; returns how many it changes. */

@@ -73,6 +73,18 @@ impl PyRandom {
         r
     }
 
+    /// `random.Random(n)` for a whole number: CPython seeds with `abs(n)`, cut in 32-bit words
+    /// (least significant first, as few as the number needs; 0 is one word).
+    pub fn from_int(n: u128) -> PyRandom {
+        let mut key: Vec<u32> = (0..4).map(|i| (n >> (32 * i)) as u32).collect();
+        while key.len() > 1 && key.last() == Some(&0) {
+            key.pop();
+        }
+        let mut r = PyRandom { mt: [0; 624], index: 624 };
+        r.init_by_array(&key);
+        r
+    }
+
     fn init_genrand(&mut self, s: u32) {
         self.mt[0] = s;
         for i in 1..624 {
@@ -548,7 +560,7 @@ pub struct Edits {
 }
 
 /// How many records of each kind the mod changes (`randomizer.json` "changed"), in the tool's order.
-#[derive(Serialize, Default, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq)]
 pub struct Changed {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shops: Option<usize>,
@@ -562,6 +574,9 @@ pub struct Changed {
     pub players: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub teams: Option<usize>,
+    /// IE3 (randomizer_3ds.rs): the special techniques whose element or power changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub techniques: Option<usize>,
 }
 
 impl Edits {
@@ -576,6 +591,7 @@ impl Edits {
             matches: n(self.levels.len()),
             players: n(players.len()),
             teams: n(teams.len()),
+            techniques: None,
         }
     }
 }
@@ -1039,14 +1055,19 @@ fn family(game: &Tables) -> String {
 /// The mod's folder name: `randomizer-<family>-<seed made plain>` (with a short hash of the seed when
 /// it had to be changed: two seeds never share a folder).
 pub fn mod_id(game: &Tables, seed: &str) -> String {
+    mod_id_for(&family(game), seed)
+}
+
+/// `mod_id` for a family name (`ie2fr`, `ie1`, `ie3ogre`…).
+pub fn mod_id_for(family: &str, seed: &str) -> String {
     let plain: String = seed.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
     let plain = plain.split('-').filter(|w| !w.is_empty()).collect::<Vec<_>>().join("-");
     if !plain.is_empty() && plain == seed {
-        format!("{ID_PREFIX}{}-{plain}", family(game))
+        format!("{ID_PREFIX}{family}-{plain}")
     } else {
         let hash = crc32fast::hash(seed.as_bytes());
         let plain = if plain.is_empty() { String::new() } else { format!("{}-", plain.chars().take(20).collect::<String>()) };
-        format!("{ID_PREFIX}{}-{plain}{hash:08x}", family(game))
+        format!("{ID_PREFIX}{family}-{plain}{hash:08x}")
     }
 }
 

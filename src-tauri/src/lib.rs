@@ -14,6 +14,7 @@ pub mod cli;
 pub mod cloud;
 pub mod editor;
 pub mod randomizer;
+pub mod randomizer_3ds;
 pub mod editor_3ds;
 pub mod error;
 pub mod game;
@@ -1344,14 +1345,21 @@ async fn editor_data() -> Result<editor::Data, String> {
 /// Makes a randomizer mod (randomizer.rs) from the cartridge of the version played, installs it and turns it
 /// on (and the version's other randomizer mods off). IE1 and IE2 versions whose tables the editor knows.
 #[tauri::command]
-async fn randomizer_generate(seed: String, options: randomizer::Options) -> Result<randomizer::Generated, String> {
+async fn randomizer_generate(seed: String, options: serde_json::Value) -> Result<randomizer::Generated, String> {
     blocking(move || {
-        editor_checked()?;
-        if game::version().is_3ds() {
-            return Err(fail("editor.notIe2").into());
+        let v = game::version();
+        // Inazuma Eleven 3 (randomizer_3ds.rs): its own four options.
+        if v.is_3ds() {
+            let options: randomizer_3ds::Options = serde_json::from_value(options).map_err(|e| String::from(fail("randomizer.badOptions").detail(e)))?;
+            let mut romfs = open_3ds_dump(v)?;
+            let b123 = cartridge_3ds::B123Index::open(&mut romfs).ok().flatten().ok_or_else(|| fail("editor.ie3Tables"))?;
+            let units = editor_3ds::Units::read(&b123, &mut romfs).ok_or_else(|| fail("editor.ie3Tables"))?;
+            return randomizer_3ds::generate(&units, &root(), v, &seed, &options);
         }
+        editor_checked()?;
+        let options: randomizer::Options = serde_json::from_value(options).map_err(|e| String::from(fail("randomizer.badOptions").detail(e)))?;
         let tables = editor::load_tables(&cartridge_file(&dirs()))?;
-        randomizer::generate(&tables, &root(), game::version(), &seed, &options)
+        randomizer::generate(&tables, &root(), v, &seed, &options)
     })
     .await
 }
@@ -1391,12 +1399,13 @@ fn open_3ds_dump(v: &cartridge::Version) -> Result<cartridge_3ds::RomFs3ds<std::
     cartridge_3ds::RomFs3ds::open(&dump).map_err(|e| fail("fs.readFailed").with("path", dump.display()).detail(e).into())
 }
 
-/// Saves the IE3 editor's players in its mod (`mods/editor-<stem>/`) and enables it, or turns it
-/// off when nothing is changed any more; returns how many players it changes. `lang`: the
-/// language of the names sent (the other languages' names are kept); `players`: every player
-/// the mod changes or that was changed.
+/// Saves the IE3 editor's changes in its mod (`mods/editor-<stem>/`) and enables it, or turns it
+/// off when nothing is changed any more; returns how many records it changes. `lang`: the
+/// language of the players' names sent, `text_lang` that of the techniques' and teams' names (the
+/// other languages' names are kept); `players`, `techniques`, `teams`: every record of its kind
+/// the mod changes or that was changed (a list not sent keeps the mod's changes of its kind).
 #[tauri::command]
-async fn editor_3ds_save(lang: String, players: Vec<editor_3ds::Player>) -> Result<usize, String> {
+async fn editor_3ds_save(lang: String, players: Vec<editor_3ds::Player>, techniques: Option<Vec<editor_3ds::Technique>>, teams: Option<Vec<editor_3ds::Team>>, text_lang: Option<String>) -> Result<usize, String> {
     blocking(move || {
         let v = game::version();
         let mut romfs = open_3ds_dump(v)?;
@@ -1405,7 +1414,8 @@ async fn editor_3ds_save(lang: String, players: Vec<editor_3ds::Player>) -> Resu
         let id = editor_3ds::mod_id(v);
         let r = root();
         let dir = r.join("mods").join(&id);
-        let edits = units.edits_from(&editor_3ds::read_edits(&dir), &lang, &players)?;
+        let text_lang = text_lang.unwrap_or_else(|| lang.clone());
+        let edits = units.edits_from_all(&editor_3ds::read_edits(&dir), &lang, &text_lang, &players, techniques.as_deref(), teams.as_deref())?;
         let count = editor_3ds::write_mod(&units, v.code, &dir, &edits)?;
         mods::set_enabled_for(&r, v, &id, count > 0)?;
         Ok(count)

@@ -286,16 +286,30 @@ export const editor3ds: Editor3dsData = {
     [5, 5, "Axel Blaze", "Axel", 3, "FW", "fire"], [6, 6, "Shawn Frost", "Shawn", 3, "FW", "wind"],
     [7, 9, "Kevin Dragonfly", "Kevin", 1, "FW", "wood"], [8, 12, "Max Carson", "Max", 1, "MF", "wind"],
     [9, 20, "Celia Hills", "Celia", 1, "MF", "wind"],
-  ] as const).map(([id, uid, name, short, curve, position, element]) => ({ id, uid, name, short, curve, position, element, female: id === 9 })),
-  techniques: [
-    { id: 1, name: "God Hand", kind: "catch" }, { id: 2, name: "Fire Tornado", kind: "shoot" },
-    { id: 3, name: "Illusion Ball", kind: "dribble" }, { id: 4, name: "The Wall", kind: "block" },
-    { id: 5, name: "Speed Star", kind: "skill" },
-  ],
+  ] as const).map(([id, uid, name, short, curve, position, element]) => ({
+    id, uid, name, short, curve, position, element, female: id === 9,
+    stats: {
+      values: [[40 + id, 120 + id], [80 + id, 130 + id], ...[0, 1, 2, 3, 4, 5, 6].map((k) => [8 + ((id * 7 + k * 5) % 20), 60 + ((id * 13 + k * 11) % 40)])] as [number, number][],
+      curves: [1, 2, 3, 2, 1, 3, 2, 4, 1],
+      techniques: [{ id: [1, 4, 4, 3, 2, 2, 3, 3, 5][id - 1], level: 1 }, { id: id % 2 ? 5 : 0, level: id % 2 ? 18 : 0 }, { id: 0, level: 0 }, { id: id === 1 ? 6 : 0, level: id === 1 ? 100 : 0 }],
+    },
+  })),
+  techniques: ([
+    [1, "God Hand", "catch", "earth", 22, 11], [2, "Fire Tornado", "shoot", "fire", 30, 40],
+    [3, "Illusion Ball", "dribble", "wood", 18, 25], [4, "The Wall", "block", "earth", 20, 30],
+    [5, "Speed Star", "skill", "wind", 0, 0], [6, "Majin The Hand", "catch", "earth", 40, 36],
+  ] as const).map(([id, name, kind, element, tp, power]) => ({ id, name, kind, element, tp, power, partners: 0 })),
+  game_techniques: [], changed_techniques: [],
+  teams: ([[0, 1, "Raimon", 1, 10], [1, 2, "Team A", 2, 11], [2, 3, "Team B", 1, 12]] as const).map(([id, number, name, formation, kit]) => ({
+    id, number, name, formation, kit, captain: id === 0 ? 1 : 0,
+    places: Array.from({ length: 36 }, (_, k): [number, number] => (id === 0 && k < 9 ? [[1, 2, 3, 4, 5, 6, 9, 12, 20][k], k + 1] : [0, 0])),
+  })),
+  game_teams: [], changed_teams: [], text_lang: "en", stats: true, techniques_editable: true, teams_editable: true,
   items: [{ id: 1, name: "Sports Drink" }, { id: 2, name: "Rice Ball" }, { id: 3, name: "Training Boots" }],
   curves: [1, 2, 3, 4].map((id) => ({ id, xp: curveXp(0.6 + id * 0.15), players: id === 4 ? 1 : 2 + (id % 2) })),
   sources: ["inazuma3_ogre/data_iz/logic/lvup_exp.dat", "en/inazuma3_ogre/data_iz/logic/unitbase.dat", "en/inazuma3_ogre/data_iz/logic/unitno.dat",
-    "en/inazuma3_ogre/data_iz/logic/command.dat", "en/inazuma3_ogre/data_iz/logic/command.STR", "en/inazuma3_ogre/data_iz/logic/item.dat"],
+    "en/inazuma3_ogre/data_iz/logic/unitstat.dat", "en/inazuma3_ogre/data_iz/logic/command.dat", "en/inazuma3_ogre/data_iz/logic/command.STR",
+    "en/inazuma3_ogre/data_iz/logic/team.pkb", "en/inazuma3_ogre/data_iz/logic/item.dat"],
 };
 
 /** An example spoiler of the randomizer (made-up names: never the game's). */

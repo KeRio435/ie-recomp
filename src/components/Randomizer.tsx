@@ -7,21 +7,24 @@ import { Sk, Tag, Toggle } from "./ui";
 import { Icon } from "../icons/Icon";
 import type { Mod } from "../data/types";
 import { randomizerGenerate, randomizerSpoiler, type RandomizerResult } from "../data/source";
-import { OPTIONS, SEED_MAX, defaultOptions, isChaos, needs, randomSeed, seedOk, type OptionName, type Options } from "../lib/randomizer";
+import { OPTIONS, OPTIONS_3DS, SEED_MAX, defaultOptions, defaultOptions3ds, isChaos, needs, randomSeed, seedOk, type Option3dsName, type OptionName, type Options, type Options3ds } from "../lib/randomizer";
 
 type Props = {
   /** The mods of the version played: the randomizer mod turned on, if any, is shown. */
   mods: Mod[];
+  /** Inazuma Eleven 3: its four options (Rust randomizer_3ds.rs), no chaos. */
+  ie3?: boolean;
   /** A mod was made: the list is read again. */
   onGenerated: (r: RandomizerResult) => void;
   onError: (e: unknown) => void;
 };
 
-export function Randomizer({ mods, onGenerated, onError }: Props) {
+export function Randomizer({ mods, ie3 = false, onGenerated, onError }: Props) {
   const { t } = useTranslation();
   const current = mods.find((m) => m.enabled && m.randomizer);
   const [seed, setSeed] = useState(() => current?.randomizer ?? randomSeed());
   const [opt, setOpt] = useState<Options>(defaultOptions);
+  const [opt3, setOpt3] = useState<Options3ds>(defaultOptions3ds);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<RandomizerResult | null>(null);
   const [spoiler, setSpoiler] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function Randomizer({ mods, onGenerated, onError }: Props) {
     if (!ok || busy) return;
     setBusy(true);
     setSpoiler(null);
-    randomizerGenerate(seed.trim(), opt)
+    randomizerGenerate(seed.trim(), ie3 ? opt3 : opt)
       .then((r) => { setDone(r); onGenerated(r); })
       .catch(onError)
       .finally(() => setBusy(false));
@@ -56,10 +59,17 @@ export function Randomizer({ mods, onGenerated, onError }: Props) {
     );
   };
 
+  const row3 = (o: Option3dsName) => (
+    <label key={o} className="rando-opt">
+      <Toggle on={opt3[o]} onChange={(v) => setOpt3((x) => ({ ...x, [o]: v }))} />
+      <span><b>{t(`randomizer.opt3ds.${o}.name`)}</b><small>{t(`randomizer.opt3ds.${o}.help`)}</small></span>
+    </label>
+  );
+
   return (
     <div className="page rando-page">
       <div className="rando-main">
-        <p className="rando-intro">{t("randomizer.intro")}</p>
+        <p className="rando-intro">{t(ie3 ? "randomizer.intro3ds" : "randomizer.intro")}</p>
         <div className="rando-seed">
           <label htmlFor="rando-seed"><b>{t("randomizer.seed")}</b></label>
           <div className="rando-seed-line">
@@ -71,12 +81,14 @@ export function Randomizer({ mods, onGenerated, onError }: Props) {
           <small className={ok ? "" : "bad"}>{ok ? t("randomizer.seedHelp", { max: SEED_MAX }) : t("randomizer.badSeed", { max: SEED_MAX })}</small>
         </div>
         <h3>{t("randomizer.options")}</h3>
+        {ie3 ? <div className="rando-opts">{OPTIONS_3DS.map(row3)}</div> : <>
         <div className="rando-opts">{OPTIONS.filter((o) => !isChaos(o)).map(row)}</div>
         <details className="rando-chaos">
           <summary><Icon name="bolt" /> {t("randomizer.chaos")}{OPTIONS.some((o) => isChaos(o) && opt[o]) && <Tag tone="warn" size="sm">{OPTIONS.filter((o) => isChaos(o) && opt[o]).length}</Tag>}</summary>
           <div className="warn rando-chaos-warn"><Icon name="bolt" /> {t("randomizer.chaosWarn")}</div>
           <div className="rando-opts">{OPTIONS.filter(isChaos).map(row)}</div>
         </details>
+        </>}
       </div>
       <aside className="rando-side">
         {current && <div className="rando-current"><Icon name="check" /> {t("randomizer.current", { seed: current.randomizer })}</div>}
@@ -86,7 +98,9 @@ export function Randomizer({ mods, onGenerated, onError }: Props) {
         {done && (
           <div className="rando-done" role="status">
             <b>{t("randomizer.done", { name: done.name })}</b>
-            <small>{t("randomizer.changed", { players: done.changed.players ?? 0, teams: done.changed.teams ?? 0, shops: done.changed.shops ?? 0 })}</small>
+            <small>{ie3
+              ? t("randomizer.changed3ds", { players: done.changed.players ?? 0, techniques: done.changed.techniques ?? 0 })
+              : t("randomizer.changed", { players: done.changed.players ?? 0, teams: done.changed.teams ?? 0, shops: done.changed.shops ?? 0 })}</small>
           </div>
         )}
         {spoilerOf && (

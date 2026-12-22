@@ -1246,7 +1246,7 @@
     "curves": "Curve d’esperienza",
     "curveOf": "Curva {{id}}",
     "readOnly": "Sola lettura",
-    "ie3Tip": "Le tabelle di Inazuma Eleven 3, lette dalla tua cartuccia (nomi in {{lang}}). Per ora si possono modificare solo i giocatori.",
+    "ie3Tip": "Le tabelle di Inazuma Eleven 3, lette dalla tua cartuccia (nomi in {{lang}}).",
     "uid": "ID del giocatore",
     "itemIndex": "N. {{id}} nella borsa",
     "itemNumber": "Numero nella borsa",
@@ -1259,8 +1259,8 @@
     "ie3NamesIn": "Nomi in",
     "ie3LangPending": "Salva o annulla le modifiche prima di scegliere un'altra lingua",
     "ie3EditTip": "Salvato come mod “Editor”, creato dalla tua cartuccia: contiene le tabelle del gioco, quindi tienilo per te (non condividerlo). Cambia il gioco per tutti i salvataggi di questa cartuccia, dal prossimo avvio. Ogni salvataggio mantiene i livelli e le tecniche già apprese dei suoi giocatori.",
-    "ie3LangNote": "Il nome e il nome breve cambiano solo in {{lang}} (sceglila accanto alla ricerca). Crescita, ruolo, elemento e “Ragazza” cambiano in tutte le lingue della cartuccia.",
-    "ie3StatsNote": "Statistiche e tecniche speciali non si possono ancora modificare: la loro tabella non è ancora compresa.",
+    "ie3LangNote": "Il nome e il nome breve cambiano solo in {{lang}} (sceglila accanto alla ricerca). Tutto il resto cambia in tutte le lingue della cartuccia.",
+    "ie3StatsNote": "PF, PT e statistiche al livello 1 e al livello 99: il gioco calcola i livelli intermedi. Un salvataggio conserva i PF e PT attuali dei suoi giocatori e l’allenamento fatto.",
     "formations": "Moduli",
     "fmPlaces": "Posti del modulo",
     "fmPlace": "{{n}} · {{role}}",
@@ -1307,7 +1307,10 @@
     "firstHalfNote": "{{seconds}} s. Nelle partite 4 contro 4 è il tempo mostrato ({{clock}}). Nelle partite a 11 la durata del gioco è 1.800 (l’intervallo arriva prima sull’orologio se la abbassi).",
     "ruleShared": "Anche le partite {{matches}} hanno questa regola: cambiarla qui le cambia tutte.",
     "ruleAlone": "Nessun’altra partita ha questa regola.",
-    "ruleTextNote": "Il testo «Condizione di vittoria» non segue l’obiettivo: cambialo con una traduzione se cambi l’obiettivo."
+    "ruleTextNote": "Il testo «Condizione di vittoria» non segue l’obiettivo: cambialo con una traduzione se cambi l’obiettivo.",
+    "ie3TextNote": "Il nome cambia solo in {{lang}}; gli altri campi in tutte le lingue della cartuccia.",
+    "formationNo": "Modulo n. {{id}}",
+    "ie3FormationNote": "Si possono scegliere solo i moduli e le divise che le squadre del gioco usano già."
   },
   "saveEdit": {
     "button": "Modifica questo salvataggio",
@@ -1618,7 +1621,8 @@
     },
     "randomizer": {
       "badSeed": "Un seed ha da 1 a {{max}} caratteri, su una riga",
-      "noSpoiler": "Questo randomizer non ha spoiler su questo PC (è stato creato altrove): rigeneralo qui per vederlo"
+      "noSpoiler": "Questo randomizer non ha spoiler su questo PC (è stato creato altrove): rigeneralo qui per vederlo",
+      "badOptions": "Non è stato possibile leggere le opzioni del randomizer"
     }
   },
   "search": {
@@ -2305,7 +2309,7 @@
       },
       "same_element": {
         "name": "Stesso elemento",
-        "help": "Una tecnica è sostituita da una del suo elemento (aria, bosco, fuoco, terra)."
+        "help": "Una tecnica è sostituita da una del suo elemento (vento, bosco, fuoco, terra)."
       },
       "raimon_techniques": {
         "name": "Anche la Raimon",
@@ -2358,6 +2362,26 @@
       "chaos_kits": {
         "name": "Divisa della Raimon",
         "help": "Anche la Raimon indossa la divisa di un'altra squadra."
+      }
+    },
+    "intro3ds": "Un seed e qualche opzione rimescolano Inazuma Eleven 3: tecniche speciali, elementi, statistiche e potenza. Condividi il seed: i tuoi amici ottengono lo stesso gioco con la propria cartuccia.",
+    "changed3ds": "Modificati: {{players}} giocatori, {{techniques}} tecniche speciali",
+    "opt3ds": {
+      "elements": {
+        "name": "Elementi",
+        "help": "Giocatori e tecniche speciali ricevono un elemento a caso (vento, bosco, fuoco, terra)."
+      },
+      "techniques": {
+        "name": "Tecniche speciali",
+        "help": "Ogni tecnica speciale a un giocatore diventa un’altra dello stesso tipo (un portiere tiene le parate), appresa allo stesso livello."
+      },
+      "stats": {
+        "name": "Statistiche",
+        "help": "PF, PT e le sette statistiche variano da −20 % a +25 % (livello 1 e livello 99 insieme)."
+      },
+      "power": {
+        "name": "Potenza",
+        "help": "La potenza delle tecniche speciali varia da −15 % a +20 %."
       }
     }
   }

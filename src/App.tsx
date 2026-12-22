@@ -11,7 +11,7 @@ import { Act, Empty, Sk } from "./components/ui";
 import { Home, Home3ds } from "./pages/Home";
 import { Saves, Saves3ds } from "./pages/Saves";
 import { Mods } from "./pages/Mods";
-import { randomizerFor } from "./lib/randomizer";
+import { isIe3, randomizerFor } from "./lib/randomizer";
 import { Achievements } from "./pages/Achievements";
 import { Gallery } from "./pages/Gallery";
 import { Settings } from "./pages/Settings";
@@ -647,7 +647,7 @@ export default function App() {
       {page === "gallery" && <Gallery shots={shots} onNote={setNote} onChanged={() => loadShots().then(setShots).catch(fail)} />}
       {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
         deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)}
-        randomizer={solo && randomizerFor(game)} onError={fail}
+        randomizer={solo && randomizerFor(game)} ie3={isIe3(game)} onError={fail}
         onRandomized={(r) => { void reloadMods().catch(() => {}); setNote({ text: t("randomizer.done", { name: r.name }) }); }} />}
       {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} chosenSave={save} running={running} onNote={setNote} />)}
       {page === "settings" && <Settings key={`${mode}-${settingsAt?.n ?? 0}`} multi={!solo} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}

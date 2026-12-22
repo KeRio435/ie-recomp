@@ -1246,7 +1246,7 @@
     "curves": "Courbes d’expérience",
     "curveOf": "Courbe {{id}}",
     "readOnly": "Lecture seule",
-    "ie3Tip": "Les tables d’Inazuma Eleven 3, lues dans ta cartouche (noms en {{lang}}). Seuls les joueurs se modifient pour l’instant.",
+    "ie3Tip": "Les tables d’Inazuma Eleven 3, lues dans ta cartouche (noms en {{lang}}).",
     "uid": "Numéro du joueur",
     "itemIndex": "N° {{id}} dans le sac",
     "itemNumber": "Numéro dans le sac",
@@ -1259,8 +1259,8 @@
     "ie3NamesIn": "Noms en",
     "ie3LangPending": "Enregistre ou annule tes changements avant de choisir une autre langue",
     "ie3EditTip": "Enregistré comme le mod « Editor », fait à partir de ta propre cartouche : il contient les tables du jeu, garde-le pour toi (ne le partage pas). Il change le jeu pour toutes les sauvegardes de cette cartouche, dès le prochain lancement. Chaque sauvegarde garde le niveau et les supertechniques apprises de ses joueurs.",
-    "ie3LangNote": "Le nom et le nom court changent seulement en {{lang}} (choisis-la à côté de la recherche). La progression, le poste, l’élément et « Fille » changent dans toutes les langues de la cartouche.",
-    "ie3StatsNote": "Les statistiques et les supertechniques ne se modifient pas encore : leur table n’est pas encore comprise.",
+    "ie3LangNote": "Le nom et le nom court changent seulement en {{lang}} (choisis-la à côté de la recherche). Tout le reste change dans toutes les langues de la cartouche.",
+    "ie3StatsNote": "PV, PT et statistiques au niveau 1 et au niveau 99 : le jeu calcule les niveaux entre les deux. Une sauvegarde garde les PV et PT actuels de ses joueurs et l’entraînement qu’ils ont fait.",
     "formations": "Formations",
     "fmPlaces": "Places de la formation",
     "fmPlace": "{{n}} · {{role}}",
@@ -1307,7 +1307,10 @@
     "firstHalfNote": "{{seconds}} s. Dans les matchs à 4 contre 4, c’est le temps affiché ({{clock}}). Dans les matchs à 11, la durée du jeu est 1 800 (la mi-temps arrive plus tôt sur l’horloge si tu la baisses).",
     "ruleShared": "Les matchs {{matches}} ont aussi cette règle : la changer ici les change tous.",
     "ruleAlone": "Aucun autre match n’a cette règle.",
-    "ruleTextNote": "Le texte « Condition de victoire » ne suit pas l’objectif : change-le avec une traduction si tu changes l’objectif."
+    "ruleTextNote": "Le texte « Condition de victoire » ne suit pas l’objectif : change-le avec une traduction si tu changes l’objectif.",
+    "ie3TextNote": "Le nom change seulement en {{lang}} ; les autres champs dans toutes les langues de la cartouche.",
+    "formationNo": "Formation n° {{id}}",
+    "ie3FormationNote": "Seules les formations et les tenues que des équipes du jeu utilisent déjà peuvent être choisies."
   },
   "saveEdit": {
     "button": "Modifier cette sauvegarde",
@@ -1618,7 +1621,8 @@
     },
     "randomizer": {
       "badSeed": "Une graine fait 1 à {{max}} caractères, sur une ligne",
-      "noSpoiler": "Ce randomizer n'a pas de spoiler sur ce PC (il a été fait ailleurs) : refais-le ici pour le voir"
+      "noSpoiler": "Ce randomizer n'a pas de spoiler sur ce PC (il a été fait ailleurs) : refais-le ici pour le voir",
+      "badOptions": "Les options du randomizer n’ont pas pu être lues"
     }
   },
   "search": {
@@ -2358,6 +2362,26 @@
       "chaos_kits": {
         "name": "Tenue de Raimon",
         "help": "Raimon porte aussi la tenue d'une autre équipe."
+      }
+    },
+    "intro3ds": "Une graine et quelques options mélangent Inazuma Eleven 3 : supertechniques, éléments, statistiques et puissance. Partage la graine : tes amis obtiennent le même jeu avec leur propre cartouche.",
+    "changed3ds": "Changé : {{players}} joueurs, {{techniques}} supertechniques",
+    "opt3ds": {
+      "elements": {
+        "name": "Éléments",
+        "help": "Les joueurs et les supertechniques reçoivent un élément au hasard (air, bois, feu, terre)."
+      },
+      "techniques": {
+        "name": "Supertechniques",
+        "help": "Chaque supertechnique à un joueur devient une autre du même type (un gardien garde des arrêts), apprise au même niveau."
+      },
+      "stats": {
+        "name": "Statistiques",
+        "help": "Les PV, les PT et les sept statistiques varient de −20 % à +25 % (niveau 1 et niveau 99 ensemble)."
+      },
+      "power": {
+        "name": "Puissance",
+        "help": "La puissance des supertechniques varie de −15 % à +20 %."
       }
     }
   }

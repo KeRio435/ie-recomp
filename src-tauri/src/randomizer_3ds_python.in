@@ -1,0 +1,10 @@
+const PYTHON_DIGESTS: [Digest; 5] = [
+    ("42", &ALL, &[("en", "unitbase.dat", 0xb1dce416), ("en", "unitstat.dat", 0x3d2c41da), ("en", "command.dat", 0xdf9e1ebc), ("fr", "unitbase.dat", 0xb1dce416), ("fr", "unitstat.dat", 0x3d2c41da), ("fr", "command.dat", 0xdf9e1ebc)]),
+    ("hello", &ALL, &[("en", "unitbase.dat", 0x7d2aadc0), ("en", "unitstat.dat", 0xa7ecd6e0), ("en", "command.dat", 0xb924fff7), ("fr", "unitbase.dat", 0x7d2aadc0), ("fr", "unitstat.dat", 0xa7ecd6e0), ("fr", "command.dat", 0xb924fff7)]),
+    ("7", &NO_STATS, &[("en", "unitbase.dat", 0xdd9c5d4a), ("en", "unitstat.dat", 0x065c54e8), ("en", "command.dat", 0xafff0666), ("fr", "unitbase.dat", 0xdd9c5d4a), ("fr", "unitstat.dat", 0x065c54e8), ("fr", "command.dat", 0xafff0666)]),
+    ("-1234567", &ONLY_TECHS, &[("en", "unitstat.dat", 0x4f435e5e), ("fr", "unitstat.dat", 0x4f435e5e)]),
+    ("0", &ALL, &[("en", "unitbase.dat", 0xcb7fd7c9), ("en", "unitstat.dat", 0x1a7d8152), ("en", "command.dat", 0x2f9b76a1), ("fr", "unitbase.dat", 0xcb7fd7c9), ("fr", "unitstat.dat", 0x1a7d8152), ("fr", "command.dat", 0x2f9b76a1)]),
+];
+const PYTHON_42_RANDOM: f64 = 0.6394267984578837;
+const PYTHON_0_RANDOM: f64 = 0.8444218515250481;
+const PYTHON_BIG_RANDOM: f64 = 0.7275084571578186;

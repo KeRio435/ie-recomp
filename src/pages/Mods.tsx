@@ -40,11 +40,13 @@ type Props = {
   deleted: number; onDeleted: () => void;
   /** Mods › Randomizer is offered (Solo, an IE1 or IE2 cartridge the editor knows). */
   randomizer?: boolean;
+  /** The version played is Inazuma Eleven 3 (its own randomizer options). */
+  ie3?: boolean;
   /** A randomizer mod was made and enabled; an error to show. */
   onRandomized?: (r: RandomizerResult) => void; onError?: (e: unknown) => void;
 };
 
-export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, onDeleted, randomizer, onRandomized, onError }: Props) {
+export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, onDeleted, randomizer, ie3, onRandomized, onError }: Props) {
   const { t } = useTranslation();
   const [view, setView] = useState<"mods" | "randomizer">("mods");
   const rando = !!randomizer && view === "randomizer";
@@ -165,7 +167,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
         </>}
       </div>
       {rando ? (
-        <Randomizer mods={mods} onGenerated={(r) => onRandomized?.(r)} onError={(e) => onError?.(e)} />
+        <Randomizer mods={mods} ie3={ie3} onGenerated={(r) => onRandomized?.(r)} onError={(e) => onError?.(e)} />
       ) : !m ? (
         <div className="page mods-empty">
           <button type="button" className={`empty-card drop-empty${over ? " over" : ""}`} onClick={() => onInstall()}

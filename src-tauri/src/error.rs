@@ -110,6 +110,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     // The randomizer (randomizer.rs)
     ("randomizer.badSeed", "A seed is 1 to {max} characters, on one line"),
     ("randomizer.noSpoiler", "This randomizer has no spoiler on this PC (it was made elsewhere): make it again here to see it"),
+    ("randomizer.badOptions", "The randomizer's options could not be read"),
     ("editor.badName", "“{name}” does not fit: at most 31 letters of the game's font"),
     ("editor.badNameMax", "“{name}” does not fit: at most {max} letters of the game's font"),
     ("editor.badValue", "Invalid {what}: {value}"),

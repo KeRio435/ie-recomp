@@ -1246,7 +1246,7 @@
     "curves": "Experience curves",
     "curveOf": "Curve {{id}}",
     "readOnly": "Read only",
-    "ie3Tip": "Inazuma Eleven 3's tables, read from your cartridge (names in {{lang}}). Only the players can be changed for now.",
+    "ie3Tip": "Inazuma Eleven 3's tables, read from your cartridge (names in {{lang}}).",
     "uid": "Player ID",
     "itemIndex": "No. {{id}} in the bag",
     "itemNumber": "Number in the bag",
@@ -1259,8 +1259,8 @@
     "ie3NamesIn": "Names in",
     "ie3LangPending": "Save or undo your changes before choosing another language",
     "ie3EditTip": "Saved as the “Editor” mod, made from your own cartridge: it holds the game's own tables, so keep it for yourself (don't share it). It changes the game for every save of this cartridge, from the next start. Each save keeps its players' levels and learnt techniques.",
-    "ie3LangNote": "The name and short name change in {{lang}} only (pick it beside the search). Growth, position, element and “Girl” change in every language of the cartridge.",
-    "ie3StatsNote": "Stats and special techniques can't be changed yet: their table is not understood.",
+    "ie3LangNote": "The name and short name change in {{lang}} only (pick it beside the search). Everything else changes in every language of the cartridge.",
+    "ie3StatsNote": "FP, TP and stats at level 1 and level 99: the game works out the levels in between. A save keeps its players' current FP and TP and the training they did.",
     "formations": "Formations",
     "fmPlaces": "Places of the formation",
     "fmPlace": "{{n}} · {{role}}",
@@ -1307,7 +1307,10 @@
     "firstHalfNote": "{{seconds}} s. In 4 against 4 matches, it is the time shown on the clock ({{clock}}). In 11-a-side matches, the game's length is 1,800 (half time comes earlier on the clock if you lower it).",
     "ruleShared": "Matches {{matches}} use this rule too: changing it here changes them all.",
     "ruleAlone": "No other match has this rule.",
-    "ruleTextNote": "The \"Victory condition\" text does not follow the objective: change it with a translation if you change the objective."
+    "ruleTextNote": "The \"Victory condition\" text does not follow the objective: change it with a translation if you change the objective.",
+    "ie3TextNote": "The name changes in {{lang}} only; the other fields in every language of the cartridge.",
+    "formationNo": "Formation no. {{id}}",
+    "ie3FormationNote": "Only the formations and kits teams of the game already use can be picked."
   },
   "saveEdit": {
     "button": "Edit this save",
@@ -1618,7 +1621,8 @@
     },
     "randomizer": {
       "badSeed": "A seed is 1 to {{max}} characters, on one line",
-      "noSpoiler": "This randomizer has no spoiler on this PC (it was made elsewhere): make it again here to see it"
+      "noSpoiler": "This randomizer has no spoiler on this PC (it was made elsewhere): make it again here to see it",
+      "badOptions": "The randomizer's options could not be read"
     }
   },
   "search": {
@@ -2358,6 +2362,26 @@
       "chaos_kits": {
         "name": "Raimon's kit",
         "help": "Raimon wears another team's kit too."
+      }
+    },
+    "intro3ds": "A seed and a few options shuffle Inazuma Eleven 3: special techniques, elements, stats and power. Share the seed: your friends get the same game from their own cartridge.",
+    "changed3ds": "Changed: {{players}} players, {{techniques}} special techniques",
+    "opt3ds": {
+      "elements": {
+        "name": "Elements",
+        "help": "Players and special techniques get a random element (wind, wood, fire, earth)."
+      },
+      "techniques": {
+        "name": "Special techniques",
+        "help": "Each one-player special technique becomes another of the same kind (a keeper keeps catches), learnt at the same level."
+      },
+      "stats": {
+        "name": "Stats",
+        "help": "FP, TP and the seven stats move by −20 % to +25 % (level 1 and level 99 together)."
+      },
+      "power": {
+        "name": "Power",
+        "help": "Special techniques' power moves by −15 % to +20 %."
       }
     }
   }

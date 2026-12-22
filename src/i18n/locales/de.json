@@ -1246,7 +1246,7 @@
     "curves": "Erfahrungskurven",
     "curveOf": "Kurve {{id}}",
     "readOnly": "Nur lesen",
-    "ie3Tip": "Die Tabellen von Inazuma Eleven 3, aus deinem Modul gelesen (Namen auf {{lang}}). Vorerst lassen sich nur die Spieler ändern.",
+    "ie3Tip": "Die Tabellen von Inazuma Eleven 3, aus deinem Modul gelesen (Namen auf {{lang}}).",
     "uid": "Spieler-ID",
     "itemIndex": "Nr. {{id}} in der Tasche",
     "itemNumber": "Nummer in der Tasche",
@@ -1259,8 +1259,8 @@
     "ie3NamesIn": "Namen auf",
     "ie3LangPending": "Speichere oder verwirf deine Änderungen, bevor du eine andere Sprache wählst",
     "ie3EditTip": "Wird als Mod „Editor“ gespeichert, aus deinem eigenen Modul erstellt: Er enthält die Tabellen des Spiels, also behalte ihn für dich (nicht teilen). Er ändert das Spiel für alle Spielstände dieses Moduls, ab dem nächsten Start. Jeder Spielstand behält die Level und gelernten Spezialtechniken seiner Spieler.",
-    "ie3LangNote": "Name und Kurzname ändern sich nur auf {{lang}} (Sprache neben der Suche wählen). Wachstum, Position, Element und „Mädchen“ ändern sich in allen Sprachen des Moduls.",
-    "ie3StatsNote": "Werte und Spezialtechniken lassen sich noch nicht ändern: Ihre Tabelle ist noch nicht verstanden.",
+    "ie3LangNote": "Name und Kurzname ändern sich nur auf {{lang}} (Sprache neben der Suche wählen). Alles andere ändert sich in allen Sprachen des Moduls.",
+    "ie3StatsNote": "FP, TP und Werte auf Stufe 1 und Stufe 99: Das Spiel berechnet die Stufen dazwischen. Ein Spielstand behält die aktuellen FP und TP seiner Spieler und ihr Training.",
     "formations": "Formationen",
     "fmPlaces": "Positionen der Formation",
     "fmPlace": "{{n}} · {{role}}",
@@ -1307,7 +1307,10 @@
     "firstHalfNote": "{{seconds}} s. In Matches 4 gegen 4 ist es die angezeigte Zeit ({{clock}}). In Matches mit 11 Spielern ist die Länge des Spiels 1.800 (die Halbzeit kommt auf der Uhr früher, wenn du sie senkst).",
     "ruleShared": "Die Matches {{matches}} haben diese Regel auch: Wenn du sie hier änderst, änderst du alle.",
     "ruleAlone": "Kein anderes Match hat diese Regel.",
-    "ruleTextNote": "Der Text „Siegbedingung“ folgt dem Ziel nicht: Ändere ihn mit einer Übersetzung, wenn du das Ziel änderst."
+    "ruleTextNote": "Der Text „Siegbedingung“ folgt dem Ziel nicht: Ändere ihn mit einer Übersetzung, wenn du das Ziel änderst.",
+    "ie3TextNote": "Der Name ändert sich nur auf {{lang}}, die anderen Felder in allen Sprachen des Moduls.",
+    "formationNo": "Formation Nr. {{id}}",
+    "ie3FormationNote": "Wählbar sind nur Formationen und Trikots, die Teams des Spiels schon benutzen."
   },
   "saveEdit": {
     "button": "Diesen Spielstand bearbeiten",
@@ -1618,7 +1621,8 @@
     },
     "randomizer": {
       "badSeed": "Ein Seed hat 1 bis {{max}} Zeichen, in einer Zeile",
-      "noSpoiler": "Dieser Randomizer hat auf diesem PC keinen Spoiler (er wurde woanders erstellt): Erstelle ihn hier neu, um ihn zu sehen"
+      "noSpoiler": "Dieser Randomizer hat auf diesem PC keinen Spoiler (er wurde woanders erstellt): Erstelle ihn hier neu, um ihn zu sehen",
+      "badOptions": "Die Optionen des Randomizers konnten nicht gelesen werden"
     }
   },
   "search": {
@@ -2305,7 +2309,7 @@
       },
       "same_element": {
         "name": "Gleiches Element",
-        "help": "Eine Technik wird durch eine ihres Elements ersetzt (Wind, Holz, Feuer, Erde)."
+        "help": "Eine Technik wird durch eine ihres Elements ersetzt (Wind, Wald, Feuer, Erde)."
       },
       "raimon_techniques": {
         "name": "Auch Raimon",
@@ -2358,6 +2362,26 @@
       "chaos_kits": {
         "name": "Raimons Trikot",
         "help": "Auch Raimon trägt das Trikot eines anderen Teams."
+      }
+    },
+    "intro3ds": "Ein Seed und ein paar Optionen mischen Inazuma Eleven 3: Spezialtechniken, Elemente, Werte und Stärke. Teile den Seed: Deine Freunde bekommen mit ihrem eigenen Modul dasselbe Spiel.",
+    "changed3ds": "Geändert: {{players}} Spieler, {{techniques}} Spezialtechniken",
+    "opt3ds": {
+      "elements": {
+        "name": "Elemente",
+        "help": "Spieler und Spezialtechniken bekommen ein zufälliges Element (Wind, Wald, Feuer, Erde)."
+      },
+      "techniques": {
+        "name": "Spezialtechniken",
+        "help": "Jede Spezialtechnik für einen Spieler wird zu einer anderen derselben Art (ein Torwart behält Paraden), gelernt auf derselben Stufe."
+      },
+      "stats": {
+        "name": "Werte",
+        "help": "FP, TP und die sieben Werte ändern sich um −20 % bis +25 % (Stufe 1 und Stufe 99 zusammen)."
+      },
+      "power": {
+        "name": "Stärke",
+        "help": "Die Stärke der Spezialtechniken ändert sich um −15 % bis +20 %."
       }
     }
   }
