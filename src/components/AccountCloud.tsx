@@ -8,6 +8,7 @@ import { Icon } from "../icons/Icon";
 import { Act, Sk, Tag, toneOf } from "./ui";
 import { ago, playTime, size, versionText } from "../lib/format";
 import { CartLabel, LookPicker, useLookName } from "./OnlineLook";
+import { AvatarBadge, AvatarEditor } from "./OnlineAvatar";
 import type { Game, Save } from "../data/types";
 import {
   CLOUD_CHANGED,
@@ -45,6 +46,8 @@ import {
   onlineCharacterMe,
   onlineCreateCharacter,
   onlineSetLook,
+  onlineSetAvatar,
+  type OnlineAvatar,
   DEFAULT_LOOK,
   onlineCreateClub,
   onlineFriends,
@@ -965,6 +968,8 @@ export function OnlineHub({
   const [lookDraft, setLookDraft] = useState<number>(DEFAULT_LOOK);
   const [lookBusy, setLookBusy] = useState(false);
   const [lookNote, setLookNote] = useState<string | null>(null);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const lookName = useLookName();
   const [busy, setBusy] = useState(false);
@@ -1266,6 +1271,25 @@ export function OnlineHub({
     }
   };
 
+  // The made-to-measure character (null removes it: the look is drawn again).
+  const saveAvatar = async (a: OnlineAvatar | null) => {
+    if (!character) return;
+    setAvatarBusy(true);
+    setLookNote(null);
+    setError(null);
+    try {
+      const avatar = await onlineSetAvatar(a);
+      if (!mounted.current) return;
+      setCharacter({ ...character, avatar });
+      setAvatarOpen(false);
+      setLookNote(t(avatar ? "online.avatar.saved" : "online.avatar.removed"));
+    } catch (e) {
+      if (mounted.current) setError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setAvatarBusy(false);
+    }
+  };
+
   const saveLook = async () => {
     if (!character) return;
     setLookBusy(true);
@@ -1533,6 +1557,26 @@ export function OnlineHub({
                 </>
               )}
               {lookNote && <div className="cloud-bar-note">{lookNote}</div>}
+            </div>
+            <div className="mp-look mp-avatar">
+              <div className="mp-look-head">
+                <span>{t("online.avatar.title")}</span>
+                {character.avatar && <Tag tone="ok" size="lg">{t("online.avatar.on")}</Tag>}
+                {!avatarOpen && (
+                  <Sk size="sm" icon="pen" onClick={() => { setLookNote(null); setAvatarOpen(true); }}>
+                    {t(character.avatar ? "online.avatar.editAgain" : "online.avatar.edit")}
+                  </Sk>
+                )}
+              </div>
+              {avatarOpen ? (
+                <AvatarEditor cartridge={character.cartridge} look={character.look} value={character.avatar} busy={avatarBusy}
+                  onSave={(a) => void saveAvatar(a)} onRemove={() => void saveAvatar(null)} onCancel={() => setAvatarOpen(false)} />
+              ) : (
+                <div className="mp-avatar-summary">
+                  {character.avatar && <AvatarBadge cartridge={character.cartridge} avatar={character.avatar} />}
+                  <p className="cloud-muted">{t("online.avatar.intro")}</p>
+                </div>
+              )}
             </div>
           </div>
 

@@ -289,6 +289,32 @@
 .look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; }
 .look-grid .sk { justify-content: flex-start; }
 .mp-create .mp-look { margin: 12px 0; }
+/* The made-to-measure character (OnlineAvatar.tsx): pictures drawn from the player's cartridge. */
+.mp-avatar-summary { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.avatar-editor { display: flex; flex-direction: column; gap: 10px; }
+.avatar-layout { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.avatar-side { display: flex; flex-direction: column; gap: 8px; width: 160px; }
+.avatar-main { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+.avatar-stage { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.avatar-picture { width: 144px; height: 144px; display: grid; place-items: center; border-radius: 10px;
+  background: radial-gradient(circle at 50% 70%, rgba(62, 224, 138, .16), rgba(14, 24, 46, .6) 70%); border: 1px solid rgba(159, 180, 220, .18); }
+.avatar-picture img { image-rendering: pixelated; }
+.avatar-stage-actions, .avatar-tabs, .avatar-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.avatar-row > span, .avatar-colour-name { font-family: KS; font-size: 12px; color: #9fb4dc; min-width: 120px; }
+.avatar-search { max-width: 280px; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, 68px); gap: 4px; max-height: 300px; overflow-y: auto; padding: 2px; }
+.avatar-cell { width: 68px; height: 68px; padding: 2px; border-radius: 8px; border: 1px solid rgba(159, 180, 220, .16);
+  background: rgba(14, 24, 46, .55); cursor: pointer; }
+.avatar-cell > span { display: block; width: 64px; height: 64px; image-rendering: pixelated; background-repeat: no-repeat; }
+.avatar-cell:hover, .avatar-cell:focus-visible { border-color: rgba(62, 224, 138, .6); outline: none; }
+.avatar-cell.on { border-color: #3ee08a; box-shadow: 0 0 0 2px rgba(62, 224, 138, .3); }
+.avatar-colours { display: flex; flex-direction: column; gap: 8px; }
+.avatar-colour { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.avatar-swatches { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.avatar-swatch { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .25); cursor: pointer; padding: 0; }
+.avatar-swatch.on { box-shadow: 0 0 0 2px #3ee08a; }
+.avatar-swatch-free { position: relative; overflow: hidden; background: conic-gradient(#f44, #fd4, #4f8, #4cf, #84f, #f4c, #f44); }
+.avatar-swatch-free input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .mp-carts { display: flex; gap: 6px; margin: 4px 0 10px; }
 .mp-eligible, .mp-signin-intro { max-width: 980px; }
 .mp-page > .empty-card { max-width: 980px; }

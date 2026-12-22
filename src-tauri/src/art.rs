@@ -265,7 +265,7 @@ pub fn banner_icon_nds<R: Read + Seek>(nds: &mut NdsFile<R>) -> Option<Vec<u8>> 
 }
 
 /// PNG of RGB (`channels` = 3) or RGBA (4) pixels, each one `scale` × `scale`.
-fn png(w: usize, h: usize, px: &[u8], channels: usize, scale: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn png(w: usize, h: usize, px: &[u8], channels: usize, scale: usize) -> Result<Vec<u8>, String> {
     let mut big = Vec::with_capacity(w * h * channels * scale * scale);
     for y in 0..h {
         let mut row = Vec::with_capacity(w * channels * scale);

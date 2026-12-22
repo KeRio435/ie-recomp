@@ -270,6 +270,67 @@ export interface OnlineCharacter {
   look: number;
   /** The looks the server allows. */
   looks: number[];
+  /** The made-to-measure character drawn instead of the look (null: none). */
+  avatar?: OnlineAvatar | null;
+}
+
+/** A made-to-measure online character (server `ie_protocol::Ie1Avatar`, engine
+ *  `docs/online/IE1-AVATAR.md`): the keys the game uses for its field sprites, and colours as DS
+ *  BGR555 (`r | g << 5 | b << 10`, 0..31 each) replacing the hair, skin and outfit colours. */
+export interface OnlineAvatar {
+  head: number;
+  head_palette: number;
+  body_type: number;
+  outfit: number;
+  body_palette: number;
+  hair?: number;
+  skin?: number;
+  kit1?: number;
+  kit2?: number;
+}
+
+/** What the avatar editor can choose from, read from the player's own cartridge (no game art in
+ *  the launcher). The sheets are pictures of 32x32 cells, `columns` per row, in list order. */
+export interface AvatarCatalog {
+  cartridge: string;
+  heads: { head: number; palettes: number[]; name: string }[];
+  outfits: { outfit: number; body_types: number[]; palette: number; variants: number[] }[];
+  looks: { look: number; avatar: OnlineAvatar }[];
+  heads_sheet: string;
+  outfits_sheet: string;
+  columns: number;
+}
+
+/** An avatar drawn from the cartridge: 8 standing facings (north, then clockwise), the walk
+ *  facing the screen, and the colours it shows now (BGR555). */
+export interface AvatarPreview {
+  standing: string[];
+  walking: string[];
+  walking_lengths: number[];
+  colours: { hair: number | null; skin: number | null; kit1: number | null; kit2: number | null };
+}
+
+/** BGR555 (DS) to `#rrggbb`. */
+export function bgr555ToHex(c: number): string {
+  const ch = (v: number) => (((v & 31) << 3) | ((v & 31) >> 2)).toString(16).padStart(2, "0");
+  return `#${ch(c)}${ch(c >> 5)}${ch(c >> 10)}`;
+}
+
+/** `#rrggbb` to BGR555 (DS). */
+export function hexToBgr555(hex: string): number {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return 0;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) >> 3);
+  return r | (g << 5) | (b << 10);
+}
+
+/** The server's ranges (`ie_protocol::Ie1Avatar::validate`). */
+export function avatarInRange(a: OnlineAvatar): boolean {
+  const colour = (c?: number) => c === undefined || (Number.isInteger(c) && c >= 0 && c <= 0x7fff);
+  const within = (v: number, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
+  return within(a.head, 1, 4095) && within(a.head_palette, 1, 9999) && within(a.body_type, 0, 1) &&
+    within(a.outfit, 1, 1023) && within(a.body_palette, 0, 9999) &&
+    colour(a.hair) && colour(a.skin) && colour(a.kit1) && colour(a.kit2);
 }
 
 /** The looks an online character can take (server `ie_protocol::IE1_LOOKS`): IE1 character IDs
@@ -1125,6 +1186,29 @@ export async function onlineMyCoopMilestones(): Promise<OnlineCoopMilestone[]> {
 export async function onlineCharacterMe(): Promise<OnlineCharacter | null> {
   if (!inTauri) return preview.previewCharacter();
   return invoke<OnlineCharacter | null>("online_character_me");
+}
+
+/** The avatar editor's choices, drawn from the player's prepared European IE1 cartridge; null
+ *  without one (the editor shows a silhouette). */
+export async function avatarCatalog(cartridge: string): Promise<AvatarCatalog | null> {
+  if (!inTauri) return null;
+  return invoke<AvatarCatalog | null>("avatar_catalog", { cartridge });
+}
+
+/** An avatar drawn from the player's cartridge; null when it cannot be drawn. */
+export async function avatarPreview(cartridge: string, avatar: OnlineAvatar): Promise<AvatarPreview | null> {
+  if (!inTauri) return null;
+  return invoke<AvatarPreview | null>("avatar_preview", { cartridge, avatar });
+}
+
+/** Changes (null: removes) the character's avatar; other players see it from the next connection. */
+export async function onlineSetAvatar(avatar: OnlineAvatar | null): Promise<OnlineAvatar | null> {
+  if (avatar && !avatarInRange(avatar)) throw structuredOnlineError("online.errors.badAvatar", "This avatar cannot be chosen");
+  if (!inTauri) {
+    if (preview.previewOnline !== null) return avatar;
+    throw new Error("Online avatars are only available in the desktop launcher");
+  }
+  return invoke<OnlineAvatar | null>("online_set_avatar", { avatar });
 }
 
 export async function onlineCreateCharacter(cartridge: string, name: string, teamName: string, look: number = DEFAULT_LOOK): Promise<OnlineCharacter> {
