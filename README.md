@@ -13,6 +13,8 @@
 
 <h1 align="center">Inazuma Eleven Recomp</h1>
 
+<p align="center">Official website: <a href="https://ierecomp.com/"><b>ierecomp.com</b></a></p>
+
 <h3 align="center">Inazuma Eleven, native on PC.</h3>
 <p align="center">Play <b>Inazuma Eleven 2 Firestorm and Blizzard</b> and <b>Inazuma Eleven</b> natively on PC (Windows, Linux, macOS): the Nintendo DS games rebuilt from your own cartridge, in HD, widescreen and 60 fps, with mods. An unofficial, free and open-source native port (a static recompilation, not an emulator).</p>
 
@@ -35,6 +37,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ierecomp.com/">Official website</a> ·
   <a href="#downloads"><b>Download</b></a> ·
   <a href="#how-to-play">How to play</a> · <a href="docs/player-guide.md">Player guide</a> · <a href="docs/faq.md">FAQ</a> ·
   <a href="https://github.com/NassCT/ie-recomp/issues/new">Report a problem</a> · <a href="https://discord.gg/wWQhqh8KJU">Discord</a> ·

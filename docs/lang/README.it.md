@@ -13,6 +13,8 @@
 
 <h1 align="center">Inazuma Eleven Recomp</h1>
 
+<p align="center">Sito ufficiale: <a href="https://ierecomp.com/it/"><b>ierecomp.com</b></a></p>
+
 <h3 align="center">Inazuma Eleven, nativo su PC.</h3>
 <p align="center">Il gioco DS ricostruito per il tuo computer dalla tua cartuccia: più nitido, più fluido, modificabile.</p>
 
@@ -35,6 +37,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ierecomp.com/it/">Sito ufficiale</a> ·
   <a href="#download"><b>Scarica</b></a> ·
   <a href="#come-giocare">Come giocare</a> · <a href="../player-guide.it.md">Guida del giocatore</a> · <a href="../faq.it.md">FAQ</a> ·
   <a href="https://github.com/NassCT/ie-recomp/issues/new">Segnala un problema</a> · <a href="https://discord.gg/wWQhqh8KJU">Discord</a> ·

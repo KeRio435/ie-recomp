@@ -13,6 +13,8 @@
 
 <h1 align="center">Inazuma Eleven Recomp</h1>
 
+<p align="center">Site officiel : <a href="https://ierecomp.com/fr/"><b>ierecomp.com</b></a></p>
+
 <h3 align="center">Inazuma Eleven, en natif sur PC.</h3>
 <p align="center">Joue à <b>Inazuma Eleven 2 Tempête de Feu et Tempête de Glace</b> et à <b>Inazuma Eleven</b> en natif sur PC (Windows, Linux, macOS) : les jeux Nintendo DS reconstruits depuis ta propre cartouche, en HD, en écran large et en 60 fps, avec des mods. Un portage natif non officiel, gratuit et open source (une recompilation statique, pas un émulateur).</p>
 
@@ -35,6 +37,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ierecomp.com/fr/">Site officiel</a> ·
   <a href="#téléchargements"><b>Télécharger</b></a> ·
   <a href="#comment-jouer">Comment jouer</a> · <a href="../player-guide.fr.md">Guide du joueur</a> · <a href="../faq.fr.md">FAQ</a> ·
   <a href="https://github.com/NassCT/ie-recomp/issues/new">Signaler un problème</a> · <a href="https://discord.gg/wWQhqh8KJU">Discord</a> ·
