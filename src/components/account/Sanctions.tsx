@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Sk, Tag, toneOf } from "../ui";
+import { openLink } from "../../data/source";
 import { formatDate } from "../../lib/format";
 import { accountAppealSanction, applyAppealToSanctions, canAppealSanction, sanctionLifecycleState, sanctionReason, sanctionRemaining, validateAppealText, type AccountSanction } from "../../lib/cloud";
 import { Card } from "./parts";
@@ -141,6 +142,12 @@ export function Sanctions({ list, error, req, onChange }: { list: AccountSanctio
       {!!list?.length && <div className="cloud-sanctions-list">
         {list.map((s) => <Sanction key={s.id} s={s} req={req} onAppealed={(r) => onChange(applyAppealToSanctions(list, r))} />)}
       </div>}
+      {list?.some((s) => s.active) && (
+        <div className="cloud-appeal-actions">
+          <span className="cloud-muted">{t("account.sanctions.discord")}</span>
+          <Sk size="sm" icon="discord" disabled={req.busy} onClick={() => void req.run(() => openLink("discord"))}>Discord</Sk>
+        </div>
+      )}
     </Card>
   );
 }

@@ -81,7 +81,10 @@ pub(super) fn ticket_body(game: &str, cartridge: Option<&str>) -> Option<serde_j
     (game == ONLINE_GAME_IE2 && !code.is_empty()).then(|| serde_json::json!({ "cartridge": code }))
 }
 
+/// The ticket request. `X-Legal-Notices` tells the server that this launcher can show new terms and
+/// have them accepted, so it may answer `403 terms_not_accepted`.
 pub(super) fn with_ticket_body(req: RequestBuilder, body: &Option<serde_json::Value>) -> RequestBuilder {
+    let req = req.header("X-Legal-Notices", "1");
     match body {
         Some(b) => req.json(b),
         None => req,

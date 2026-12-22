@@ -449,6 +449,26 @@ fn live_server_cross_repo_e2e() {
         .expect("create YEEF character");
     assert_eq!(char_b.cartridge, "YEEF");
 
+    // PlayerB has not accepted the terms: a server with notices says what changed and refuses the
+    // ticket until they are accepted; an older server has no notices and lets the player in.
+    let consents_b = list_consents(&dir_b.0, &base_url).expect("consents B");
+    if let Some(pending) = consents_b.pending {
+        let kinds: Vec<&str> = pending.iter().map(|n| n.doc_kind.as_str()).collect();
+        assert_eq!(kinds, ["terms", "privacy"]);
+        assert!(pending.iter().all(|n| !n.summary.is_empty() && n.previous_version.is_none()));
+        assert_eq!(pending[0].doc_version, legal_versions.terms);
+        assert!(online_request_ticket(&dir_b.0, &base_url)
+            .unwrap_err()
+            .contains("online.errors.termsNotAccepted"));
+        // Refusing changes nothing else: the rest of the account still answers.
+        assert!(online_character_me(&dir_b.0, &base_url).expect("character B after refusing").is_some());
+        accept_consent(&dir_b.0, &base_url, "terms", &legal_versions.terms).expect("accept terms B");
+        let left = list_consents(&dir_b.0, &base_url).expect("consents B after accepting").pending.unwrap();
+        assert_eq!(left.iter().map(|n| n.doc_kind.as_str()).collect::<Vec<_>>(), ["privacy"]);
+    }
+    assert_eq!(online_request_ticket(&dir_b.0, &base_url).expect("ticket B").status, "admitted");
+    online_queue_leave(&dir_b.0, &base_url).expect("leave queue B");
+
     assert!(online_create_character(&dir_a.0, &base_url, "YEES", "SecondOne", "Raimon", None, None)
         .unwrap_err()
         .contains("online.errors.characterExists"));

@@ -85,6 +85,21 @@ impl From<WireConsentRecord> for ConsentRecord {
 pub struct AccountConsents {
     pub current_versions: LegalVersions,
     pub consents: Vec<ConsentRecord>,
+    /// What is left to accept or to see; `None` from a server that does not say it yet.
+    pub pending: Option<Vec<LegalNotice>>,
+}
+
+/// New terms to accept before going online, or a new privacy page to see, with what changed in
+/// the launcher's language.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all(serialize = "camelCase"))]
+pub struct LegalNotice {
+    pub doc_kind: String,
+    pub doc_version: String,
+    #[serde(default)]
+    pub previous_version: Option<String>,
+    #[serde(default)]
+    pub summary: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -93,6 +108,8 @@ pub(super) struct WireAccountConsents {
     pub(super) current_versions: Option<WireLegalVersions>,
     #[serde(default)]
     pub(super) consents: Vec<WireConsentRecord>,
+    #[serde(default)]
+    pub(super) pending: Option<Vec<LegalNotice>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

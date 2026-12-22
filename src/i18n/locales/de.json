@@ -1835,14 +1835,28 @@
     "deleteButton": "Kontolöschung planen",
     "deletionScheduledNotice": "Kontolöschung für den {{date}} geplant. Alle Geräte wurden abgemeldet.",
     "legal": {
-      "title": "Aktualisierte Rechtsdokumente",
-      "desc": "Lies die aktuellen Rechtsdokumente für dein IE-Recomp-Konto und stimme ihnen ausdrücklich zu.",
-      "readDoc": "Lesen",
-      "accept": "Akzeptieren",
+      "accept": "Ich akzeptiere",
       "acceptedNotice": "Zustimmung für {{doc}} ({{version}}) gespeichert.",
       "docs": {
         "terms": "Nutzungsbedingungen",
         "privacy": "Datenschutzerklärung"
+      },
+      "gotIt": "Verstanden",
+      "later": "Nicht jetzt",
+      "termsTitle": "Bevor du online spielst",
+      "termsRest": "Wenn du Nein sagst, spielst du einfach nicht online. Solo-Spiel, Cloud-Spielstände, der Export deiner Daten und die Löschung deines Kontos bleiben möglich, und du kannst deine Meinung jederzeit ändern.",
+      "declined": "Du hast die Bedingungen nicht akzeptiert, deshalb wurde das Online-Spiel nicht gestartet. Alles andere funktioniert wie bisher.",
+      "read": {
+        "terms": "Bedingungen lesen",
+        "privacy": "Seite lesen"
+      },
+      "changed": {
+        "terms": "Die Bedingungen für das Online-Spiel haben sich geändert. Kurz gesagt:",
+        "privacy": "Die Datenschutzseite hat sich geändert. Du musst nichts akzeptieren, das ist neu:"
+      },
+      "first": {
+        "terms": "Für das Online-Spiel brauchen wir dein Einverständnis mit den Bedingungen. Kurz gesagt:",
+        "privacy": "Was der Server über dich speichert, kurz gesagt. Du musst nichts akzeptieren:"
       }
     },
     "sanctions": {
@@ -1882,7 +1896,8 @@
       "reasons": {
         "chat_filter_repeated": "Automatische Chat-Stummschaltung für {{minutes}} Min.: 5 Nachrichten wurden innerhalb von 10 Minuten vom Chatfilter abgelehnt. Wenn du das für einen Fehler hältst, kannst du Einspruch einlegen.",
         "chat_filter_repeated_open": "Automatische Chat-Stummschaltung: 5 Nachrichten wurden innerhalb von 10 Minuten vom Chatfilter abgelehnt. Wenn du das für einen Fehler hältst, kannst du Einspruch einlegen."
-      }
+      },
+      "discord": "Du kannst auch ein Support-Ticket auf unserem Discord öffnen, selbst nach einem abgelehnten Einspruch."
     },
     "errors": {
       "notConfigured": "Online-Kontodienste sind in diesem Build nicht konfiguriert.",
@@ -2147,7 +2162,8 @@
       "ie2OnlineOnly": "Diese Online-Figur nimmt nur Spielstände von Inazuma Eleven 2 an.",
       "ie1OnlineOnly": "Diese Online-Figur nimmt nur Spielstände von Inazuma Eleven an.",
       "cartridgeMismatch": "Mit diesem Modul kann diese Online-Figur nicht gespielt werden (anderes Spiel oder andere Sprache).",
-      "avatarUnsupported": "Maßgeschneiderte Figuren sind für dieses Spiel noch nicht verfügbar."
+      "avatarUnsupported": "Maßgeschneiderte Figuren sind für dieses Spiel noch nicht verfügbar.",
+      "termsNotAccepted": "Akzeptiere die Bedingungen, bevor du online spielst: Sie stehen auf der Seite deines Kontos."
     },
     "play": {
       "title": "Online spielen",

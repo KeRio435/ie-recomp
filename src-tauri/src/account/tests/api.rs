@@ -302,7 +302,11 @@ fn consents_list_accept_idempotent_and_validation() {
                         "accepted_at": "2026-10-01T12:00:00Z",
                         "ip_truncated": "192.0.2.0/24"
                     }
-                ]
+                ],
+                "pending": [{
+                    "doc_kind": "terms", "doc_version": "2026-12-16", "action": "accept",
+                    "previous_version": "2026-10-01", "summary": ["What changed"], "url": "https://x/terms"
+                }]
             }),
         ),
         ("POST", "/v1/account/consents") => {
@@ -367,6 +371,13 @@ fn consents_list_accept_idempotent_and_validation() {
     assert_eq!(listed.current_versions.terms, "2026-12-16");
     assert_eq!(listed.consents.len(), 1);
     assert_eq!(listed.consents[0].doc_version, "2026-10-01");
+    let notice = &listed.pending.as_ref().unwrap()[0];
+    assert_eq!((notice.doc_kind.as_str(), notice.previous_version.as_deref()), ("terms", Some("2026-10-01")));
+    assert_eq!(notice.summary, ["What changed"]);
+    // The window reads camelCase; a server without notices gives none at all, not an empty list.
+    assert_eq!(serde_json::to_value(notice).unwrap()["docVersion"], "2026-12-16");
+    let old: WireAccountConsents = serde_json::from_str(r#"{"consents":[]}"#).unwrap();
+    assert!(old.pending.is_none());
 
     let rec1 = accept_consent(&dir, &base_url, "terms", "2026-12-16").unwrap();
     assert_eq!(rec1.id, "c-2");

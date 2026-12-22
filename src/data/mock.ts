@@ -216,9 +216,19 @@ export async function mockReportDraft() {
 
 // Account legal consents, DSA sanctions/appeals, and player reports (browser mock only; desktop uses Tauri commands).
 const mockConsentsState = {
-  currentVersions: { terms: "2026-12-16", privacy: "2026-12-16" },
+  currentVersions: { terms: "2026-12-22", privacy: "2026-12-22.2" },
   consents: [] as { id: string; docKind: "terms" | "privacy"; docVersion: string; acceptedAt: string; ipTruncated: string; alreadyRecorded?: boolean }[],
 };
+
+const mockLegalNotices: { docKind: "terms" | "privacy"; docVersion: string; previousVersion: string | null; summary: string[] }[] = [
+  { docKind: "terms", docVersion: "2026-12-22", previousVersion: "2026-12-16", summary: [
+    "A ban follows the person: deleting a banned account does not end the ban.",
+    "You can appeal a sanction even when you can no longer sign in.",
+  ] },
+  { docKind: "privacy", docVersion: "2026-12-22.2", previousVersion: "2026-12-22", summary: [
+    "Old versions of your online save are now deleted: the last 10 and everything newer than 30 days stay.",
+  ] },
+];
 
 const mockSanctionsState: {
   id: string; kind: string; scope: string; reasonCode: string; reasonText: string;
@@ -231,6 +241,7 @@ export function mockAccountConsents() {
   return {
     currentVersions: { ...mockConsentsState.currentVersions },
     consents: mockConsentsState.consents.map((c) => ({ ...c })),
+    pending: mockLegalNotices.filter((n) => !mockConsentsState.consents.some((c) => c.docKind === n.docKind && c.docVersion === n.docVersion)),
   };
 }
 

@@ -64,6 +64,18 @@ export interface ConsentRecord {
 export interface AccountConsents {
   currentVersions: LegalVersions;
   consents: ConsentRecord[];
+  /** What is left to accept or see, with what changed; absent from a server that does not say it. */
+  pending?: LegalNotice[] | null;
+}
+
+/** New terms to accept before going online, or a new privacy page to see. */
+export interface LegalNotice {
+  docKind: LegalDocKind;
+  docVersion: string;
+  /** The version accepted or seen before; null: none yet. */
+  previousVersion: string | null;
+  /** What changed (or the main points the first time), in the launcher's language. */
+  summary: string[];
 }
 
 export interface PendingLegalDoc {
@@ -827,6 +839,18 @@ export function pendingLegalConsents(
     });
   }
   return pending;
+}
+
+/** The notices to show: the server's own, or, from a server without them, the documents by name. */
+export function legalNotices(consents: AccountConsents | null | undefined, policyVersions?: LegalVersions | null): LegalNotice[] {
+  if (consents?.pending) return consents.pending.filter((n) => n.docKind === "terms" || n.docKind === "privacy");
+  return pendingLegalConsents(consents, policyVersions)
+    .map((d) => ({ docKind: d.kind, docVersion: d.requiredVersion, previousVersion: d.acceptedVersion, summary: [] }));
+}
+
+/** Whether the server refused to open the game because the current terms are not accepted. */
+export function isTermsNotAccepted(e: unknown): boolean {
+  return String(e instanceof Error ? e.message : e ?? "").includes("online.errors.termsNotAccepted");
 }
 
 /** Maps a server sanction record to its display lifecycle state (`active`, `expired`, or `revoked`). */

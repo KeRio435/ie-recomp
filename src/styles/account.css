@@ -30,6 +30,7 @@
 .cloud-check input { margin-top: 2px; }
 
 .cloud-legal-banner { border-color: var(--line-yellow); background: var(--tint-yellow); }
+.legal-summary { margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-2); color: var(--ink); font-size: var(--t-md); line-height: 1.45; }
 
 .cloud-sanctions-list { display: flex; flex-direction: column; gap: var(--s-3); }
 .cloud-sanction { padding: 8px 10px; border-radius: var(--r-1); background: var(--glass);

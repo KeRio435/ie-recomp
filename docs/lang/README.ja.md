@@ -13,6 +13,8 @@
 
 <h1 align="center">Inazuma Eleven Recomp</h1>
 
+<p align="center">公式サイト：<a href="https://ierecomp.com/ja/"><b>ierecomp.com</b></a></p>
+
 <h3 align="center">イナズマイレブンを、PC でネイティブに。</h3>
 <p align="center">あなた自身のカートリッジから、DS のゲームを PC 向けに再構築。よりくっきり、よりなめらかに、改造もできます。</p>
 
@@ -35,6 +37,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ierecomp.com/ja/">公式サイト</a> ·
   <a href="#ダウンロード"><b>ダウンロード</b></a> ·
   <a href="#遊び方">遊び方</a> · <a href="../player-guide.ja.md">プレイヤーガイド</a> · <a href="../faq.ja.md">FAQ</a> ·
   <a href="https://github.com/NassCT/ie-recomp/issues/new">問題を報告</a> · <a href="https://discord.gg/wWQhqh8KJU">Discord</a> ·

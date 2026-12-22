@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { launcherSettings, setLauncherSettings } from "../../data/source";
 import type { Game } from "../../data/types";
 import { inTauri } from "../../lib/backend";
-import { cloudErrorText, GAME_STARTED, isOtherIe2Edition, onlinePlay, onlineQueueLeave, onlineSaveProgress, type OnlineCharacter, type OnlinePlayState, type OnlineSaveProgress, type OnlineSaveSynced } from "../../lib/cloud";
+import { accountConsents, cloudErrorText, GAME_STARTED, isOtherIe2Edition, isTermsNotAccepted, legalNotices, type LegalNotice, onlinePlay, onlineQueueLeave, onlineSaveProgress, type OnlineCharacter, type OnlinePlayState, type OnlineSaveProgress, type OnlineSaveSynced } from "../../lib/cloud";
 import { useMounted } from "../account/useRequest";
 
 type Phase = "idle" | "checking" | "queued" | "playing";
@@ -28,6 +28,13 @@ export function useOnlinePlay({ game, character, onSaved }: { game: Game; charac
   // the player ticked « Don't show this message again » (Settings › Advanced turns it back on).
   const [editionAsk, setEditionAsk] = useState(false);
   const [editionDontAsk, setEditionDontAsk] = useState(false);
+
+  // The current terms, when they are not accepted yet: asked before going online, nowhere else.
+  const [terms, setTerms] = useState<LegalNotice | null>(null);
+  const termsToAccept = () => accountConsents()
+    .then((c) => legalNotices(c).find((n) => n.docKind === "terms") ?? null)
+    // No answer: the server has the last word when it opens the game.
+    .catch(() => null);
 
   const stopQueueTimer = () => {
     if (queueTimer.current !== null) {
@@ -61,16 +68,36 @@ export function useOnlinePlay({ game, character, onSaved }: { game: Game; charac
       if (!mounted.current) return;
       setPlayQueue(null);
       setPlayPhase("idle");
+      if (isTermsNotAccepted(e)) {
+        const notice = await termsToAccept();
+        if (!mounted.current) return;
+        if (notice) { setTerms(notice); return; }
+      }
       setPlayError(cloudErrorText(e, t));
     }
   };
 
-  // « Play online »: the other IE2 edition than the character's asks first (Feu ↔ Glace).
+  // « Play online »: the terms first, then the other IE2 edition than the character's asks first (Feu ↔ Glace).
   const startPlay = async () => {
+    setPlayError(null);
+    setPlayNote(null);
+    setPlayPhase("checking");
+    const notice = await termsToAccept();
+    if (!mounted.current) return;
+    if (notice) {
+      setPlayPhase("idle");
+      setTerms(notice);
+      return;
+    }
+    await startAccepted();
+  };
+
+  const startAccepted = async () => {
     if (character && isOtherIe2Edition(game.id, character.cartridge)) {
       const warn = await launcherSettings().then((c) => c.warnOtherVersion !== false).catch(() => true);
       if (!mounted.current) return;
       if (warn) {
+        setPlayPhase("idle");
         setEditionDontAsk(false);
         setEditionAsk(true);
         return;
@@ -85,6 +112,16 @@ export function useOnlinePlay({ game, character, onSaved }: { game: Game; charac
       launcherSettings().then((c) => setLauncherSettings({ ...c, warnOtherVersion: false })).catch(() => {});
     }
     void attemptPlay(true);
+  };
+
+  const acceptedTerms = () => {
+    setTerms(null);
+    void startAccepted();
+  };
+
+  const laterTerms = () => {
+    setTerms(null);
+    setPlayNote(t("account.legal.declined"));
   };
 
   const cancelQueue = async () => {
@@ -155,6 +192,7 @@ export function useOnlinePlay({ game, character, onSaved }: { game: Game; charac
   return {
     phase: playPhase, queue: playQueue, error: playError, note: playNote, save: saveProgress, saveFailing,
     start: startPlay, cancel: cancelQueue,
+    terms: { notice: terms, accepted: acceptedTerms, later: laterTerms },
     edition: { ask: editionAsk, dontAsk: editionDontAsk, setDontAsk: setEditionDontAsk, playAnyway: playOtherEdition, cancel: () => setEditionAsk(false) },
   };
 }

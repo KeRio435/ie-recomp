@@ -1713,6 +1713,22 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     ]);
   });
 
+  test("legalNotices uses the server's notices, or the documents by name from an older server", async () => {
+    const cloud = await import("../src/lib/cloud.ts");
+    const versions = { terms: "2026-12-22", privacy: "2026-12-22.2" };
+    const notice = { docKind: "terms", docVersion: "2026-12-22", previousVersion: "2026-12-16", summary: ["What changed"] };
+    assert.deepEqual(cloud.legalNotices({ currentVersions: versions, consents: [], pending: [notice] }), [notice]);
+    // The server says that nothing is left: nothing is asked, whatever the versions say.
+    assert.deepEqual(cloud.legalNotices({ currentVersions: versions, consents: [], pending: [] }), []);
+    assert.deepEqual(cloud.legalNotices({ currentVersions: versions, consents: [], pending: null }), [
+      { docKind: "terms", docVersion: "2026-12-22", previousVersion: null, summary: [] },
+      { docKind: "privacy", docVersion: "2026-12-22.2", previousVersion: null, summary: [] },
+    ]);
+    assert.deepEqual(cloud.legalNotices(null), []);
+    assert.equal(cloud.isTermsNotAccepted('{"code":"online.errors.termsNotAccepted","params":{},"message":""}'), true);
+    assert.equal(cloud.isTermsNotAccepted(new Error("online.errors.banned")), false);
+  });
+
   test("sanctionLifecycleState, canAppealSanction, validateAppealText, and applyAppealToSanctions match DSA Art. 17 rules", async () => {
     const cloud = await import("../src/lib/cloud.ts");
 

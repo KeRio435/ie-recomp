@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Game } from "../../data/types";
 import { cloudErrorText, onlineCharacterMe, onlineFriends, onlineMyCoopMilestones, onlineMyMatches, onlineMyTrades, onlineStatus, type AccountStatus, type OnlineCharacter, type OnlineCoopMilestone, type OnlineFriends, type OnlineGame, type OnlineGameDetails, type OnlineMyMatches, type OnlineServerStatus, type OnlineTradeReceipt } from "../../lib/cloud";
+import { PrivacyNotice } from "../account/LegalNotices";
 import { Card } from "../account/parts";
 import { useMounted } from "../account/useRequest";
 import { CreateCharacter } from "./CreateCharacter";
@@ -84,6 +85,7 @@ export function OnlineHub({ game, onlineGame = "ie1", details, status, section, 
   return (
     <div className="mp-hub">
       {error && <div className="cloud-bar-err" role="alert">{error}</div>}
+      <PrivacyNotice status={status} />
       {/* No character yet: every page shows how to make it (or waits for the answer). */}
       {character === undefined ? <Card><p className="cloud-muted">{t("multi.loading")}</p></Card>
         : character === null ? <CreateCharacter game={game} looks={details?.looks} oneLook={oneLook} onCreated={(c) => { setCharacter(c); void loadAround(); }} />

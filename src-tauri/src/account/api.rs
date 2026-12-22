@@ -145,6 +145,7 @@ pub fn list_consents(data_dir: &Path, base_url: &str) -> Result<AccountConsents,
             privacy: cv.privacy,
         },
         consents: wire.consents.into_iter().map(Into::into).collect(),
+        pending: wire.pending,
     })
 }
 
