@@ -44,7 +44,7 @@ pub struct Avatar {
 impl Avatar {
     /// The server's ranges (`ie_protocol::Ie1Avatar::validate`).
     pub fn in_range(&self) -> bool {
-        let colour = |c: Option<u16>| c.map_or(true, |c| c <= 0x7FFF);
+        let colour = |c: Option<u16>| c.is_none_or(|c| c <= 0x7FFF);
         (1..=4095).contains(&self.head)
             && (1..=9999).contains(&self.head_palette)
             && self.body_type <= 1
@@ -336,7 +336,7 @@ fn kit_ramps(pal: &[u16; 16], usage: &[u32; 16]) -> Vec<Vec<usize>> {
         ramps.push(cur);
     }
     let weight = |r: &Vec<usize>| r.iter().map(|&i| u64::from(usage[i])).sum::<u64>();
-    ramps.sort_by(|a, b| weight(b).cmp(&weight(a))); // stable: equal weights keep their order
+    ramps.sort_by_key(|r| std::cmp::Reverse(weight(r))); // stable: equal weights keep their order
     ramps
 }
 
@@ -403,6 +403,7 @@ impl Files {
     }
 
     /// The avatar's sheets and palettes (colours applied); `None` when a part is not on this cartridge.
+    #[allow(clippy::type_complexity)] // two sheets and their palettes, then the colours
     fn character(&self, a: &Avatar) -> Option<(Sheet, [u16; 16], Sheet, [u16; 16], Colours)> {
         if !a.in_range() {
             return None;
