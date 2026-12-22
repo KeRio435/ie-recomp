@@ -748,9 +748,14 @@
       "left": "Links",
       "right": "Rechts"
     },
+    "wideSide3ds": {
+      "name": "Seite des kleinen Bildschirms",
+      "desc": "Im Hybrid-Modus die Seite des Fensters für den kleinen Bildschirm."
+    },
     "windowScale": {
       "name": "Fenstergröße",
-      "desc": "Fenstergröße als Vielfaches der DS-Bildschirme: ×2 entspricht der doppelten Größe."
+      "desc": "Fenstergröße als Vielfaches der DS-Bildschirme: ×2 entspricht der doppelten Größe.",
+      "desc3ds": "Die Fenstergröße als Vielfaches der 3DS-Bildschirme: ×2 ist die doppelte Größe."
     },
     "integerScale": {
       "name": "Ganzzahlige Skalierung",
@@ -783,11 +788,13 @@
     "interpolate": {
       "name": "3D mit 60 fps",
       "desc": "Fügt Zwischenbilder hinzu, damit sich 3D mit 60 statt 30 Bildern pro Sekunde bewegt (mit einem Bild Verzögerung). Erfordert eine 3D-Auflösung über Original-DS.",
+      "desc3ds": "Fügt Zwischenbilder ein, damit 3D mit 60 statt 30 Bildern pro Sekunde läuft, um ein Bild verzögert. Erfordert den Grafikkarten-Renderer (Vulkan oder Metal).",
       "cap30": "Nicht aktiv, solange die Bildrate auf 30 fps steht."
     },
     "textures": {
       "name": "Texturfilterung",
-      "desc": "Glättet die Pixel der 3D-Texturen, was der DS nicht tat. Erfordert eine 3D-Auflösung über Original-DS."
+      "desc": "Glättet die Pixel der 3D-Texturen, was der DS nicht tat. Erfordert eine 3D-Auflösung über Original-DS.",
+      "desc3ds": "Glättet die Pixel der Texturen auf dem 3D, wie es der 3DS tut. Menüs, HUD und 2D-Sprites bleiben immer scharf."
     },
     "renderer": {
       "name": "Renderer",

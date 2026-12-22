@@ -113,8 +113,7 @@ function DisplaySection({ g, save, ctr = false, family }: { g: GameSettings; sav
   const set = (id: string) => (v: string) => save({ [id]: v });
   const on = (id: string) => g[id] === "true";
   const toggle = (id: string, disabled?: boolean) => <Toggle on={on(id) && !disabled} onChange={disabled ? undefined : (v) => save({ [id]: String(v) })} />;
-  // Second window moves the bottom screen to its own window on both DS and 3DS, overriding layout
-  // (and PiP on 3DS); on DS, widescreen also overrides layout. Auto follows the display shape.
+  // Second window and widescreen override the layout, on DS and 3DS. Auto follows the display shape.
   const picked = autoWide(window.screen.width, window.screen.height);
   const activeWides = ctr ? wides3ds : wides;
   const widescreen = g["video.widescreen"] ?? "auto";
@@ -129,7 +128,7 @@ function DisplaySection({ g, save, ctr = false, family }: { g: GameSettings; sav
   const apiValue = effectiveRendererApi(g["video.api"], ctr);
   // Anti-aliasing and FSR 1 are passes of Direct3D 12, Vulkan and Metal (Auto picks one of them).
   const gpu = hasGpuShaders(g["video.api"]);
-  const fsr = !ctr && gpu && g["video.upscaler"] === "fsr1";
+  const fsr = gpu && g["video.upscaler"] === "fsr1";
   const needs = t("settings.antialiasing.needs");
   const activeScales = ctr ? scales3ds : scales;
   const resValue = ctr && g["video.resolution_3d"] !== "auto" && +(g["video.resolution_3d"] ?? 2) > 4 ? "2" : g["video.resolution_3d"];
@@ -138,8 +137,8 @@ function DisplaySection({ g, save, ctr = false, family }: { g: GameSettings; sav
       <div className="vt binder-vt">{t("settings.scopeAll")}</div>
       <Opt k="mode"><Pick values={["false", "true"]} labels={[t("settings.mode.window"), t("settings.mode.fullscreen")]} value={g["video.fullscreen"]} onChange={set("video.fullscreen")} /></Opt>
       <Opt k="widescreen"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreen} onChange={set("video.widescreen")} /></Opt>
-      {!ctr && (layout === "stacked" || layout === "side-by-side") && <>
-        <Opt k="windowScale"><Pick values={["1", "2", "3", "4"]} labels={["×1", "×2", "×3", "×4"]} value={g["video.window_scale"]} onChange={set("video.window_scale")} /></Opt>
+      {(layout === "stacked" || layout === "side-by-side") && <>
+        <Opt k="windowScale" desc={ctr ? t("settings.windowScale.desc3ds") : undefined}><Pick values={["1", "2", "3", "4"]} labels={["×1", "×2", "×3", "×4"]} value={g["video.window_scale"]} onChange={set("video.window_scale")} /></Opt>
         <Opt k="integerScale">{toggle("video.integer_scale")}</Opt>
       </>}
       <Opt k="filter" dim={fsr} desc={fsr ? t("settings.filter.fsr") : undefined}><Pick values={["nearest", "linear", "sharp", "lcd"]} disabled={fsr}
@@ -152,18 +151,16 @@ function DisplaySection({ g, save, ctr = false, family }: { g: GameSettings; sav
       {showLayout && <Opt k="layout" desc={ctr ? t("settings.layout.desc3ds") : undefined}><Pick values={layouts}
         labels={layouts.map((l) => (ctr && l === "stacked" ? t("settings.layout.stacked3ds") : t(`settings.layout.choices.${l}`)))} value={layout} onChange={set("video.layout")} /></Opt>}
       <Opt k="swap">{toggle("video.swap_screens")}</Opt>
-      {showPip && <Opt k="pip">{toggle("video.pip")}</Opt>}
-      {!ctr && layout === "hybrid" && <Opt k="wideSide"><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}
+      {showPip(g["video.layout"]) && <Opt k="pip">{toggle("video.pip")}</Opt>}
+      {layout === "hybrid" && <Opt k={ctr ? "wideSide3ds" : "wideSide"}><Pick values={["left", "right"]} labels={[t("settings.wideSide.left"), t("settings.wideSide.right")]} value={g["video.wide_side"]} onChange={set("video.wide_side")} /></Opt>}
       <Opt k="fpsCap"><Pick values={["60", "30"]} labels={[t("settings.fpsCap.fps60"), t("settings.fpsCap.fps30")]} value={g["video.fps_cap"] ?? "60"} onChange={set("video.fps_cap")} /></Opt>
-      <Opt k="interpolate" dim={interpOff} desc={cap30 ? t("settings.interpolate.cap30") : undefined}>{toggle("video.interpolate_3d", interpOff)}</Opt>
-      <Opt k="textures" dim={!ctr && ds3d}>{toggle("video.smooth_textures", !ctr && ds3d)}</Opt>
+      <Opt k="interpolate" dim={interpOff} desc={cap30 ? t("settings.interpolate.cap30") : ctr ? t("settings.interpolate.desc3ds") : undefined}>{toggle("video.interpolate_3d", interpOff)}</Opt>
+      <Opt k="textures" dim={!ctr && ds3d} desc={ctr ? t("settings.textures.desc3ds") : undefined}>{toggle("video.smooth_textures", !ctr && ds3d)}</Opt>
       <Opt k="renderer" desc={ctr ? t("settings.renderer.desc3ds") : undefined}><Pick values={apis} labels={apis.map((a) => t(`settings.renderer.choices.${a}`))} value={apiValue} onChange={set("video.api")} /></Opt>
-      {!ctr && <>
-        <Opt k="antialiasing" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
+      <Opt k="antialiasing" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fxaa", "smaa"]} labels={[t("settings.off"), "FXAA", "SMAA"]} disabled={!gpu}
           value={g["video.post_aa"]} onChange={set("video.post_aa")} /></Opt>
-        <Opt k="upscaler" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fsr1"]} labels={[t("settings.off"), "FSR 1"]} disabled={!gpu}
+      <Opt k="upscaler" dim={!gpu} desc={gpu ? undefined : needs}><Pick values={["off", "fsr1"]} labels={[t("settings.off"), "FSR 1"]} disabled={!gpu}
           value={g["video.upscaler"]} onChange={set("video.upscaler")} /></Opt>
-      </>}
       <p className="opt-note">{t("settings.display.note")}</p>
     </>
   );
@@ -255,7 +252,7 @@ function AccessibilitySection({ onNote, g, save, multi }: { onNote: (n: Note) =>
 /** The game's accessibility (the pause menu's General page, [accessibility] of every game's
  *  settings file: a player's preference, common to every game). Shown on both sides; « Press
  *  instead of hold » only in Solo, as in the pause menu (fast forward and Auto-A are off online).
- *  On IE3, only once its engine writes the section (`has.accessibility`). */
+ *  Only for a game whose engine has them (`has.accessibility`). */
 export function GameAccessibility({ g, save, multi = false }: { g: GameSettings; save: (c: GameSettings) => void; multi?: boolean }) {
   const { t } = useTranslation();
   if (g["has.accessibility"] !== "true") return null;
@@ -285,15 +282,16 @@ export function hasPlayFeatures(g: GameSettings | null): boolean {
 }
 
 /** Settings › In game (Solo only): the pause menu's Photo page (photo mode and goal replays), its
- *  Speedrun page and the match statistics, and the match difficulty of IE2's General page. Per
+ *  Speedrun page and the match statistics, and the match difficulty of its General page. Per
  *  game (every version of the game); nothing here applies online. */
 function PlaySection({ g, save, game }: { g: GameSettings; save: (c: GameSettings) => void; game?: Game }) {
   const { t } = useTranslation();
   const set = (id: string) => (v: string) => save({ [id]: v });
   const toggle = (id: string) => <Toggle on={g[id] === "true"} onChange={(v) => save({ [id]: String(v) })} />;
   const has = (f: string) => g[`has.${f}`] === "true";
-  // The rivals' orders need the match addresses of IE2 (the engine's match_ai.cpp).
-  const difficulty = has("match_difficulty") && !is3ds(game) && (game?.game ?? "ie2") === "ie2";
+  // The rivals' orders need the match addresses of the cartridge (the engine's match_ai_supported):
+  // every IE1 and IE2 one but the Japanese IE1.
+  const difficulty = has("match_difficulty") && game?.id !== "YEEJ";
   const levels = ["normal", "hard", "expert"];
   const corners = ["top_left", "top_right", "bottom_left", "bottom_right"];
   return (
@@ -704,7 +702,7 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
       <p className="opt-note">{t("settings.inGameNote")}</p>
       {g && <Binder settings={g} onChange={save} is3ds={ctr} online={multi} />}
       {!multi && g?.["has.speedrun"] === "true" && <p className="opt-note">{t("settings.play.speedrunCombo")}</p>}
-      {!ctr && g && <StylusSection g={g} save={save} />}
+      {g && <StylusSection g={g} save={save} />}
     </>
   );
   else if (activeSection === "about") body = (

@@ -14,7 +14,7 @@ import { noteInputDevice, usePadStyle, type PadStyle } from "../lib/pad";
 import { pauseNavigation } from "../lib/nav";
 import {
   actions3ds, applyBinding, buttons3ds, defaults, defaults3ds, dsActions, dsButtons, fromPrintedName, items, join, padInputs,
-  sdlName, shortcuts, shortcuts3ds, stylus, useKeyLabel,
+  sdlName, shortcuts, stylus, useKeyLabel,
   type Action, type Device,
 } from "../lib/keys";
 import type { GameSettings } from "../data/source";
@@ -387,7 +387,7 @@ export function Binder({ settings, onChange, is3ds = false, online = false }: { 
         {chips(activeChosen)}
       </div>
       <div className="vt binder-vt">{t("settings.binder.shortcuts")}</div>
-      {(is3ds ? [...shortcuts3ds] : [...shortcuts, ...stylus]).filter((a) => !online || !offlineShortcuts.includes(a)).map((a) => (
+      {[...shortcuts, ...stylus].filter((a) => !online || !offlineShortcuts.includes(a)).map((a) => (
         <div key={a} className="opt bind-row">
           {/* The port's own features say in a sentence what they do (as in the pause menu). */}
           <div className="tx"><b>{name(a)}</b>{t(`settings.binder.help.${a}`, { defaultValue: "" }) && <small>{t(`settings.binder.help.${a}`)}</small>}</div>

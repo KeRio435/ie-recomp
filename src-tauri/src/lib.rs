@@ -458,6 +458,12 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
         }
         backups::recycle(&dir, &conf);
     }
+    // The save keeps the seed of the randomizer mod it is played with, as on DS.
+    if let Some(seed) = randomizer::enabled_seed(&d.data, v) {
+        if let Err(e) = saves::write_randomizer(&d.saves().join(v.stem), &seed) {
+            eprintln!("[randomizer] {e}");
+        }
+    }
     let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));
     let diagnostic = app_settings.launcher.diagnostic;
     let on_play = app_settings.launcher.on_play;

@@ -27,6 +27,9 @@ pub struct NativeMod {
     /// The library of this OS, a path inside the mod's folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub library: Option<String>,
+    /// The cartridges it is made for (`games`, codes); empty: every one the native mods run on.
+    #[serde(skip)]
+    pub games: Vec<String>,
     /// The platforms it ships a library for (`windows`, `linux`, `macos`).
     pub platforms: Vec<String>,
     /// The functions it may hook, by cartridge (`*`: every one).
@@ -164,7 +167,8 @@ pub fn parse(bytes: &[u8], os: &str, read: impl Fn(&str) -> Option<Vec<u8>>) -> 
         _ => None,
     };
     let hash = fingerprint(&[bytes, lib_bytes.as_deref().unwrap_or_default()]);
-    NativeMod { id, version, api_version, kit_api_version: None, library, platforms, hooks, dependencies, problem: problem.map(String::from), hash }
+    let games = str_list(&json["games"]);
+    NativeMod { id, version, api_version, kit_api_version: None, games, library, platforms, hooks, dependencies, problem: problem.map(String::from), hash }
 }
 
 /// The kit's `IE_MOD_API_VERSION` (its `include/ntr/ie_mod_api.h`): 0 for a kit made before
@@ -226,6 +230,7 @@ mod tests {
         let m = parse(MANIFEST.as_bytes(), "linux", |rel| (rel == "native/a.so").then(|| b"ELF".to_vec()));
         assert_eq!(m.id, "sans-tactile");
         assert_eq!(m.api_version, 1);
+        assert_eq!(m.games, vec!["YEEF"]);
         assert_eq!(m.library.as_deref(), Some("native/a.so"));
         assert_eq!(m.platforms, vec!["linux", "macos", "windows"]);
         assert_eq!(m.hooks[0], NativeHooks { game: "*".into(), targets: vec!["FieldMenu_OnTouch".into()] });

@@ -748,9 +748,14 @@
       "left": "Gauche",
       "right": "Droite"
     },
+    "wideSide3ds": {
+      "name": "Côté du petit écran",
+      "desc": "En Hybride, le côté de la fenêtre où va le petit écran."
+    },
     "windowScale": {
       "name": "Taille de la fenêtre",
-      "desc": "La taille de la fenêtre en multiples des écrans de la DS : ×2 fait deux fois leur taille."
+      "desc": "La taille de la fenêtre en multiples des écrans de la DS : ×2 fait deux fois leur taille.",
+      "desc3ds": "La taille de la fenêtre en multiples des écrans de la 3DS : ×2 fait deux fois leur taille."
     },
     "integerScale": {
       "name": "Agrandissement au pixel près",
@@ -783,11 +788,13 @@
     "interpolate": {
       "name": "3D à 60 i/s",
       "desc": "Ajoute des images intermédiaires pour que la 3D tourne à 60 images par seconde au lieu de 30, avec une image de retard. Il faut une résolution 3D au-dessus de DS d’origine.",
+      "desc3ds": "Ajoute des images intermédiaires pour que la 3D tourne à 60 images par seconde au lieu de 30, avec une image de retard. Il faut le rendu par la carte graphique (Vulkan ou Metal).",
       "cap30": "Inutilisé tant que Images par seconde est sur 30 i/s."
     },
     "textures": {
       "name": "Lissage des textures",
-      "desc": "Adoucit les pixels des images posées sur la 3D, ce que la DS ne faisait pas. Il faut une résolution 3D au-dessus de DS d’origine."
+      "desc": "Adoucit les pixels des images posées sur la 3D, ce que la DS ne faisait pas. Il faut une résolution 3D au-dessus de DS d’origine.",
+      "desc3ds": "Adoucit les pixels des images posées sur la 3D, comme le fait la 3DS. Les menus, l'interface et les sprites 2D restent toujours nets."
     },
     "renderer": {
       "name": "Moteur de rendu",
