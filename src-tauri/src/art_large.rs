@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// In the files' names: raise it when the drawing or the framing changes, they are made again.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const MAX_SIDE: usize = 512;
 
 /// A colour picture, three values from 0 to 1 per point.
@@ -239,14 +239,18 @@ pub fn get(dir: &Path, id: &str, game: &str) -> Option<Large> {
     }
     let small = read(&from)?;
     let (focus, banner) = match (game, id) {
-        ("ie1", "a05") => (0.03, 0.05),
+        ("ie1", "a05") => (0.03, 0.14),
         ("ie1", "a12") => (0.18, 0.2),
-        _ => (small.focus(0.43, &[0.4, 1.0, 1.0, 1.0, 1.0, 1.0, 0.6, 0.2], false), small.focus(0.27, &[0.0, 0.3, 1.0, 1.0, 1.0, 1.0, 0.7, 0.3], true)),
+        _ => (small.focus(0.43, &[0.5, 1.0, 1.0, 1.0, 0.8, 0.5, 0.2, 0.1], false), small.focus(0.27, &[0.0, 0.3, 1.0, 1.0, 1.0, 1.0, 0.7, 0.3], true)),
     };
     let big = small.large();
     let bytes: Vec<u8> = big.px.iter().flat_map(|c| c.map(|v| (v * 255.0 + 0.5) as u8)).collect();
     let file = crate::art::png(big.w, big.h, &bytes, 3, 1).ok()?;
     std::fs::create_dir_all(&folder).ok()?;
+    // Those of an older launcher (`VERSION`) are of no use any more.
+    for old in std::fs::read_dir(&folder).ok()?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(&format!("{id}-"))) {
+        let _ = std::fs::remove_file(old.path());
+    }
     // Whole or not there: another call may be reading it.
     let tmp = folder.join(format!("{id}.tmp"));
     std::fs::write(&tmp, file).ok()?;
