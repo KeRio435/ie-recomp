@@ -1309,6 +1309,7 @@
     "ruleAlone": "Kein anderes Match hat diese Regel.",
     "ruleTextNote": "Der Text „Siegbedingung“ folgt dem Ziel nicht: Ändere ihn mit einer Übersetzung, wenn du das Ziel änderst.",
     "ie3TextNote": "Der Name ändert sich nur auf {{lang}}, die anderen Felder in allen Sprachen des Moduls.",
+    "ie3PictureNote": "Manche Bildschirme zeigen diesen Namen als Bild (Spezialtechniken in den Menüs, Teams auf dem „VS“-Bildschirm, Anzeigetafel und Elfmeterschießen): Der Editor zeichnet den neuen Namen auch in diese Bilder, mit den Buchstaben des Spiels. Ein Name, der länger ist als die des Spiels, wird schmaler gezeichnet, damit er passt.",
     "formationNo": "Formation Nr. {{id}}",
     "ie3FormationNote": "Wählbar sind nur Formationen und Trikots, die Teams des Spiels schon benutzen."
   },

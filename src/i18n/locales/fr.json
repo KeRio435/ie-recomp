@@ -1309,6 +1309,7 @@
     "ruleAlone": "Aucun autre match n’a cette règle.",
     "ruleTextNote": "Le texte « Condition de victoire » ne suit pas l’objectif : change-le avec une traduction si tu changes l’objectif.",
     "ie3TextNote": "Le nom change seulement en {{lang}} ; les autres champs dans toutes les langues de la cartouche.",
+    "ie3PictureNote": "Certains écrans montrent ce nom en image (supertechniques dans les menus, équipes sur l’écran « VS », le tableau des scores et les tirs au but) : l’éditeur dessine aussi le nouveau nom dans ces images, avec les lettres du jeu. Un nom plus long que ceux du jeu est resserré pour tenir.",
     "formationNo": "Formation n° {{id}}",
     "ie3FormationNote": "Seules les formations et les tenues que des équipes du jeu utilisent déjà peuvent être choisies."
   },

@@ -1309,6 +1309,7 @@
     "ruleAlone": "Nessun’altra partita ha questa regola.",
     "ruleTextNote": "Il testo «Condizione di vittoria» non segue l’obiettivo: cambialo con una traduzione se cambi l’obiettivo.",
     "ie3TextNote": "Il nome cambia solo in {{lang}}; gli altri campi in tutte le lingue della cartuccia.",
+    "ie3PictureNote": "Alcune schermate mostrano questo nome come immagine (supertecniche nei menu, squadre nella schermata « VS », tabellone e rigori): l’editor disegna il nuovo nome anche in queste immagini, con le lettere del gioco. Un nome più lungo di quelli del gioco viene ristretto per starci.",
     "formationNo": "Modulo n. {{id}}",
     "ie3FormationNote": "Si possono scegliere solo i moduli e le divise che le squadre del gioco usano già."
   },

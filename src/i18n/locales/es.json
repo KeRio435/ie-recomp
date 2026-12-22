@@ -1309,6 +1309,7 @@
     "ruleAlone": "Ningún otro partido tiene esta regla.",
     "ruleTextNote": "El texto «Condición de victoria» no sigue al objetivo: cámbialo con una traducción si cambias el objetivo.",
     "ie3TextNote": "El nombre cambia solo en {{lang}}; los demás campos en todos los idiomas del cartucho.",
+    "ie3PictureNote": "Algunas pantallas muestran este nombre como imagen (supertécnicas en los menús, equipos en la pantalla « VS », el marcador y los penaltis): el editor también dibuja el nuevo nombre en esas imágenes, con las letras del juego. Un nombre más largo que los del juego se estrecha para que quepa.",
     "formationNo": "Formación n.º {{id}}",
     "ie3FormationNote": "Solo se pueden elegir las formaciones y equipaciones que ya usan los equipos del juego."
   },

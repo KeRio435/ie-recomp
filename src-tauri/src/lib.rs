@@ -24,6 +24,7 @@ mod game_settings;
 pub mod migrate;
 pub mod mods;
 pub mod music;
+pub mod name_pictures;
 pub mod nds;
 pub mod online_autosave;
 pub mod online_tunnel;
@@ -1417,6 +1418,8 @@ async fn editor_3ds_save(lang: String, players: Vec<editor_3ds::Player>, techniq
         let text_lang = text_lang.unwrap_or_else(|| lang.clone());
         let edits = units.edits_from_all(&editor_3ds::read_edits(&dir), &lang, &text_lang, &players, techniques.as_deref(), teams.as_deref())?;
         let count = editor_3ds::write_mod(&units, v.code, &dir, &edits)?;
+        // the names some screens show as pictures are drawn into them too (name_pictures.rs)
+        editor_3ds::write_name_pictures(&units, &b123, &mut romfs, &dir, &editor_3ds::read_edits(&dir))?;
         mods::set_enabled_for(&r, v, &id, count > 0)?;
         Ok(count)
     })

@@ -1309,6 +1309,7 @@
     "ruleAlone": "No other match has this rule.",
     "ruleTextNote": "The \"Victory condition\" text does not follow the objective: change it with a translation if you change the objective.",
     "ie3TextNote": "The name changes in {{lang}} only; the other fields in every language of the cartridge.",
+    "ie3PictureNote": "Some screens show this name as a picture (special techniques in the menus, the teams on the “VS” screen, the scoreboard and the penalty shoot-out): the editor draws the new name into those pictures too, in the game's own letters. A name longer than the game's is narrowed to fit.",
     "formationNo": "Formation no. {{id}}",
     "ie3FormationNote": "Only the formations and kits teams of the game already use can be picked."
   },

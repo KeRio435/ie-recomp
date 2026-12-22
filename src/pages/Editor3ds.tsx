@@ -304,6 +304,7 @@ export function Editor3ds({ game, onNote }: { game: Game; onNote: (n: { text: st
               </div>
               {tech.partners > 0 && <div className="kv"><span>{t("editor.together")}</span><b>{t("editor.members", { count: tech.partners + 1 })}</b></div>}
               {data.techniques_editable && <div className="ed-note">{t("editor.ie3TextNote", { lang: textNames })}</div>}
+              {data.techniques_editable && <div className="ed-note">{t("editor.ie3PictureNote")}</div>}
             </>}
             {team && (() => { const last = team.places.reduce((a, [u], i) => (u ? i : a), -1); const shown = Math.min(team.places.length, Math.max(16, last + 2)); return <>
               <div className="ed-grid">
@@ -321,6 +322,7 @@ export function Editor3ds({ game, onNote }: { game: Game; onNote: (n: { text: st
               </div>
               <div className="ed-note">{t("editor.ie3FormationNote")}</div>
               {data.teams_editable && <div className="ed-note">{t("editor.ie3TextNote", { lang: textNames })}</div>}
+              {data.teams_editable && <div className="ed-note">{t("editor.ie3PictureNote")}</div>}
               <div className="ed-sub">{t("editor.places")}</div>
               <div className="ed-place ed-place-head"><span>{t("editor.player")}</span><span>{t("editor.shirt")}</span></div>
               <datalist id="ed3-people">{people}</datalist>

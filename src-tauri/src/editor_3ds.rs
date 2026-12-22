@@ -15,10 +15,10 @@
 //!
 //! Checked in the game (2026-12-22, chapter 2 save, match against Big Waves): stats, the techniques
 //! a player learns (a level-1 technique is learnt at once), a technique's TP and a team's players
-//! show as changed. Names do not all show: the game draws the special techniques' names in its
-//! menus and the teams' names on the match screens (« VS », scoreboard) from pictures
-//! (`a_data_replace/command_technique`, `vs_school_name`, `score_school`), so a new name only shows
-//! where the game writes the text itself.
+//! show as changed. The game draws the special techniques' names in its menus and the teams'
+//! names on the match screens (« VS », scoreboard, penalties) from pictures
+//! (`a_data_replace/command_technique`, `vs_school_name`, `score_school`, `pk_school_name`): a new
+//! name is drawn into them too (`write_name_pictures`, `name_pictures.rs`).
 //!
 //! The 3DS engine's mods replace a file of the archive with `include/<its archive path>` (its
 //! `docs/MODS.md`, "Level-5 archives"), so the editor writes whole tables:
@@ -50,6 +50,7 @@
 use crate::cartridge_3ds::{B123Index, RomFs3ds};
 use crate::editor::{ELEMENTS, POSITIONS};
 use crate::error::fail;
+use crate::name_pictures;
 use crate::save_edit::{
     ie3_item_name, ie3_lang_order, ie3_tree_order, read_b123_table, IE3_COMMAND_NAME_IDX_OFFSET, IE3_COMMAND_RECORD,
     IE3_COMMAND_STR_RECORD, IE3_ITEM_RECORD, IE3_TECH_KINDS, IE3_UNIT_CURVE_OFFSET, IE3_UNIT_NAME_LEN, IE3_UNIT_RECORD,
@@ -1081,6 +1082,64 @@ pub fn write_mod(units: &Units, code: &str, dir: &Path, edits: &Edits) -> Result
     Ok(count)
 }
 
+/// The language's own copy of a table (no other language in its place: a name is per language).
+fn own_copy<'a>(copies: &'a Copies, lang: &str) -> Option<&'a [u8]> {
+    copies.iter().find(|(l, _)| l == lang).map(|(_, t)| t.as_slice())
+}
+
+/// The name pictures to draw for `edits`: (language, kind, technique id or team number, new name,
+/// the game's name).
+pub fn name_picture_jobs(units: &Units, edits: &Edits) -> Vec<(String, name_pictures::Kind, u16, String, String)> {
+    let mut jobs = Vec::new();
+    for (lang, names) in &edits.technique_names {
+        let (Some(cmd), Some(strs)) = (own_copy(&units.commands, lang), own_copy(&units.strs, lang)) else { continue };
+        for n in names {
+            let Some(rec) = rec_of(cmd, IE3_COMMAND_RECORD, n.id) else { continue };
+            let at = u16_at(rec, IE3_COMMAND_NAME_IDX_OFFSET) as usize * IE3_COMMAND_STR_RECORD;
+            let old = strs.get(at..at + IE3_COMMAND_STR_RECORD).map(from_eu_text).unwrap_or_default();
+            if old != n.name {
+                jobs.extend(name_pictures::TECHNIQUE_KINDS.iter().map(|&k| (lang.clone(), k, n.id, n.name.clone(), old.clone())));
+            }
+        }
+    }
+    for (lang, names) in &edits.team_names {
+        let Some(team) = own_copy(&units.teams, lang) else { continue };
+        for n in names {
+            let Some(rec) = rec_of(team, TEAM_RECORD, n.id) else { continue };
+            let t = team_of(rec, n.id);
+            if t.name != n.name {
+                jobs.extend(name_pictures::TEAM_KINDS.iter().map(|&k| (lang.clone(), k, t.number, n.name.clone(), t.name.clone())));
+            }
+        }
+    }
+    jobs
+}
+
+/// Draws the renamed techniques' and teams' names into the pictures the game shows in place of
+/// text (the menus' special techniques, the « VS » screen, the scoreboard, the penalty screen:
+/// `name_pictures.rs`), in the editor's mod beside its tables. The pictures of an earlier save
+/// are removed first. Returns how many pictures it wrote.
+pub fn write_name_pictures<R: Read + Seek>(units: &Units, b123: &B123Index, romfs: &mut RomFs3ds<R>, dir: &Path, edits: &Edits) -> Result<usize, String> {
+    for lang in ie3_lang_order(None) {
+        for folder in name_pictures::FOLDERS {
+            let _ = std::fs::remove_dir_all(dir.join("include").join(format!("{lang}/{}/data_iz/a_data_replace/{folder}", units.tree)));
+        }
+    }
+    let mut fonts: BTreeMap<&'static str, Option<name_pictures::Font>> = BTreeMap::new();
+    let mut count = 0;
+    for (lang, kind, n, new, old) in name_picture_jobs(units, edits) {
+        let font = fonts.entry(kind.font()).or_insert_with(|| read_b123_table(b123, romfs, &format!("font/{}.bcfnt", kind.font())).and_then(|b| name_pictures::Font::parse(&b)));
+        let Some(font) = font.as_ref() else { continue };
+        let path = kind.path(&lang, units.tree, n);
+        let Some(picture) = read_b123_table(b123, romfs, &path) else { continue };
+        if let Some(drawn) = name_pictures::render(&picture, kind, font, &new, &old) {
+            write_file(&dir.join("include").join(&path), &drawn)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1536,6 +1595,53 @@ mod tests {
         assert_eq!(read_edits(&dir), e);
         let ini = std::fs::read_to_string(dir.join("mod.ini")).unwrap();
         assert!(ini.contains("1 players, 1 techniques, 1 teams"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Renamed techniques and teams get their name pictures drawn in the mod (in the language of
+    /// the name only); a later save without the names removes them.
+    #[test]
+    fn name_pictures_follow_the_names() {
+        use crate::name_pictures::tests::{font_bytes, picture_bytes, technique_picture};
+        use crate::name_pictures::{Font, Kind};
+        let u = full_units();
+        let font = font_bytes();
+        let f = Font::parse(&font).unwrap();
+        let tech = technique_picture(&f, "HA", false);
+        let mut team = vec![[0u8; 4]; 128 * 32];
+        for x in 10..40 {
+            team[16 * 128 + x] = [255, 255, 255, 255];
+            team[15 * 128 + x] = [0, 0, 0, 255];
+        }
+        let team = picture_bytes(128, 32, &team);
+        let paths: Vec<(Kind, u16)> = vec![(Kind::Technique, 1), (Kind::TechniqueGrey, 1), (Kind::Vs, 2), (Kind::Score, 2), (Kind::Penalty, 2)];
+        let mut entries: Vec<(String, Vec<u8>)> = vec![("font/FONT8.bcfnt".into(), font.clone()), ("font/FONT12.bcfnt".into(), font.clone())];
+        for (k, n) in &paths {
+            entries.push((k.path("en", "inazuma3_ogre", *n), if *n == 1 { tech.clone() } else { team.clone() }));
+        }
+        let refs: Vec<(&str, &[u8])> = entries.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
+        let b123 = synthetic_b123(&refs);
+        let img = synthetic_3ds_with_romfs(0x0004_0000_000F_7F00, "CTR-P-AXGP", &[("archive_op.fa", &b123)]);
+        let mut romfs = RomFs3ds::from_bytes(&img).unwrap();
+        let index = B123Index::open(&mut romfs).unwrap().unwrap();
+        let dir = tmp("pictures");
+        let edits = Edits {
+            technique_names: BTreeMap::from([("en".to_string(), vec![Named { id: 1, name: "HAH A".into() }]), ("fr".to_string(), vec![Named { id: 1, name: "AH".into() }])]),
+            team_names: BTreeMap::from([("en".to_string(), vec![Named { id: 1, name: "HAHA".into() }, Named { id: 0, name: "Raimon".into() }])]),
+            ..Default::default()
+        };
+        let jobs = name_picture_jobs(&u, &edits);
+        assert_eq!(jobs.iter().filter(|j| j.0 == "en").count(), 5, "a name typed back as the game's draws nothing");
+        assert_eq!(jobs.iter().find(|j| j.1 == Kind::Vs).map(|j| (j.2, j.4.as_str())), Some((2, "Kirkwood")), "team pictures go by the team's number");
+        // the French pictures are not in this cartridge: skipped
+        assert_eq!(write_name_pictures(&u, &index, &mut romfs, &dir, &edits).unwrap(), 5);
+        for (k, n) in &paths {
+            let drawn = std::fs::read(dir.join("include").join(k.path("en", "inazuma3_ogre", *n))).unwrap();
+            assert_eq!(drawn.len(), if *n == 1 { tech.len() } else { team.len() });
+        }
+        assert_ne!(std::fs::read(dir.join("include").join(Kind::Technique.path("en", "inazuma3_ogre", 1))).unwrap(), tech);
+        assert_eq!(write_name_pictures(&u, &index, &mut romfs, &dir, &Edits::default()).unwrap(), 0);
+        assert!(!dir.join("include/en/inazuma3_ogre/data_iz/a_data_replace/command_technique").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
