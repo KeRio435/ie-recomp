@@ -31,11 +31,12 @@ if (-not $NoPull) {
     if ($LASTEXITCODE) { throw "git pull failed: commit or stash your changes first." }
 }
 
-# The newest successful run of workflow "Build" on a branch whose given job succeeded.
+# The newest run of workflow "Build" on a branch whose given job succeeded. The run itself may still
+# be going or fail: a macOS job waiting for a machine must not hide a finished Windows kit.
 function Get-LatestRun([string]$Repo, [string]$Branch, [string]$Job) {
     $runs = gh api "repos/$Repo/actions/runs?branch=$Branch&per_page=20" | ConvertFrom-Json
     foreach ($r in $runs.workflow_runs) {
-        if ($r.name -ne "Build" -or $r.status -ne "completed") { continue }
+        if ($r.name -ne "Build") { continue }
         $jobs = gh api "repos/$Repo/actions/runs/$($r.id)/jobs" | ConvertFrom-Json
         $ok = $jobs.jobs | Where-Object { $_.name -like $Job -and $_.conclusion -eq "success" }
         if ($ok) { return $r }
