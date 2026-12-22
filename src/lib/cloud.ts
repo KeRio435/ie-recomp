@@ -7,6 +7,7 @@ import * as mock from "../data/mock";
 import type { Game, SaveMarks } from "../data/types";
 import { inTauri } from "./backend";
 import { errorText } from "./errors";
+import { versionText } from "./format";
 import * as preview from "./onlinePreview";
 
 export const CLOUD_CHANGED = "ie-cloud-changed";
@@ -265,7 +266,17 @@ export interface OnlineCharacter {
   mapId: number;
   createdAt: string | null;
   save: OnlineSaveInfo | null;
+  /** The look other players see on the map: an IE1 character ID (see ONLINE_LOOKS). */
+  look: number;
+  /** The looks the server allows. */
+  looks: number[];
 }
+
+/** The looks an online character can take (server `ie_protocol::IE1_LOOKS`): IE1 character IDs
+ *  whose field sprite the game draws from each player's own cartridge. Names only in the launcher
+ *  (`online.looks.<id>`). Mark (1) is the default. */
+export const ONLINE_LOOKS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 30] as const;
+export const DEFAULT_LOOK = 1;
 
 export interface OnlineQueueState {
   status: "ready" | "queued" | "not_queued";
@@ -788,7 +799,12 @@ export function cloudErrorText(e: unknown, t: TFunction): string {
           || parsed.code.startsWith("cloud.errors.")
           || parsed.code.startsWith("online.errors."))
       ) {
-        const text = t(parsed.code, { ...(parsed.params ?? {}), defaultValue: "" });
+        const params = { ...(parsed.params ?? {}) };
+        // Cartridges are named by region and language, never by their raw code (YEEF).
+        for (const k of ["character", "current"]) {
+          if (/^[A-Z0-9]{4}$/.test(params[k] ?? "")) params[k] = versionText(t, params[k]).region || params[k];
+        }
+        const text = t(parsed.code, { ...params, defaultValue: "" });
         if (text && text !== parsed.code) return text;
         if (parsed.message) return parsed.message;
       }
@@ -1111,9 +1127,21 @@ export async function onlineCharacterMe(): Promise<OnlineCharacter | null> {
   return invoke<OnlineCharacter | null>("online_character_me");
 }
 
-export async function onlineCreateCharacter(cartridge: string, name: string, teamName: string): Promise<OnlineCharacter> {
-  if (!inTauri) throw new Error("Online character creation is only available in the desktop launcher");
-  return invoke<OnlineCharacter>("online_create_character", { cartridge, name, teamName });
+export async function onlineCreateCharacter(cartridge: string, name: string, teamName: string, look: number = DEFAULT_LOOK): Promise<OnlineCharacter> {
+  if (!inTauri) {
+    if (preview.previewOnline !== null) return preview.previewCreate(cartridge, name, teamName, look);
+    throw new Error("Online character creation is only available in the desktop launcher");
+  }
+  return invoke<OnlineCharacter>("online_create_character", { cartridge, name, teamName, look });
+}
+
+/** Changes the character's look; other players see it from the next connection. */
+export async function onlineSetLook(look: number): Promise<number> {
+  if (!inTauri) {
+    if (preview.previewOnline !== null) return look;
+    throw new Error("Online looks are only available in the desktop launcher");
+  }
+  return invoke<number>("online_set_look", { look });
 }
 
 export async function onlineQueueJoin(): Promise<OnlineQueueState> {

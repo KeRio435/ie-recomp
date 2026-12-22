@@ -1803,7 +1803,7 @@
     "signInNeededTitle": "Anmelden für den Online-Modus",
     "signInNeededDesc": "Für das Online-Spiel wird ein IE-Recomp-Konto mit bestätigter E-Mail-Adresse und angegebenem Geburtsjahr (ab 13) benötigt.",
     "createCharacterTitle": "Erstelle deinen Online-Charakter",
-    "createCharacterDesc": "Starte ein völlig neues Online-Profil mit deinem {{cartridge}}-Modul. Namen werden vom Serverfilter geprüft.",
+    "createCharacterDesc": "Wähle einen Namen, ein Team und ein Aussehen. Namen werden vom Server geprüft.",
     "characterName": "Spielername",
     "teamName": "Teamname",
     "createCharacterButton": "Charakter erstellen",
@@ -1913,7 +1913,8 @@
       "coopMilestone": "Meilenstein #{{id}}",
       "coopParticipants_one": "{{count}} Spieler",
       "coopParticipants_other": "{{count}} Spieler",
-      "coopLeaderBadge": "Gruppenleiter"
+      "coopLeaderBadge": "Gruppenleiter",
+      "removeConfirm": "Endgültig entfernen"
     },
     "errors": {
       "disabled": "Der Online-Mehrspieler ist auf diesem Server derzeit deaktiviert.",
@@ -1947,7 +1948,8 @@
       "tunnelFailed": "Der Launcher konnte die Online-Verbindung des Spiels nicht öffnen ({{detail}}).",
       "saveConflict": "Dein Online-Spielstand hat sich inzwischen auf dem Server geändert: Starte das Spiel erneut online, um den neuesten zu erhalten.",
       "saveRefused": "Der Server hat diesen Online-Spielstand abgelehnt ({{reason}}).",
-      "savePending": "Dein letzter Online-Spielstand wartet noch auf den Server. Versuch es gleich noch einmal."
+      "savePending": "Dein letzter Online-Spielstand wartet noch auf den Server. Versuch es gleich noch einmal.",
+      "badLook": "Dieses Aussehen kann nicht gewählt werden."
     },
     "play": {
       "title": "Online spielen",
@@ -1960,13 +1962,38 @@
       "cancel": "Warteschlange verlassen",
       "leftQueue": "Du hast die Warteschlange verlassen.",
       "started": "Das Spiel läuft online. Wenn du es schließt, wird dein Online-Spielstand an den Server gesendet.",
-      "saved": "Spiel geschlossen: Dein Online-Spielstand wurde an den Server gesendet.",
-      "ended": "Spiel geschlossen: nichts Neues an den Server zu senden.",
+      "saved": "Fortschritt auf dem Server gespeichert.",
       "saveFailed": "Dein Online-Spielstand konnte nicht an den Server gesendet werden: {{error}}",
       "needAge": "Gib zuerst dein Geburtsjahr in deinem Konto an: Es wird zum Online-Spielen benötigt.",
       "needEmail": "Bestätige zuerst deine E-Mail-Adresse in deinem Konto: Sie wird zum Online-Spielen benötigt.",
       "wrongGame": "Deine Online-Figur nutzt das Modul {{character}}, und dieses Spiel ist {{current}}. Wähle die Edition {{character}} im Launcher, um online zu spielen.",
       "saveRetry": "Der Server ist ausgelastet: Dein Online-Spielstand wird in {{seconds}} s erneut gesendet. Lass den Launcher geöffnet."
+    },
+    "look": {
+      "title": "Aussehen",
+      "change": "Aussehen ändern",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "saved": "Aussehen gespeichert. Andere Spieler sehen es ab deiner nächsten Verbindung.",
+      "hint": "Andere Spieler sehen es auf der Karte ab deiner nächsten Verbindung."
+    },
+    "looks": {
+      "1": "Mark Evans",
+      "2": "Nathan Swift",
+      "3": "Jack Wallside",
+      "4": "Jim Wraith",
+      "5": "Tod Ironside",
+      "6": "Steve Grim",
+      "7": "Tim Saunders",
+      "8": "Sam Kincaid",
+      "9": "Max Carson",
+      "10": "Axel Blaze",
+      "11": "Kevin Dragonfly",
+      "12": "Willy Glass",
+      "13": "Nelly Raimon",
+      "14": "Celia Hills",
+      "15": "Silvia Woods",
+      "30": "Jude Sharp"
     }
   },
   "multi": {
@@ -1980,32 +2007,22 @@
     },
     "tabs": {
       "online": "Start",
-      "onlineSave": "Online-Spielstand",
       "character": "Figur",
       "friends": "Freunde",
-      "club": "Club",
-      "matches": "Spiele",
       "account": "Konto"
     },
     "titles": {
       "online": "Online spielen",
-      "onlineSave": "Online-Spielstand",
       "character": "Figur",
       "friends": "Freunde",
-      "club": "Club",
-      "matches": "Rangliste und Spiele",
       "account": "Konto und Sanktionen"
     },
     "subtitles": {
-      "online": "Inazuma Eleven · europäische Module",
-      "onlineSave": "Vom Server verwahrt",
-      "character": "Dein Online-Spieler",
+      "online": "Inazuma Eleven · Europa",
+      "character": "Dein Spieler, dein Aussehen, dein Spielstand",
       "friends": "Spieler, die du kennst",
-      "club": "Dein Team aus Spielern",
-      "matches": "Saison, Live-Spiele, Verlauf",
       "account": "Anmeldung, Profil, Geräte"
     },
-    "badge": "ONLINE",
     "loading": "Wird geladen…",
     "unavailableTitle": "Mehrspieler nicht verfügbar",
     "unavailable": "Dieser Launcher ist nicht mit dem Online-Server verbunden.",
@@ -2041,12 +2058,12 @@
       "stored": "Version {{version}}",
       "none": "Noch nicht gespeichert",
       "noneDesc": "Dein Online-Abenteuer wurde noch nicht gespeichert: Jedes Mal, wenn du im Spiel speicherst, wird es an den Server gesendet.",
-      "lastUpload": "Letzte Übertragung",
+      "lastUpload": "Zuletzt gespeichert",
       "playTime": "Spielzeit",
       "chapter": "Kapitel",
       "level": "Stufe",
       "members": "Spieler",
-      "rules": "Der Online-Spielstand bleibt auf dem Server: Er lässt sich weder bearbeiten noch importieren oder exportieren. Jedes Mal, wenn du im Spiel speicherst, wird er an den Server gesendet (höchstens alle 3 Minuten), und ein letztes Mal, wenn du das Spiel verlässt.",
+      "rules": "Dein Online-Spielstand wird vom Server verwahrt: Er lässt sich weder bearbeiten noch importieren oder exportieren.",
       "session": {
         "titleRunning": "Während dieser Sitzung",
         "titleLast": "Letzte Sitzung",
@@ -2063,7 +2080,19 @@
         "notYet": "Noch nicht",
         "sent": "Gesendete Spielstände",
         "nextTry": "Nächster Versuch"
-      }
+      },
+      "live": "Speichert während du spielst"
+    },
+    "home": {
+      "players_one": "{{count}} Spieler online",
+      "players_other": "{{count}} Spieler online",
+      "waiting_one": "{{count}} wartet",
+      "waiting_other": "{{count}} warten",
+      "closed": "Server zurzeit geschlossen",
+      "unreachable": "Server nicht erreichbar",
+      "connecting": "Verbinden…",
+      "playing": "Im Spiel",
+      "queued": "Server voll: Du bist Nummer {{position}} von {{total}} in der Warteschlange. Das Spiel startet von selbst."
     }
   }
 }

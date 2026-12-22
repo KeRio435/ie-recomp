@@ -95,11 +95,7 @@
 .online-notice { padding: 10px 12px; border-left: 3px solid var(--yellow); background: rgba(65, 48, 8, .48); border-radius: 3px;
   color: #ffefc4; font-size: 12.5px; line-height: 1.45; }
 .online-notice b { color: var(--yellow); font-weight: 700; }
-/* « Play online »: one action, one plain sentence per step. */
-.online-play { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(120, 190, 255, .14); display: flex; flex-direction: column; gap: 8px; }
-.online-play h3 { margin: 0; }
-.online-play p { margin: 0; }
-.online-play-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
 .online-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .online-stat { padding: 8px 10px; border-radius: 3px; background: rgba(10, 24, 62, .7); border: 1px solid rgba(120, 190, 255, .18); }
 .online-stat small { display: block; font-size: 11px; color: #8fa3cb; }
@@ -216,39 +212,82 @@
 .cloud-recovery { white-space: pre; padding: 6px 8px; background: rgba(6, 16, 44, .9); border: 1px solid rgba(120, 190, 255, .2); border-radius: 3px; }
 
 /* ---------- Solo / Multiplayer (owner's decision of 2026-12-21) ----------
-   The switch in the title bar, and the Multiplayer side's own accent: the online green. */
-.app { --mp: #3ee08a; --mp2: #19a85c; }
-.mode-switch { display: inline-flex; gap: 2px; flex-shrink: 0; margin-left: -8px; }
-.tbar .mode-switch .sk { height: 28px; padding: 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; }
-.tbar .mode-switch .sk.on { padding: 0 10px 0 14px; }
-.mode-switch .sk.mode-multi.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
-  border-color: #b5ffd3; }
-.mode-switch .sk.mode-multi:not(.on) { color: #9ef0be; }
+   Same design system on both sides: the blue slanted tabs and buttons, the orange main action.
+   The Multiplayer side differs by its accent only, an « electric » cyan to violet (--mp, --mp2),
+   in place of Solo's yellow notch; the accent bars move to the other end of the window. Switching
+   sides slides the switch's pill and the bars and brings the new pages in from that direction. */
+.app { --mp: #5fe3ff; --mp2: #8a6bff; --mode-ease: cubic-bezier(.2, .8, .2, 1); }
+.mode-switch { position: relative; display: inline-flex; gap: 2px; flex-shrink: 0; margin-left: -8px; }
+.tbar .mode-switch .sk { position: relative; z-index: 1; height: 28px; padding: 0 10px 0 14px; font-size: 11px; text-transform: uppercase; letter-spacing: .3px;
+  transition: color .3s; }
+.mode-switch .sk.on::before { background: transparent; border-color: transparent; }
+.mode-switch .sk:not(.on) { color: #9fb4dc; }
 .mode-switch .sk:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.mode-pill { position: absolute; left: 0; top: 0; height: 100%; z-index: 0; pointer-events: none;
+  transition: transform .42s var(--mode-ease), width .42s var(--mode-ease); }
+.mode-pill::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew)); border-radius: 3px; border: 1.5px solid #bfe0ff;
+  background: linear-gradient(90deg, var(--yellow) 0 5px, #0d3fae 5px 6px, transparent 6px), linear-gradient(90deg, #1f5fe8, #2a8bff);
+  box-shadow: 0 4px 14px rgba(42, 107, 255, .45); transition: border-color .42s, box-shadow .42s; }
+.mode-pill::after { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew)); border-radius: 3px; opacity: 0;
+  background: linear-gradient(90deg, var(--mp) 0 5px, #241a7a 5px 6px, transparent 6px), linear-gradient(90deg, #4b3fe6, #2a8bff);
+  transition: opacity .42s; }
+.mode-switch.is-multi .mode-pill::before { border-color: #cfe9ff; box-shadow: 0 4px 16px rgba(138, 107, 255, .5); }
+.mode-switch.is-multi .mode-pill::after { opacity: 1; }
 
-.mode-multi .tbar::after, .mode-multi .foot::after { background: linear-gradient(90deg, var(--mp), var(--mp2)); }
-.mode-multi .nav .sk.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
-  border-color: #b5ffd3; }
-.mode-multi .nav .sk.on { filter: drop-shadow(0 6px 16px rgba(62, 224, 138, .45)); }
-.mode-multi .nav .sk.on .ic { --i2: #138a4a; }
-.mode-multi .nav .sk .ic { color: #8fe6a8; }
+/* The accent bars: Solo's sit at the left of the title bar and the right of the footer; on the
+   Multiplayer side they slide to the other end and take the online accent. */
+.tbar::after { transition: left .55s var(--mode-ease); }
+.foot::after { transition: right .55s var(--mode-ease); }
+.mode-multi .tbar::after { left: calc(100% - 340px); background: linear-gradient(90deg, var(--mp2), var(--mp)); clip-path: polygon(4px 0, 100% 0, 100% 100%, 0 100%); }
+.mode-multi .foot::after { right: calc(100% - 300px); background: linear-gradient(90deg, var(--mp), var(--mp2)); clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+
+/* Chosen tab and side menu item: the blue of the launcher with the online notch. */
+.mode-multi .nav .sk.on::before, .mode-multi .side-menu .sk.on::before {
+  background: linear-gradient(90deg, var(--mp) 0 5px, #241a7a 5px 6px, transparent 6px), linear-gradient(90deg, #4b3fe6, #2a8bff); }
+.mode-multi .nav .sk.on { filter: drop-shadow(0 6px 16px rgba(110, 96, 255, .5)); }
 .mode-multi .vt { color: var(--mp); }
-.mode-multi .side-menu .sk.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
-  border-color: #b5ffd3; }
-.mode-multi .cloud-section h3 { color: var(--mp); }
-.mode-multi .online-play-actions .sk.on::before { background: linear-gradient(90deg, #fff 0 5px, #0b5a30 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp2), var(--mp));
-  border-color: #b5ffd3; }
+
+/* The new side comes in from where the switch's pill went. */
+@keyframes mode-in-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes mode-in-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.mode-anim.to-multi :is(.nav, .ttl, .page) { animation: mode-in-right .45s var(--mode-ease) both; }
+.mode-anim.to-solo :is(.nav, .ttl, .page) { animation: mode-in-left .45s var(--mode-ease) both; }
+.mode-anim :is(.ttl) { animation-delay: .05s !important; }
+.mode-anim :is(.page) { animation-delay: .1s !important; }
+@media (prefers-reduced-motion: reduce) {
+  .mode-pill, .tbar::after, .foot::after, .mode-pill::before, .mode-pill::after { transition: none; }
+  .mode-anim :is(.nav, .ttl, .page) { animation: none !important; }
+}
 
 .mp-ttl .tag { align-self: center; margin-bottom: 0; }
 .mp-page { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 6px; }
 .mp-page[hidden] { display: none; }
 .mp-hub, .mp-signin { display: flex; flex-direction: column; gap: 12px; max-width: 980px; }
-.mp-server .online-stat b { color: #d9ffe8; }
-.mp-play-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: KS; font-size: 15px; color: #eaf1ff; }
-.mp-play-who span { color: #9fb4dc; font-size: 13px; }
-.mp-play .online-play h3 { font-size: 16px; }
+.mp-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 24px; flex-wrap: wrap;
+  background: linear-gradient(110deg, rgba(75, 63, 230, .22), rgba(42, 139, 255, .10) 55%, rgba(6, 16, 44, .6)); }
+.mp-hero-who { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mp-hero-name { font-family: KT; font-size: 30px; line-height: 1.1; color: #fff; overflow-wrap: anywhere; }
+.mp-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: KS; font-size: 14px; color: #9fb4dc; }
+.mp-hero-social { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-hero-play { flex-shrink: 0; }
+.mp-line { display: flex; align-items: center; gap: 10px; font-family: KS; font-size: 13px; color: #9fb4dc; padding: 0 4px; }
+.mp-dot { display: inline-flex; align-items: center; gap: 8px; }
+.mp-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #6b7aa0; }
+.mp-dot.ok::before { background: #3ee08a; box-shadow: 0 0 0 3px rgba(62, 224, 138, .18); }
+.mp-dot.off::before { background: #ff6b6b; }
+.mp-character-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.mp-look { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.mp-look-head { display: flex; align-items: center; gap: 10px; font-family: KS; font-size: 13px; color: #9fb4dc; flex-wrap: wrap; }
+.mp-look-actions { display: flex; gap: 8px; }
+.look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; }
+.look-grid .sk { justify-content: flex-start; }
+.mp-create .mp-look { margin: 12px 0; }
 .mp-carts { display: flex; gap: 6px; margin: 4px 0 10px; }
 .mp-eligible, .mp-signin-intro { max-width: 980px; }
 .mp-page > .empty-card { max-width: 980px; }
-.mp-play .online-play-actions .sk.lg { height: 54px; font-size: 17px; padding: 0 30px 0 34px; }
-.mp-play .online-play-actions .sk.lg .ic { width: 20px; height: 20px; }
+
+@media (max-width: 1080px) {
+  .mode-multi .tbar::after { left: calc(100% - 220px); }
+  .mode-multi .foot::after { right: calc(100% - 180px); }
+  .mp-hero-name { font-size: 24px; }
+}

@@ -1803,7 +1803,7 @@
     "signInNeededTitle": "Sign in to join Online mode",
     "signInNeededDesc": "An IE Recomp Account with a verified e-mail and declared birth year (13+) is required to play online.",
     "createCharacterTitle": "Create your online character",
-    "createCharacterDesc": "Start a brand-new online profile using your {{cartridge}} cartridge. Names are checked by the server filter.",
+    "createCharacterDesc": "Pick a name, a team and a look. Names are checked by the server.",
     "characterName": "Player name",
     "teamName": "Team name",
     "createCharacterButton": "Create character",
@@ -1913,7 +1913,8 @@
       "coopMilestone": "Milestone #{{id}}",
       "coopParticipants_one": "{{count}} player",
       "coopParticipants_other": "{{count}} players",
-      "coopLeaderBadge": "Party leader"
+      "coopLeaderBadge": "Party leader",
+      "removeConfirm": "Remove for good"
     },
     "errors": {
       "disabled": "Online multiplayer is currently disabled on this server.",
@@ -1947,7 +1948,8 @@
       "tunnelFailed": "The launcher could not open the online connection for the game ({{detail}}).",
       "saveConflict": "Your online save changed on the server in the meantime: start the game online again to get the latest one.",
       "saveRefused": "The server refused this online save ({{reason}}).",
-      "savePending": "Your last online save is still waiting for the server. Try again in a moment."
+      "savePending": "Your last online save is still waiting for the server. Try again in a moment.",
+      "badLook": "This look can't be chosen."
     },
     "play": {
       "title": "Play online",
@@ -1960,13 +1962,38 @@
       "cancel": "Leave the queue",
       "leftQueue": "You left the queue.",
       "started": "The game is running online. When you close it, your online save is sent to the server.",
-      "saved": "Game closed: your online save was sent to the server.",
-      "ended": "Game closed: nothing new to send to the server.",
+      "saved": "Progress saved on the server.",
       "saveFailed": "Your online save could not be sent to the server: {{error}}",
       "needAge": "Declare your birth year on your account first: it is needed to play online.",
       "needEmail": "Confirm your e-mail address on your account first: it is needed to play online.",
       "wrongGame": "Your online character uses the {{character}} cartridge, and this game is {{current}}. Pick the {{character}} edition in the launcher to play online.",
       "saveRetry": "The server is busy: your online save will be sent again in {{seconds}} s. Keep the launcher open."
+    },
+    "look": {
+      "title": "Look",
+      "change": "Change look",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Look saved. Other players will see it from your next connection.",
+      "hint": "Other players see it on the map from your next connection."
+    },
+    "looks": {
+      "1": "Mark Evans",
+      "2": "Nathan Swift",
+      "3": "Jack Wallside",
+      "4": "Jim Wraith",
+      "5": "Tod Ironside",
+      "6": "Steve Grim",
+      "7": "Tim Saunders",
+      "8": "Sam Kincaid",
+      "9": "Max Carson",
+      "10": "Axel Blaze",
+      "11": "Kevin Dragonfly",
+      "12": "Willy Glass",
+      "13": "Nelly Raimon",
+      "14": "Celia Hills",
+      "15": "Silvia Woods",
+      "30": "Jude Sharp"
     }
   },
   "multi": {
@@ -1980,32 +2007,22 @@
     },
     "tabs": {
       "online": "Home",
-      "onlineSave": "Online save",
       "character": "Character",
       "friends": "Friends",
-      "club": "Club",
-      "matches": "Matches",
       "account": "Account"
     },
     "titles": {
       "online": "Play online",
-      "onlineSave": "Online save",
       "character": "Character",
       "friends": "Friends",
-      "club": "Club",
-      "matches": "Ranking & matches",
       "account": "Account & sanctions"
     },
     "subtitles": {
-      "online": "Inazuma Eleven · European cartridges",
-      "onlineSave": "Kept by the server",
-      "character": "Your online player",
+      "online": "Inazuma Eleven · Europe",
+      "character": "Your player, your look, your save",
       "friends": "Players you know",
-      "club": "Your team of players",
-      "matches": "Season, live matches, history",
       "account": "Sign-in, profile, devices"
     },
-    "badge": "ONLINE",
     "loading": "Loading…",
     "unavailableTitle": "Multiplayer unavailable",
     "unavailable": "This launcher is not linked to the online server.",
@@ -2041,12 +2058,12 @@
       "stored": "Version {{version}}",
       "none": "Not saved yet",
       "noneDesc": "Your online adventure has not been saved yet: each time you save in the game, it is sent to the server.",
-      "lastUpload": "Last upload",
+      "lastUpload": "Last saved",
       "playTime": "Play time",
       "chapter": "Chapter",
       "level": "Level",
       "members": "Players",
-      "rules": "The online save stays on the server: it cannot be edited, imported or exported. Each time you save in the game it is sent to the server (at most every 3 minutes), and once more when you leave the game.",
+      "rules": "Your online save is kept by the server: it can't be edited, imported or exported.",
       "session": {
         "titleRunning": "During this session",
         "titleLast": "Last session",
@@ -2063,7 +2080,19 @@
         "notYet": "Not yet",
         "sent": "Saves sent",
         "nextTry": "Next try"
-      }
+      },
+      "live": "Saving while you play"
+    },
+    "home": {
+      "players_one": "{{count}} player online",
+      "players_other": "{{count}} players online",
+      "waiting_one": "{{count}} waiting",
+      "waiting_other": "{{count}} waiting",
+      "closed": "Server closed for now",
+      "unreachable": "Server unreachable",
+      "connecting": "Connecting…",
+      "playing": "In game",
+      "queued": "Server full: you're number {{position}} of {{total}} in the queue. The game starts by itself."
     }
   }
 }

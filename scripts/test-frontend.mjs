@@ -2445,7 +2445,7 @@ describe("Online Social & Co-op Hub (5.2 friends, clubs, trades; 5.4 co-op miles
 
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
-      for (const tab of ["online", "onlineSave", "character", "friends", "club", "matches", "account"]) {
+      for (const tab of ["online", "character", "friends", "account"]) {
         assert.equal(typeof cat.multi?.tabs?.[tab], "string", `${loc}.json missing multi.tabs.${tab}`);
       }
       for (const role of ["leader", "officer", "member"]) {
@@ -3073,13 +3073,47 @@ describe("Tag component", () => {
   });
 });
 
+// ---------- Online character look (roadmap 5.2) ----------
+describe("Online character look", () => {
+  test("the looks match the server list, have a name in all 6 locales, and are chosen at creation and on Character", () => {
+    const cloud = readFileSync(join(srcDir, "lib", "cloud.ts"), "utf8");
+    const list = cloud.match(/ONLINE_LOOKS = \[([^\]]+)\]/)?.[1].split(",").map((x) => Number(x.trim())) ?? [];
+    assert.deepEqual(list, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 30]);
+    assert.match(cloud, /invoke<number>\("online_set_look", \{ look \}\)/);
+    assert.match(cloud, /invoke<OnlineCharacter>\("online_create_character", \{ cartridge, name, teamName, look \}\)/);
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      for (const id of list) assert.equal(typeof cat.online?.looks?.[id], "string", `${loc}.json missing online.looks.${id}`);
+      for (const k of ["title", "change", "save", "cancel", "saved", "hint"]) assert.equal(typeof cat.online?.look?.[k], "string", `${loc}.json missing online.look.${k}`);
+      assert.equal(typeof cat.online?.errors?.badLook, "string");
+    }
+    const hub = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    assert.match(hub, /onlineCreateCharacter\(game\.id, charName, teamName, newLook\)/);
+    assert.match(hub, /onlineSetLook\(lookDraft\)/);
+    // Names only: no picture of a character in the launcher.
+    const look = readFileSync(join(srcDir, "components", "OnlineLook.tsx"), "utf8");
+    assert.ok(!/<img|background-image|\.png/.test(look));
+  });
+
+  test("the Multiplayer pages name cartridges by region and language, never by their raw code", () => {
+    const hub = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    const start = hub.indexOf("export function OnlineHub");
+    const body = hub.slice(start, hub.indexOf('{section === "club"', start));
+    assert.ok(!/<Tag>\{[a-z.]*[cC]artridge\}<\/Tag>/.test(body), "a raw cartridge code is shown");
+    assert.ok(!body.includes("server.cartridges.join"), "the server's raw cartridge list is shown");
+    assert.ok(!body.includes("online.play.ended"), "a developer message is shown");
+  });
+});
+
 // ---------- Solo / Multiplayer: two sides of the launcher (owner's decision of 2026-12-21) ----------
 describe("Solo and Multiplayer sides", () => {
   test("the Multiplayer side has no solo page, hides the offline shortcuts and solo settings, and is remembered", () => {
     const nav = readFileSync(join(srcDir, "components", "Nav.tsx"), "utf8");
     const multi = nav.match(/export const multiPages[^=]*=\s*\[([\s\S]*?)\];/)?.[1] ?? "";
-    for (const id of ["online", "onlineSave", "character", "friends", "club", "matches", "account", "settings"]) assert.ok(multi.includes(`"${id}"`), `multiPages must list ${id}`);
-    for (const id of ["saves", "mods", "gallery", "editor", "achievements"]) assert.ok(!multi.includes(`"${id}"`), `multiPages must not list ${id}`);
+    for (const id of ["online", "character", "friends", "account", "settings"]) assert.ok(multi.includes(`"${id}"`), `multiPages must list ${id}`);
+    // No solo page, and no page for what is not playable online yet (Club, Matches) nor a
+    // separate Online save page (it is on Character).
+    for (const id of ["saves", "mods", "gallery", "editor", "achievements", "onlineSave", "club", "matches"]) assert.ok(!multi.includes(`"${id}"`), `multiPages must not list ${id}`);
     const binder = readFileSync(join(srcDir, "components", "Binder.tsx"), "utf8");
     for (const a of ["fast_forward", "rewind", "save_state", "load_state", "turbo"]) assert.ok(binder.includes(`"${a}"`), `offlineShortcuts must hide ${a}`);
     const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");

@@ -1803,7 +1803,7 @@
     "signInNeededTitle": "Inicia sesión para entrar en el modo en línea",
     "signInNeededDesc": "Para jugar en línea hace falta una cuenta de IE Recomp con correo electrónico verificado y año de nacimiento declarado (13+).",
     "createCharacterTitle": "Crea tu personaje en línea",
-    "createCharacterDesc": "Empieza un perfil en línea completamente nuevo usando tu cartucho {{cartridge}}. El filtro del servidor comprueba los nombres.",
+    "createCharacterDesc": "Elige un nombre, un equipo y un aspecto. El servidor comprueba los nombres.",
     "characterName": "Nombre del jugador",
     "teamName": "Nombre del equipo",
     "createCharacterButton": "Crear personaje",
@@ -1913,7 +1913,8 @@
       "coopMilestone": "Hito #{{id}}",
       "coopParticipants_one": "{{count}} jugador",
       "coopParticipants_other": "{{count}} jugadores",
-      "coopLeaderBadge": "Líder de grupo"
+      "coopLeaderBadge": "Líder de grupo",
+      "removeConfirm": "Eliminar definitivamente"
     },
     "errors": {
       "disabled": "El multijugador en línea está desactivado actualmente en este servidor.",
@@ -1947,7 +1948,8 @@
       "tunnelFailed": "El launcher no pudo abrir la conexión en línea del juego ({{detail}}).",
       "saveConflict": "Tu partida en línea cambió en el servidor mientras tanto: vuelve a iniciar el juego en línea para obtener la más reciente.",
       "saveRefused": "El servidor rechazó esta partida en línea ({{reason}}).",
-      "savePending": "Tu última partida en línea todavía está esperando al servidor. Vuelve a intentarlo en un momento."
+      "savePending": "Tu última partida en línea todavía está esperando al servidor. Vuelve a intentarlo en un momento.",
+      "badLook": "Este aspecto no se puede elegir."
     },
     "play": {
       "title": "Jugar en línea",
@@ -1960,13 +1962,38 @@
       "cancel": "Salir de la cola",
       "leftQueue": "Has salido de la cola.",
       "started": "El juego está en marcha en línea. Al cerrarlo, tu partida en línea se envía al servidor.",
-      "saved": "Juego cerrado: tu partida en línea se ha enviado al servidor.",
-      "ended": "Juego cerrado: nada nuevo que enviar al servidor.",
+      "saved": "Progreso guardado en el servidor.",
       "saveFailed": "No se pudo enviar tu partida en línea al servidor: {{error}}",
       "needAge": "Indica primero tu año de nacimiento en tu cuenta: es necesario para jugar en línea.",
       "needEmail": "Confirma primero tu dirección de correo en tu cuenta: es necesario para jugar en línea.",
       "wrongGame": "Tu personaje en línea usa el cartucho {{character}} y este juego es {{current}}. Elige la edición {{character}} en el launcher para jugar en línea.",
       "saveRetry": "El servidor está ocupado: tu partida en línea se volverá a enviar dentro de {{seconds}} s. Deja el launcher abierto."
+    },
+    "look": {
+      "title": "Aspecto",
+      "change": "Cambiar aspecto",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "saved": "Aspecto guardado. Los demás jugadores lo verán desde tu próxima conexión.",
+      "hint": "Los demás jugadores lo ven en el mapa desde tu próxima conexión."
+    },
+    "looks": {
+      "1": "Mark Evans",
+      "2": "Nathan Swift",
+      "3": "Jack Wallside",
+      "4": "Jim Wraith",
+      "5": "Tod Ironside",
+      "6": "Steve Grim",
+      "7": "Tim Saunders",
+      "8": "Sam Kincaid",
+      "9": "Max Carson",
+      "10": "Axel Blaze",
+      "11": "Kevin Dragonfly",
+      "12": "Willy Glass",
+      "13": "Nelly Raimon",
+      "14": "Celia Hills",
+      "15": "Silvia Woods",
+      "30": "Jude Sharp"
     }
   },
   "multi": {
@@ -1980,32 +2007,22 @@
     },
     "tabs": {
       "online": "Inicio",
-      "onlineSave": "Partida en línea",
       "character": "Personaje",
       "friends": "Amigos",
-      "club": "Club",
-      "matches": "Partidos",
       "account": "Cuenta"
     },
     "titles": {
       "online": "Jugar en línea",
-      "onlineSave": "Partida en línea",
       "character": "Personaje",
       "friends": "Amigos",
-      "club": "Club",
-      "matches": "Clasificación y partidos",
       "account": "Cuenta y sanciones"
     },
     "subtitles": {
-      "online": "Inazuma Eleven · cartuchos europeos",
-      "onlineSave": "Guardada por el servidor",
-      "character": "Tu jugador en línea",
+      "online": "Inazuma Eleven · Europa",
+      "character": "Tu jugador, tu aspecto, tu partida",
       "friends": "Los jugadores que conoces",
-      "club": "Tu equipo de jugadores",
-      "matches": "Temporada, partidos en directo, historial",
       "account": "Inicio de sesión, perfil, dispositivos"
     },
-    "badge": "EN LÍNEA",
     "loading": "Cargando…",
     "unavailableTitle": "Multijugador no disponible",
     "unavailable": "Este launcher no está conectado al servidor en línea.",
@@ -2041,12 +2058,12 @@
       "stored": "Versión {{version}}",
       "none": "Aún sin guardar",
       "noneDesc": "Tu aventura en línea aún no se ha guardado: cada vez que guardas en el juego, se envía al servidor.",
-      "lastUpload": "Último envío",
+      "lastUpload": "Último guardado",
       "playTime": "Tiempo de juego",
       "chapter": "Capítulo",
       "level": "Nivel",
       "members": "Jugadores",
-      "rules": "La partida en línea se queda en el servidor: no se puede modificar, importar ni exportar. Cada vez que guardas en el juego se envía al servidor (como mucho cada 3 minutos), y una última vez cuando sales del juego.",
+      "rules": "Tu partida en línea la guarda el servidor: no se puede modificar, importar ni exportar.",
       "session": {
         "titleRunning": "Durante esta sesión",
         "titleLast": "Última sesión",
@@ -2063,7 +2080,19 @@
         "notYet": "Todavía no",
         "sent": "Partidas enviadas",
         "nextTry": "Próximo intento"
-      }
+      },
+      "live": "Guardando mientras juegas"
+    },
+    "home": {
+      "players_one": "{{count}} jugador en línea",
+      "players_other": "{{count}} jugadores en línea",
+      "waiting_one": "{{count}} esperando",
+      "waiting_other": "{{count}} esperando",
+      "closed": "Servidor cerrado por ahora",
+      "unreachable": "Servidor inaccesible",
+      "connecting": "Conectando…",
+      "playing": "En juego",
+      "queued": "Servidor lleno: eres el número {{position}} de {{total}} en la cola. El juego se inicia solo."
     }
   }
 }

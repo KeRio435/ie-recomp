@@ -359,6 +359,8 @@ function FoldersSection({ onNote }: { onNote: (n: Note) => void }) {
 /** The Settings pages of the Solo side only: the Multiplayer side has no solo saves, folders or
  *  Android export, and its account is a page of its own. */
 export const soloOnlySettings = ["saves", "folders", "android", "account"];
+/** Launcher-wide pages kept on the Solo side only: the Multiplayer side shows what applies to the game played online. */
+export const multiHiddenSettings = ["updates", "about", "credits"];
 
 /** The settings the search finds: page, translation key (settings.<key>.name), icon. */
 export const searchableSettings: [string, string, FilledName][] = [
@@ -450,7 +452,7 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
   const ctr = is3ds(game);
   const ctrLanguages = ["auto", "en", "fr", "de", "it", "es"];
   const visibleSections: [string, FilledName][] = multi
-    ? sections.filter(([id]) => !soloOnlySettings.includes(id))
+    ? sections.filter(([id]) => !soloOnlySettings.includes(id) && !multiHiddenSettings.includes(id))
     : accountSt?.configured
     ? [
         ...sections.slice(0, sections.findIndex(([id]) => id === "advanced")),

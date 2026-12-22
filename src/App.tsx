@@ -26,7 +26,7 @@ import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
 import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isComingSoon, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
-import { searchableSettings, soloOnlySettings } from "./pages/Settings";
+import { multiHiddenSettings, searchableSettings, soloOnlySettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./lib/backend";
 import { CLOUD_CHANGED, GAME_STARTED, accountStatus, type AccountStatus } from "./lib/cloud";
@@ -54,7 +54,7 @@ const defaultGame: Game = { id: "BEEF", nameKey: "games.fire", region: "FR", art
 const multiHints: [Hint, string][] = [["UD", "hints.select"], ["A", "hints.edit"], ["B", "hints.back"], ["LR", "hints.tabs"]];
 const hints: Record<PageId, [Hint, string][]> = {
   online: [["A", "hints.play"], ["B", "hints.back"], ["LR", "hints.tabs"], ["K", "hints.search"]],
-  onlineSave: multiHints, character: multiHints, friends: multiHints, club: multiHints, matches: multiHints, account: multiHints,
+  character: multiHints, friends: multiHints, account: multiHints,
   home: [["A", "hints.play"], ["B", "hints.back"], ["LR", "hints.tabs"], ["K", "hints.search"]],
   saves: [["A", "hints.play"], ["UD", "hints.select"], ["X", "hints.duplicate"], ["B", "hints.back"], ["LR", "hints.tabs"]],
   mods: [["A", "hints.toggle"], ["UD", "hints.select"], ["B", "hints.back"], ["LR", "hints.tabs"]],
@@ -135,9 +135,15 @@ export default function App() {
   }, []);
   // No online server: the Solo side only.
   useEffect(() => { if (account && !account.configured && mode === "multi") { setModeState("solo"); setPage("home"); } }, [account, mode]);
+  // Switching sides plays a short transition (styles: cloud.css, « Solo / Multiplayer »).
+  const [modeAnim, setModeAnim] = useState<LauncherMode | null>(null);
+  const modeAnimTimer = useRef<number | null>(null);
   const setMode = useCallback((m: LauncherMode) => {
     if (m === modeRef.current) return;
     setModeState(m);
+    setModeAnim(m);
+    if (modeAnimTimer.current !== null) window.clearTimeout(modeAnimTimer.current);
+    modeAnimTimer.current = window.setTimeout(() => setModeAnim(null), 650);
     setMenu(null);
     // Settings is on both sides; any other page goes to the side's home.
     setPage((p) => (p === "settings" ? p : m === "multi" ? "online" : "home"));
@@ -552,7 +558,7 @@ export default function App() {
       ...pagesOf(mode).map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(pageLabel(id, mode)), icon, run: () => setPage(id),
         // The editor is found by what it changes too ("players", "growth"…), for IE3 as for the DS games.
         keywords: id === "editor" ? (ctr ? ["players", "name", "short", "position", "element", "curve", "techniques", "items", "curves"] : ["players", "techniques", "teams", "matches", "items", "shops"]).map((k) => t(`editor.${k}`)).join(" ") : undefined })),
-      ...searchableSettings.filter(([section]) => solo || !soloOnlySettings.includes(section)).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
+      ...searchableSettings.filter(([section]) => solo || (!soloOnlySettings.includes(section) && !multiHiddenSettings.includes(section))).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
         hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
       ...(solo ? (saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
         run: () => { setSaveId(sv.id); setPage("saves"); } })) : []),
@@ -590,7 +596,7 @@ export default function App() {
   const solo = mode === "solo";
   const home = solo && page === "home";
   return (
-    <div className={`app${solo ? "" : " mode-multi"}`}>
+    <div className={`app${solo ? "" : " mode-multi"}${modeAnim ? ` mode-anim to-${modeAnim}` : ""}`}>
       <Backdrop className={`backdrop${home ? "" : " banner"}`} neutral={noGame} />
       <div className={`speed${home ? "" : " banner"}`} />
       <TitleBar game={game} noGame={noGame} langName={langs.find((l) => l.code === i18n.language)?.name ?? i18n.language} menu={menu}

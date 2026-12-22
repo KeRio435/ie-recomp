@@ -40,6 +40,14 @@ export function previewCharacter(): OnlineCharacter | null {
   return {
     id: "c-me", game: "ie1", cartridge: "YEEF", name: "Mark", teamName: "Raimon", mapId: 12, createdAt: hoursAgo(24 * 12),
     save: { version: 14, sha256: "", savedAt: hoursAgo(3), summary: { player: "Mark", team: "Raimon", chapter: 4, level: 23, members: 14, play_frames: 60 * 60 * 60 * 11 + 60 * 60 * 42 } },
+    look: 10, looks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 30],
+  };
+}
+
+export function previewCreate(cartridge: string, name: string, teamName: string, look: number): OnlineCharacter {
+  return {
+    id: "c-me", game: "ie1", cartridge, name, teamName, mapId: 0, createdAt: new Date().toISOString(), save: null,
+    look, looks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 30],
   };
 }
 

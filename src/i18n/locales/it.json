@@ -1803,7 +1803,7 @@
     "signInNeededTitle": "Accedi per entrare nella modalità online",
     "signInNeededDesc": "Per giocare online serve un Account IE Recomp con e-mail verificata e anno di nascita dichiarato (almeno 13 anni).",
     "createCharacterTitle": "Crea il tuo personaggio online",
-    "createCharacterDesc": "Avvia un nuovo profilo online con la tua cartuccia {{cartridge}}. I nomi sono verificati dal filtro del server.",
+    "createCharacterDesc": "Scegli un nome, una squadra e un aspetto. I nomi sono verificati dal server.",
     "characterName": "Nome giocatore",
     "teamName": "Nome squadra",
     "createCharacterButton": "Crea personaggio",
@@ -1913,7 +1913,8 @@
       "coopMilestone": "Tappa #{{id}}",
       "coopParticipants_one": "{{count}} giocatore",
       "coopParticipants_other": "{{count}} giocatori",
-      "coopLeaderBadge": "Capogruppo"
+      "coopLeaderBadge": "Capogruppo",
+      "removeConfirm": "Rimuovi definitivamente"
     },
     "errors": {
       "disabled": "Il multigiocatore online è attualmente disattivato su questo server.",
@@ -1947,7 +1948,8 @@
       "tunnelFailed": "Il launcher non è riuscito ad aprire la connessione online del gioco ({{detail}}).",
       "saveConflict": "Il tuo salvataggio online è cambiato sul server nel frattempo: riavvia il gioco online per avere il più recente.",
       "saveRefused": "Il server ha rifiutato questo salvataggio online ({{reason}}).",
-      "savePending": "Il tuo ultimo salvataggio online sta ancora aspettando il server. Riprova tra un momento."
+      "savePending": "Il tuo ultimo salvataggio online sta ancora aspettando il server. Riprova tra un momento.",
+      "badLook": "Questo aspetto non si può scegliere."
     },
     "play": {
       "title": "Gioca online",
@@ -1960,13 +1962,38 @@
       "cancel": "Esci dalla coda",
       "leftQueue": "Sei uscito dalla coda.",
       "started": "Il gioco è avviato online. Quando lo chiudi, il tuo salvataggio online viene inviato al server.",
-      "saved": "Gioco chiuso: il tuo salvataggio online è stato inviato al server.",
-      "ended": "Gioco chiuso: niente di nuovo da inviare al server.",
+      "saved": "Progressi salvati sul server.",
       "saveFailed": "Non è stato possibile inviare il salvataggio online al server: {{error}}",
       "needAge": "Indica prima il tuo anno di nascita nell’account: serve per giocare online.",
       "needEmail": "Conferma prima il tuo indirizzo e-mail nell’account: serve per giocare online.",
       "wrongGame": "Il tuo personaggio online usa la cartuccia {{character}}, e questo gioco è {{current}}. Scegli l’edizione {{character}} nel launcher per giocare online.",
       "saveRetry": "Il server è occupato: il tuo salvataggio online verrà inviato di nuovo tra {{seconds}} s. Lascia aperto il launcher."
+    },
+    "look": {
+      "title": "Aspetto",
+      "change": "Cambia aspetto",
+      "save": "Salva",
+      "cancel": "Annulla",
+      "saved": "Aspetto salvato. Gli altri giocatori lo vedranno dalla tua prossima connessione.",
+      "hint": "Gli altri giocatori lo vedono sulla mappa dalla tua prossima connessione."
+    },
+    "looks": {
+      "1": "Mark Evans",
+      "2": "Nathan Swift",
+      "3": "Jack Wallside",
+      "4": "Jim Wraith",
+      "5": "Tod Ironside",
+      "6": "Steve Grim",
+      "7": "Tim Saunders",
+      "8": "Sam Kincaid",
+      "9": "Max Carson",
+      "10": "Axel Blaze",
+      "11": "Kevin Dragonfly",
+      "12": "Willy Glass",
+      "13": "Nelly Raimon",
+      "14": "Celia Hills",
+      "15": "Silvia Woods",
+      "30": "Jude Sharp"
     }
   },
   "multi": {
@@ -1980,32 +2007,22 @@
     },
     "tabs": {
       "online": "Home",
-      "onlineSave": "Salvataggio online",
       "character": "Personaggio",
       "friends": "Amici",
-      "club": "Club",
-      "matches": "Partite",
       "account": "Account"
     },
     "titles": {
       "online": "Gioca online",
-      "onlineSave": "Salvataggio online",
       "character": "Personaggio",
       "friends": "Amici",
-      "club": "Club",
-      "matches": "Classifica e partite",
       "account": "Account e sanzioni"
     },
     "subtitles": {
-      "online": "Inazuma Eleven · cartucce europee",
-      "onlineSave": "Conservato dal server",
-      "character": "Il tuo giocatore online",
+      "online": "Inazuma Eleven · Europa",
+      "character": "Il tuo giocatore, il tuo aspetto, il tuo salvataggio",
       "friends": "I giocatori che conosci",
-      "club": "La tua squadra di giocatori",
-      "matches": "Stagione, partite in diretta, cronologia",
       "account": "Accesso, profilo, dispositivi"
     },
-    "badge": "ONLINE",
     "loading": "Caricamento…",
     "unavailableTitle": "Multigiocatore non disponibile",
     "unavailable": "Questo launcher non è collegato al server online.",
@@ -2041,12 +2058,12 @@
       "stored": "Versione {{version}}",
       "none": "Non ancora salvato",
       "noneDesc": "La tua avventura online non è ancora stata salvata: ogni volta che salvi nel gioco, viene inviata al server.",
-      "lastUpload": "Ultimo invio",
+      "lastUpload": "Ultimo salvataggio",
       "playTime": "Tempo di gioco",
       "chapter": "Capitolo",
       "level": "Livello",
       "members": "Giocatori",
-      "rules": "Il salvataggio online resta sul server: non si può modificare, importare né esportare. Ogni volta che salvi nel gioco viene inviato al server (al massimo ogni 3 minuti), e un'ultima volta quando esci dal gioco.",
+      "rules": "Il tuo salvataggio online è tenuto dal server: non si può modificare, importare né esportare.",
       "session": {
         "titleRunning": "Durante questa sessione",
         "titleLast": "Ultima sessione",
@@ -2063,7 +2080,19 @@
         "notYet": "Non ancora",
         "sent": "Salvataggi inviati",
         "nextTry": "Prossimo tentativo"
-      }
+      },
+      "live": "Salvataggio mentre giochi"
+    },
+    "home": {
+      "players_one": "{{count}} giocatore online",
+      "players_other": "{{count}} giocatori online",
+      "waiting_one": "{{count}} in attesa",
+      "waiting_other": "{{count}} in attesa",
+      "closed": "Server chiuso per ora",
+      "unreachable": "Server non raggiungibile",
+      "connecting": "Connessione…",
+      "playing": "In gioco",
+      "queued": "Server pieno: sei il numero {{position}} su {{total}} in coda. Il gioco parte da solo."
     }
   }
 }

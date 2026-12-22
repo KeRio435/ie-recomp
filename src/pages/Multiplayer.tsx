@@ -4,7 +4,8 @@
 // going from one page to the next.
 import { useTranslation } from "react-i18next";
 import { AccountPanel, OnlineHub, type OnlineSection } from "../components/AccountCloud";
-import { Empty, Sk, Tag } from "../components/ui";
+import { Empty, Sk } from "../components/ui";
+import { CartLabel } from "../components/OnlineLook";
 import { isOnlineIe1Game, type AccountStatus } from "../lib/cloud";
 import { cartridgeTitle, type AddFor } from "../lib/cartridges";
 import { cartridgeLanguages } from "../lib/format";
@@ -16,7 +17,7 @@ import "../styles/cloud.css";
 export const ONLINE_CARTRIDGES = ["YEEF", "YEEP", "YEEI", "YEES"] as const;
 
 const sections: Partial<Record<MultiPageId, OnlineSection>> = {
-  online: "play", onlineSave: "save", character: "profile", friends: "friends", club: "club", matches: "matches",
+  online: "play", character: "profile", friends: "friends",
 };
 
 /** Not the right cartridge: which ones play online, and a way to switch to one (or add one). */
@@ -28,7 +29,7 @@ function Eligible({ games, onPick, onAdd }: { games: Game[]; onPick: (id: string
       <h3>{t("multi.eligible.title")}</h3>
       <p>{t("multi.eligible.desc")}</p>
       <div className="mp-carts">
-        {ONLINE_CARTRIDGES.map((code) => <Tag key={code} tone="region">{code}</Tag>)}
+        {ONLINE_CARTRIDGES.map((code) => <CartLabel key={code} code={code} />)}
       </div>
       {owned.length > 0 ? (
         <>
@@ -86,7 +87,6 @@ export function Multiplayer({ page, game, games, status, onPage, onPick, onAdd, 
         <div className="ttl mp-ttl">
           <h1>{t(`multi.titles.${page}`)}</h1>
           <span>{t(`multi.subtitles.${page}`)}</span>
-          <Tag tone="ok" size="lg">{t("multi.badge")}</Tag>
         </div>
       )}
       {shown && <div className="tools" />}

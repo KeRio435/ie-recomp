@@ -5,8 +5,9 @@ import { createPortal } from "react-dom";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
-import { Sk, Tag, toneOf } from "./ui";
-import { ago, playTime, size } from "../lib/format";
+import { Act, Sk, Tag, toneOf } from "./ui";
+import { ago, playTime, size, versionText } from "../lib/format";
+import { CartLabel, LookPicker, useLookName } from "./OnlineLook";
 import type { Game, Save } from "../data/types";
 import {
   CLOUD_CHANGED,
@@ -43,6 +44,8 @@ import {
   onlineAcceptFriendRequest,
   onlineCharacterMe,
   onlineCreateCharacter,
+  onlineSetLook,
+  DEFAULT_LOOK,
   onlineCreateClub,
   onlineFriends,
   onlineJoinClub,
@@ -908,75 +911,9 @@ type OnlinePlayPhase = "idle" | "checking" | "queued" | "playing";
 /** How often the window asks again while the server is full (the place is kept meanwhile). */
 const ONLINE_QUEUE_RETRY_MS = 5000;
 
-/** The single « Play online » action, with a plain sentence for each step. */
-function OnlinePlayCard({
-  game,
-  status,
-  character,
-  phase,
-  queue,
-  error,
-  note,
-  onPlay,
-  onCancel,
-  onOpenAccount,
-}: {
-  game: Game;
-  status: AccountStatus;
-  character: OnlineCharacter;
-  phase: OnlinePlayPhase;
-  queue: OnlinePlayState | null;
-  error: string | null;
-  note: string | null;
-  onPlay: () => void;
-  onCancel: () => void;
-  onOpenAccount: () => void;
-}) {
-  const { t } = useTranslation();
-  const blocker = onlinePlayBlocker(status.profile, game.id, character.cartridge);
-  const waitMinutes = queue?.estimatedWaitSecs ? Math.max(1, Math.round(queue.estimatedWaitSecs / 60)) : null;
-  return (
-    <div className="online-play">
-      <h3>{t("online.play.title")}</h3>
-      <p>{t("online.play.desc")}</p>
-      {blocker === "age" && <div className="cloud-bar-err">{t("online.play.needAge")}</div>}
-      {blocker === "email" && <div className="cloud-bar-err">{t("online.play.needEmail")}</div>}
-      {blocker === "cartridge" && (
-        <div className="cloud-bar-err">{t("online.play.wrongGame", { character: character.cartridge, current: game.id })}</div>
-      )}
-      {phase === "checking" && <div className="cloud-bar-note">{t("online.play.checking")}</div>}
-      {phase === "queued" && queue && (
-        <div className="cloud-bar-note">
-          {t("online.play.queued", { position: queue.position ?? 1, total: queue.queueLen ?? queue.position ?? 1 })}
-          {waitMinutes !== null && <> {t("online.play.queuedWait", { minutes: waitMinutes })}</>}
-        </div>
-      )}
-      {phase === "playing" && <div className="cloud-bar-note">{t("online.play.started")}</div>}
-      {error && <div className="cloud-bar-err">{error}</div>}
-      {note && phase === "idle" && <div className="cloud-bar-note">{note}</div>}
-      <div className="online-play-actions">
-        {(blocker === "age" || blocker === "email") && (
-          <Sk size="sm" icon="lock" onClick={onOpenAccount}>
-            {t("account.openAccount")}
-          </Sk>
-        )}
-        {phase === "queued" ? (
-          <Sk size="sm" onClick={onCancel}>
-            {t("online.play.cancel")}
-          </Sk>
-        ) : (
-          <Sk size="lg" on icon="bolt" disabled={blocker !== null || phase !== "idle"} onClick={onPlay}>
-            {error ? t("online.play.retry") : t("online.play.button")}
-          </Sk>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** The pages of the Multiplayer side (App.tsx): each one is a part of the same online hub, so the
  *  queue, the game started online and the save sent back keep going from one page to the next. */
-export type OnlineSection = "play" | "save" | "profile" | "friends" | "club" | "matches";
+export type OnlineSection = "play" | "profile" | "friends" | "club" | "matches";
 
 /** The Multiplayer side's content (IE1 Online): one mounted hub, the page shown by `section`. */
 export function OnlineHub({
@@ -1011,11 +948,9 @@ export function OnlineHub({
   const [trades, setTrades] = useState<OnlineTradeReceipt[] | null>(null);
   const [coopMilestones, setCoopMilestones] = useState<OnlineCoopMilestone[] | null>(null);
   const [liveOpen, setLiveOpen] = useState(true);
-  const [tradesOpen, setTradesOpen] = useState(true);
-  const [coopOpen, setCoopOpen] = useState(true);
   const [pvpBusy, setPvpBusy] = useState<"live" | "leaderboard" | "history" | null>(null);
   const [pvpError, setPvpError] = useState<string | null>(null);
-  const [socialBusy, setSocialBusy] = useState<"friends" | "club" | "trades" | "coop" | null>(null);
+  const [socialBusy, setSocialBusy] = useState<"friends" | "club" | null>(null);
   const [socialError, setSocialError] = useState<string | null>(null);
   const [socialNotice, setSocialNotice] = useState<string | null>(null);
   const [friendInput, setFriendInput] = useState("");
@@ -1025,6 +960,13 @@ export function OnlineHub({
   const [confirmLeaveClub, setConfirmLeaveClub] = useState(false);
   const [charName, setCharName] = useState("");
   const [teamName, setTeamName] = useState("");
+  const [newLook, setNewLook] = useState<number>(DEFAULT_LOOK);
+  const [lookOpen, setLookOpen] = useState(false);
+  const [lookDraft, setLookDraft] = useState<number>(DEFAULT_LOOK);
+  const [lookBusy, setLookBusy] = useState(false);
+  const [lookNote, setLookNote] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const lookName = useLookName();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1301,40 +1243,12 @@ export function OnlineHub({
     }
   };
 
-  const refreshTrades = async () => {
-    if (!status.signedIn || !character) return;
-    setSocialBusy("trades");
-    setSocialError(null);
-    try {
-      const list = await onlineMyTrades();
-      if (mounted.current) setTrades(list);
-    } catch (e) {
-      if (mounted.current) setSocialError(cloudErrorText(e, t));
-    } finally {
-      if (mounted.current) setSocialBusy(null);
-    }
-  };
-
-  const refreshCoopMilestones = async () => {
-    if (!status.signedIn || !character) return;
-    setSocialBusy("coop");
-    setSocialError(null);
-    try {
-      const list = await onlineMyCoopMilestones();
-      if (mounted.current) setCoopMilestones(list);
-    } catch (e) {
-      if (mounted.current) setSocialError(cloudErrorText(e, t));
-    } finally {
-      if (mounted.current) setSocialBusy(null);
-    }
-  };
-
   const createChar = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const created = await onlineCreateCharacter(game.id, charName, teamName);
+      const created = await onlineCreateCharacter(game.id, charName, teamName, newLook);
       if (!mounted.current) return;
       setCharacter(created);
       setCharName("");
@@ -1351,6 +1265,33 @@ export function OnlineHub({
       if (mounted.current) setBusy(false);
     }
   };
+
+  const saveLook = async () => {
+    if (!character) return;
+    setLookBusy(true);
+    setLookNote(null);
+    setError(null);
+    try {
+      const look = await onlineSetLook(lookDraft);
+      if (!mounted.current) return;
+      setCharacter({ ...character, look });
+      setLookOpen(false);
+      setLookNote(t("online.look.saved"));
+    } catch (e) {
+      if (mounted.current) setError(cloudErrorText(e, t));
+    } finally {
+      if (mounted.current) setLookBusy(false);
+    }
+  };
+
+  // The server line on Home stays current while the page is shown (every 30 s).
+  useEffect(() => {
+    if (section !== "play" || !status.configured) return;
+    const id = window.setInterval(() => {
+      onlineStatus().then((st) => { if (mounted.current) setServer(st); }).catch(() => { if (mounted.current) setServer(null); });
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [section, status.configured]);
 
   const stopQueueTimer = () => {
     if (queueTimer.current !== null) {
@@ -1419,8 +1360,7 @@ export function OnlineHub({
         return;
       }
       if (r.ok && !r.unchanged) setPlayNote(t("online.play.saved"));
-      else if (r.ok) setPlayNote(t("online.play.ended"));
-      else setPlayError(t("online.play.saveFailed", { error: cloudErrorText(r.error ?? "", t) }));
+      else if (!r.ok) setPlayError(t("online.play.saveFailed", { error: cloudErrorText(r.error ?? "", t) }));
       void onlineCharacterMe().then((ch) => { if (mounted.current) setCharacter(ch); }).catch(() => {});
     })
       .then((f) => { if (alive) off = f; else f(); })
@@ -1464,33 +1404,26 @@ export function OnlineHub({
   const gate = !status.signedIn ? null : character === undefined ? (
     <div className="cloud-section"><p className="cloud-muted">{t("multi.loading")}</p></div>
   ) : character === null ? (
-    <form className="cloud-section" onSubmit={(e) => void createChar(e)}>
+    <form className="cloud-section mp-create" onSubmit={(e) => void createChar(e)}>
       <h3>{t("online.createCharacterTitle")}</h3>
-      <p>{t("online.createCharacterDesc", { cartridge: game.id })}</p>
+      <p>{t("online.createCharacterDesc")}</p>
       <div className="cloud-form-row">
         <label className="cloud-field-label">
           <span>{t("online.characterName")}</span>
-          <input
-            className="field sm"
-            required
-            maxLength={24}
-            value={charName}
-            onChange={(e) => setCharName(e.target.value)}
-          />
+          <input className="field sm" required maxLength={24} value={charName} onChange={(e) => setCharName(e.target.value)} />
         </label>
         <label className="cloud-field-label">
           <span>{t("online.teamName")}</span>
-          <input
-            className="field sm"
-            required
-            maxLength={24}
-            value={teamName}
-            onChange={(e) => setTeamName(e.target.value)}
-          />
+          <input className="field sm" required maxLength={24} value={teamName} onChange={(e) => setTeamName(e.target.value)} />
         </label>
       </div>
-      <div style={{ marginTop: 10 }}>
-        <Sk size="sm" on type="submit" disabled={busy || !charName.trim() || !teamName.trim()}>
+      <div className="mp-look">
+        <span className="cloud-field-label"><span>{t("online.look.title")}</span></span>
+        <LookPicker value={newLook} disabled={busy} onPick={setNewLook} />
+        <p className="cloud-muted">{t("online.look.hint")}</p>
+      </div>
+      <div>
+        <Sk size="lg" on icon="jersey" type="submit" disabled={busy || !charName.trim() || !teamName.trim()}>
           {t("online.createCharacterButton")}
         </Sk>
       </div>
@@ -1500,93 +1433,115 @@ export function OnlineHub({
   const summary = (character?.save?.summary ?? {}) as Record<string, unknown>;
   const num = (k: string) => (typeof summary[k] === "number" ? (summary[k] as number) : null);
   const frames = num("play_frames");
-  const characterCard = character && (
-    <div className="cloud-section mp-character">
-      <h3>{t("online.characterTitle")}</h3>
-      <dl className="cloud-kv">
-        <dt>{t("online.characterName")}</dt>
-        <dd>
-          {character.name} <Tag>{character.cartridge}</Tag>
-          {club && <> <Tag tone="warn">[{club.tag}]</Tag></>}
-        </dd>
-        <dt>{t("online.teamName")}</dt>
-        <dd>{character.teamName}</dd>
-        {character.createdAt && <><dt>{t("multi.profile.since")}</dt><dd>{formatDate(character.createdAt, i18n.language)}</dd></>}
-        <dt>{t("online.saveVersion")}</dt>
-        <dd>{character.save ? `v${character.save.version}` : t("online.freshSave")}</dd>
-      </dl>
-    </div>
-  );
+  const blocker = character ? onlinePlayBlocker(status.profile, game.id, character.cartridge) : null;
+  const waitMinutes = playQueue?.estimatedWaitSecs ? Math.max(1, Math.round(playQueue.estimatedWaitSecs / 60)) : null;
+  const saveFailing = !!saveProgress && (saveProgress.stopped || saveProgress.state === "error");
+  const played = myMatches ? myMatches.rating.wins + myMatches.rating.draws + myMatches.rating.losses : 0;
 
   return (
     <div className="mp-hub">
       {error && <div className="cloud-bar-err">{error}</div>}
 
-      {section === "play" && (
+      {section === "play" && (gate ?? (character && (
         <>
-          <div className="cloud-section mp-server">
-            <div className="pvp-head">
-              <div className="pvp-head-title">
-                <h3>{t("multi.server.title")}</h3>
-                {server ? (
-                  <Tag tone={server.enabled ? "ok" : "danger"}>{t(server.enabled ? "multi.server.open" : "multi.server.closed")}</Tag>
-                ) : (
-                  <Tag tone="muted">{t("multi.server.unknown")}</Tag>
-                )}
+          <div className="cloud-section mp-hero">
+            <div className="mp-hero-who">
+              <b className="mp-hero-name">{character.name}</b>
+              <div className="mp-hero-meta">
+                <span>{character.teamName}</span>
+                <Tag tone="info" title={t("online.look.title")}>{lookName(character.look)}</Tag>
+                <CartLabel code={character.cartridge} />
               </div>
-              <div className="pvp-head-actions">
-                <Sk size="sm" icon="refresh" onClick={() => void loadAll()}>{t("online.pvp.refresh")}</Sk>
-              </div>
+              {friends && (onlineFriendsCount > 0 || incomingCount > 0) && (
+                <div className="mp-hero-social">
+                  {onlineFriendsCount > 0 && <Tag tone="ok">{t("multi.play.friendsOnline", { count: onlineFriendsCount })}</Tag>}
+                  {incomingCount > 0 && <Tag tone="warn">{t("multi.play.requests", { count: incomingCount })}</Tag>}
+                </div>
+              )}
             </div>
-            {server && (
-              <div className="online-stats">
-                <div className="online-stat">
-                  <small>{t("online.capacity")}</small>
-                  <b>{server.onlinePlayers} / {server.maxPlayers}</b>
-                </div>
-                <div className="online-stat">
-                  <small>{t("online.queueLength")}</small>
-                  <b>{server.queueLen}</b>
-                </div>
-                <div className="online-stat">
-                  <small>{t("online.cartridges")}</small>
-                  <b>{server.cartridges.join(" · ")}</b>
-                </div>
-              </div>
+            <div className="mp-hero-play">
+              {playPhase === "queued" ? (
+                <Sk size="lg" onClick={() => void cancelQueue()}>{t("online.play.cancel")}</Sk>
+              ) : (
+                <Act
+                  icon="bolt"
+                  label={playPhase === "checking" ? t("multi.home.connecting") : playPhase === "playing" ? t("multi.home.playing") : playError ? t("online.play.retry") : t("online.play.button")}
+                  busy={playPhase === "checking"}
+                  disabled={blocker !== null || playPhase !== "idle" || server?.enabled === false}
+                  onClick={() => void attemptPlay(true)}
+                />
+              )}
+            </div>
+          </div>
+          <div className="mp-line" role="status">
+            {server ? (
+              <span className={`mp-dot${server.enabled ? " ok" : " off"}`}>
+                {server.enabled
+                  ? <>{t("multi.home.players", { count: server.onlinePlayers })}{server.queueLen > 0 && <> · {t("multi.home.waiting", { count: server.queueLen })}</>}</>
+                  : t("multi.home.closed")}
+              </span>
+            ) : (
+              <span className="mp-dot off">{t("multi.home.unreachable")}</span>
             )}
           </div>
-          {gate ?? (character && (
-            <div className="cloud-section mp-play">
-              <div className="mp-play-who">
-                <b>{character.name}</b> <Tag>{character.cartridge}</Tag> <span>{character.teamName}</span>
-                {club && <Tag tone="warn">[{club.tag}]</Tag>}
-                {friends && <Tag tone={onlineFriendsCount ? "ok" : "muted"}>{t("multi.play.friendsOnline", { count: onlineFriendsCount })}</Tag>}
-                {incomingCount > 0 && <Tag tone="warn">{t("multi.play.requests", { count: incomingCount })}</Tag>}
-              </div>
-              <OnlinePlayCard
-                game={game}
-                status={status}
-                character={character}
-                phase={playPhase}
-                queue={playQueue}
-                error={playError}
-                note={playNote}
-                onPlay={() => void attemptPlay(true)}
-                onCancel={() => void cancelQueue()}
-                onOpenAccount={onAccount}
-              />
+          {blocker === "age" && <div className="cloud-bar-err">{t("online.play.needAge")} <Sk size="sm" icon="lock" onClick={onAccount}>{t("account.openAccount")}</Sk></div>}
+          {blocker === "email" && <div className="cloud-bar-err">{t("online.play.needEmail")} <Sk size="sm" icon="lock" onClick={onAccount}>{t("account.openAccount")}</Sk></div>}
+          {blocker === "cartridge" && <div className="cloud-bar-err">{t("online.play.wrongGame", { character: versionText(t, character.cartridge).region, current: versionText(t, game.id).region })}</div>}
+          {playPhase === "queued" && playQueue && (
+            <div className="cloud-bar-note">
+              {t("multi.home.queued", { position: playQueue.position ?? 1, total: playQueue.queueLen ?? playQueue.position ?? 1 })}
+              {waitMinutes !== null && <> {t("online.play.queuedWait", { minutes: waitMinutes })}</>}
             </div>
-          ))}
+          )}
+          {playError && <div className="cloud-bar-err">{playError}</div>}
+          {saveFailing && saveProgress?.error && <div className="cloud-bar-err">{cloudErrorText(saveProgress.error, t)}</div>}
+          {playNote && playPhase === "idle" && <div className="cloud-bar-note">{playNote}</div>}
         </>
-      )}
+      )))}
 
-      {section === "save" && (gate ?? (character && (
+      {section === "profile" && (gate ?? (character && (
         <>
+          <div className="cloud-section mp-character">
+            <div className="mp-character-head">
+              <div>
+                <b className="mp-hero-name">{character.name}</b>
+                <div className="mp-hero-meta">
+                  <span>{character.teamName}</span>
+                  <CartLabel code={character.cartridge} />
+                </div>
+              </div>
+              {character.createdAt && <small className="cloud-muted">{t("multi.profile.since")} {formatDate(character.createdAt, i18n.language)}</small>}
+            </div>
+            <div className="mp-look">
+              <div className="mp-look-head">
+                <span>{t("online.look.title")}</span>
+                <Tag tone="info" size="lg">{lookName(lookOpen ? lookDraft : character.look)}</Tag>
+                {!lookOpen && (
+                  <Sk size="sm" icon="jersey" onClick={() => { setLookDraft(character.look); setLookNote(null); setLookOpen(true); }}>
+                    {t("online.look.change")}
+                  </Sk>
+                )}
+              </div>
+              {lookOpen && (
+                <>
+                  <LookPicker value={lookDraft} looks={character.looks} disabled={lookBusy} onPick={setLookDraft} />
+                  <div className="mp-look-actions">
+                    <Sk size="sm" on icon="check" disabled={lookBusy || lookDraft === character.look} onClick={() => void saveLook()}>{t("online.look.save")}</Sk>
+                    <Sk size="sm" disabled={lookBusy} onClick={() => setLookOpen(false)}>{t("online.look.cancel")}</Sk>
+                  </div>
+                  <p className="cloud-muted">{t("online.look.hint")}</p>
+                </>
+              )}
+              {lookNote && <div className="cloud-bar-note">{lookNote}</div>}
+            </div>
+          </div>
+
           <div className="cloud-section mp-save">
             <div className="pvp-head">
               <div className="pvp-head-title">
                 <h3>{t("multi.save.title")}</h3>
-                <Tag tone={character.save ? "ok" : "muted"}>{character.save ? t("multi.save.stored", { version: character.save.version }) : t("multi.save.none")}</Tag>
+                {saveProgress?.running && !saveFailing && <Tag tone="ok">{t("multi.save.live")}</Tag>}
+                {saveFailing && <Tag tone="warn">{t("multi.save.session.stopped")}</Tag>}
               </div>
             </div>
             {character.save ? (
@@ -1594,10 +1549,6 @@ export function OnlineHub({
                 <dt>{t("multi.save.lastUpload")}</dt>
                 <dd title={formatDate(character.save.savedAt, i18n.language)}>{formatRelativeDate(character.save.savedAt, t, i18n.language)}</dd>
                 {frames !== null && <><dt>{t("multi.save.playTime")}</dt><dd>{playTime(t, Math.floor(frames / 3600))}</dd></>}
-                <dt>{t("online.characterName")}</dt>
-                <dd>{character.name} <Tag>{character.cartridge}</Tag></dd>
-                <dt>{t("online.teamName")}</dt>
-                <dd>{typeof summary.team === "string" && summary.team ? summary.team : character.teamName}</dd>
                 {num("chapter") !== null && <><dt>{t("multi.save.chapter")}</dt><dd>{num("chapter")}</dd></>}
                 {num("level") !== null && <><dt>{t("multi.save.level")}</dt><dd>{num("level")}</dd></>}
                 {num("members") !== null && <><dt>{t("multi.save.members")}</dt><dd>{num("members")}</dd></>}
@@ -1605,168 +1556,65 @@ export function OnlineHub({
             ) : (
               <p>{t("multi.save.noneDesc")}</p>
             )}
+            {saveFailing && saveProgress?.error && <div className="cloud-bar-err">{cloudErrorText(saveProgress.error, t)}</div>}
+            <p className="opt-note">{t("multi.save.rules")}</p>
           </div>
-          {saveProgress && (
-            <div className="cloud-section mp-save-session">
+
+          {myMatches && played > 0 && (
+            <div className="cloud-section pvp-rating" role="region" aria-label={t("online.pvp.ratingTitle")}>
               <div className="pvp-head">
-                <div className="pvp-head-title">
-                  <h3>{t(saveProgress.running ? "multi.save.session.titleRunning" : "multi.save.session.titleLast")}</h3>
-                  <Tag tone={saveProgress.stopped || saveProgress.state === "error" ? "warn" : saveProgress.state === "uploaded" ? "ok" : "muted"}>
-                    {t(saveProgress.stopped ? "multi.save.session.stopped" : `multi.save.session.state.${saveProgress.state}`)}
-                  </Tag>
-                </div>
+                <h3>{t("online.pvp.ratingTitle")}</h3>
+                <Tag>{t("online.pvp.seasonBadge", { season: myMatches.rating.season })}</Tag>
               </div>
               <dl className="cloud-kv">
-                <dt>{t("multi.save.session.lastSent")}</dt>
-                <dd title={saveProgress.lastUploadMs ? formatDate(saveProgress.lastUploadMs, i18n.language) : undefined}>
-                  {saveProgress.lastUploadMs
-                    ? ago(t, new Date(saveProgress.lastUploadMs).toISOString(), i18n.language)
-                    : t("multi.save.session.notYet")}
-                </dd>
-                <dt>{t("multi.save.session.sent")}</dt>
-                <dd>{saveProgress.uploads}</dd>
-                {saveProgress.nextTryMs !== null && saveProgress.running && !saveProgress.stopped && (
-                  <>
-                    <dt>{t("multi.save.session.nextTry")}</dt>
-                    <dd>{new Date(saveProgress.nextTryMs).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" })}</dd>
-                  </>
-                )}
+                <dt>{t("online.pvp.elo")}</dt><dd>{myMatches.rating.elo}</dd>
+                <dt>{t("online.pvp.record")}</dt>
+                <dd>{t("online.pvp.wdlRecord", { wins: myMatches.rating.wins, draws: myMatches.rating.draws, losses: myMatches.rating.losses })}</dd>
               </dl>
-              {saveProgress.error && (saveProgress.stopped || saveProgress.state === "error") && (
-                <div className="cloud-bar-err">{cloudErrorText(saveProgress.error, t)}</div>
-              )}
-              {saveProgress.stopped && <p className="cloud-muted">{t("multi.save.session.stoppedDesc")}</p>}
             </div>
           )}
-          <div className="online-notice">
-            <b>{t("online.separateTitle")}</b> — {t("online.separateDesc")}
-          </div>
-          <p className="opt-note">{t("multi.save.rules")}</p>
-        </>
-      )))}
 
-      {section === "profile" && (gate ?? (character && (
-        <>
-          {characterCard}
-      {hasCharacter && myMatches && (
-        <div className="cloud-section pvp-rating" role="region" aria-label={t("online.pvp.ratingTitle")}>
-          <div className="pvp-head">
-            <h3>{t("online.pvp.ratingTitle")}</h3>
-            <Tag>{t("online.pvp.seasonBadge", { season: myMatches.rating.season })}</Tag>
-          </div>
-          <div className="online-stats">
-            <div className="online-stat">
-              <small>{t("online.pvp.elo")}</small>
-              <b>{myMatches.rating.elo}</b>
-            </div>
-            <div className="online-stat">
-              <small>{t("online.pvp.record")}</small>
-              <b>
-                {t("online.pvp.wdlRecord", {
-                  wins: myMatches.rating.wins,
-                  draws: myMatches.rating.draws,
-                  losses: myMatches.rating.losses,
-                })}
-              </b>
-            </div>
-            <div className="online-stat">
-              <small>{t("online.pvp.season")}</small>
-              <b>#{myMatches.rating.season}</b>
-            </div>
-          </div>
-        </div>
-      )}
-      <div className="cloud-section social-card" role="region" aria-label={t("online.social.tradesTitle")}>
-        <div className="pvp-head">
-          <div className="pvp-head-title">
-            <h3>{t("online.social.tradesTitle")}</h3>
-            {trades && <Tag count>{trades.length}</Tag>}
-          </div>
-          <div className="pvp-head-actions">
-            <Sk size="sm" disabled={socialBusy !== null} onClick={() => setTradesOpen((v) => !v)}>
-              {t(tradesOpen ? "online.pvp.liveToggleHide" : "online.pvp.liveToggleShow")}
-            </Sk>
-            <Sk size="sm" icon="refresh" disabled={socialBusy !== null} onClick={() => void refreshTrades()}>
-              {t("online.pvp.refresh")}
-            </Sk>
-          </div>
-        </div>
-        {tradesOpen && (
-          !trades || trades.length === 0 ? (
-            <p className="pvp-empty">{t("online.social.tradesEmpty")}</p>
-          ) : (
-            <div className="pvp-history-list">
-              {trades.map((tr) => (
-                <div key={tr.id} className="pvp-history-row">
-                  <div className="pvp-history-top">
-                    <div className="pvp-history-main">
-                      <b className="pvp-opp-name">{t("online.social.tradeWith", { name: tr.partnerName })}</b>
-                      {tr.partnerCartridge && <Tag>{tr.partnerCartridge}</Tag>}
+          {trades && trades.length > 0 && (
+            <div className="cloud-section social-card" role="region" aria-label={t("online.social.tradesTitle")}>
+              <div className="pvp-head"><div className="pvp-head-title"><h3>{t("online.social.tradesTitle")}</h3><Tag count>{trades.length}</Tag></div></div>
+              <div className="pvp-history-list">
+                {trades.map((tr) => (
+                  <div key={tr.id} className="pvp-history-row">
+                    <div className="pvp-history-top">
+                      <div className="pvp-history-main">
+                        <b className="pvp-opp-name">{t("online.social.tradeWith", { name: tr.partnerName })}</b>
+                        {tr.partnerCartridge && <CartLabel code={tr.partnerCartridge} />}
+                      </div>
+                      <small title={formatDate(tr.completedAt, i18n.language)}>{formatRelativeDate(tr.completedAt, t, i18n.language)}</small>
                     </div>
-                    <small title={formatDate(tr.completedAt, i18n.language)}>
-                      {formatRelativeDate(tr.completedAt, t, i18n.language)}
-                    </small>
+                    <div className="pvp-history-meta">
+                      <span>{t("online.social.tradeSummary", { given: formatTradeOffer(tr.given, t), received: formatTradeOffer(tr.received, t) })}</span>
+                    </div>
                   </div>
-                  <div className="pvp-history-meta">
-                    <span>
-                      {t("online.social.tradeSummary", {
-                        given: formatTradeOffer(tr.given, t),
-                        received: formatTradeOffer(tr.received, t),
-                      })}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          )
-        )}
-      </div>
-      <div className="cloud-section social-card" role="region" aria-label={t("online.social.coopTitle")}>
-        <div className="pvp-head">
-          <div className="pvp-head-title">
-            <h3>{t("online.social.coopTitle")}</h3>
-            {coopMilestones && <Tag count>{coopMilestones.length}</Tag>}
-          </div>
-          <div className="pvp-head-actions">
-            <Sk size="sm" disabled={socialBusy !== null} onClick={() => setCoopOpen((v) => !v)}>
-              {t(coopOpen ? "online.pvp.liveToggleHide" : "online.pvp.liveToggleShow")}
-            </Sk>
-            <Sk size="sm" icon="refresh" disabled={socialBusy !== null} onClick={() => void refreshCoopMilestones()}>
-              {t("online.pvp.refresh")}
-            </Sk>
-          </div>
-        </div>
-        {coopOpen && (
-          !coopMilestones || coopMilestones.length === 0 ? (
-            <p className="pvp-empty">{t("online.social.coopEmpty")}</p>
-          ) : (
-            <div className="pvp-history-list">
-              {coopMilestones.map((ms) => {
-                const isLeader = ms.leaderCharacterId === character.id;
-                return (
+          )}
+
+          {coopMilestones && coopMilestones.length > 0 && (
+            <div className="cloud-section social-card" role="region" aria-label={t("online.social.coopTitle")}>
+              <div className="pvp-head"><div className="pvp-head-title"><h3>{t("online.social.coopTitle")}</h3><Tag count>{coopMilestones.length}</Tag></div></div>
+              <div className="pvp-history-list">
+                {coopMilestones.map((ms) => (
                   <div key={ms.id} className="pvp-history-row">
                     <div className="pvp-history-top">
                       <div className="pvp-history-main">
                         <Tag tone="ok">{t("online.social.coopChapter", { chapter: ms.chapter })}</Tag>
-                        <b className="pvp-opp-name">{t("online.social.coopMilestone", { id: ms.milestoneId })}</b>
-                        {isLeader && <Tag tone="warn">{t("online.social.coopLeaderBadge")}</Tag>}
+                        {ms.leaderCharacterId === character.id && <Tag tone="warn">{t("online.social.coopLeaderBadge")}</Tag>}
+                        <Tag>{t("online.social.coopParticipants", { count: ms.participantCount })}</Tag>
                       </div>
-                      <small title={formatDate(ms.recordedAt, i18n.language)}>
-                        {formatRelativeDate(ms.recordedAt, t, i18n.language)}
-                      </small>
-                    </div>
-                    <div className="pvp-history-meta">
-                      <Tag>
-                        {t("online.social.coopParticipants", { count: ms.participantCount })}
-                      </Tag>
+                      <small title={formatDate(ms.recordedAt, i18n.language)}>{formatRelativeDate(ms.recordedAt, t, i18n.language)}</small>
                     </div>
                   </div>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          )
-        )}
-      </div>
+          )}
         </>
       )))}
 
@@ -1818,7 +1666,7 @@ export function OnlineHub({
                 <div key={req.id} className="social-row">
                   <div className="social-row-main">
                     <b>{req.name}</b>
-                    {req.cartridge && <Tag>{req.cartridge}</Tag>}
+                    {req.cartridge && <CartLabel code={req.cartridge} />}
                     <small title={formatDate(req.createdAt, i18n.language)}>
                       {formatRelativeDate(req.createdAt, t, i18n.language)}
                     </small>
@@ -1848,18 +1696,21 @@ export function OnlineHub({
                       {t(f.online ? "online.social.statusOnline" : "online.social.statusOffline")}
                     </Tag>
                     <b>{f.name}</b>
-                    {f.cartridge && <Tag>{f.cartridge}</Tag>}
-                    {f.online && f.channelId != null && (
-                      <Tag>{t("online.social.channelBadge", { channel: f.channelId })}</Tag>
-                    )}
-                    {f.online && f.mapId != null && (
-                      <Tag>{t("online.social.mapBadge", { map: f.mapId })}</Tag>
-                    )}
+                    {f.cartridge && <CartLabel code={f.cartridge} />}
                   </div>
                   <div className="social-row-actions">
-                    <Sk size="sm" disabled={socialBusy !== null} onClick={() => void removeFriend(f.id)}>
-                      {t("online.social.removeFriend")}
-                    </Sk>
+                    {confirmRemove === f.id ? (
+                      <>
+                        <Sk size="sm" red disabled={socialBusy !== null} onClick={() => { setConfirmRemove(null); void removeFriend(f.id); }}>
+                          {t("online.social.removeConfirm")}
+                        </Sk>
+                        <Sk size="sm" disabled={socialBusy !== null} onClick={() => setConfirmRemove(null)}>{t("online.look.cancel")}</Sk>
+                      </>
+                    ) : (
+                      <Sk size="sm" disabled={socialBusy !== null} onClick={() => setConfirmRemove(f.id)}>
+                        {t("online.social.removeFriend")}
+                      </Sk>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1875,7 +1726,7 @@ export function OnlineHub({
                 <div key={req.id} className="social-row">
                   <div className="social-row-main">
                     <b>{req.name}</b>
-                    {req.cartridge && <Tag>{req.cartridge}</Tag>}
+                    {req.cartridge && <CartLabel code={req.cartridge} />}
                     <small title={formatDate(req.createdAt, i18n.language)}>
                       {formatRelativeDate(req.createdAt, t, i18n.language)}
                     </small>
