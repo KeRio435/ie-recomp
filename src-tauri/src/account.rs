@@ -111,6 +111,15 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::FORBIDDEN, Some("blocked")) => {
             api_err("online.errors.blocked", "This action is blocked between these accounts")
         }
+        (StatusCode::FORBIDDEN, Some("friend_requests_closed")) => {
+            api_err("online.errors.friendRequestsClosed", "This player does not accept friend requests")
+        }
+        (StatusCode::FORBIDDEN, Some("friend_requests_friends_of_friends")) => {
+            api_err("online.errors.friendRequestsFriendsOfFriends", "This player only accepts requests from friends of their friends")
+        }
+        (StatusCode::FORBIDDEN, Some("chat_restricted_by_age")) => {
+            api_err("online.errors.globalChatAge", "Global chat opens at 16")
+        }
         (_, Some("muted")) => api_err(
             "online.errors.muted",
             "Your chat is muted for now; see Settings > Account for the sanction and how to appeal it",
@@ -3181,6 +3190,186 @@ pub fn online_set_look(data_dir: &Path, base_url: &str, look: u16) -> Result<u16
     Ok(w.look)
 }
 
+/// The player's online preferences (`GET/PATCH /v1/online/preferences`), saved on the account.
+/// The server applies `appear_offline` and `friend_requests`; the launcher passes the others to
+/// the game at launch ([`OnlinePreferences::engine_env`], engine `docs/online/IE1-PREFERENCES.md`).
+/// The chat filter is always strict and is not a setting.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlinePreferences {
+    pub appear_offline: bool,
+    /// `everyone`, `friends_of_friends` or `nobody`.
+    pub friend_requests: String,
+    pub friend_online_notify: bool,
+    /// `local`, `global` or `lang`.
+    pub default_chat_channel: String,
+    pub show_names: bool,
+    pub chat_bubbles: bool,
+    /// Global chat is closed under 16: the launcher does not offer it.
+    pub chat_restricted_by_age: bool,
+}
+
+impl Default for OnlinePreferences {
+    fn default() -> Self {
+        Self {
+            appear_offline: false,
+            friend_requests: "everyone".into(),
+            friend_online_notify: true,
+            default_chat_channel: "local".into(),
+            show_names: true,
+            chat_bubbles: true,
+            chat_restricted_by_age: false,
+        }
+    }
+}
+
+pub const ONLINE_FRIEND_REQUESTS: [&str; 3] = ["everyone", "friends_of_friends", "nobody"];
+pub const ONLINE_CHAT_CHANNELS: [&str; 3] = ["local", "global", "lang"];
+
+impl OnlinePreferences {
+    /// The variables the game reads (engine `docs/online/IE1-PREFERENCES.md`).
+    pub fn engine_env(&self) -> [(&'static str, String); 4] {
+        let flag = |b: bool| if b { "1" } else { "0" }.to_string();
+        let channel = if ONLINE_CHAT_CHANNELS.contains(&self.default_chat_channel.as_str())
+            && !(self.chat_restricted_by_age && self.default_chat_channel == "global")
+        {
+            self.default_chat_channel.clone()
+        } else {
+            "local".into()
+        };
+        [
+            ("NTR_ONLINE_SHOW_NAMES", flag(self.show_names)),
+            ("NTR_ONLINE_CHAT_BUBBLES", flag(self.chat_bubbles)),
+            ("NTR_ONLINE_FRIEND_NOTIFY", flag(self.friend_online_notify)),
+            ("NTR_ONLINE_CHAT_CHANNEL", channel),
+        ]
+    }
+}
+
+#[derive(Deserialize)]
+struct WireOnlinePreferences {
+    #[serde(default)]
+    appear_offline: bool,
+    #[serde(default = "default_friend_requests")]
+    friend_requests: String,
+    #[serde(default = "default_true")]
+    friend_online_notify: bool,
+    #[serde(default = "default_chat_channel")]
+    default_chat_channel: String,
+    #[serde(default = "default_true")]
+    show_names: bool,
+    #[serde(default = "default_true")]
+    chat_bubbles: bool,
+    #[serde(default)]
+    chat_restricted_by_age: bool,
+}
+
+fn default_friend_requests() -> String {
+    "everyone".into()
+}
+fn default_chat_channel() -> String {
+    "local".into()
+}
+fn default_true() -> bool {
+    true
+}
+
+impl From<WireOnlinePreferences> for OnlinePreferences {
+    fn from(w: WireOnlinePreferences) -> Self {
+        let friend_requests = if ONLINE_FRIEND_REQUESTS.contains(&w.friend_requests.as_str()) { w.friend_requests } else { default_friend_requests() };
+        let default_chat_channel = if ONLINE_CHAT_CHANNELS.contains(&w.default_chat_channel.as_str()) { w.default_chat_channel } else { default_chat_channel() };
+        Self {
+            appear_offline: w.appear_offline,
+            friend_requests,
+            friend_online_notify: w.friend_online_notify,
+            default_chat_channel,
+            show_names: w.show_names,
+            chat_bubbles: w.chat_bubbles,
+            chat_restricted_by_age: w.chat_restricted_by_age,
+        }
+    }
+}
+
+/// A change to the preferences: only the fields set are sent.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlinePreferencesPatch {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appear_offline: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub friend_requests: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub friend_online_notify: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_chat_channel: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_names: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_bubbles: Option<bool>,
+}
+
+fn read_online_preferences(status: StatusCode, headers: &reqwest::header::HeaderMap, bytes: &[u8]) -> Result<OnlinePreferences, String> {
+    let body = String::from_utf8_lossy(bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    let w: WireOnlinePreferences = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable online preferences"))?;
+    Ok(w.into())
+}
+
+/// Reads the account's online preferences (`GET /v1/online/preferences`).
+pub fn online_preferences(data_dir: &Path, base_url: &str) -> Result<OnlinePreferences, String> {
+    let url = format!("{}/v1/online/preferences", base_url.trim_end_matches('/'));
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
+    read_online_preferences(status, &headers, &bytes)
+}
+
+/// Changes some online preferences (`PATCH /v1/online/preferences`); returns them all as saved.
+/// Values outside the server's lists are refused before any request.
+pub fn online_set_preferences(data_dir: &Path, base_url: &str, patch: &OnlinePreferencesPatch) -> Result<OnlinePreferences, String> {
+    if patch.friend_requests.as_deref().is_some_and(|v| !ONLINE_FRIEND_REQUESTS.contains(&v))
+        || patch.default_chat_channel.as_deref().is_some_and(|v| !ONLINE_CHAT_CHANNELS.contains(&v))
+    {
+        return Err(api_err("online.errors.badPreference", "This choice is not available"));
+    }
+    let url = format!("{}/v1/online/preferences", base_url.trim_end_matches('/'));
+    let payload = serde_json::to_value(OnlinePreferencesWire::from(patch)).map_err(|e| e.to_string())?;
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.patch(&url).json(&payload))?;
+    read_online_preferences(status, &headers, &bytes)
+}
+
+/// The PATCH body in the server's names (snake_case).
+#[derive(Serialize)]
+struct OnlinePreferencesWire<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    appear_offline: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    friend_requests: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    friend_online_notify: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    default_chat_channel: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    show_names: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat_bubbles: Option<bool>,
+}
+
+impl<'a> From<&'a OnlinePreferencesPatch> for OnlinePreferencesWire<'a> {
+    fn from(p: &'a OnlinePreferencesPatch) -> Self {
+        Self {
+            appear_offline: p.appear_offline,
+            friend_requests: p.friend_requests.as_deref(),
+            friend_online_notify: p.friend_online_notify,
+            default_chat_channel: p.default_chat_channel.as_deref(),
+            show_names: p.show_names,
+            chat_bubbles: p.chat_bubbles,
+        }
+    }
+}
+
 /// What the launcher answers the game's ticket refresh with (engine `docs/online/IE1-RECONNECT.md`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TicketRefresh {
@@ -3970,6 +4159,65 @@ pub(crate) mod tests {
         assert!(online_set_look(&dir, &base_url, 2).unwrap_err().contains("online.errors.badLook"));
         server_join.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_preferences_are_read_changed_and_passed_to_the_game() {
+        let dir = tmp_dir("online-prefs");
+        let (base_url, server_join) = spawn_mock(3, move |req| match (req.method.as_str(), req.target.as_str()) {
+            // An older or partial answer: the defaults fill the gaps, unknown values are ignored.
+            ("GET", "/v1/online/preferences") => MockResp::json("200 OK", serde_json::json!({
+                "appear_offline": true, "friend_requests": "strangers", "chat_filter": "strict", "chat_restricted_by_age": true
+            })),
+            ("PATCH", "/v1/online/preferences") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                if b.get("default_chat_channel").is_some() {
+                    return MockResp::json("403 Forbidden", serde_json::json!({ "error": "chat_restricted_by_age" }));
+                }
+                // Only the fields changed are sent, in the server's names.
+                assert_eq!(b, serde_json::json!({ "show_names": false, "friend_requests": "nobody" }));
+                MockResp::json("200 OK", serde_json::json!({
+                    "appear_offline": false, "friend_requests": "nobody", "friend_online_notify": true,
+                    "default_chat_channel": "lang", "show_names": false, "chat_bubbles": true, "chat_filter": "strict"
+                }))
+            }
+            _ => MockResp::empty("404 Not Found"),
+        });
+        save_session(&dir, &StoredSession {
+            server_url: base_url.clone(), access_token: "iea_valid".into(), refresh_token: "ier_valid".into(),
+            expires_at: now_secs() + 600, device_id: "dev-1".into(), cached_profile: None,
+        }).unwrap();
+        let p = online_preferences(&dir, &base_url).unwrap();
+        assert!(p.appear_offline && p.chat_restricted_by_age);
+        assert_eq!(p.friend_requests, "everyone");
+        assert_eq!(p.default_chat_channel, "local");
+        assert!(p.show_names && p.chat_bubbles && p.friend_online_notify);
+
+        let bad = OnlinePreferencesPatch { friend_requests: Some("anyone".into()), ..Default::default() };
+        assert!(online_set_preferences(&dir, &base_url, &bad).unwrap_err().contains("online.errors.badPreference"));
+        let patch = OnlinePreferencesPatch { show_names: Some(false), friend_requests: Some("nobody".into()), ..Default::default() };
+        let saved = online_set_preferences(&dir, &base_url, &patch).unwrap();
+        assert_eq!(saved.friend_requests, "nobody");
+        assert!(!saved.show_names);
+        let env = saved.engine_env();
+        assert_eq!(env[0], ("NTR_ONLINE_SHOW_NAMES", "0".to_string()));
+        assert_eq!(env[1], ("NTR_ONLINE_CHAT_BUBBLES", "1".to_string()));
+        assert_eq!(env[2], ("NTR_ONLINE_FRIEND_NOTIFY", "1".to_string()));
+        assert_eq!(env[3], ("NTR_ONLINE_CHAT_CHANNEL", "lang".to_string()));
+        let global = OnlinePreferencesPatch { default_chat_channel: Some("global".into()), ..Default::default() };
+        assert!(online_set_preferences(&dir, &base_url, &global).unwrap_err().contains("online.errors.globalChatAge"));
+        server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_preferences_env_never_asks_global_chat_under_16() {
+        let mut p = OnlinePreferences { default_chat_channel: "global".into(), ..Default::default() };
+        assert_eq!(p.engine_env()[3].1, "global");
+        p.chat_restricted_by_age = true;
+        assert_eq!(p.engine_env()[3].1, "local");
+        let d = OnlinePreferences::default().engine_env();
+        assert_eq!(d.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["1", "1", "1", "local"]);
     }
 
     #[test]

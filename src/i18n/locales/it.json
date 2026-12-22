@@ -439,7 +439,8 @@
       "display": "Schermo",
       "advanced": "Avanzate",
       "android": "Android",
-      "account": "Account"
+      "account": "Account",
+      "online": "Online"
     },
     "buttonIcons": {
       "name": "Icone dei pulsanti",
@@ -838,6 +839,52 @@
     "pip": {
       "name": "Schermo secondario sovrapposto",
       "desc": "Mostra il secondo schermo 3DS come miniatura sopra lo schermo principale."
+    },
+    "online": {
+      "privacy": "Privacy e amici",
+      "inGame": "Nel gioco",
+      "appearOffline": {
+        "name": "Appari offline",
+        "desc": "I tuoi amici e il tuo club ti vedono offline e non vengono avvisati quando giochi"
+      },
+      "friendRequests": {
+        "name": "Richieste di amicizia",
+        "desc": "Chi può inviarti una richiesta di amicizia",
+        "choices": {
+          "everyone": "Tutti",
+          "friends_of_friends": "Amici degli amici",
+          "nobody": "Nessuno"
+        }
+      },
+      "friendOnlineNotify": {
+        "name": "Amico online",
+        "desc": "Una riga nella chat quando un tuo amico si connette"
+      },
+      "showNames": {
+        "name": "Nomi dei giocatori",
+        "desc": "I nomi sopra gli altri giocatori sulla mappa"
+      },
+      "chatBubbles": {
+        "name": "Chat sul gioco",
+        "desc": "I messaggi dei giocatori mostrati sul gioco; disattivata, li vedi aprendo la chat"
+      },
+      "chatChannel": {
+        "name": "Canale della chat",
+        "desc": "Dove vanno i tuoi messaggi quando apri la chat; Tab lo cambia nel gioco",
+        "descYoung": "Dove vanno i tuoi messaggi quando apri la chat; la chat globale apre a 16 anni",
+        "choices": {
+          "local": "Questa mappa",
+          "lang": "La mia lingua",
+          "global": "Tutti"
+        }
+      },
+      "chatFilter": {
+        "name": "Filtro della chat",
+        "desc": "Insulti e link sono sempre bloccati, per tutti",
+        "always": "Sempre attivo"
+      },
+      "note": "Salvato sul tuo account. La privacy vale subito; il gioco usa il resto al prossimo avvio.",
+      "unavailable": "Accedi e crea il tuo personaggio online per cambiare queste impostazioni."
     }
   },
   "logs": {
@@ -1949,7 +1996,11 @@
       "saveConflict": "Il tuo salvataggio online è cambiato sul server nel frattempo: riavvia il gioco online per avere il più recente.",
       "saveRefused": "Il server ha rifiutato questo salvataggio online ({{reason}}).",
       "savePending": "Il tuo ultimo salvataggio online sta ancora aspettando il server. Riprova tra un momento.",
-      "badLook": "Questo aspetto non si può scegliere."
+      "badLook": "Questo aspetto non si può scegliere.",
+      "friendRequestsClosed": "Questo giocatore non accetta richieste di amicizia.",
+      "friendRequestsFriendsOfFriends": "Questo giocatore accetta solo richieste dagli amici dei suoi amici.",
+      "globalChatAge": "La chat globale apre a 16 anni.",
+      "badPreference": "Questa scelta non è disponibile."
     },
     "play": {
       "title": "Gioca online",

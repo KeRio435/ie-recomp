@@ -26,7 +26,7 @@ import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
 import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isComingSoon, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
-import { multiHiddenSettings, searchableSettings, soloOnlySettings } from "./pages/Settings";
+import { multiHiddenSettings, multiOnlySettings, searchableSettings, soloOnlySettings } from "./pages/Settings";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./lib/backend";
 import { CLOUD_CHANGED, GAME_STARTED, accountStatus, type AccountStatus } from "./lib/cloud";
@@ -578,7 +578,7 @@ export default function App() {
       ...pagesOf(mode).map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(pageLabel(id, mode)), icon, run: () => setPage(id),
         // The editor is found by what it changes too ("players", "growth"…), for IE3 as for the DS games.
         keywords: id === "editor" ? (ctr ? ["players", "name", "short", "position", "element", "curve", "techniques", "items", "curves"] : ["players", "techniques", "teams", "matches", "items", "shops"]).map((k) => t(`editor.${k}`)).join(" ") : undefined })),
-      ...searchableSettings.filter(([section]) => solo || (!soloOnlySettings.includes(section) && !multiHiddenSettings.includes(section))).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
+      ...searchableSettings.filter(([section]) => (solo ? !multiOnlySettings.includes(section) : !soloOnlySettings.includes(section) && !multiHiddenSettings.includes(section))).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
         hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
       ...(solo ? (saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
         run: () => { setSaveId(sv.id); setPage("saves"); } })) : []),

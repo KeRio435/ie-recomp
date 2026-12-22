@@ -3,7 +3,7 @@
 // sign-in page. Never used in the desktop launcher.
 import type {
   AccountStatus, OnlineCharacter, OnlineClub, OnlineFriends, OnlineLeaderboard, OnlineLiveMatches,
-  OnlineMyMatches, OnlineServerStatus,
+  OnlineMyMatches, OnlinePreferences, OnlinePreferencesPatch, OnlineServerStatus,
 } from "./cloud";
 import { inTauri } from "./backend";
 
@@ -87,3 +87,17 @@ export const previewMyMatches: OnlineMyMatches = {
 };
 
 export const previewLive: OnlineLiveMatches = { activeCount: 0, totalSpectators: 0, matches: [] };
+
+let previewPrefs: OnlinePreferences = {
+  appearOffline: false, friendRequests: "everyone", friendOnlineNotify: true, defaultChatChannel: "local",
+  showNames: true, chatBubbles: true, chatRestrictedByAge: false,
+};
+
+export function previewPreferences(): OnlinePreferences {
+  return { ...previewPrefs };
+}
+
+export function previewSetPreferences(patch: OnlinePreferencesPatch): OnlinePreferences {
+  previewPrefs = { ...previewPrefs, ...patch };
+  return { ...previewPrefs };
+}

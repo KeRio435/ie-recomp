@@ -439,7 +439,8 @@
       "display": "Affichage",
       "advanced": "Avancé",
       "android": "Android",
-      "account": "Compte"
+      "account": "Compte",
+      "online": "En ligne"
     },
     "buttonIcons": {
       "name": "Icônes des boutons",
@@ -838,6 +839,52 @@
     "pip": {
       "name": "Petit écran superposé",
       "desc": "Affiche le second écran 3DS en vignette par-dessus l’écran principal."
+    },
+    "online": {
+      "privacy": "Confidentialité et amis",
+      "inGame": "Dans le jeu",
+      "appearOffline": {
+        "name": "Apparaître hors ligne",
+        "desc": "Tes amis et ton club te voient hors ligne et ne sont pas prévenus quand tu joues"
+      },
+      "friendRequests": {
+        "name": "Demandes d’ami",
+        "desc": "Qui peut t’envoyer une demande d’ami",
+        "choices": {
+          "everyone": "Tout le monde",
+          "friends_of_friends": "Amis d’amis",
+          "nobody": "Personne"
+        }
+      },
+      "friendOnlineNotify": {
+        "name": "Ami en ligne",
+        "desc": "Une ligne dans le chat quand un de tes amis se connecte"
+      },
+      "showNames": {
+        "name": "Noms des joueurs",
+        "desc": "Les noms au-dessus des autres joueurs sur la carte"
+      },
+      "chatBubbles": {
+        "name": "Chat sur le jeu",
+        "desc": "Les messages des joueurs affichés sur le jeu ; désactivé, tu les vois en ouvrant le chat"
+      },
+      "chatChannel": {
+        "name": "Salon du chat",
+        "desc": "Où partent tes messages quand tu ouvres le chat ; Tab le change dans le jeu",
+        "descYoung": "Où partent tes messages quand tu ouvres le chat ; le chat global ouvre à 16 ans",
+        "choices": {
+          "local": "Cette carte",
+          "lang": "Ma langue",
+          "global": "Tout le monde"
+        }
+      },
+      "chatFilter": {
+        "name": "Filtre du chat",
+        "desc": "Les insultes et les liens sont toujours bloqués, pour tout le monde",
+        "always": "Toujours actif"
+      },
+      "note": "Enregistré sur ton compte. La confidentialité s’applique tout de suite ; le jeu prend le reste à son prochain lancement.",
+      "unavailable": "Connecte-toi et crée ton personnage en ligne pour changer ces réglages."
     }
   },
   "logs": {
@@ -1949,7 +1996,11 @@
       "saveConflict": "Ta sauvegarde en ligne a changé sur le serveur entre-temps : relance le jeu en ligne pour récupérer la plus récente.",
       "saveRefused": "Le serveur a refusé cette sauvegarde en ligne ({{reason}}).",
       "savePending": "Ta dernière sauvegarde en ligne attend encore le serveur. Réessaie dans un instant.",
-      "badLook": "Cette apparence ne peut pas être choisie."
+      "badLook": "Cette apparence ne peut pas être choisie.",
+      "friendRequestsClosed": "Ce joueur n’accepte pas les demandes d’ami.",
+      "friendRequestsFriendsOfFriends": "Ce joueur n’accepte que les demandes des amis de ses amis.",
+      "globalChatAge": "Le chat global ouvre à 16 ans.",
+      "badPreference": "Ce choix n’est pas disponible."
     },
     "play": {
       "title": "Jouer en ligne",

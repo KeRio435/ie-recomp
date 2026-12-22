@@ -3074,6 +3074,44 @@ describe("Tag component", () => {
 });
 
 // ---------- Online character look (roadmap 5.2) ----------
+describe("Online player preferences", () => {
+  test("Multiplayer › Settings › Online: every setting has a name and a help sentence in the 6 languages, saved through the API", () => {
+    const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const cloud = readFileSync(join(srcDir, "lib", "cloud.ts"), "utf8");
+    assert.match(cloud, /invoke<OnlinePreferences>\("online_preferences"\)/);
+    assert.match(cloud, /invoke<OnlinePreferences>\("online_set_preferences", \{ patch \}\)/);
+    assert.match(settings, /export const multiOnlySettings = \["online"\]/);
+    assert.match(settings, /activeSection === "online"\) body = <OnlinePrefsSection/);
+    // The chat filter is shown but has no control: never settable.
+    const section = settings.slice(settings.indexOf("export function OnlinePrefsSection"), settings.indexOf("/** The Settings pages of the Solo side only"));
+    assert.match(section, /<Opt k="online.chatFilter"><Tag>/);
+    assert.ok(!/chatFilter:/.test(section), "the chat filter must not be changeable");
+    const keys = ["appearOffline", "friendRequests", "friendOnlineNotify", "showNames", "chatBubbles", "chatChannel", "chatFilter"];
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      const o = cat.settings?.online;
+      assert.equal(typeof cat.settings?.sections?.online, "string", `${loc}: settings.sections.online`);
+      for (const k of keys) {
+        assert.equal(typeof o?.[k]?.name, "string", `${loc}: settings.online.${k}.name`);
+        assert.equal(typeof o?.[k]?.desc, "string", `${loc}: settings.online.${k}.desc`);
+      }
+      for (const c of ["everyone", "friends_of_friends", "nobody"]) assert.equal(typeof o.friendRequests.choices[c], "string", `${loc}: friendRequests.${c}`);
+      for (const c of ["local", "lang", "global"]) assert.equal(typeof o.chatChannel.choices[c], "string", `${loc}: chatChannel.${c}`);
+      for (const k of ["privacy", "inGame", "note", "unavailable"]) assert.equal(typeof o[k], "string", `${loc}: settings.online.${k}`);
+      for (const k of ["friendRequestsClosed", "friendRequestsFriendsOfFriends", "globalChatAge", "badPreference"]) assert.equal(typeof cat.online?.errors?.[k], "string", `${loc}: online.errors.${k}`);
+    }
+    // French « tu »: no « vous » in the new texts.
+    const fr = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8")).settings.online;
+    assert.ok(!/\bvous\b|\bvotre\b|\bvos\b/i.test(JSON.stringify(fr)));
+  });
+
+  test("the game gets the preferences at launch", () => {
+    const lib = readFileSync(join(srcDir, "..", "src-tauri", "src", "lib.rs"), "utf8");
+    assert.match(lib, /account::online_preferences\(&root, &base\)\.unwrap_or_default\(\)\.engine_env\(\)/);
+    assert.match(lib, /for \(name, value\) in &prefs_env/);
+  });
+});
+
 describe("Online character look", () => {
   test("the looks match the server list, have a name in all 6 locales, and are chosen at creation and on Character", () => {
     const cloud = readFileSync(join(srcDir, "lib", "cloud.ts"), "utf8");
