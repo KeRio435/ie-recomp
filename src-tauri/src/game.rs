@@ -306,9 +306,9 @@ mod tests {
         let root = std::env::temp_dir().join(format!("ie2-game-{}", std::process::id()));
         std::fs::create_dir_all(root.join("saves")).unwrap();
         std::fs::write(root.join("saves").join("mark-1.sav"), b"x").unwrap();
-        assert!(choose_save(&root, "../ie2firestorm.ini").is_err());
-        assert!(choose_save(&root, "missing.sav").is_err());
-        choose_save(&root, "mark-1.sav").unwrap();
+        assert!(choose_save_of(&root, "../ie2firestorm.ini", fire()).is_err());
+        assert!(choose_save_of(&root, "missing.sav", fire()).is_err());
+        choose_save_of(&root, "mark-1.sav", fire()).unwrap();
         assert_eq!(current_save_of(&root, fire()).as_deref(), Some("mark-1.sav"));
         std::fs::remove_dir_all(&root).unwrap();
     }
