@@ -202,7 +202,7 @@
     "importAnyway": "Importa comunque",
     "dontAskAgain": "Non mostrare più questo messaggio",
     "versionShort": {
-      "fire": "Fire Storm",
+      "fire": "Firestorm",
       "ice": "Blizzard",
       "ie1": "Inazuma Eleven"
     },
@@ -1543,7 +1543,7 @@
     },
     "cartridge": {
       "notNds": "Questo file non è una cartuccia DS (.nds)",
-      "wrongGame": "Non è né Inazuma Eleven 2 (Fire Storm, Blizzard) né Inazuma Eleven (cartuccia “{{name}}”, codice {{code}})",
+      "wrongGame": "Non è né Inazuma Eleven 2 (Firestorm, Blizzard) né Inazuma Eleven (cartuccia “{{name}}”, codice {{code}})",
       "otherVersion": "Questa cartuccia è {{given}}, non {{wanted}}. Fornisci la tua cartuccia di {{wanted}}, oppure scegli {{given}} nel menu dei giochi in alto.",
       "notSupported": "È {{title}} ({{region}}, {{language}}, {{code}}): il launcher la riconosce, ma questa cartuccia non è ancora supportata",
       "modified": "Questa cartuccia è una versione modificata ({{variant}}) non ancora supportata",

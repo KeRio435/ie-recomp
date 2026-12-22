@@ -1,7 +1,7 @@
 //! The file names of older launchers and games, renamed once at startup (roadmap 6.4).
 //!
 //! The player's files of each version are named after its English name: `ie2firestorm.*` for
-//! Tempête de Feu (Fire Storm), `ie2blizzard.*` for Tempête de Glace (Blizzard). Older launchers
+//! Tempête de Feu (Firestorm), `ie2blizzard.*` for Tempête de Glace (Blizzard). Older launchers
 //! and games named them `ie2.*` and `ie2glace.*` (cartridge.rs, `Version::old_stem`). At each
 //! start, before anything reads them, the launcher renames what it finds under an old name:
 //!

@@ -1,7 +1,7 @@
-// Inazuma Eleven 2's two versions of one region in the game menu: Fire Storm and Blizzard side by
+// Inazuma Eleven 2's two versions of one region in the game menu: Firestorm and Blizzard side by
 // side in one card. The version played is lit (fire or ice); choosing the other one plays a short
 // transition before the switch: the glow slides across while embers rise and turn into falling
-// snowflakes (to Blizzard), or flakes melt into rising embers (to Fire Storm). With
+// snowflakes (to Blizzard), or flakes melt into rising embers (to Firestorm). With
 // prefers-reduced-motion, the switch happens at once, without the transition.
 import { motionReduced } from "../lib/accessibility";
 import { useEffect, useRef, useState } from "react";

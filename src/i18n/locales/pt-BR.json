@@ -171,7 +171,7 @@
     "origin": "{{version}} · {{region}}",
     "originTitle": "Feito com o cartucho {{code}}, uma versão diferente da escolhida: o launcher pergunta antes de abri-lo.",
     "versionShort": {
-      "fire": "Fire Storm",
+      "fire": "Firestorm",
       "ice": "Blizzard",
       "ie1": "Inazuma Eleven"
     },
@@ -1129,7 +1129,7 @@
     },
     "cartridge": {
       "notNds": "Este arquivo não é um cartucho de DS (.nds)",
-      "wrongGame": "Este não é Inazuma Eleven 2 (Fire Storm, Blizzard) nem Inazuma Eleven (cartucho “{{name}}”, código {{code}})",
+      "wrongGame": "Este não é Inazuma Eleven 2 (Firestorm, Blizzard) nem Inazuma Eleven (cartucho “{{name}}”, código {{code}})",
       "otherVersion": "Este cartucho é {{given}}, não {{wanted}}. Forneça seu cartucho de {{wanted}} ou escolha {{given}} no menu de jogos no topo.",
       "notSupported": "Este é {{title}} ({{region}}, {{language}}, {{code}}): o launcher o reconhece, mas este cartucho ainda não é suportado",
       "modified": "Este cartucho é uma versão modificada ({{variant}}) que ainda não é suportada",

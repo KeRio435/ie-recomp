@@ -327,7 +327,7 @@ pub fn set_enabled_for(root: &Path, v: &crate::cartridge::Version, id: &str, on:
 
 // ---------- installing and uninstalling: same rules as the old launcher (launcher/mods.cpp) ----------
 // Installing copies the folder or .zip into mods/ (the original is not touched). A mod.ini is
-// required, and its `game` (if given) must name a version of the game played (BEEF Fire Storm,
+// required, and its `game` (if given) must name a version of the game played (BEEF Firestorm,
 // BEBF Blizzard: "BEEF, BEBF" for both; YEEF for IE1; AXGP... for IE3 3DS; the game turns off a
 // mod made for another version). The other copies of the same mod (same name in mod.ini, version
 // not newer) give it their place in the list. On 3DS, `.zip` mods are unpacked into a folder in
@@ -343,7 +343,7 @@ pub fn fits_ie2(game: &str) -> bool {
 }
 
 /// A mod's game codes fit the game of version `v`: one of them is a version played by the same
-/// engine game (Fire Storm and Blizzard of one region, or all 6 EU IE3 3DS editions:
+/// engine game (Firestorm and Blizzard of one region, or all 6 EU IE3 3DS editions:
 /// `Version::config`), or there are none and `v` is IE2 (every mod made before IE1 was supported
 /// is IE2's). An IE2 mod is never shown nor enabled for IE1 or IE3, nor the reverse; a mod of the
 /// French cartridges is not one of the European ones (its text, its addresses).

@@ -736,7 +736,7 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
             randomizer: read_randomizer(&folder),
         }];
     }
-    // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
+    // A Firestorm save plays in Blizzard and the reverse (checked: a BEEF save continues its
     // story in the Blizzard game), and the European cartridges share their layout, so a save
     // only has to be of the same game (IE2 or IE1) and not Japanese for a European cartridge.
     let Some(group) = crate::cartridge::version_of_save(code).map(|v| v.saves) else { return Vec::new() };

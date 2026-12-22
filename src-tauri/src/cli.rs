@@ -10,7 +10,7 @@
 //! ```
 //!
 //! `--ie2firestorm`, `--ie2blizzard` and `--ie1` take that game's cartridge of any region the
-//! launcher supports (Fire Storm: French BEEF or European BEEP; Inazuma Eleven: YEEF, YEEP, YEEI):
+//! launcher supports (Firestorm: French BEEF or European BEEP; Inazuma Eleven: YEEF, YEEP, YEEI):
 //! its header says which version it is. Each version also has its own option, named after its
 //! files (`--ie2firestorm-en=`, `--ie1it=`...), for a player who keeps several regions. The
 //! Japanese Inazuma Eleven (YEEJ) is recognised, and refused as not supported yet.
@@ -103,7 +103,7 @@ fn region_name(region: &str) -> &str {
 /// The version's game, in English (the command line speaks English).
 fn english(v: &Version) -> &'static str {
     match &v.code[..3] {
-        "BEE" if v.region == "FR" => "Inazuma Eleven 2: Fire Storm",
+        "BEE" if v.region == "FR" => "Inazuma Eleven 2: Firestorm",
         "BEE" => "Inazuma Eleven 2: Firestorm",
         "BEB" => "Inazuma Eleven 2: Blizzard",
         "YEE" => "Inazuma Eleven",
@@ -116,7 +116,7 @@ pub fn title(v: &Version) -> String {
     format!("{} ({})", english(v), region_name(v.region))
 }
 
-/// What an option asks for: "Inazuma Eleven 2: Fire Storm (France, Europe, Spain or Italy)".
+/// What an option asks for: "Inazuma Eleven 2: Firestorm (France, Europe, Spain or Italy)".
 fn wanted(accepted: &[&'static Version]) -> String {
     let mut regions: Vec<&str> = Vec::new();
     for v in accepted {
@@ -204,7 +204,7 @@ const USAGE: &str = "Usage:
   IE-Recomp --prepare --data <folder> [--ie2firestorm=<cartridge>] [--ie2blizzard=<cartridge>] [--ie1=<cartridge>] [--ie3ogre=<dump>] [--dry-run]
   IE-Recomp --play --data <folder> [--game=ie2firestorm|ie2blizzard|ie1|ie3ogre|ie3bomb|ie3spark]
   IE-Recomp [--data <folder>]   (the launcher's window)
-A cartridge is your own dump (.nds or zipped for DS, decrypted .3ds/.cci for 3DS): Fire Storm and
+A cartridge is your own dump (.nds or zipped for DS, decrypted .3ds/.cci for 3DS): Firestorm and
 Blizzard from France, Europe, Spain or Italy (BEEF, BEBF, BEEP, BEBP, BEES, BEBS, BEEI, BEBI);
 Inazuma Eleven from France, Europe, Italy, Spain or Japan (YEEF, YEEP, YEEI, YEES, YEEJ);
 Inazuma Eleven 3 from Europe (AXGP, AXGZ, AXBP, AXBZ, AXSP, AXSZ). Its header says which one it is.
@@ -884,24 +884,24 @@ mod tests {
         // Nothing given, nothing kept.
         assert_eq!(run(&paths, Some(&sdk), &[], &b).0, EXIT_USAGE);
 
-        // The Blizzard cartridge given for Fire Storm: refused before anything is written.
+        // The Blizzard cartridge given for Firestorm: refused before anything is written.
         let blizzard = d.join("blizzard.nds");
         fake_cartridge(&blizzard, "BEBF");
         let (code, out, _) = run(&paths, Some(&sdk), &[(fire, blizzard.clone())], &b);
         assert_eq!(code, EXIT_WRONG_INPUT);
-        assert!(out.starts_with("wrong-input ie2firestorm This is the Inazuma Eleven 2: Blizzard (France) cartridge (BEBF). Choose your Inazuma Eleven 2: Fire Storm (France, Europe, Spain or Italy) cartridge (BEEF, BEEP, BEES or BEEI)."), "{out}");
+        assert!(out.starts_with("wrong-input ie2firestorm This is the Inazuma Eleven 2: Blizzard (France) cartridge (BEBF). Choose your Inazuma Eleven 2: Firestorm (France, Europe, Spain or Italy) cartridge (BEEF, BEEP, BEES or BEEI)."), "{out}");
         // A region not supported yet (Germany), another game, not a cartridge at all.
         let other = d.join("other.nds");
         fake_cartridge(&other, "BEED");
         let out = run(&paths, Some(&sdk), &[(fire, other.clone())], &b).1;
         assert!(out.contains("This cartridge's region (Germany, BEED) is not supported yet"), "{out}");
         fake_cartridge(&other, "BOEJ");
-        assert!(run(&paths, Some(&sdk), &[(fire, other.clone())], &b).1.contains("This is not Inazuma Eleven 2: Fire Storm"));
+        assert!(run(&paths, Some(&sdk), &[(fire, other.clone())], &b).1.contains("This is not Inazuma Eleven 2: Firestorm"));
         // A version's own option takes that version only.
         let eu = version_named("ie2firestorm-en").unwrap();
         let out = run(&paths, Some(&sdk), &[(eu, rom.clone())], &b).1;
-        assert!(out.starts_with("wrong-input ie2firestorm-en This is the Inazuma Eleven 2: Fire Storm (France) cartridge (BEEF). Choose your Inazuma Eleven 2: Firestorm (Europe) cartridge (BEEP)."), "{out}");
-        // The European cartridge for Fire Storm: recognised, but this kit plays the French ones only.
+        assert!(out.starts_with("wrong-input ie2firestorm-en This is the Inazuma Eleven 2: Firestorm (France) cartridge (BEEF). Choose your Inazuma Eleven 2: Firestorm (Europe) cartridge (BEEP)."), "{out}");
+        // The European cartridge for Firestorm: recognised, but this kit plays the French ones only.
         fake_cartridge(&other, "BEEP");
         let (code, _, err) = run(&paths, Some(&sdk), &[(fire, other.clone())], &b);
         assert_eq!(code, EXIT_FAILED);
@@ -967,11 +967,11 @@ mod tests {
         assert_eq!(run_prepare(&paths, Some(&sdk), &[(fire, rom.clone())], true, &b, &mut out, &mut err), EXIT_WRONG_INPUT);
         let out = String::from_utf8(out).unwrap();
         // (The fake cartridge is no real dump: its SHA-1 is not recognised.)
-        assert!(out.starts_with("wrong-input ie2firestorm This Inazuma Eleven 2: Fire Storm (France) cartridge dump is not recognised"), "{out}");
+        assert!(out.starts_with("wrong-input ie2firestorm This Inazuma Eleven 2: Firestorm (France) cartridge dump is not recognised"), "{out}");
         let (mut out, mut err) = (Vec::new(), Vec::new());
         assert_eq!(run_prepare(&paths, Some(&sdk), &[], true, &b, &mut out, &mut err), EXIT_OK);
         let out = String::from_utf8(out).unwrap();
-        assert!(out.starts_with("would build Inazuma Eleven 2: Fire Storm (France) (BEEF, ie2firestorm) with the kit's ie2fr from the kept copy") && out.ends_with("progress 1 Dry run: nothing was built\n"), "{out}");
+        assert!(out.starts_with("would build Inazuma Eleven 2: Firestorm (France) (BEEF, ie2firestorm) with the kit's ie2fr from the kept copy") && out.ends_with("progress 1 Dry run: nothing was built\n"), "{out}");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -1020,8 +1020,8 @@ mod tests {
             (version_named("ie2firestorm-en").unwrap(), cart("fs-fr", "BEEF")),
         ];
         let out = run(&paths, Some(&sdk), &inputs, &b).1;
-        // The last one is refused (BEEF given for the European Fire Storm option) before anything is built.
-        assert!(out.starts_with("wrong-input ie2firestorm-en This is the Inazuma Eleven 2: Fire Storm (France) cartridge (BEEF)."), "{out}");
+        // The last one is refused (BEEF given for the European Firestorm option) before anything is built.
+        assert!(out.starts_with("wrong-input ie2firestorm-en This is the Inazuma Eleven 2: Firestorm (France) cartridge (BEEF)."), "{out}");
         assert!(b.built.borrow().is_empty());
         let (code, out, err) = run(&paths, Some(&sdk), &inputs[..8], &b);
         assert_eq!((code, err.as_str()), (EXIT_OK, ""), "{out}");

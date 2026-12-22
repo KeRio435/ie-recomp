@@ -93,7 +93,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("android.wait", "The Android module is being built: wait for the end, or cancel it"),
     // Cartridge
     ("cartridge.notNds", "This file is not a DS cartridge (.nds)"),
-    ("cartridge.wrongGame", "This is neither Inazuma Eleven 2 (Fire Storm, Blizzard) nor Inazuma Eleven (cartridge “{name}”, code {code})"),
+    ("cartridge.wrongGame", "This is neither Inazuma Eleven 2 (Firestorm, Blizzard) nor Inazuma Eleven (cartridge “{name}”, code {code})"),
     ("cartridge.otherVersion", "This cartridge is {given}, not {wanted}. Give your {wanted} cartridge, or choose {given} in the game menu at the top."),
     ("cartridge.notSupported", "This is {title} ({region}, {language}, {code}): the launcher recognises it, but this cartridge is not supported yet"),
     ("cartridge.modified", "This cartridge is a modified version ({variant}) that is not supported yet"),

@@ -198,7 +198,7 @@ fn region_name(region: &str) -> Option<&'static str> {
 }
 
 /// The version a save belongs to, from its game code: its own version when the launcher knows
-/// it, else a version of the same game (the code's first three letters: BEE Fire Storm, BEB
+/// it, else a version of the same game (the code's first three letters: BEE Firestorm, BEB
 /// Blizzard, YEE Inazuma Eleven) with the same save layout: the European cartridges (BEEF, BEEP,
 /// BEBS...) share theirs, a Japanese save (…J) only goes with a Japanese version.
 pub fn version_of_save(code: &str) -> Option<&'static Version> {
@@ -625,7 +625,7 @@ fn merge_kit(dir: &Path) -> (Vec<OwnedVersion>, Vec<OwnedKnown>) {
     (out, dumps)
 }
 
-/// The game code of IE2 Fire Storm, the first version.
+/// The game code of IE2 Firestorm, the first version.
 pub const GAME_CODE: &[u8; 4] = b"BEEF";
 /// The game code of Inazuma Eleven 1 (French cartridge).
 pub const IE1_CODE: &str = "YEEF";
@@ -636,7 +636,7 @@ fn same_game(v: &Version) -> impl Iterator<Item = &'static Version> + '_ {
     versions().iter().filter(move |x| x.game == v.game)
 }
 
-/// The versions played by the same engine game as `v` (Fire Storm and Blizzard of one region):
+/// The versions played by the same engine game as `v` (Firestorm and Blizzard of one region):
 /// they share their tables, so one's cartridge stands in for the other's.
 pub fn same_config(v: &Version) -> impl Iterator<Item = &'static Version> + '_ {
     versions().iter().filter(move |x| x.config == v.config)

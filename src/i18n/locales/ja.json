@@ -198,7 +198,7 @@
     "importAnyway": "このまま取り込む",
     "dontAskAgain": "今後このメッセージを表示しない",
     "versionShort": {
-      "fire": "Fire Storm",
+      "fire": "Firestorm",
       "ice": "Blizzard",
       "ie1": "Inazuma Eleven"
     },
@@ -1516,7 +1516,7 @@
     },
     "cartridge": {
       "notNds": "このファイルは DS のカートリッジ（.nds）ではありません",
-      "wrongGame": "Inazuma Eleven 2（Fire Storm、Blizzard）でも Inazuma Eleven でもありません（カートリッジ「{{name}}」、コード {{code}}）",
+      "wrongGame": "Inazuma Eleven 2（Firestorm、Blizzard）でも Inazuma Eleven でもありません（カートリッジ「{{name}}」、コード {{code}}）",
       "otherVersion": "このカートリッジは {{given}} で、{{wanted}} ではありません。{{wanted}} のカートリッジを指定するか、上部のゲームメニューで {{given}} を選んでください。",
       "notSupported": "これは {{title}}（{{region}}、{{language}}、{{code}}）です。ランチャーは認識していますが、このカートリッジにはまだ対応していません",
       "modified": "このカートリッジは改変されたバージョン（{{variant}}）で、まだ対応していません",

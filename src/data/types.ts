@@ -27,7 +27,7 @@ export interface Save {
   /** Date of the last game (ISO). */
   lastPlayed: string;
   art: ArtId;
-  /** The game code of the cartridge that made it: BEEF (Fire Storm, French), BEBS (Blizzard,
+  /** The game code of the cartridge that made it: BEEF (Firestorm, French), BEBS (Blizzard,
    *  Spanish)… Every version plays every save; the list tags those of another cartridge. */
   code?: string;
   /** True when a 3DS edition folder exists (e.g. achievements or pre-allocated save) without an active save slot. */
@@ -125,7 +125,7 @@ export interface Game {
   /** Its name in the interface (`games.<id>`); a version the launcher does not know yet (added by
    *  the kit) has none: its `title` stands in. */
   nameKey: string;
-  /** The game it is a version of: "ie2" (Fire Storm, Blizzard), "ie1" or "ie3" (none: ie2). */
+  /** The game it is a version of: "ie2" (Firestorm, Blizzard), "ie1" or "ie3" (none: ie2). */
   game?: string;
   /** Console platform: "nds" or "3ds" (none: "nds"). */
   platform?: "nds" | "3ds";
