@@ -1144,6 +1144,36 @@ export async function onlineSetLook(look: number): Promise<number> {
   return invoke<number>("online_set_look", { look });
 }
 
+/** The player's online preferences, saved on the account (`GET/PATCH /v1/online/preferences`).
+ *  The server applies `appearOffline` and `friendRequests`; the game gets the others at launch
+ *  (`NTR_ONLINE_SHOW_NAMES`...). The chat filter is always strict: not a setting. */
+export interface OnlinePreferences {
+  appearOffline: boolean;
+  friendRequests: OnlineFriendRequests;
+  friendOnlineNotify: boolean;
+  defaultChatChannel: OnlineChatChannel;
+  showNames: boolean;
+  chatBubbles: boolean;
+  /** Global chat opens at 16: the choice is not offered before. */
+  chatRestrictedByAge: boolean;
+}
+export const FRIEND_REQUEST_CHOICES = ["everyone", "friends_of_friends", "nobody"] as const;
+export type OnlineFriendRequests = (typeof FRIEND_REQUEST_CHOICES)[number];
+export const CHAT_CHANNEL_CHOICES = ["local", "lang", "global"] as const;
+export type OnlineChatChannel = (typeof CHAT_CHANNEL_CHOICES)[number];
+export type OnlinePreferencesPatch = Partial<Omit<OnlinePreferences, "chatRestrictedByAge">>;
+
+export async function onlinePreferences(): Promise<OnlinePreferences> {
+  if (!inTauri) return preview.previewPreferences();
+  return invoke<OnlinePreferences>("online_preferences");
+}
+
+/** Saves some preferences; returns them all as the server kept them. */
+export async function onlineSetPreferences(patch: OnlinePreferencesPatch): Promise<OnlinePreferences> {
+  if (!inTauri) return preview.previewSetPreferences(patch);
+  return invoke<OnlinePreferences>("online_set_preferences", { patch });
+}
+
 export async function onlineQueueJoin(): Promise<OnlineQueueState> {
   if (!inTauri) throw new Error("Online queue is only available in the desktop launcher");
   return invoke<OnlineQueueState>("online_queue_join");

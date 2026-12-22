@@ -605,7 +605,8 @@ fn online_save_final(
 /// asks again a few seconds later), starts the local tunnel to the server and starts the game
 /// with `NTR_SAVE`, `NTR_ONLINE_SERVER`, `NTR_ONLINE_TICKET` and `NTR_ONLINE_CHARACTER_ID`
 /// (engine `docs/online/IE1-PROTOCOL.md`), plus `NTR_ONLINE_TICKET_URL` and `NTR_ONLINE_TICKET_KEY`
-/// for the game to reconnect by itself after a drop (engine `docs/online/IE1-RECONNECT.md`). When the game closes, the tunnel stops and a changed
+/// for the game to reconnect by itself after a drop (engine `docs/online/IE1-RECONNECT.md`), and the
+/// player's preferences (`NTR_ONLINE_SHOW_NAMES`... engine `docs/online/IE1-PREFERENCES.md`). When the game closes, the tunnel stops and a changed
 /// save is sent to the server (`online-save-synced`). A restart from the pause menu asks for a
 /// fresh ticket, the first one being spent.
 #[tauri::command]
@@ -692,6 +693,9 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         let tunnel = online_tunnel::start(upstream, &ws_path, Some(refresher)).map_err(|e| account::api_err_with("online.errors.tunnelFailed", &[("detail", e.to_string())], "Could not open the local online connection"))?;
         let server_ws = tunnel.ws_url(&ws_path);
         let ticket_url = tunnel.ticket_refresh_url();
+        // The player's preferences for the game (names, chat, friend notices): the defaults if the
+        // server cannot be read now; playing is never blocked for them.
+        let prefs_env = account::online_preferences(&root, &base).unwrap_or_default().engine_env();
         let reserved = OPS.reserve_game().map_err(fail)?;
         let app_settings = settings::load(&d.data);
         let mut pending_ticket = Some(ticket);
@@ -714,6 +718,9 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
                 .env("NTR_ONLINE_TICKET_URL", &ticket_url)
                 .env("NTR_ONLINE_TICKET_KEY", &ticket_key)
                 .env_remove("NTR_ONLINE_RECONNECT_MATCH_ID");
+            for (name, value) in &prefs_env {
+                cmd.env(name, value);
+            }
             Ok(())
         });
         let child = spawn().map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e))?;
@@ -2566,6 +2573,29 @@ async fn online_create_character(cartridge: String, name: String, team_name: Str
     .map_err(|e| e.to_string())?
 }
 
+/// The account's online preferences (Multiplayer › Settings).
+#[tauri::command]
+async fn online_preferences() -> Result<account::OnlinePreferences, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::online_preferences(&root(), &base)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Changes some online preferences; returns them all as the server saved them. The game gets the
+/// new ones at its next launch.
+#[tauri::command]
+async fn online_set_preferences(patch: account::OnlinePreferencesPatch) -> Result<account::OnlinePreferences, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = account::require_server_url()?;
+        account::online_set_preferences(&root(), &base, &patch)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Changes the online character's look; returns the look kept by the server.
 #[tauri::command]
 async fn online_set_look(look: u16) -> Result<u16, String> {
@@ -2715,7 +2745,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_set_look, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_save_progress, online_submit_report])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_set_look, online_preferences, online_set_preferences, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_save_progress, online_submit_report])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }

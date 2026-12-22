@@ -16,7 +16,7 @@ import { Confirm } from "../components/Dialogs";
 import { Credits } from "../components/Credits";
 import { AndroidSection } from "../components/AndroidExport";
 import { AccountSettingsSection } from "../components/AccountCloud";
-import { CLOUD_CHANGED, accountStatus, type AccountStatus } from "../lib/cloud";
+import { CHAT_CHANNEL_CHOICES, CLOUD_CHANGED, FRIEND_REQUEST_CHOICES, accountStatus, onlinePreferences, onlineSetPreferences, type AccountStatus, type OnlinePreferences, type OnlinePreferencesPatch } from "../lib/cloud";
 import { autoWide, displayScreenControls, effectiveRendererApi, hasGpuShaders, rendererApis, scales, scales3ds, wides, wides3ds } from "../lib/scale";
 import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
@@ -45,7 +45,7 @@ export function nextSettingsSection(ids: readonly string[], current: string, key
 const ANDROID_PAGE = false;
 
 const sections: [string, FilledName][] = ([
-  ["display", "monitor"], ["controls", "pad"], ["saves", "save"], ["language", "globe"], ["launcher", "sliders"], ["updates", "refresh"], ["folders", "folder"], ["android", "phone"], ["advanced", "bolt"], ["about", "info"], ["credits", "medal"],
+  ["online", "jersey"], ["display", "monitor"], ["controls", "pad"], ["saves", "save"], ["language", "globe"], ["launcher", "sliders"], ["updates", "refresh"], ["folders", "folder"], ["android", "phone"], ["advanced", "bolt"], ["about", "info"], ["credits", "medal"],
 ] as [string, FilledName][]).filter(([id]) => ANDROID_PAGE || id !== "android");
 
 /** A setting: its name, one plain sentence (`desc` replaces settings.<k>.desc), its control. */
@@ -356,15 +356,60 @@ function FoldersSection({ onNote }: { onNote: (n: Note) => void }) {
   );
 }
 
+/** Settings › Online (Multiplayer side only): the player's preferences, saved on the account by
+ *  the server. Appear offline and friend requests are applied by the server at once; the names,
+ *  the chat and the friend notices go to the game at its next launch. The chat filter is shown,
+ *  never settable (a strict filter that cannot be turned off). */
+export function OnlinePrefsSection({ onNote }: { onNote: (n: Note) => void }) {
+  const { t } = useTranslation();
+  const [p, setP] = useState<OnlinePreferences | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    onlinePreferences().then((v) => { if (alive) setP(v); }).catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, []);
+  const change = (patch: OnlinePreferencesPatch) => {
+    if (!p) return;
+    const before = p;
+    setP({ ...p, ...patch });
+    onlineSetPreferences(patch).then(setP).catch((e) => { setP(before); onNote({ text: errorText(e, t), error: true }); });
+  };
+  if (failed) return <p className="opt-note">{t("settings.online.unavailable")}</p>;
+  if (!p) return null;
+  const channels = CHAT_CHANNEL_CHOICES.filter((c) => c !== "global" || !p.chatRestrictedByAge);
+  return (
+    <>
+      <div className="vt binder-vt">{t("settings.online.privacy")}</div>
+      <Opt k="online.appearOffline"><Toggle on={p.appearOffline} onChange={(v) => change({ appearOffline: v })} /></Opt>
+      <Opt k="online.friendRequests"><Pick values={[...FRIEND_REQUEST_CHOICES]} labels={FRIEND_REQUEST_CHOICES.map((c) => t(`settings.online.friendRequests.choices.${c}`))}
+        value={p.friendRequests} onChange={(v) => change({ friendRequests: v as OnlinePreferences["friendRequests"] })} /></Opt>
+      <Opt k="online.friendOnlineNotify"><Toggle on={p.friendOnlineNotify} onChange={(v) => change({ friendOnlineNotify: v })} /></Opt>
+      <div className="vt binder-vt">{t("settings.online.inGame")}</div>
+      <Opt k="online.showNames"><Toggle on={p.showNames} onChange={(v) => change({ showNames: v })} /></Opt>
+      <Opt k="online.chatBubbles"><Toggle on={p.chatBubbles} onChange={(v) => change({ chatBubbles: v })} /></Opt>
+      <Opt k="online.chatChannel" desc={p.chatRestrictedByAge ? t("settings.online.chatChannel.descYoung") : undefined}>
+        <Pick values={[...channels]} labels={channels.map((c) => t(`settings.online.chatChannel.choices.${c}`))}
+          value={p.defaultChatChannel === "global" && p.chatRestrictedByAge ? "local" : p.defaultChatChannel}
+          onChange={(v) => change({ defaultChatChannel: v as OnlinePreferences["defaultChatChannel"] })} /></Opt>
+      <Opt k="online.chatFilter"><Tag>{t("settings.online.chatFilter.always")}</Tag></Opt>
+      <p className="opt-note">{t("settings.online.note")}</p>
+    </>
+  );
+}
+
 /** The Settings pages of the Solo side only: the Multiplayer side has no solo saves, folders or
  *  Android export, and its account is a page of its own. */
 export const soloOnlySettings = ["saves", "folders", "android", "account"];
+/** Pages of the Multiplayer side only. */
+export const multiOnlySettings = ["online"];
 /** Launcher-wide pages kept on the Solo side only: the Multiplayer side shows what applies to the game played online. */
 export const multiHiddenSettings = ["updates", "about", "credits"];
 
 /** The settings the search finds: page, translation key (settings.<key>.name), icon. */
 export const searchableSettings: [string, string, FilledName][] = [
   ...["mode", "widescreen", "secondWindow", "layout", "swap", "resolution3d", "filter", "fpsCap", "interpolate", "textures", "vsync", "renderer", "antialiasing", "upscaler"].map((k): [string, string, FilledName] => ["display", k, "monitor"]),
+  ...["appearOffline", "friendRequests", "friendOnlineNotify", "showNames", "chatBubbles", "chatChannel"].map((k): [string, string, FilledName] => ["online", `online.${k}`, "jersey"]),
   ["controls", "buttonIcons", "pad"],
   ["controls", "binder", "pad"],
   ...["backups", "space", "states", "backupsFolder"].map((k): [string, string, FilledName] => ["saves", k, "save"]),
@@ -453,13 +498,12 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
   const ctrLanguages = ["auto", "en", "fr", "de", "it", "es"];
   const visibleSections: [string, FilledName][] = multi
     ? sections.filter(([id]) => !soloOnlySettings.includes(id) && !multiHiddenSettings.includes(id))
-    : accountSt?.configured
-    ? [
-        ...sections.slice(0, sections.findIndex(([id]) => id === "advanced")),
-        ["account", "lock"],
-        ...sections.slice(sections.findIndex(([id]) => id === "advanced")),
-      ]
-    : sections;
+    : (() => {
+        const solo = sections.filter(([id]) => !multiOnlySettings.includes(id));
+        if (!accountSt?.configured) return solo;
+        const at = solo.findIndex(([id]) => id === "advanced");
+        return [...solo.slice(0, at), ["account", "lock"] as [string, FilledName], ...solo.slice(at)];
+      })();
   const activeSection = visibleSections.some(([id]) => id === section) ? section : "display";
   const optsRef = useRef<HTMLDivElement>(null);
   const sideMenuRef = useRef<HTMLDivElement>(null);
@@ -515,7 +559,8 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
   let body: ReactNode = null;
   // Which file a setting goes to: the display is the version's own, the controls the whole game's.
   const family = game ? t(`games.family.${game.game}`, { defaultValue: gameName(t, game) }) : "";
-  if (activeSection === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} family={family} />;
+  if (activeSection === "online") body = <OnlinePrefsSection onNote={onNote} />;
+  else if (activeSection === "display") body = g && <DisplaySection g={g} save={save} ctr={ctr} family={family} />;
   else if (activeSection === "saves") body = <BackupsSection onNote={onNote} />;
   else if (activeSection === "folders") body = <FoldersSection onNote={onNote} />;
   else if (activeSection === "updates") body = <UpdatesSection onNews={onNews} />;

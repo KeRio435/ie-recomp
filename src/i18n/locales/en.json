@@ -439,7 +439,8 @@
       "display": "Display",
       "advanced": "Advanced",
       "android": "Android",
-      "account": "Account"
+      "account": "Account",
+      "online": "Online"
     },
     "buttonIcons": {
       "name": "Button icons",
@@ -838,6 +839,52 @@
     "pip": {
       "name": "Picture-in-picture",
       "desc": "Shows the second 3DS screen as a small overlay over the main screen."
+    },
+    "online": {
+      "privacy": "Privacy and friends",
+      "inGame": "In the game",
+      "appearOffline": {
+        "name": "Appear offline",
+        "desc": "Your friends and your club see you offline and are not told when you play"
+      },
+      "friendRequests": {
+        "name": "Friend requests",
+        "desc": "Who can send you a friend request",
+        "choices": {
+          "everyone": "Everyone",
+          "friends_of_friends": "Friends of friends",
+          "nobody": "Nobody"
+        }
+      },
+      "friendOnlineNotify": {
+        "name": "Friend online notice",
+        "desc": "A line in the chat when one of your friends comes online"
+      },
+      "showNames": {
+        "name": "Player names",
+        "desc": "The names above the other players on the map"
+      },
+      "chatBubbles": {
+        "name": "Chat over the game",
+        "desc": "The players' messages shown over the game; off, you see them when you open the chat"
+      },
+      "chatChannel": {
+        "name": "Chat channel",
+        "desc": "Where your messages go when you open the chat; Tab changes it in the game",
+        "descYoung": "Where your messages go when you open the chat; global chat opens at 16",
+        "choices": {
+          "local": "This map",
+          "lang": "My language",
+          "global": "Everyone"
+        }
+      },
+      "chatFilter": {
+        "name": "Chat filter",
+        "desc": "Insults and links are always blocked, for everyone",
+        "always": "Always on"
+      },
+      "note": "Saved on your account. Privacy applies at once; the game uses the rest at its next launch.",
+      "unavailable": "Sign in and create your online character to change these settings."
     }
   },
   "logs": {
@@ -1949,7 +1996,11 @@
       "saveConflict": "Your online save changed on the server in the meantime: start the game online again to get the latest one.",
       "saveRefused": "The server refused this online save ({{reason}}).",
       "savePending": "Your last online save is still waiting for the server. Try again in a moment.",
-      "badLook": "This look can't be chosen."
+      "badLook": "This look can't be chosen.",
+      "friendRequestsClosed": "This player does not accept friend requests.",
+      "friendRequestsFriendsOfFriends": "This player only accepts requests from friends of their friends.",
+      "globalChatAge": "Global chat opens at 16.",
+      "badPreference": "This choice is not available."
     },
     "play": {
       "title": "Play online",
