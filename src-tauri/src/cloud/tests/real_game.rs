@@ -7,7 +7,6 @@
 //!
 //! ```text
 //! IE_REAL_GAME=<data folder> IE_REAL_SAVE=<a .sav> IE_REAL_CODE=YEEF|BEEF \
-//!   [IE_REAL_OLD=<data folder of an older kit> IE_REAL_OLD_INPUT=<buttons: continue, save, frames>] \
 //!   cargo test --lib real_game -- --ignored --nocapture
 //! ```
 
@@ -15,7 +14,6 @@ use super::*;
 use crate::save_edit::Edit;
 
 struct Real {
-    root: PathBuf,
     exe: PathBuf,
     pak: PathBuf,
     rom: PathBuf,
@@ -31,7 +29,7 @@ fn real(var: &str, code: &str) -> Option<Real> {
     let pak = crate::prepare::pak(&paths, v);
     let rom = crate::prepare::cartridge_copy(&paths, v);
     assert!(exe.is_file() && pak.is_file() && rom.is_file(), "{}: not prepared", from.display());
-    Some(Real { root: from, exe, pak, rom, stem: v.stem })
+    Some(Real { exe, pak, rom, stem: v.stem })
 }
 
 /// The game without a window, on `data/saves/<id>`; its log.
@@ -177,7 +175,7 @@ fn the_game_gets_the_save_the_player_chose() {
     assert!(log.contains(&format!("{id}: new game")), "{log}");
     println!("{:8} delete: new game", game.stem);
     let back = saves::restore(&saves_dir, id).unwrap();
-    assert_eq!(back, id);
+    let id = back.as_str(); // another name when the new game took it
     desk.play("put back", id, 111_101, "our file");
     // The .sav alone removed (the launcher 0.1.33 leaves our file behind).
     let kept = desk.bytes(id);
@@ -223,26 +221,26 @@ fn the_game_gets_the_save_the_player_chose() {
     std::fs::write(&sav, &other).unwrap();
     desk.play("save cut by a crash, then a copy by hand", id, 111_102, "taken from the .sav");
 
-    // An older kit plays on, on the same files; then the new one again, twice.
-    if let (Some(older), Ok(input)) = (real("IE_REAL_OLD", &code), std::env::var("IE_REAL_OLD_INPUT")) {
-        for stale_note in [false, true] {
-            let before = desk.bytes(id);
-            let stale = std::fs::read(&ours).unwrap();
-            let (frames, keys) = input.split_once('|').unwrap();
-            let log = run(&older, &data, id, frames.parse().unwrap(), &[("NTR_INPUT", keys)]);
-            assert!(!log.contains(".iesave"), "the older kit does not know our file");
-            let played = desk.bytes(id);
-            assert!(at(&played, 0x50) > at(&before, 0x50), "the older kit saved: {log}");
-            assert_eq!(std::fs::read(&ours).unwrap(), stale, "our file is now behind");
-            let mut what = "older kit played, back to the new one";
-            if stale_note {
-                std::fs::write(&note, format!("{} {}", crc32fast::hash(&before), print_of(&other))).unwrap();
-                what = "the same, after a save the new kit could not finish";
-            }
-            desk.play(what, id, 111_102, "taken from the .sav");
+    // The game as an older kit runs it (the .sav alone, our file unknown), on the same files; then
+    // the new one again, twice.
+    for stale_note in [false, true] {
+        let before = desk.bytes(id);
+        let stale = std::fs::read(&ours).unwrap();
+        let log = run(&game, &data, id, 1000, &[
+            ("NTR_SAVE_FORMAT", "chip"),
+            ("NTR_ONLINE_BOOT_TEST", "1"),
+            ("NTR_ONLINE_IE2", "1"),
+            ("NTR_ONLINE_AUTOSAVE_SECS", "10"),
+        ]);
+        assert!(at(&desk.bytes(id), 0x50) > at(&before, 0x50), "the older kit saved: {log}");
+        assert_eq!(std::fs::read(&ours).unwrap(), stale, "our file is now behind");
+        let mut what = "older kit played, back to the new one";
+        if stale_note {
+            std::fs::write(&note, format!("{} {}", crc32fast::hash(&before), print_of(&other))).unwrap();
+            what = "the same, after a save the new kit could not finish";
         }
+        desk.play(what, id, 111_102, "taken from the .sav");
     }
     let _ = std::fs::remove_dir_all(&data);
     let _ = std::fs::remove_dir_all(&pc2);
-    let _ = game.root;
 }
