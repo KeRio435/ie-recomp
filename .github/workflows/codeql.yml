@@ -1,0 +1,55 @@
+# Code scanning: GitHub CodeQL (free on public repositories, no account, no token) on the React
+# front end (TypeScript) and the Tauri back end (Rust). Neither needs a build for the analysis,
+# so the job stays short. Results: Security tab > Code scanning.
+name: CodeQL
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - "src/**"
+      - "src-tauri/src/**"
+      - "src-tauri/Cargo.*"
+      - "scripts/**"
+      - "package*.json"
+      - ".github/workflows/codeql.yml"
+  schedule:
+    - cron: "23 5 * * 1" # every Monday
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, rust]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-and-quality
+          config: |
+            paths-ignore:
+              - node_modules
+              - dist
+              - src-tauri/target
+              - src-tauri/gen
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
