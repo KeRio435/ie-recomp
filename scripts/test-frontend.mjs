@@ -245,6 +245,7 @@ const keys = await import("../src/lib/keys.ts");
 const editorRules = await import("../src/lib/editorRules.ts");
 const randomizerLib = await import("../src/lib/randomizer.ts");
 const editor3dsLib = await import("../src/lib/editor3ds.ts");
+const nativeModsLib = await import("../src/lib/nativeMods.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
 const notesCheck = await import("./check-version-notes.mjs");
@@ -3412,5 +3413,36 @@ describe("src/pages/Editor3ds.tsx: IE3 stats, special techniques and teams (road
     }
     const fr = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8")).editor;
     assert.ok(/choisis-la/.test(fr.ie3LangNote), "French says « tu »");
+  });
+});
+
+describe("src/lib/nativeMods.ts", () => {
+  beforeEach(() => harness.resetStorage());
+  const native = (extra = {}) => ({ id: "x", version: "1", apiVersion: 1, platforms: ["windows"], hooks: [], dependencies: [], hash: "abc", ...extra });
+
+  test("the trust warning shows once per build of a mod, and never for a blocked one", () => {
+    const m = { id: "x", name: "X", description: "", version: "1", author: "", enabled: false, native: native() };
+    assert.ok(nativeModsLib.needsTrustPrompt(m, true));
+    assert.ok(!nativeModsLib.needsTrustPrompt(m, false));
+    assert.ok(!nativeModsLib.needsTrustPrompt({ ...m, native: undefined }, true));
+    nativeModsLib.trustNative("abc");
+    assert.ok(nativeModsLib.nativeTrusted("abc"));
+    assert.ok(!nativeModsLib.needsTrustPrompt(m, true));
+    // A new build (another hash) asks again.
+    assert.ok(nativeModsLib.needsTrustPrompt({ ...m, native: native({ hash: "def" }) }, true));
+    const blocked = { ...m, native: native({ hash: "zzz", problem: "apiNewer" }) };
+    assert.ok(nativeModsLib.nativeBlocked(blocked) && !nativeModsLib.needsTrustPrompt(blocked, true));
+  });
+
+  test("unmet dependencies, the mock's refusal and the error text", async () => {
+    const m = { id: "x", name: "X", description: "", version: "1", author: "", enabled: false,
+      native: native({ dependencies: [{ id: "a", version: "", state: "ok" }, { id: "b", version: "1.2", state: "missing" }] }) };
+    assert.deepEqual(nativeModsLib.unmetDependencies(m).map((d) => d.id), ["b"]);
+    const t = (k, o) => (k === "errors.mods.nativeBlocked" ? `blocked ${o.id}: ${o.problem}` : k === "mods.native.problem.apiNewer" ? "newer" : o?.defaultValue ?? k);
+    assert.equal(errors.errorText(new Error(JSON.stringify({ code: "mods.nativeBlocked", params: { id: "x", problem: "apiNewer" } })), t), "blocked x: newer");
+    const page = readFileSync(join(srcDir, "pages", "Mods.tsx"), "utf8");
+    for (const s of ["mods.native.badge", "NativeDetails", "nativeBlocked(", "mods.native.depsWarn"]) assert.ok(page.includes(s), s);
+    const fr = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8")).mods.native;
+    assert.ok(/n’installe que des mods de sources de confiance/.test(fr.trustText), "French says « tu »");
   });
 });

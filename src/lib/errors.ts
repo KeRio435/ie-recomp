@@ -36,6 +36,8 @@ export function errorText(e: unknown, t: TFunction): string {
       params.current = [c.game, c.region].filter(Boolean).join(" — ") || String(params.current);
     }
   }
+  // A native mod that cannot run here: the reason in the player's language.
+  if (f.code === "mods.nativeBlocked" && params.problem) params.problem = t(`mods.native.problem.${params.problem}`, { defaultValue: String(params.problem) });
   const text = t(key, { ...params, defaultValue: "" });
   return text && text !== key ? text : f.message || f.code;
 }

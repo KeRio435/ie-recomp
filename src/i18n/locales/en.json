@@ -320,7 +320,57 @@
     "conflictLoses_other": "“{{name}}” also replaces these {{count}} files and comes later: its versions are used, not this mod's.",
     "conflictMore_one": "and {{count}} more",
     "conflictMore_other": "and {{count}} more",
-    "everyIe2": "Every version of Inazuma Eleven 2"
+    "everyIe2": "Every version of Inazuma Eleven 2",
+    "native": {
+      "badge": "code",
+      "badgeTitle": "Native mod: it runs code on your PC",
+      "cannotRun": "Cannot run",
+      "cannotRunTitle": "This mod cannot run here.",
+      "depsTitle": "Some mods it needs are missing or turned off",
+      "depsTag_one": "{{count}} dependency",
+      "depsTag_other": "{{count}} dependencies",
+      "depsWarn_one": "{{count}} mod it needs is missing, turned off or too old: the game will turn this mod off.",
+      "depsWarn_other": "{{count}} mods it needs are missing, turned off or too old: the game will turn this mod off.",
+      "trustShort": "This mod runs code on your PC: only install mods from sources you trust.",
+      "trustTitle": "Turn on “{{name}}”?",
+      "trustText": "This mod runs code on your PC: only install mods from sources you trust. It can change anything in the game, and it is never loaded online.",
+      "trustOk": "Turn it on",
+      "trustHooks_one": "It declares {{count}} game function it changes (listed on the Mods page).",
+      "trustHooks_other": "It declares {{count}} game functions it changes (listed on the Mods page).",
+      "type": "Type",
+      "typeValue": "Native mod (code)",
+      "library": "Library",
+      "api": "Mod API",
+      "apiValue": "v{{mod}} (game: v{{kit}})",
+      "apiVersions": "It needs mod API v{{mod}}; your game has v{{kit}}.",
+      "platformsOnly": "Made for: {{list}}.",
+      "hooks_one": "{{count}} function hooked",
+      "hooks_other": "{{count}} functions hooked",
+      "noHooks": "It hooks no function of the game.",
+      "everyVersion": "Every version",
+      "dependencies_one": "{{count}} dependency",
+      "dependencies_other": "{{count}} dependencies",
+      "noDependencies": "It needs no other mod.",
+      "os": {
+        "windows": "Windows",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "problem": {
+        "zip": "A code mod must be a folder: unzip it into mods/.",
+        "manifest": "Its mod.json cannot be read.",
+        "noLibrary": "It has no library for this system.",
+        "libraryMissing": "Its library for this system is missing from the folder.",
+        "apiNewer": "It was made for a newer version of the game: update the game.",
+        "kitTooOld": "This version of the game cannot load code mods yet: update the game."
+      },
+      "dep": {
+        "ok": "Turned on",
+        "missing": "Not installed",
+        "disabled": "Turned off",
+        "old": "Too old"
+      }
+    }
   },
   "achievements": {
     "title": "Achievements",
@@ -1549,7 +1599,8 @@
       "removeFailed": "Could not remove {{id}}: {{detail}}",
       "notEnabled": "“{{id}}” is not turned on: only mods in use have a place in the order",
       "notDeleted": "“{{id}}” is not an uninstalled mod",
-      "restoreFailed": "Could not put {{id}} back: {{detail}}"
+      "restoreFailed": "Could not put {{id}} back: {{detail}}",
+      "nativeBlocked": "“{{id}}” is a code mod that cannot run here: {{problem}}"
     },
     "shots": {
       "notAShot": "“{{id}}” is not a screenshot from the screenshots folder",

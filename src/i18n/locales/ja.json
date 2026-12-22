@@ -306,7 +306,52 @@
     "conflictWins_other": "「{{name}}」もこれらのファイル（{{count}}個）を置き換えます。このMODのほうが後なので、こちらが使われます。",
     "conflictLoses_other": "「{{name}}」もこれらのファイル（{{count}}個）を置き換え、後に読み込まれます。このMODではなく、あちらが使われます。",
     "conflictMore_other": "ほか {{count}}個",
-    "everyIe2": "Inazuma Eleven 2 のすべてのバージョン"
+    "everyIe2": "Inazuma Eleven 2 のすべてのバージョン",
+    "native": {
+      "badge": "コード",
+      "badgeTitle": "ネイティブMOD：PCでコードを実行します",
+      "cannotRun": "実行できません",
+      "cannotRunTitle": "このMODはここでは実行できません。",
+      "depsTitle": "必要なMODが見つからないか、オフになっています",
+      "depsTag_other": "依存 {{count}}件",
+      "depsWarn_other": "必要なMOD {{count}}件が見つからないか、オフか、古すぎます：ゲームはこのMODをオフにします。",
+      "trustShort": "このMODはPCでコードを実行します：信頼できる入手元のMODだけをインストールしてください。",
+      "trustTitle": "「{{name}}」をオンにしますか？",
+      "trustText": "このMODはPCでコードを実行します：信頼できる入手元のMODだけをインストールしてください。ゲームのあらゆる部分を変更でき、オンラインでは読み込まれません。",
+      "trustOk": "オンにする",
+      "trustHooks_other": "変更するゲームの関数を {{count}}個 宣言しています（一覧はMODページにあります）。",
+      "type": "種類",
+      "typeValue": "ネイティブMOD（コード）",
+      "library": "ライブラリ",
+      "api": "MOD API",
+      "apiValue": "v{{mod}}（ゲーム：v{{kit}}）",
+      "apiVersions": "MOD API v{{mod}} が必要です。お使いのゲームは v{{kit}} です。",
+      "platformsOnly": "対応：{{list}}。",
+      "hooks_other": "変更する関数 {{count}}個",
+      "noHooks": "ゲームの関数を変更しません。",
+      "everyVersion": "すべてのバージョン",
+      "dependencies_other": "依存 {{count}}件",
+      "noDependencies": "ほかのMODは必要ありません。",
+      "os": {
+        "windows": "Windows",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "problem": {
+        "zip": "コードMODはフォルダーである必要があります：mods/ に展開してください。",
+        "manifest": "mod.json を読み込めません。",
+        "noLibrary": "このシステム用のライブラリがありません。",
+        "libraryMissing": "このシステム用のライブラリがフォルダーにありません。",
+        "apiNewer": "より新しいバージョンのゲーム向けです：ゲームを更新してください。",
+        "kitTooOld": "このバージョンのゲームはまだコードMODを読み込めません：ゲームを更新してください。"
+      },
+      "dep": {
+        "ok": "オン",
+        "missing": "未インストール",
+        "disabled": "オフ",
+        "old": "古すぎます"
+      }
+    }
   },
   "achievements": {
     "title": "実績",
@@ -1527,7 +1572,8 @@
       "removeFailed": "{{id}} を削除できませんでした: {{detail}}",
       "notEnabled": "「{{id}}」はオンになっていません。読み込み順に入るのは使用中のMODだけです",
       "notDeleted": "「{{id}}」はアンインストールしたMODではありません",
-      "restoreFailed": "{{id}} を元に戻せませんでした: {{detail}}"
+      "restoreFailed": "{{id}} を元に戻せませんでした: {{detail}}",
+      "nativeBlocked": "「{{id}}」はここでは実行できないコードMODです：{{problem}}"
     },
     "shots": {
       "notAShot": "「{{id}}」は screenshots フォルダーのスクリーンショットではありません",

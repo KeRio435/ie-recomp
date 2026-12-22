@@ -20,6 +20,7 @@ import { Editor } from "./pages/Editor";
 import { Editor3ds } from "./pages/Editor3ds";
 import { useUpdates } from "./lib/updates";
 import { followAccessibility } from "./lib/accessibility";
+import { needsTrustPrompt, trustNative } from "./lib/nativeMods";
 import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
 import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, kit3dsStatus, type Kit3dsStatus, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, pickSaveFile, importSaveFrom, launcherSettings, setLauncherSettings, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
 import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
@@ -204,7 +205,15 @@ export default function App() {
   const [shots, setShots] = useState<Shot[]>([]);
   useEffect(() => { if (page === "gallery") loadShots().then(setShots).catch((e) => console.error("Could not read the screenshots", e)); }, [page]);
   useEffect(() => { if (page === "mods") loadMods().then(setMods).catch((e) => console.error("Could not read the mods", e)); }, [page]);
+  // A native mod (code) asks first, the first time each build of it is turned on (lib/nativeMods.ts).
+  const [trustAsk, setTrustAsk] = useState<Mod | null>(null);
+  const [trustDont, setTrustDont] = useState(false);
   const toggleMod = (id: string, on: boolean) => {
+    const target = mods.find((m) => m.id === id);
+    if (needsTrustPrompt(target, on)) { setTrustDont(false); setTrustAsk(target ?? null); return; }
+    applyModToggle(id, on);
+  };
+  const applyModToggle = (id: string, on: boolean) => {
     setMods((list) => list.map((m) => (m.id === id ? { ...m, enabled: on } : m)));
     // Read again: an enabled mod goes last in the load order, and the conflicts change.
     setModEnabled(id, on).catch(fail).finally(() => { loadMods().then(setMods).catch(() => {}); });
@@ -510,12 +519,12 @@ export default function App() {
   restoringOpen.current = !!restoring;
   // Something drawn over the page (a menu, a dialog, the search): Back closes it first.
   const overlayOpen = useRef(false);
-  overlayOpen.current = !!(report || addFor || search || menu || news || confirmDelete || uninstalling || renaming || backups || confirmNew || files || modBin);
+  overlayOpen.current = !!(report || addFor || search || menu || news || confirmDelete || uninstalling || trustAsk || renaming || backups || confirmNew || files || modBin);
   const back = useCallback(() => {
     if (logsOpen.current) { setLogs(null); return; }
     if (restoringOpen.current) { setRestoring(null); return; }
     if (overlayOpen.current) {
-      setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setRenaming(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
+      setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setTrustAsk(null); setRenaming(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
       return;
     }
     // Nothing open: Back leaves a text field, then a settings panel for its list of sections,
@@ -708,6 +717,15 @@ export default function App() {
       {modBin && <>
         <div className="veil" onClick={() => setModBin(false)} />
         <DeletedMods list={deletedMods} onRestore={onRestoreMod} onClose={() => setModBin(false)} />
+      </>}
+      {trustAsk?.native && <>
+        <div className="veil" onClick={() => setTrustAsk(null)} />
+        <Confirm safe title={t("mods.native.trustTitle", { name: trustAsk.name })} ok={t("mods.native.trustOk")}
+          onOk={() => { const m = trustAsk; setTrustAsk(null); if (trustDont && m.native) trustNative(m.native.hash); applyModToggle(m.id, true); }}
+          onCancel={() => setTrustAsk(null)} text={t("mods.native.trustText")}>
+          <p className="native-trust-hooks">{t("mods.native.trustHooks", { count: trustAsk.native.hooks.reduce((n, h) => n + h.targets.length, 0) })}</p>
+          <DontAsk on={trustDont} onChange={setTrustDont} />
+        </Confirm>
       </>}
       {uninstalling && <>
         <div className="veil" onClick={() => setUninstalling(null)} />

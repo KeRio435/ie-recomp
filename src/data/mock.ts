@@ -46,6 +46,17 @@ export const mods: Mod[] = [
   { id: "fast", name: "mods.examples.fast.name", description: "mods.examples.fast.desc", example: true, version: "0.9", enabled: true, author: "IE Recomp community",
     conflicts: [{ id: "wide", name: "", files: ["data_iz/logic/gamerule.dat", "overlays/ov012.bin"], count: 2, wins: true }] },
   { id: "hdfont", name: "mods.examples.hdfont.name", description: "mods.examples.hdfont.desc", example: true, version: "0.4", enabled: false, author: "IE Recomp" },
+  // Native mods (code), as the engine's examples/native-mods ship them.
+  { id: "sans-tactile", name: "Sans tactile", description: "Play the touch-only screens with buttons: A types the name keyboard, Select opens the bag.", version: "1.0.0", enabled: false, author: "IE Recomp",
+    native: { id: "sans-tactile", version: "1.0.0", apiVersion: 1, kitApiVersion: 1, library: "native/sans_tactile.dll", platforms: ["linux", "macos", "windows"],
+      hooks: [{ game: "*", targets: ["FieldMenu_OnTouch"] }, { game: "YEEF", targets: ["ov066:0x02167230"] }, { game: "YEEP", targets: ["ov066:0x02166cd0"] }],
+      dependencies: [{ id: "debug-overlay", version: "1.0", state: "disabled" }], hash: "5c1e0a9b7d3f2e41" } },
+  { id: "debug-overlay", name: "Debug overlay", description: "A panel over the game with the files and overlays it loads, for modders.", version: "1.0.0", enabled: false, author: "IE Recomp",
+    native: { id: "debug-overlay", version: "1.0.0", apiVersion: 1, kitApiVersion: 1, library: "native/debug_overlay.dll", platforms: ["linux", "macos", "windows"],
+      hooks: [{ game: "*", targets: ["FS_OpenFileEx", "FS_StartOverlay"] }], dependencies: [], hash: "a83f06d2c9e14b77" } },
+  { id: "turbo-ia", name: "Turbo IA", description: "Smarter opponents in matches.", version: "0.3.0", enabled: false, author: "Community",
+    native: { id: "turbo-ia", version: "0.3.0", apiVersion: 2, kitApiVersion: 1, library: "native/turbo_ia.dll", platforms: ["windows"],
+      hooks: [{ game: "*", targets: ["0x0209b438"] }], dependencies: [{ id: "ie-mod-core", version: "1.2", state: "missing" }], problem: "apiNewer", hash: "0d4b9e6a12c7f583" } },
 ];
 
 // Mods set aside in mods/.deleted/ (uninstalled, or replaced by a newer version).

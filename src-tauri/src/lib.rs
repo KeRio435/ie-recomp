@@ -24,6 +24,7 @@ mod game_settings;
 pub mod migrate;
 pub mod mods;
 pub mod music;
+pub mod native_mods;
 pub mod name_pictures;
 pub mod nds;
 pub mod online_autosave;
@@ -952,6 +953,7 @@ async fn list_mods() -> Vec<mods::ModInfo> {
         for m in &mut list {
             m.builtin = builtin.contains(&m.id);
         }
+        mods::check_native_kit(&mut list, native_mods::kit_api_version(&prepare::sdk_dir(&dirs())));
         list
     })
     .await
@@ -994,7 +996,16 @@ pub(crate) fn sync_builtin_mods(d: &paths::Paths) {
 /// Enables or disables a mod (the `[mods] enabled` list in `ie2firestorm.ini`).
 #[tauri::command]
 async fn set_mod_enabled(id: String, on: bool) -> Result<(), String> {
-    blocking(move || mods::set_enabled(&root(), &id, on)).await
+    blocking(move || {
+        if on {
+            // A native mod made for a newer game than the kit, or a kit without native mods.
+            if let Some(problem) = mods::native_problem(&root(), game::version(), &id, native_mods::kit_api_version(&prepare::sdk_dir(&dirs()))) {
+                return Err(fail("mods.nativeBlocked").with("id", &id).with("problem", problem).into());
+            }
+        }
+        mods::set_enabled(&root(), &id, on)
+    })
+    .await
 }
 
 /// Moves an enabled mod one place earlier (-1) or later (1) in the load order.

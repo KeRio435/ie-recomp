@@ -6,6 +6,7 @@ import { Icon } from "../icons/Icon";
 import { gameName, gameOfCode, openFolder } from "../data/source";
 import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Mod } from "../data/types";
+import { nativeBlocked, unmetDependencies } from "../lib/nativeMods";
 import { modalOpen, usePageKeys } from "../lib/nav";
 import { Randomizer } from "../components/Randomizer";
 import type { RandomizerResult } from "../data/source";
@@ -102,7 +103,9 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
     if (next) selectAndReveal(next.id);
   }, [mods, m, selectAndReveal]);
 
-  usePageKeys(m ? { a: () => onToggle(m.id, !m.enabled), up: () => step(-1), down: () => step(1) } : {});
+  // A native mod that cannot run here is only turned off, never on.
+  const toggle = useCallback((x: Mod) => { if (x.enabled || !nativeBlocked(x)) onToggle(x.id, !x.enabled); }, [onToggle]);
+  usePageKeys(m ? { a: () => toggle(m), up: () => step(-1), down: () => step(1) } : {});
 
   // Keyboard load-order shortcuts: Alt+ArrowUp / Alt+ArrowDown (or [ / ]) reorder the selected enabled mod.
   useEffect(() => {
@@ -194,11 +197,11 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                   if (e.key === " ") {
                     e.preventDefault();
                     e.stopPropagation();
-                    onToggle(x.id, !x.enabled);
+                    toggle(x);
                   } else if (e.key === "Enter") {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (selected) onToggle(x.id, !x.enabled);
+                    if (selected) toggle(x);
                     else setSel(x.id);
                   } else if (e.key === "Home" && mods.length) {
                     e.preventDefault();
@@ -216,13 +219,16 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                     {txt(x, x.name)}
                     {x.hasUpdate && <Tag tone="solid">{t("mods.update")}</Tag>}
                     {x.builtin && <Tag tone="solid">{t("mods.builtin")}</Tag>}
+                    {x.native && <Tag tone="code" title={t("mods.native.badgeTitle")}>{"</>"} {t("mods.native.badge")}</Tag>}
+                    {x.native?.problem && <Tag tone="danger" title={t(`mods.native.problem.${x.native.problem}`)}>{t("mods.native.cannotRun")}</Tag>}
+                    {x.native && !x.native.problem && unmetDependencies(x).length > 0 && <Tag tone="warn" title={t("mods.native.depsTitle")}>{t("mods.native.depsTag", { count: unmetDependencies(x).length })}</Tag>}
                     {x.randomizer && <Tag tone="info" title={t("randomizer.title")}>🎲 {t("randomizer.seedTag", { seed: x.randomizer })}</Tag>}
                     {hasConflicts && <Tag tone="conflict" title={t("mods.conflictTitle")}>{t("mods.conflict")} · {filesInConflict}</Tag>}
                   </b>
                   <small>{txt(x, x.description)}</small>
                 </div>
                 <span className="ver">{x.version && `v${x.version}`}</span>
-                <Toggle inert on={x.enabled} onChange={(v) => onToggle(x.id, v)} />
+                <Toggle inert on={x.enabled} onChange={(v) => { if (!v || !nativeBlocked(x)) onToggle(x.id, v); }} />
               </div>
             );
           })}
@@ -254,6 +260,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                 <Sk size="sm" disabled={!canMoveDown} onClick={() => onMove(m.id, 1)}>{t("mods.moveDown")} <i className="key">Alt ↓</i></Sk></b></>}
           </div>
           {warn && <div className="warn"><Icon name="bolt" /> {warn}</div>}
+          {m.native && <NativeDetails mod={m} mods={mods} onJump={(id) => selectAndReveal(id, true)} />}
           {m.conflicts?.map((c) => {
             const otherExists = mods.some((o) => o.id === c.id);
             const otherName = nameOf(c.id, c.name);
@@ -284,12 +291,67 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
             );
           })}
           <div className="actions">
-            <Sk size="lg" on={m.enabled} onClick={() => onToggle(m.id, !m.enabled)}><Toggle mini on={m.enabled} /> {m.enabled ? t("mods.enabled") : t("mods.disabled")}</Sk>
+            <Sk size="lg" on={m.enabled} disabled={!m.enabled && nativeBlocked(m)} onClick={() => toggle(m)}><Toggle mini on={m.enabled} /> {m.enabled ? t("mods.enabled") : t("mods.disabled")}</Sk>
             {!m.example && !m.builtin && <Sk size="lg" red icon="trash" onClick={() => onUninstall(m)}>{t("mods.uninstall")}</Sk>}
           </div>
         </div>
       </div>
       )}
     </>
+  );
+}
+
+/** What a native mod (code) touches and needs: its library for this OS, the mod API, the
+ *  functions it declares it hooks, and its dependencies. */
+function NativeDetails({ mod, mods, onJump }: { mod: Mod; mods: Mod[]; onJump: (id: string) => void }) {
+  const { t } = useTranslation();
+  const n = mod.native;
+  if (!n) return null;
+  const unmet = unmetDependencies(mod);
+  const hookCount = n.hooks.reduce((sum, h) => sum + h.targets.length, 0);
+  return (
+    <div className="native-mod">
+      <div className="warn native-trust"><Icon name="lock" /> {t("mods.native.trustShort")}</div>
+      {n.problem && (
+        <div className="warn native-problem"><Icon name="bolt" />
+          <div><b>{t("mods.native.cannotRunTitle")}</b> {t(`mods.native.problem.${n.problem}`)}
+            {n.problem === "apiNewer" && <> {t("mods.native.apiVersions", { mod: n.apiVersion, kit: n.kitApiVersion ?? "?" })}</>}
+            {n.problem === "noLibrary" && n.platforms.length > 0 && <> {t("mods.native.platformsOnly", { list: n.platforms.map((p) => t(`mods.native.os.${p}`, { defaultValue: p })).join(", ") })}</>}
+          </div>
+        </div>
+      )}
+      {unmet.length > 0 && (
+        <div className="warn native-deps-warn"><Icon name="bolt" /> {t("mods.native.depsWarn", { count: unmet.length })}</div>
+      )}
+      <div className="kv">
+        <span>{t("mods.native.type")}</span><b>{t("mods.native.typeValue")}</b>
+        <span>{t("mods.native.library")}</span><b className="mono">{n.library ?? "—"}</b>
+        <span>{t("mods.native.api")}</span><b>{n.kitApiVersion !== undefined ? t("mods.native.apiValue", { mod: n.apiVersion, kit: n.kitApiVersion }) : n.apiVersion}</b>
+      </div>
+      <h3>{t("mods.native.hooks", { count: hookCount })}</h3>
+      {hookCount === 0 ? <p className="native-none">{t("mods.native.noHooks")}</p> : (
+        <ul className="native-hooks">
+          {n.hooks.map((h) => (
+            <li key={h.game}><small>{h.game === "*" ? t("mods.native.everyVersion") : h.game}</small>
+              <span>{h.targets.map((f) => <code key={f}>{f}</code>)}</span></li>
+          ))}
+        </ul>
+      )}
+      <h3>{t("mods.native.dependencies", { count: n.dependencies.length })}</h3>
+      {n.dependencies.length === 0 ? <p className="native-none">{t("mods.native.noDependencies")}</p> : (
+        <ul className="native-deps">
+          {n.dependencies.map((d) => {
+            const other = mods.find((o) => o.native?.id === d.id);
+            return (
+              <li key={d.id} className={`dep-${d.state}`}>
+                {other ? <button type="button" className="conflict-jump" onClick={() => onJump(other.id)}><Icon name="mods" /> {other.name}</button> : <code>{d.id}</code>}
+                {d.version && <small>≥ {d.version}</small>}
+                <Tag tone={d.state === "ok" ? "ok" : d.state === "missing" ? "danger" : "warn"}>{t(`mods.native.dep.${d.state}`)}</Tag>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }

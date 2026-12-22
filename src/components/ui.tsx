@@ -90,7 +90,7 @@ export function Empty({ icon, title, text, action }: { icon: FilledName; title: 
 /** What a tag says, by its colour: neutral (cyan), ok (green), warn (amber), danger (red), muted
  *  (grey), info (blue); region (a version's region or edition, its text as written); preview and
  *  soon (a version's state); solid and conflict (filled, on a list row: edited, built in…). */
-export type TagTone = "neutral" | "ok" | "warn" | "danger" | "muted" | "info" | "region" | "preview" | "soon" | "solid" | "conflict";
+export type TagTone = "neutral" | "ok" | "warn" | "danger" | "muted" | "info" | "region" | "preview" | "soon" | "solid" | "conflict" | "code";
 
 /** The tone of a status class from the cloud helpers ("ok", "warn", "err" or ""). */
 export function toneOf(cls: string | null | undefined): TagTone {

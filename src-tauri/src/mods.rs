@@ -30,6 +30,9 @@ pub struct ModInfo {
     /// Made by the launcher's randomizer (its `randomizer.json`): the seed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub randomizer: Option<String>,
+    /// A native mod (code: `mod.json` and a library, native_mods.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native: Option<crate::native_mods::NativeMod>,
 }
 
 /// Two enabled mods replace the same files: the game takes the one later in the list
@@ -197,7 +200,42 @@ pub fn list_for(root: &Path, v: &crate::cartridge::Version) -> Vec<ModInfo> {
     let enabled = enabled_in(&game::ini_of(root, v));
     let mut out: Vec<ModInfo> = list_all_for(root, v).into_iter().filter(|m| fits_game(&m.games, v)).collect();
     find_conflicts(root, &mut out, &enabled);
+    check_native_dependencies(&mut out);
     out
+}
+
+/// Fills the state of each native mod's dependencies from the other native mods of the list.
+fn check_native_dependencies(list: &mut [ModInfo]) {
+    let natives: Vec<(String, String, bool)> = list.iter().filter_map(|m| m.native.as_ref().filter(|n| !n.id.is_empty()).map(|n| (n.id.clone(), n.version.clone(), m.enabled))).collect();
+    for m in list.iter_mut() {
+        if let Some(n) = m.native.as_mut() {
+            crate::native_mods::check_dependencies(n, &natives, newer_version);
+        }
+    }
+}
+
+/// Applies the kit's native-mod API version (`native_mods::kit_api_version`) to every native mod.
+pub fn check_native_kit(list: &mut [ModInfo], kit: Option<u32>) {
+    for n in list.iter_mut().filter_map(|m| m.native.as_mut()) {
+        crate::native_mods::check_kit(n, kit);
+    }
+}
+
+/// Why a native mod cannot be enabled here (`native.problem`), or None.
+pub fn native_problem(root: &Path, v: &crate::cartridge::Version, id: &str, kit: Option<u32>) -> Option<String> {
+    let mut list = list_for(root, v);
+    list.retain(|m| m.id == id);
+    check_native_kit(&mut list, kit);
+    list.into_iter().next()?.native?.problem
+}
+
+/// A `.zip` holds a `mod.json` beside its `mod.ini` (a native mod that must be unpacked).
+fn zip_has_manifest(path: &Path) -> bool {
+    let Some(archive) = std::fs::File::open(path).ok().and_then(|f| zip::ZipArchive::new(f).ok()) else { return false };
+    let names: Vec<&str> = archive.file_names().collect();
+    let Some(ini) = names.iter().filter(|n| **n == "mod.ini" || (n.ends_with("/mod.ini") && n.matches('/').count() == 1)).min_by_key(|n| n.len()) else { return false };
+    let manifest = format!("{}mod.json", &ini[..ini.len() - "mod.ini".len()]);
+    names.contains(&manifest.as_str())
 }
 
 /// Moves an enabled mod one place earlier (`step` -1) or later (1) in the load order: of two
@@ -243,7 +281,8 @@ pub fn list_all_for(root: &Path, v: &crate::cartridge::Version) -> Vec<ModInfo> 
             let language = if get("type") == "translation" { get("language") } else { String::new() };
             let games = codes(&get("game")).into_iter().map(String::from).collect();
             let randomizer = if zip { None } else { crate::randomizer::manifest_of(&e.path()).map(|m| m.seed) };
-            Some(ModInfo { enabled: enabled.contains(&id), name, version: get("version"), author: get("author"), description: get("description"), id, builtin: false, language, games, conflicts: Vec::new(), randomizer })
+            let native = if zip { zip_has_manifest(&e.path()).then(|| crate::native_mods::zipped(&id)) } else { crate::native_mods::read_folder(&e.path(), crate::native_mods::platform()) };
+            Some(ModInfo { enabled: enabled.contains(&id), name, version: get("version"), author: get("author"), description: get("description"), id, builtin: false, language, games, conflicts: Vec::new(), randomizer, native })
         })
         .collect();
     out.sort_by_key(|m| (enabled.iter().position(|e| *e == m.id).unwrap_or(usize::MAX), sort_key(&m.name)));
@@ -257,8 +296,13 @@ pub fn set_enabled(root: &Path, id: &str, on: bool) -> Result<(), String> {
 
 /// Version-explicit [`set_enabled`] operating on `v`'s INI file.
 pub fn set_enabled_for(root: &Path, v: &crate::cartridge::Version, id: &str, on: bool) -> Result<(), String> {
-    if !list_for(root, v).iter().any(|m| m.id == id) {
+    let Some(m) = list_for(root, v).into_iter().find(|m| m.id == id) else {
         return Err(fail("mods.notInFolder").with("id", id).into());
+    };
+    if on {
+        if let Some(problem) = m.native.and_then(|n| n.problem) {
+            return Err(fail("mods.nativeBlocked").with("id", id).with("problem", problem).into());
+        }
     }
     let ini = game::ini_of(root, v);
     let mut enabled = enabled_in(&ini);
@@ -898,6 +942,36 @@ mod tests {
         let mut seen = Vec::new();
         assert!(sync_builtin(&r, &dirs, version("BEEF"), &mut seen).unwrap());
         assert_eq!(enabled_of(&r, "BEEF"), vec!["TexteHD".to_string()]);
+        std::fs::remove_dir_all(&r).unwrap();
+    }
+
+    #[test]
+    fn native_mods_listed_checked_and_refused() {
+        let r = root("native");
+        let os = crate::native_mods::platform();
+        let ini = "[mod]\nname = Native\nversion = 1.0\ngame = YEEF\n";
+        folder_mod(&r, "base", ini);
+        std::fs::write(r.join("mods/base/mod.json"), format!(r#"{{"id":"base","version":"1.0","api_version":1,"library":{{"{os}":"native/base.bin"}},"hooks":["FS_OpenFileEx"]}}"#)).unwrap();
+        std::fs::create_dir_all(r.join("mods/base/native")).unwrap();
+        std::fs::write(r.join("mods/base/native/base.bin"), b"lib").unwrap();
+        folder_mod(&r, "needs", ini);
+        std::fs::write(r.join("mods/needs/mod.json"), format!(r#"{{"id":"needs","api_version":1,"library":{{"{os}":"native/x.bin"}},"dependencies":[{{"id":"base","version":"1.0"}}]}}"#)).unwrap();
+        let v = version("YEEF");
+        let list = list_for(&r, v);
+        let base = list.iter().find(|m| m.id == "base").unwrap().native.clone().unwrap();
+        assert_eq!(base.problem, None);
+        assert_eq!(base.hooks[0].targets, vec!["FS_OpenFileEx".to_string()]);
+        let needs = list.iter().find(|m| m.id == "needs").unwrap().native.clone().unwrap();
+        assert_eq!(needs.problem.as_deref(), Some("libraryMissing"));
+        assert_eq!(needs.dependencies[0].state, "disabled");
+        // The library of this OS is missing: it cannot be enabled.
+        let e = set_enabled_for(&r, v, "needs", true).unwrap_err();
+        assert_eq!(code_of(&e).as_deref(), Some("mods.nativeBlocked"));
+        set_enabled_for(&r, v, "base", true).unwrap();
+        assert_eq!(list_for(&r, v).iter().find(|m| m.id == "needs").unwrap().native.as_ref().unwrap().dependencies[0].state, "ok");
+        // A mod made for a newer game than the kit.
+        assert_eq!(native_problem(&r, v, "base", Some(0)).as_deref(), Some("kitTooOld"));
+        assert_eq!(native_problem(&r, v, "base", Some(1)), None);
         std::fs::remove_dir_all(&r).unwrap();
     }
 

@@ -320,7 +320,57 @@
     "conflictLoses_other": "„{{name}}“ ersetzt diese {{count}} Dateien ebenfalls und kommt später: Ihre Versionen werden verwendet, nicht die dieser Mod.",
     "conflictMore_one": "und {{count}} weitere",
     "conflictMore_other": "und {{count}} weitere",
-    "everyIe2": "Alle Versionen von Inazuma Eleven 2"
+    "everyIe2": "Alle Versionen von Inazuma Eleven 2",
+    "native": {
+      "badge": "Code",
+      "badgeTitle": "Nativer Mod: Er führt Code auf deinem PC aus",
+      "cannotRun": "Nicht lauffähig",
+      "cannotRunTitle": "Dieser Mod kann hier nicht laufen.",
+      "depsTitle": "Mods, die er braucht, fehlen oder sind deaktiviert",
+      "depsTag_one": "{{count}} Abhängigkeit",
+      "depsTag_other": "{{count}} Abhängigkeiten",
+      "depsWarn_one": "{{count}} Mod, den er braucht, fehlt, ist deaktiviert oder zu alt: Das Spiel deaktiviert diesen Mod.",
+      "depsWarn_other": "{{count}} Mods, die er braucht, fehlen, sind deaktiviert oder zu alt: Das Spiel deaktiviert diesen Mod.",
+      "trustShort": "Dieser Mod führt Code auf deinem PC aus: Installiere nur Mods aus vertrauenswürdigen Quellen.",
+      "trustTitle": "„{{name}}“ aktivieren?",
+      "trustText": "Dieser Mod führt Code auf deinem PC aus: Installiere nur Mods aus vertrauenswürdigen Quellen. Er kann alles im Spiel ändern und wird online nie geladen.",
+      "trustOk": "Aktivieren",
+      "trustHooks_one": "Er gibt {{count}} Spielfunktion an, die er ändert (Liste auf der Mods-Seite).",
+      "trustHooks_other": "Er gibt {{count}} Spielfunktionen an, die er ändert (Liste auf der Mods-Seite).",
+      "type": "Typ",
+      "typeValue": "Nativer Mod (Code)",
+      "library": "Bibliothek",
+      "api": "Mod-API",
+      "apiValue": "v{{mod}} (Spiel: v{{kit}})",
+      "apiVersions": "Er braucht die Mod-API v{{mod}}; dein Spiel hat v{{kit}}.",
+      "platformsOnly": "Gemacht für: {{list}}.",
+      "hooks_one": "{{count}} geänderte Funktion",
+      "hooks_other": "{{count}} geänderte Funktionen",
+      "noHooks": "Er ändert keine Funktion des Spiels.",
+      "everyVersion": "Alle Versionen",
+      "dependencies_one": "{{count}} Abhängigkeit",
+      "dependencies_other": "{{count}} Abhängigkeiten",
+      "noDependencies": "Er braucht keinen anderen Mod.",
+      "os": {
+        "windows": "Windows",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "problem": {
+        "zip": "Ein Code-Mod muss ein Ordner sein: Entpacke ihn in mods/.",
+        "manifest": "Seine mod.json ist nicht lesbar.",
+        "noLibrary": "Er hat keine Bibliothek für dieses System.",
+        "libraryMissing": "Seine Bibliothek für dieses System fehlt im Ordner.",
+        "apiNewer": "Er ist für eine neuere Version des Spiels gemacht: Aktualisiere das Spiel.",
+        "kitTooOld": "Diese Version des Spiels lädt noch keine Code-Mods: Aktualisiere das Spiel."
+      },
+      "dep": {
+        "ok": "Aktiviert",
+        "missing": "Nicht installiert",
+        "disabled": "Deaktiviert",
+        "old": "Zu alt"
+      }
+    }
   },
   "achievements": {
     "title": "Erfolge",
@@ -1549,7 +1599,8 @@
       "removeFailed": "{{id}} konnte nicht entfernt werden: {{detail}}",
       "notEnabled": "„{{id}}“ ist nicht aktiviert: Nur aktive Mods haben einen Platz in der Reihenfolge",
       "notDeleted": "„{{id}}“ ist keine deinstallierte Mod",
-      "restoreFailed": "{{id}} konnte nicht wiederhergestellt werden: {{detail}}"
+      "restoreFailed": "{{id}} konnte nicht wiederhergestellt werden: {{detail}}",
+      "nativeBlocked": "„{{id}}“ ist ein Code-Mod, der hier nicht laufen kann: {{problem}}"
     },
     "shots": {
       "notAShot": "„{{id}}“ ist kein Bildschirmfoto aus dem Bildschirmfoto-Ordner",

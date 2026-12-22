@@ -65,6 +65,37 @@ export interface Mod {
   conflicts?: ModConflict[];
   /** Made by the randomizer (Mods › Randomizer, Rust randomizer.rs): its seed. */
   randomizer?: string;
+  /** A native mod: code the game loads (mod.json and a library, Rust native_mods.rs). */
+  native?: NativeMod;
+}
+
+/** Why a native mod cannot run here (Rust native_mods.rs `problem`). */
+export type NativeModProblem = "zip" | "manifest" | "noLibrary" | "libraryMissing" | "apiNewer" | "kitTooOld";
+
+/** A native mod's manifest as the launcher checked it. */
+export interface NativeMod {
+  /** `id` of mod.json (what dependencies name). */
+  id: string;
+  version: string;
+  /** The mod API version it was built with, and the kit's (0: the kit has no native mods; absent: no kit). */
+  apiVersion: number; kitApiVersion?: number;
+  /** The library for this OS, inside the mod's folder. */
+  library?: string;
+  /** The platforms it ships a library for (windows, linux, macos). */
+  platforms: string[];
+  /** The functions it may hook, by cartridge ("*": every one). */
+  hooks: { game: string; targets: string[] }[];
+  dependencies: NativeDep[];
+  problem?: NativeModProblem;
+  /** Fingerprint of mod.json and the library: the trust warning comes back when it changes. */
+  hash: string;
+}
+
+export interface NativeDep {
+  id: string;
+  /** Minimum version ("" for any). */
+  version: string;
+  state: "ok" | "missing" | "disabled" | "old";
 }
 
 /** Two enabled mods replace the same files: the game takes the one later in the load order. */

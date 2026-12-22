@@ -320,7 +320,57 @@
     "conflictLoses_other": "« {{name}} » remplace aussi ces {{count}} fichiers et vient après : ce sont ses versions qui sont utilisées, pas celles de ce mod.",
     "conflictMore_one": "et {{count}} autre",
     "conflictMore_other": "et {{count}} autres",
-    "everyIe2": "Toutes les versions d’Inazuma Eleven 2"
+    "everyIe2": "Toutes les versions d’Inazuma Eleven 2",
+    "native": {
+      "badge": "code",
+      "badgeTitle": "Mod natif : il exécute du code sur ton PC",
+      "cannotRun": "Ne peut pas tourner",
+      "cannotRunTitle": "Ce mod ne peut pas tourner ici.",
+      "depsTitle": "Des mods dont il a besoin manquent ou sont désactivés",
+      "depsTag_one": "{{count}} dépendance",
+      "depsTag_other": "{{count}} dépendances",
+      "depsWarn_one": "{{count}} mod dont il a besoin manque, est désactivé ou trop ancien : le jeu désactivera ce mod.",
+      "depsWarn_other": "{{count}} mods dont il a besoin manquent, sont désactivés ou trop anciens : le jeu désactivera ce mod.",
+      "trustShort": "Ce mod exécute du code sur ton PC : n’installe que des mods de sources de confiance.",
+      "trustTitle": "Activer « {{name}} » ?",
+      "trustText": "Ce mod exécute du code sur ton PC : n’installe que des mods de sources de confiance. Il peut tout changer dans le jeu, et il n’est jamais chargé en ligne.",
+      "trustOk": "Activer",
+      "trustHooks_one": "Il déclare {{count}} fonction du jeu qu’il modifie (la liste est sur la page Mods).",
+      "trustHooks_other": "Il déclare {{count}} fonctions du jeu qu’il modifie (la liste est sur la page Mods).",
+      "type": "Type",
+      "typeValue": "Mod natif (code)",
+      "library": "Bibliothèque",
+      "api": "API des mods",
+      "apiValue": "v{{mod}} (jeu : v{{kit}})",
+      "apiVersions": "Il demande l’API des mods v{{mod}} ; ton jeu a la v{{kit}}.",
+      "platformsOnly": "Fait pour : {{list}}.",
+      "hooks_one": "{{count}} fonction modifiée",
+      "hooks_other": "{{count}} fonctions modifiées",
+      "noHooks": "Il ne modifie aucune fonction du jeu.",
+      "everyVersion": "Toutes les versions",
+      "dependencies_one": "{{count}} dépendance",
+      "dependencies_other": "{{count}} dépendances",
+      "noDependencies": "Il n’a besoin d’aucun autre mod.",
+      "os": {
+        "windows": "Windows",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "problem": {
+        "zip": "Un mod de code doit être un dossier : décompresse-le dans mods/.",
+        "manifest": "Son mod.json est illisible.",
+        "noLibrary": "Il n’a pas de bibliothèque pour ce système.",
+        "libraryMissing": "Sa bibliothèque pour ce système manque dans le dossier.",
+        "apiNewer": "Il est fait pour une version plus récente du jeu : mets le jeu à jour.",
+        "kitTooOld": "Cette version du jeu ne charge pas encore les mods de code : mets le jeu à jour."
+      },
+      "dep": {
+        "ok": "Activé",
+        "missing": "Pas installé",
+        "disabled": "Désactivé",
+        "old": "Trop ancien"
+      }
+    }
   },
   "achievements": {
     "title": "Succès",
@@ -1549,7 +1599,8 @@
       "removeFailed": "Impossible de retirer {{id}} : {{detail}}",
       "notEnabled": "« {{id}} » n’est pas activé : seuls les mods utilisés ont une place dans l’ordre",
       "notDeleted": "« {{id}} » n’est pas un mod désinstallé",
-      "restoreFailed": "Impossible de remettre {{id}} : {{detail}}"
+      "restoreFailed": "Impossible de remettre {{id}} : {{detail}}",
+      "nativeBlocked": "« {{id}} » est un mod de code qui ne peut pas tourner ici : {{problem}}"
     },
     "shots": {
       "notAShot": "« {{id}} » n’est pas une capture du dossier des captures",

@@ -138,8 +138,14 @@ export async function restoreMod(id: string): Promise<string> {
 
 /** Enables or disables a mod (the [mods] enabled list in ie2firestorm.ini). */
 export async function setModEnabled(id: string, on: boolean): Promise<void> {
-  if (inTauri) await invoke("set_mod_enabled", { id, on });
-  else mock.mods.forEach((m) => { if (m.id === id) m.enabled = on; });
+  if (inTauri) { await invoke("set_mod_enabled", { id, on }); return; }
+  const problem = mock.mods.find((m) => m.id === id)?.native?.problem;
+  if (on && problem) throw new Error(JSON.stringify({ code: "mods.nativeBlocked", params: { id, problem } }));
+  mock.mods.forEach((m) => {
+    if (m.id === id) m.enabled = on;
+    // A native mod's dependencies follow (Rust mods.rs `check_native_dependencies`).
+    m.native?.dependencies.forEach((d) => { if (d.id === mock.mods.find((x) => x.id === id)?.native?.id && d.state !== "old") d.state = on ? "ok" : "disabled"; });
+  });
 }
 
 /** What Mods › Randomizer made (Rust randomizer.rs `Generated`). */
