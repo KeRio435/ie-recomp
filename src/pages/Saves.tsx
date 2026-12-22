@@ -45,6 +45,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
       {origin(x) && <Tag tone="region" title={t("saves.originTitle", { code: x.code })}>{origin(x)}</Tag>}
       {x.marks?.modified && <Tag tone="warn" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</Tag>}
       {x.marks?.imported && <Tag tone="warn" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</Tag>}
+      {x.randomizer && <Tag tone="info" title={t("saves.randomizerTitle")}>🎲 {t("saves.randomizer", { seed: x.randomizer })}</Tag>}
     </>
   );
   return (

@@ -479,6 +479,9 @@ pub struct SaveFile {
     /// Unlocked achievement identifiers read from a 3DS edition's `achievements.json` (absent for DS).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unlocked_achievements: Vec<String>,
+    /// The seed of the randomizer mod it was last played with (randomizer.rs), kept in its marks file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub randomizer: Option<String>,
 }
 
 /// Permanent origin marks of a save (decision 0011): once marked `modified` (save editor or
@@ -542,15 +545,40 @@ pub fn read_marks(path: &Path) -> Marks {
     std::fs::read_to_string(marks_of(path)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
+/// The marks file's other key: the seed of the randomizer mod the save was last played with.
+const RANDOMIZER_KEY: &str = "randomizer";
+
+/// The marks file as JSON (its other keys, like the randomizer's seed, are kept when it is written).
+fn marks_json(path: &Path) -> serde_json::Map<String, serde_json::Value> {
+    std::fs::read_to_string(marks_of(path)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
 /// Persists save marks monotonically: existing true flags are never cleared (decision 0011).
 pub fn write_marks(path: &Path, marks: Marks) -> Result<Marks, String> {
     let merged = read_marks(path).merge(marks);
     if merged.is_empty() {
         return Ok(merged);
     }
-    std::fs::write(marks_of(path), serde_json::to_string_pretty(&merged).unwrap())
+    let mut json = marks_json(path);
+    json.insert("modified".into(), merged.modified.into());
+    json.insert("imported".into(), merged.imported.into());
+    std::fs::write(marks_of(path), serde_json::to_string_pretty(&json).unwrap())
         .map_err(|e| fail("saves.marksFailed").detail(e))?;
     Ok(merged)
+}
+
+/// The seed of the randomizer mod a save was last played with (shown as a badge), if any.
+pub fn read_randomizer(path: &Path) -> Option<String> {
+    marks_json(path).get(RANDOMIZER_KEY)?.as_str().map(String::from)
+}
+
+/// Notes that a save is played with a randomizer mod of this seed (beside its marks; follows its copies).
+pub fn write_randomizer(path: &Path, seed: &str) -> Result<(), String> {
+    let mut json = marks_json(path);
+    json.entry("modified").or_insert(false.into());
+    json.entry("imported").or_insert(false.into());
+    json.insert(RANDOMIZER_KEY.into(), seed.into());
+    std::fs::write(marks_of(path), serde_json::to_string_pretty(&json).unwrap()).map_err(|e| fail("saves.marksFailed").detail(e).into())
 }
 
 /// Permanently marks a save as modified (save editor, mods; decision 0011).
@@ -701,6 +729,7 @@ pub fn list_for(dir: &Path, code: &str) -> Vec<SaveFile> {
             marks: read_marks(&folder),
             unlocked_achievements,
             summary,
+            randomizer: read_randomizer(&folder),
         }];
     }
     // A Fire Storm save plays in Blizzard and the reverse (checked: a BEEF save continues its
@@ -821,6 +850,7 @@ pub fn list(dir: &Path) -> Vec<SaveFile> {
                 summary,
                 marks: read_marks(&e.path()),
                 unlocked_achievements: Vec::new(),
+                randomizer: read_randomizer(&e.path()),
             })
         })
         .collect();
@@ -922,6 +952,9 @@ fn copy_sidecars(from: &Path, to: &Path) {
     let marks = read_marks(from);
     if !marks.is_empty() {
         let _ = write_marks(to, marks);
+    }
+    if let Some(seed) = read_randomizer(from) {
+        let _ = write_randomizer(to, &seed);
     }
 }
 
@@ -1212,8 +1245,10 @@ pub fn list_deleted_3ds(dir: &Path, v: &crate::cartridge::Version) -> Vec<SaveFi
             let modified = folder_modified(&folder.join("save"))?;
             let (mut summary, unlocked_achievements) = summary_3ds(&folder, v);
             summary.code = ie3_origin_code(read_ie3_origin_file(&folder.join("origin.json")).as_ref(), v);
-            let marks = std::fs::read_to_string(folder.join("marks.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-            Some(SaveFile { id: name, modified, label: Label::default(), marks, unlocked_achievements, summary })
+            let text = std::fs::read_to_string(folder.join("marks.json")).unwrap_or_default();
+            let marks = serde_json::from_str(&text).unwrap_or_default();
+            let randomizer = serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|v| v.get(RANDOMIZER_KEY)?.as_str().map(String::from));
+            Some(SaveFile { id: name, modified, label: Label::default(), marks, unlocked_achievements, summary, randomizer })
         })
         .collect();
     out.sort_by_key(|s| std::cmp::Reverse(s.modified));
@@ -1533,6 +1568,32 @@ mod tests {
         assert_eq!(read_marks(&dir.join(&back)), Marks { modified: true, imported: true });
         let listed = list(&dir);
         assert!(listed.iter().all(|s| s.marks == Marks { modified: true, imported: true }));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn randomizer_seed_follows_the_save_and_its_marks() {
+        let root = std::env::temp_dir().join(format!("ie-rando-marks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = root.join("external.sav");
+        std::fs::write(&src, save(Some(4), true)).unwrap();
+        let id = import(&dir, &src).unwrap();
+        assert_eq!(read_randomizer(&dir.join(&id)), None);
+        write_randomizer(&dir.join(&id), "hello").unwrap();
+        // the marks keep their meaning, and writing them keeps the seed
+        assert_eq!(read_marks(&dir.join(&id)), Marks { modified: false, imported: true });
+        mark_modified(&dir.join(&id)).unwrap();
+        assert_eq!(read_randomizer(&dir.join(&id)).as_deref(), Some("hello"));
+        // a copy has it too; the list shows it
+        let copy = duplicate(&dir, &id).unwrap();
+        assert_eq!(read_randomizer(&dir.join(&copy)).as_deref(), Some("hello"));
+        write_randomizer(&dir.join(&copy), "other").unwrap();
+        let listed = list(&dir);
+        assert_eq!(listed.iter().find(|s| s.id == copy).and_then(|s| s.randomizer.as_deref()), Some("other"));
+        assert_eq!(listed.iter().find(|s| s.id == id).and_then(|s| s.randomizer.as_deref()), Some("hello"));
+        assert!(serde_json::to_string(&listed[0]).unwrap().contains("\"randomizer\""));
         std::fs::remove_dir_all(&root).unwrap();
     }
 

@@ -342,6 +342,9 @@ pub fn restore(root: &Path, saves: &Path, id: &str) -> Result<String, String> {
     if !backed_marks.is_empty() {
         let _ = crate::saves::write_marks(&saves.join(&save), backed_marks);
     }
+    if let Some(seed) = crate::saves::read_randomizer(&from) {
+        let _ = crate::saves::write_randomizer(&saves.join(&save), &seed);
+    }
     Ok(save)
 }
 

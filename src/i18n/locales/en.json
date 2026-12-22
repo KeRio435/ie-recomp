@@ -251,7 +251,9 @@
     },
     "ie3FolderNote": "3DS saves are stored in {{folder}} and backed up automatically before each session.",
     "deleteText3ds": "“{{name}}” will be set aside in the {{folder}} folder, and the game will start a new game. You can put it back from this page.",
-    "deletedHint3ds": "Each edition has one save. The ones set aside (by Delete here, or replaced by an import in the game) are kept in the {{folder}} folder. Put one back and it takes the place of the current save, which is set aside in turn: nothing is lost."
+    "deletedHint3ds": "Each edition has one save. The ones set aside (by Delete here, or replaced by an import in the game) are kept in the {{folder}} folder. Put one back and it takes the place of the current save, which is set aside in turn: nothing is lost.",
+    "randomizer": "Randomizer · {{seed}}",
+    "randomizerTitle": "Played with the randomizer of this seed"
   },
   "mods": {
     "title": "Mods",
@@ -1599,6 +1601,10 @@
       "badReportReason": "Write a valid report reason (1 to 500 characters)",
       "badReportContext": "Invalid report context",
       "cannotReportSelf": "You cannot report your own account"
+    },
+    "randomizer": {
+      "badSeed": "A seed is 1 to {{max}} characters, on one line",
+      "noSpoiler": "This randomizer has no spoiler on this PC (it was made elsewhere): make it again here to see it"
     }
   },
   "search": {
@@ -2249,6 +2255,96 @@
       "label": "Online game",
       "ie1": "Inazuma Eleven",
       "ie2": "Inazuma Eleven 2"
+    }
+  },
+  "randomizer": {
+    "tab": "Randomizer",
+    "tabMods": "Installed mods",
+    "title": "Randomizer",
+    "intro": "A seed and a few options shuffle the game: special techniques, opponents, kits, shops… The story stays finishable. Share the seed: your friends get the same game from their own cartridge.",
+    "seed": "Seed",
+    "seedHelp": "Any text, up to {{max}} characters. A friend's seed gives the same game.",
+    "dice": "New random seed",
+    "copy": "Copy the seed",
+    "copied": "Seed copied",
+    "badSeed": "1 to {{max}} characters, on one line",
+    "options": "Options",
+    "chaos": "Chaos",
+    "chaosWarn": "Chaos options can make the game much harder, and some matches very uneven.",
+    "generate": "Generate and enable",
+    "generating": "Generating…",
+    "done": "“{{name}}” is installed and enabled. Start a new game to play it.",
+    "changed": "Changed: {{players}} players, {{teams}} teams, {{shops}} shops",
+    "othersOff": "Only one randomizer is enabled at a time: two would change the same tables.",
+    "newGame": "Made for a new game: a save in progress keeps what it already has (team, learnt techniques).",
+    "spoiler": "Spoiler",
+    "spoilerShow": "Show the spoiler",
+    "spoilerHide": "Hide the spoiler",
+    "spoilerWarn": "It reveals every change of this seed. It stays on this PC, never in the mod.",
+    "current": "Enabled now: seed {{seed}}",
+    "seedTag": "Seed {{seed}}",
+    "unavailable": "The randomizer needs a cartridge of Inazuma Eleven or Inazuma Eleven 2 whose tables the editor knows.",
+    "opt": {
+      "techniques": {
+        "name": "Special techniques",
+        "help": "Players learn other special techniques of the same kind and strength, at the same level."
+      },
+      "same_element": {
+        "name": "Same element",
+        "help": "A technique is replaced by one of its own element (wind, wood, fire, earth)."
+      },
+      "raimon_techniques": {
+        "name": "Raimon too",
+        "help": "Raimon's players get shuffled techniques too, except those they know at the start."
+      },
+      "opponents": {
+        "name": "Opponents",
+        "help": "Opposing teams get other players of the same position and about the same strength."
+      },
+      "keep_captains": {
+        "name": "Keep the captains",
+        "help": "Opposing captains stay in their team: the talks before a match name them."
+      },
+      "formations": {
+        "name": "Formations",
+        "help": "Opponents play another 11-a-side formation of the game."
+      },
+      "kits": {
+        "name": "Kits",
+        "help": "Opponents wear another team's kit."
+      },
+      "shops": {
+        "name": "Shops",
+        "help": "Items move between shops, each in place of one of its kind; prices stay."
+      },
+      "recruits": {
+        "name": "Recruits",
+        "help": "Players you can recruit swap their stats with another of the same position."
+      },
+      "recruit_costs": {
+        "name": "Recruiting costs",
+        "help": "Recruiting costs from half to one and a half times the game's."
+      },
+      "chaos_techniques": {
+        "name": "Any technique",
+        "help": "Any special technique anywhere (goalkeepers still get catches)."
+      },
+      "chaos_opponents": {
+        "name": "Opponents of any strength",
+        "help": "Opposing players of any strength, from the weakest to the strongest."
+      },
+      "chaos_elements": {
+        "name": "Random elements",
+        "help": "Every player but Raimon's gets a random element."
+      },
+      "chaos_levels": {
+        "name": "Match levels",
+        "help": "Each match's opponent level from 0.7 to 1.3 times the game's."
+      },
+      "chaos_kits": {
+        "name": "Raimon's kit",
+        "help": "Raimon wears another team's kit too."
+      }
     }
   }
 }

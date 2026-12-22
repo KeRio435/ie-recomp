@@ -127,9 +127,6 @@ struct Piece {
     offset: usize,
 }
 
-/// The head sheet and palette, the body sheet and palette, and the colours of one avatar.
-type CharacterParts = (Sheet, [u16; 16], Sheet, [u16; 16], Colours);
-
 /// One sprite file: animations (cell, length in 60 Hz frames; mirrored flag), cells, 4-bit pixels.
 struct Sheet {
     anims: Vec<(bool, Vec<(u16, u32)>)>,
@@ -406,7 +403,8 @@ impl Files {
     }
 
     /// The avatar's sheets and palettes (colours applied); `None` when a part is not on this cartridge.
-    fn character(&self, a: &Avatar) -> Option<CharacterParts> {
+    #[allow(clippy::type_complexity)] // two sheets and their palettes, then the colours
+    fn character(&self, a: &Avatar) -> Option<(Sheet, [u16; 16], Sheet, [u16; 16], Colours)> {
         if !a.in_range() {
             return None;
         }

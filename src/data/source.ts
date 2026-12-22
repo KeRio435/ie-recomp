@@ -24,6 +24,8 @@ interface SaveFile {
   marks?: SaveMarks;
   /** Unlocked achievement IDs read from a 3DS edition's achievements.json and verified save. */
   unlockedAchievements?: string[];
+  /** The seed of the randomizer mod it was last played with. */
+  randomizer?: string;
 }
 
 // One illustration per chapter, until those from the cartridge (2.3.e-4, continued).
@@ -34,7 +36,7 @@ export function toSave(f: SaveFile): Save {
     id: f.id, player: f.player, name: f.name, copy: f.copy, team: f.team, chapter: f.chapter, finished: f.finished, level: f.level,
     members: f.members, playMinutes: Math.round(f.playFrames / 3600), lastPlayed: new Date(f.modified).toISOString(),
     art: chapterArt[f.chapter] ?? "a18", code: f.code, empty: f.empty || undefined, location: f.location || undefined,
-    marks: f.marks, unlockedAchievements: f.unlockedAchievements,
+    marks: f.marks, unlockedAchievements: f.unlockedAchievements, randomizer: f.randomizer || undefined,
   };
 }
 
@@ -138,6 +140,31 @@ export async function restoreMod(id: string): Promise<string> {
 export async function setModEnabled(id: string, on: boolean): Promise<void> {
   if (inTauri) await invoke("set_mod_enabled", { id, on });
   else mock.mods.forEach((m) => { if (m.id === id) m.enabled = on; });
+}
+
+/** What Mods › Randomizer made (Rust randomizer.rs `Generated`). */
+export interface RandomizerResult {
+  id: string; name: string; seed: string;
+  changed: { players?: number; teams?: number; shops?: number; matches?: number; transfer_prices?: number; search_prices?: number };
+}
+
+/** Makes a randomizer mod from the cartridge of the version played, installs and enables it (and turns
+ *  the version's other randomizer mods off). In the browser, an example mod is added. */
+export async function randomizerGenerate(seed: string, options: Record<string, boolean>): Promise<RandomizerResult> {
+  if (inTauri) return invoke<RandomizerResult>("randomizer_generate", { seed, options });
+  const id = `randomizer-ie2fr-${seed.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const name = `Randomizer ${seed}`;
+  mock.mods.forEach((m) => { if (m.randomizer) m.enabled = false; });
+  const was = mock.mods.findIndex((m) => m.id === id);
+  if (was >= 0) mock.mods.splice(was, 1);
+  mock.mods.unshift({ id, name, description: `Randomizer: seed ${seed}, default options.`, version: "1.0", enabled: true, author: "ie_randomizer", randomizer: seed, games: ["BEEF", "BEBF"] });
+  return { id, name, seed, changed: { players: 1697, teams: 301, shops: 24, transfer_prices: 114, search_prices: 226, ...(options.chaos_levels ? { matches: 180 } : {}) } };
+}
+
+/** The spoiler of a randomizer mod (what changed): read only when the player asks for it. */
+export async function randomizerSpoiler(id: string): Promise<string> {
+  if (inTauri) return invoke<string>("randomizer_spoiler", { id });
+  return mock.randomizerSpoiler(id.replace(/^randomizer-ie2fr-/, ""));
 }
 
 const mockOtherImport = typeof location !== "undefined" && new URLSearchParams(location.search).has("otherimport");

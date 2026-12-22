@@ -251,7 +251,9 @@
     },
     "ie3FolderNote": "I salvataggi 3DS sono conservati in {{folder}} e copiati automaticamente prima di ogni partita.",
     "deleteText3ds": "«{{name}}» sarà messo da parte nella cartella {{folder}} e il gioco inizierà una nuova partita. Puoi ripristinarlo da questa pagina.",
-    "deletedHint3ds": "Ogni edizione ha un solo salvataggio. Quelli messi da parte (con Elimina qui, o sostituiti da un'importazione nel gioco) restano nella cartella {{folder}}. Ripristinane uno e prende il posto del salvataggio attuale, che viene messo da parte a sua volta: non si perde nulla."
+    "deletedHint3ds": "Ogni edizione ha un solo salvataggio. Quelli messi da parte (con Elimina qui, o sostituiti da un'importazione nel gioco) restano nella cartella {{folder}}. Ripristinane uno e prende il posto del salvataggio attuale, che viene messo da parte a sua volta: non si perde nulla.",
+    "randomizer": "Randomizer · {{seed}}",
+    "randomizerTitle": "Giocato con il randomizer di questo seed"
   },
   "mods": {
     "title": "Mod",
@@ -1599,6 +1601,10 @@
       "badReportReason": "Scrivi un motivo di segnalazione valido (da 1 a 500 caratteri)",
       "badReportContext": "Contesto di segnalazione non valido",
       "cannotReportSelf": "Non puoi segnalare il tuo stesso account"
+    },
+    "randomizer": {
+      "badSeed": "Un seed ha da 1 a {{max}} caratteri, su una riga",
+      "noSpoiler": "Questo randomizer non ha spoiler su questo PC (è stato creato altrove): rigeneralo qui per vederlo"
     }
   },
   "search": {
@@ -2249,6 +2255,96 @@
       "label": "Gioco online",
       "ie1": "Inazuma Eleven",
       "ie2": "Inazuma Eleven 2"
+    }
+  },
+  "randomizer": {
+    "tab": "Randomizer",
+    "tabMods": "Mod installate",
+    "title": "Randomizer",
+    "intro": "Un seed e qualche opzione rimescolano il gioco: tecniche speciali, avversari, divise, negozi… La storia resta completabile. Condividi il seed: i tuoi amici ottengono lo stesso gioco con la propria cartuccia.",
+    "seed": "Seed",
+    "seedHelp": "Qualsiasi testo, fino a {{max}} caratteri. Il seed di un amico dà lo stesso gioco.",
+    "dice": "Nuovo seed casuale",
+    "copy": "Copia il seed",
+    "copied": "Seed copiato",
+    "badSeed": "Da 1 a {{max}} caratteri, su una riga",
+    "options": "Opzioni",
+    "chaos": "Caos",
+    "chaosWarn": "Le opzioni caos possono rendere il gioco molto più difficile e alcune partite molto squilibrate.",
+    "generate": "Genera e attiva",
+    "generating": "Generazione…",
+    "done": "«{{name}}» è installata e attivata. Inizia una nuova partita per giocarla.",
+    "changed": "Modificati: {{players}} giocatori, {{teams}} squadre, {{shops}} negozi",
+    "othersOff": "Un solo randomizer è attivo alla volta: due cambierebbero le stesse tabelle.",
+    "newGame": "Pensato per una nuova partita: un salvataggio in corso tiene ciò che ha già (squadra, tecniche apprese).",
+    "spoiler": "Spoiler",
+    "spoilerShow": "Mostra lo spoiler",
+    "spoilerHide": "Nascondi lo spoiler",
+    "spoilerWarn": "Rivela tutti i cambiamenti di questo seed. Resta su questo PC, mai nella mod.",
+    "current": "Attivo ora: seed {{seed}}",
+    "seedTag": "Seed {{seed}}",
+    "unavailable": "Il randomizer richiede una cartuccia di Inazuma Eleven o Inazuma Eleven 2 di cui l'editor conosce le tabelle.",
+    "opt": {
+      "techniques": {
+        "name": "Tecniche speciali",
+        "help": "I giocatori imparano altre tecniche speciali dello stesso tipo e della stessa forza, allo stesso livello."
+      },
+      "same_element": {
+        "name": "Stesso elemento",
+        "help": "Una tecnica è sostituita da una del suo elemento (aria, bosco, fuoco, terra)."
+      },
+      "raimon_techniques": {
+        "name": "Anche la Raimon",
+        "help": "Anche i giocatori della Raimon ricevono tecniche rimescolate, tranne quelle che conoscono all'inizio."
+      },
+      "opponents": {
+        "name": "Avversari",
+        "help": "Le squadre avversarie ricevono altri giocatori dello stesso ruolo e di forza simile."
+      },
+      "keep_captains": {
+        "name": "Tieni i capitani",
+        "help": "I capitani avversari restano nella loro squadra: i dialoghi prima della partita li nominano."
+      },
+      "formations": {
+        "name": "Moduli",
+        "help": "Gli avversari giocano un altro modulo a 11 del gioco."
+      },
+      "kits": {
+        "name": "Divise",
+        "help": "Gli avversari indossano la divisa di un'altra squadra."
+      },
+      "shops": {
+        "name": "Negozi",
+        "help": "Gli oggetti cambiano negozio, ognuno al posto di uno dello stesso tipo; i prezzi restano."
+      },
+      "recruits": {
+        "name": "Reclute",
+        "help": "I giocatori reclutabili scambiano le statistiche con un altro dello stesso ruolo."
+      },
+      "recruit_costs": {
+        "name": "Costo delle reclute",
+        "help": "Il costo dei reclutamenti va da metà a una volta e mezza quello del gioco."
+      },
+      "chaos_techniques": {
+        "name": "Qualsiasi tecnica",
+        "help": "Qualsiasi tecnica speciale ovunque (i portieri tengono le parate)."
+      },
+      "chaos_opponents": {
+        "name": "Avversari di ogni forza",
+        "help": "Giocatori avversari di qualsiasi forza, dal più debole al più forte."
+      },
+      "chaos_elements": {
+        "name": "Elementi casuali",
+        "help": "Ogni giocatore, tranne quelli della Raimon, riceve un elemento casuale."
+      },
+      "chaos_levels": {
+        "name": "Livello delle partite",
+        "help": "Il livello dell'avversario di ogni partita va da 0,7 a 1,3 volte quello del gioco."
+      },
+      "chaos_kits": {
+        "name": "Divisa della Raimon",
+        "help": "Anche la Raimon indossa la divisa di un'altra squadra."
+      }
     }
   }
 }
