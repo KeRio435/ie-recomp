@@ -38,6 +38,9 @@ enum Kind {
     Range(i64, i64),
     /// A whole number in this range, or this word (`resolution_3d = auto`).
     RangeOr(i64, i64, &'static str),
+    /// A language's code (`fr`, `pt-BR`), whatever the languages of the game: the pause menu shows in
+    /// English in one it does not have, in every kit, so a new language needs nothing here.
+    Language,
 }
 
 struct Setting {
@@ -50,7 +53,7 @@ struct Setting {
 const BOOL: Kind = Kind::Choice(&["true", "false"]);
 
 const SETTINGS: &[Setting] = &[
-    Setting { section: "ui", key: "language", kind: Kind::Choice(&["en", "fr", "it", "ja", "es", "de"]), default: "en" },
+    Setting { section: "ui", key: "language", kind: Kind::Language, default: "en" },
     Setting { section: "ui", key: "button_icons", kind: Kind::Choice(&["auto", "xbox", "playstation", "nintendo", "keyboard"]), default: "auto" },
     // Display (the engine's runtime/src/config.cpp, [video]).
     Setting { section: "video", key: "fullscreen", kind: BOOL, default: "true" },
@@ -351,6 +354,11 @@ fn accepts(s: &Setting, value: &str) -> bool {
         Kind::Choice(list) => list.contains(&value),
         Kind::Range(lo, hi) => value.parse::<i64>().is_ok_and(|n| (lo..=hi).contains(&n)),
         Kind::RangeOr(lo, hi, word) => value == word || value.parse::<i64>().is_ok_and(|n| (lo..=hi).contains(&n)),
+        Kind::Language => {
+            let mut parts = value.split('-');
+            parts.next().is_some_and(|p| (2..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase()))
+                && parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+        }
     }
 }
 
@@ -672,7 +680,7 @@ mod tests {
 
     #[test]
     fn defaults_and_bad_values() {
-        let got = read_text("[ui]\nlanguage = pt\ndiscord_presence = FALSE\n");
+        let got = read_text("[ui]\nlanguage = portuguese!\ndiscord_presence = FALSE\n");
         assert_eq!(got["ui.language"], "en");
         assert!(!got.contains_key("ui.discord_presence"), "no longer a setting");
         assert_eq!(got["ui.button_icons"], "auto");
@@ -990,7 +998,14 @@ mod tests {
             let w = write_text(text, &one("ui.language", lang)).unwrap();
             assert_eq!(read_text(&w)["ui.language"], lang);
         }
-        assert!(write_text(text, &one("ui.language", "pt")).is_err());
+        // Any language of the launcher, the community's too: the game has English for one it lacks.
+        for (lang, kept) in [("pt-BR", "pt-br"), ("pl", "pl"), ("pt", "pt"), ("zh-Hans", "zh-hans")] {
+            let w = write_text(text, &one("ui.language", lang)).unwrap();
+            assert_eq!(read_text(&w)["ui.language"], kept);
+        }
+        for bad in ["", "p", "english", "pt_BR", "pt-", "12", "pt br"] {
+            assert!(write_text(text, &one("ui.language", bad)).is_err(), "{bad:?}");
+        }
         assert!(write_text(text, &one("mods.enabled", "x")).is_err());
         // The sound is set in the pause menu, the volume also on a catalog's page (0 to 100).
         assert!(write_text(text, &one("audio.interpolation", "cubic")).is_err());

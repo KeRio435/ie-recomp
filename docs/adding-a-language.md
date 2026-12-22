@@ -2,13 +2,13 @@
 
 You can translate the launcher into your language, or improve a translation, **without programming**. A text editor is enough (Notepad works).
 
-This covers the launcher: its pages, buttons and messages. The game's own dialogue stays in the cartridge's language.
+This covers the launcher: its pages, buttons and messages. The game's pause menu is another file, in the engine: [translate the pause menu](https://github.com/NassCT/ie-recomp-engine/blob/dev/docs/development/ADDING_A_LANGUAGE.md). The game's own dialogue stays in the cartridge's language.
 
 ## How it works
 
 - Each language is one file in [`src/i18n/locales/`](../src/i18n/locales): `en.json` is the English original, `pl.json` is Polish, `pt-BR.json` is Brazilian Portuguese…
 - **Your file does not have to be complete.** A text you leave out shows in English, so a new version of the launcher never waits for a translation.
-- Your language appears in the Language menu as a community language, with your GitHub name and its percentage. You are also named in Settings › About.
+- Your language appears in the Language menu as a community language. You are named in Settings › About, with its percentage.
 
 English, French, Italian, Japanese, Spanish and German are the project's own languages: we keep them complete. Corrections to them are welcome too.
 
@@ -61,6 +61,6 @@ Thank you!
 - **After merging a translation**: `npm run i18n:record -- pl`, and commit `src/i18n/sources/pl.json`. It keeps a fingerprint of the English each text was translated from; that is how a changed English text is noticed. If the translation was made from an older English: `npm run i18n:record -- pl --from <commit>`. If a translation is still right after a change of the English: `npm run i18n:record -- pl <key>`.
 - **At each version**: nothing to do. `npm test` prints one line per community language and never fails because of one, except for a file that is not valid JSON.
 - **A new text**: add it to `en.json` and to the project's five other languages, never to the community's.
-- **The pause menu** is in the engine and has the project's six languages. With a community language it shows in English.
-- **Making a language one of the project's own**: complete its file, then add its release notes (`src/i18n/notes/`), its README, player guide and FAQ, its pause menu in the engine (`gameLanguages` in `src/i18n/index.ts`, `ui.language` in `src-tauri/src/game_settings.rs`), and its code to `fullLanguages` in `src/i18n/index.ts`.
+- **The pause menu** is in the engine, with its own community languages (`runtime/ui/lang/pt-BR.tsv`). The launcher sends it its language as it is: the menu shows in English what it lacks, or everything when it has no file for that language. Nothing to change here.
+- **Making a language one of the project's own**: complete its file, then add its release notes (`src/i18n/notes/`), its README, player guide and FAQ, its pause menu in the engine (`LANGUAGES` in its `tools/ui_lang.py`), and its code to `fullLanguages` in `src/i18n/index.ts`.
 - `src/i18n/catalog.ts` reads the files, for the launcher and for the check. The errors of the Rust side are the `errors` section; `src-tauri/src/error.rs` and `en.json` must agree.
