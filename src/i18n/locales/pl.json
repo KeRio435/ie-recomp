@@ -1044,7 +1044,7 @@
     "loading": "Odczytywanie kartridża…",
     "unavailable": "Edytor jest niedostępny",
     "players": "Gracze",
-    "techniques": "Specjalne techniki",
+    "techniques": "Specjalne ruchy",
     "search": "Szukaj według nazwy",
     "changed_one": "{{count}} zmiana w modzie edytora",
     "changed_few": "{{count}} zmiany w modzie edytora",
@@ -1063,7 +1063,7 @@
     "edited": "zmieniono",
     "reset": "Wartości gry",
     "none": "Nie znaleziono",
-    "tip": "Zapisywane jako mod „Editor” (strona Mody), od następnego uruchomienia. Wyuczone już specjalne techniki i twoja własna drużyna pozostają takie, jakie są w każdym zapisie: aby zmienić tylko jeden zapis, użyj „Edytuj ten zapis” na stronie Zapisy.",
+    "tip": "Zapisywane jako mod „Editor” (strona Mody), od następnego uruchomienia. Wyuczone już specjalne ruchy i twoja własna drużyna pozostają takie, jakie są w każdym zapisie: aby zmienić tylko jeden zapis, użyj „Edytuj ten zapis” na stronie Zapisy.",
     "scope": "Zmienia samą grę przy każdym zapisaniu tego kartridża — nie przy jednym zapisaniu.",
     "knownNote": "Oto cztery techniki {{name}} uczy się, zdobywając kolejne poziomy (nowe gry, nowi rekruci, kolejne poziomy). Techniki, które {{name}} już zna, są zapisywane w każdym zapisie gry: można je zmienić w edytorze zapisów.",
     "knownEdit": "Zmień techniki {{name}} wie w tym zapisie",
@@ -1088,10 +1088,10 @@
     "tp": "PT",
     "power": "Moc",
     "kind": "Typ",
-    "moves": "Specjalne techniki",
+    "moves": "Specjalne ruchy",
     "learnt": "Zdobywana na poziomie",
-    "learntNote": "Poziom 100: technika nie jest zdobywana wraz z poziomem (podręcznik lub wydarzenie). Istniejące zapisy zachowują wyuczone już techniki: zmiany dotyczą nowych gier, nowych graczy i przyszłych awansów na wyższy poziom.",
-    "nameNote": "Nazwy technik to tekst: zmieniają się wraz z tłumaczeniami, ale nie tutaj.",
+    "learntNote": "Poziom 100: technika nie jest zdobywana wraz z poziomem (podręcznik lub wydarzenie). Istniejące zapisy zachowują wyuczone już ruchy: zmiany dotyczą nowych gier, nowych graczy i przyszłych awansów na wyższy poziom.",
+    "nameNote": "Nazwy ruchów to tekst: zmieniają się wraz z tłumaczeniami, ale nie tutaj.",
     "positions": {
       "GK": "Bramkarz",
       "DF": "Obrońca",
@@ -1932,6 +1932,329 @@
       "clubFull": "Ten klub jest już pełny (50 członków).",
       "clubNotFound": "Żaden klub nie pasuje do tego identyfikatora.",
       "notInClub": "Obecnie nie należysz do żadnego klubu."
+      "muted": "Twój czat jest obecnie wyciszony. Informacje o sankcji i sposobie odwołania się od niej znajdziesz na stronie Konto.",
+      "profanityBlocked": "Filtr czatu zablokował ten tekst.",
+      "linksNotAllowed": "Nie wolno zamieszczać linków ani zaproszeń do innych aplikacji.",
+      "noCharacter": "Najpierw stwórz swoją postać w grze online.",
+      "wrongCartridge": "Twoja postać w grze online korzysta z {{character}} kartridża, a nie {{current}}. Wybierz tę wersję, aby zagrać online.",
+      "tunnelFailed": "Launcher nie mógł nawiązać połączenia internetowego z grą ({{detail}}).",
+      "saveConflict": "Twoje dane zapisu online uległy zmianie na serwerze w międzyczasie: uruchom ponownie grę online, aby pobrać najnowszą wersję.",
+      "saveRefused": "Serwer odrzucił tę próbę zapisania online ({{reason}}).",
+      "savePending": "Twój ostatni zapis online wciąż oczekuje na serwerze. Spróbuj ponownie za chwilę.",
+      "badLook": "Tego wyglądu nie można wybrać.",
+      "badAvatar": "Tej postaci stworzonej na miarę nie można wybrać.",
+      "friendRequestsClosed": "Ten gracz nie przyjmuje zaproszeń do grona znajomych.",
+      "friendRequestsFriendsOfFriends": "Ten gracz akceptuje wyłącznie zaproszenia od znajomych swoich znajomych.",
+      "globalChatAge": "Czat globalny otwiera się o 16.",
+      "badPreference": "Ta opcja nie jest dostępna.",
+      "gameNotEnabled": "Ta gra nie jest jeszcze dostępna online na tym serwerze.",
+      "unsupportedGame": "W tę grę nie można grać online.",
+      "wrongGame": "Ten gracz gra w inną grę: możesz spotykać się wyłącznie z graczami tej samej gry.",
+      "pvpUnavailable": "W tej grze nie ma jeszcze dostępnych rozgrywek online.",
+      "ie2OnlineOnly": "Ta gra online obsługuje wyłącznie pliki zapisu z gry Inazuma Eleven 2.",
+      "ie1OnlineOnly": "Ta gra online obsługuje wyłącznie pliki zapisu z gry Inazuma Eleven.",
+      "cartridgeMismatch": "Ten kartridż nie pozwala na odtwarzanie tej postaci online (z innej gry lub w innym języku).",
+      "avatarUnsupported": "W tej grze nie ma jeszcze możliwości tworzenia postaci na miarę.",
+      "termsNotAccepted": "Przed rozpoczęciem gry online zaakceptuj warunki: znajdziesz je na stronie swojego konta."
+    },
+    "play": {
+      "title": "Graj online",
+      "desc": "Wystarczy jedno kliknięcie: launcher sprawdza twoje konto, zajmuje twoje miejsce w kolejce, jeśli serwer jest pełny, a następnie uruchamia grę po połączeniu się z serwerem. Twoja przygoda online ma własny plik zapisu, niezależny od plików zapisu z trybu solo.",
+      "button": "Graj online",
+      "retry": "Spróbuj ponownie",
+      "checking": "Sprawdzanie stanu konta i pobieranie zapisów z gry online…",
+      "queued": "Serwer jest pełny: jesteś numerem {{position}} z {{total}} w kolejce. Gra uruchamia się automatycznie, gdy tylko zwolni się miejsce; proszę pozostawić to okno otwarte.",
+      "queuedWait": "Pozostało {{minutes}} minut oczekiwania.",
+      "cancel": "Wyjdź z kolejki",
+      "leftQueue": "Wyszedłeś z kolejki.",
+      "started": "Gra działa w trybie online. Po jej zamknięciu stan gry online zostanie przesłany na serwer.",
+      "saved": "Postęp został zapisany na serwerze.",
+      "saveFailed": "Nie udało się wysłać twoich danych zapisu online na serwer: {{error}}",
+      "needAge": "Najpierw podaj rok urodzenia na swoim koncie: jest to wymagane do gry online.",
+      "needEmail": "Najpierw potwierdź swój adres e-mail na koncie: jest to konieczne, aby grać online.",
+      "wrongGame": "Twoja postać w grze online korzysta z {{character}} kartridża, a ta gra to {{current}}. Wybierz {{character}} wersję w launcherze, aby grać online.",
+      "saveRetry": "Serwer jest zajęty: twoje dane zapisu online zostaną wysłane ponownie za {{seconds}} s. Pozostaw launcher otwarty."
+    },
+    "look": {
+      "title": "Wygląd",
+      "change": "Zmień wygląd",
+      "save": "Zapisz",
+      "cancel": "Anuluj",
+      "saved": "Wygląd został zapisany. Inni gracze zobaczą go, gdy ponownie się połączysz.",
+      "hint": "Inni gracze zobaczą to na mapie, gdy ponownie się połączysz."
+    },
+    "avatar": {
+      "title": "Charakter dostosowany do indywidualnych potrzeb",
+      "on": "Wykonane na miarę",
+      "intro": "Stwórz swoją postać krok po kroku: głowa, strój i kolory. Inni gracze widzą ją na mapie, a nie w powyższym widoku.",
+      "edit": "Zbuduj moją postać",
+      "editAgain": "Edytuj moją postać",
+      "tabs": {
+        "head": "Głowa",
+        "outfit": "Strój",
+        "colours": "Kolory"
+      },
+      "search": "Wyszukaj postać",
+      "more": "Pokaż więcej",
+      "headVariant": "Wariant",
+      "bodyType": "Budowa",
+      "bodyTypeN": "Budowa {{n}}",
+      "outfitVariant": "Wariant kolorystyczny",
+      "hair": "Włosy",
+      "skin": "Skóra",
+      "kit1": "Główny kolor",
+      "kit2": "Drugi kolor",
+      "original": "Oryginał",
+      "custom": "Inny kolor",
+      "turnLeft": "Skręć w lewo",
+      "turnRight": "Skręć w prawo",
+      "walk": "Chodzenie",
+      "stand": "Stój",
+      "save": "Zapisz",
+      "cancel": "Anuluj",
+      "remove": "Wróć do wyglądu gry",
+      "saved": "Postać została zapisana. Inni gracze będą ją widzieć od momentu twojego następnego połączenia.",
+      "removed": "Od następnego połączenia znów będziesz mieć wygląd wybrany powyżej.",
+      "noCartridge": "Najpierw przygotuj europejski kartridż z grą Inazuma Eleven: podgląd i elementy są odczytywane z twojego własnego kartridża.",
+      "unavailable": "Twój kartridż nie obsługuje tego znaku: inni gracze zobaczą twój wygląd przedstawiony powyżej.",
+      "loading": "Odczytywanie danych z kartridża…",
+      "hint": "Wszystko pochodzi z twojego kartridża. Inni gracze widzą to od momentu twojego kolejnego połączenia."
+    },
+    "looks": {
+      "1": "Mark Evans",
+      "2": "Nathan Swift",
+      "3": "Jack Wallside",
+      "4": "Jim Wraith",
+      "5": "Tod Ironside",
+      "6": "Steve Grim",
+      "7": "Tim Saunders",
+      "8": "Sam Kincaid",
+      "9": "Max Carson",
+      "10": "Axel Blaze",
+      "11": "Kevin Dragonfly",
+      "12": "Willy Glass",
+      "13": "Nelly Raimon",
+      "14": "Celia Hills",
+      "15": "Silvia Woods",
+      "30": "Jude Sharp"
+    },
+    "ie2": {
+      "editionTitle": "Kolejna edycja Inazuma Eleven 2",
+      "editionText": "Twoja postać w grze online została utworzona przy użyciu {{character}}. Uruchamiasz {{game}}. Obie wersje osadzone są w tym samym świecie i korzystają z tego samego pliku zapisu online, więc możesz grać w dowolny sposób.",
+      "oneLook": "W Inazumie Eleven 2 twoja postać wygląda jak kapitan twojej drużyny (na razie jest tylko jeden wariant wyglądu)."
+    }
+  },
+  "multi": {
+    "switch": {
+      "label": "Strona launchera",
+      "hint": "Tryb jednoosobowy lub wieloosobowy (klawisz M na klawiaturze, przycisk View na kontrolerze)",
+      "solo": "Tryb jednoosobowy",
+      "multi": "Tryb wieloosobowy",
+      "toMulti": "Zmień do trybu wieloosobowego",
+      "toSolo": "Zmień do trybu jednoosobowego"
+    },
+    "tabs": {
+      "online": "Strona główna",
+      "character": "Postać",
+      "friends": "Znajomi",
+      "account": "Konto"
+    },
+    "titles": {
+      "online": "Graj online",
+      "character": "Postać",
+      "friends": "Znajomi",
+      "account": "Konto i sankcje"
+    },
+    "subtitles": {
+      "online": "Inazuma Eleven · Europejski",
+      "onlineIe2": "Inazuma Eleven 2 · Francuski"
+    },
+    "loading": "Wczytywanie…",
+    "unavailableTitle": "Tryb wieloosobowy niedostępny",
+    "unavailable": "Ten launcher nie jest połączony z serwerem internetowym.",
+    "signIn": {
+      "title": "Zaloguj się, aby grać online",
+      "desc": "Tryb wieloosobowy wymaga konta IE Recomp z zweryfikowanym adresem e-mail i podanym rokiem urodzenia. Twoje zapisy z gry w trybie jednoosobowym nigdy nie są udostępniane online."
+    },
+    "eligible": {
+      "title": "Wybierz kartridż online",
+      "desc": "Tryb wieloosobowy działa z europejską kartridżem gry Inazuma Eleven (w języku francuskim, angielskim, włoskim lub hiszpańskim; w trybie online gracze z różnych regionów są mieszani):",
+      "switch": "Jeśli masz jeden: przełącz się na niego.",
+      "none": "Nie masz jeszcze żadnego z nich: włóż własny kartridż.",
+      "add": "Dodaj kartridż",
+      "descIe2": "Inazuma Eleven 2 gra się online przy użyciu francuskich kartridżów Firestorm (Tempête de Feu) lub Blizzard (Tempête de Glace): oba korzystają z tego samego świata i jednego zapisu online."
+    },
+    "server": {
+      "title": "Serwer",
+      "open": "Otwarty",
+      "closed": "Zamknięty",
+      "unknown": "Niedostępny"
+    },
+    "play": {
+      "friendsOnline_one": "{{count}} znajomy online",
+      "friendsOnline_other": "{{count}} znajomych online",
+      "requests_one": "{{count}} zaproszenie do grona znajomych",
+      "requests_other": "{{count}} zaproszenia do grona znajomych",
+      "search": "Graj online"
+    },
+    "profile": {
+      "since": "Utworzono"
+    },
+    "save": {
+      "title": "Twój zapis online",
+      "stored": "Wersja {{version}}",
+      "none": "Jeszcze nie zapisano",
+      "noneDesc": "Twoja przygoda online nie została jeszcze zapisana: za każdym razem, gdy zapisujesz grę, dane są wysyłane na serwer.",
+      "lastUpload": "Ostatni zapis",
+      "playTime": "Czas gry",
+      "chapter": "Rozdział",
+      "level": "Poziom",
+      "members": "Gracze",
+      "rules": "Twój zapis online jest przechowywany na serwerze: nie można go edytować, importować ani eksportować.",
+      "session": {
+        "titleRunning": "W trakcie tej sesji",
+        "titleLast": "Ostatnia sesja",
+        "state": {
+          "idle": "Oczekiwanie na zapisanie stanu gry",
+          "pending": "Oczekuje na wysłanie",
+          "uploading": "Wysyłanie…",
+          "uploaded": "Wysłano na serwer",
+          "error": "Jeszcze nie wysłano: spróbuj ponownie"
+        },
+        "stopped": "Wysyłanie zostało wstrzymane",
+        "stoppedDesc": "W trakcie tej sesji nie są wysyłane żadne dalsze dane, więc kopia na serwerze nigdy nie zostaje nadpisana.",
+        "lastSent": "Ostatnio wysłano",
+        "notYet": "Jeszcze nie",
+        "sent": "Zapisy wysłane",
+        "nextTry": "Następna próba"
+      },
+      "live": "Zapisywanie podczas gry"
+    },
+    "home": {
+      "players_one": "{{count}} gracz online",
+      "players_other": "{{count}} gracze online",
+      "waiting_one": "{{count}} oczekiwanie",
+      "waiting_other": "{{count}} oczekiwanie",
+      "closed": "Serwer jest obecnie zamknięty",
+      "unreachable": "Nie można połączyć się z serwerem",
+      "connecting": "Łączenie…",
+      "playing": "W grze",
+      "queued": "Serwer jest pełny: jesteś numer {{position}} z {{total}} w kolejce. Gra uruchamia się sama."
+    },
+    "games": {
+      "label": "Gra online",
+      "ie1": "Inazuma Eleven",
+      "ie2": "Inazuma Eleven 2"
+    }
+  },
+  "randomizer": {
+    "tab": "Randomizer",
+    "tabMods": "Zainstalowane mody",
+    "title": "Randomizer",
+    "intro": "Jeden kod początkowy i kilka opcji zmieniają przebieg gry: specjalne techniki, przeciwnicy, stroje, sklepy… Fabuła pozostaje możliwa do ukończenia. Udostępnij kod początkowy: twoi znajomi otrzymają tę samą grę ze swoich własnych kartridżów.",
+    "seed": "Ziarno",
+    "seedHelp": "Dowolny tekst o długości do {{max}} znaków. Kod startowy znajomego zapewnia tę samą grę.",
+    "dice": "Nowe losowe ziarno",
+    "copy": "Skopiuj ziarno",
+    "copied": "Ziarno skopiowane",
+    "badSeed": "1 do {{max}} znaków w jednym wierszu",
+    "options": "Opcje",
+    "chaos": "Chaos",
+    "chaosWarn": "Opcje chaosu mogą znacznie utrudnić rozgrywkę, a niektóre mecze mogą stać się bardzo nierówne.",
+    "generate": "Wygeneruj i włącz",
+    "generating": "Generowanie…",
+    "done": "“{{name}}” jest zainstalowana i włączona. Rozpocznij nową grę, aby w nią zagrać.",
+    "changed": "Zmieniono: {{players}} graczy, {{teams}} drużyny, {{shops}} sklepy",
+    "othersOff": "W danym momencie aktywny jest tylko jeden Randomizer: dwa randomizery wprowadzałyby zmiany w tych samych tabelach.",
+    "newGame": "Stworzone z myślą o nowej grze: zapis w trakcie rozgrywki zachowuje dotychczasowe dane (drużynę, nauczone techniki).",
+    "spoiler": "Spoiler",
+    "spoilerShow": "Pokaż spoiler",
+    "spoilerHide": "Ukryj spoiler",
+    "spoilerWarn": "Ujawnia każdą zmianę wprowadzoną w tym pliku. Plik ten pozostaje na tym komputerze, nigdy nie trafia do modyfikacji.",
+    "current": "Włączono teraz: ziarno {{seed}}",
+    "seedTag": "Ziarno {{seed}}",
+    "unavailable": "Randomizer wymaga kartridża z Inazuma Eleven lub Inazuma Eleven 2, których tabele są znane edytorowi.",
+    "opt": {
+      "techniques": {
+        "name": "Specjalne ruchy",
+        "help": "Gracze uczą się innych specjalnych ruchów tego samego rodzaju i o tej samej sile, na tym samym poziomie."
+      },
+      "same_element": {
+        "name": "Ten sam żywioł",
+        "help": "Ruch zostaje zastąpiony jednym z jej własnych żywiołów (wiatr, drewno, ogień, ziemia)."
+      },
+      "raimon_techniques": {
+        "name": "Raimon też",
+        "help": "Gracze Raimona również otrzymują losowo dobrane ruchy, z wyjątkiem tych, które znają już na początku."
+      },
+      "opponents": {
+        "name": "Przeciwnicy",
+        "help": "Drużyny przeciwników mają w składzie innych zawodników grających na tej samej pozycji i o mniej więcej takiej samej sile."
+      },
+      "keep_captains": {
+        "name": "Zatrzymaj kapitanów",
+        "help": "Kapitanowie drużyn przeciwnych pozostają w swoich zespołach: wyznacza ich rozmowa przed meczem."
+      },
+      "formations": {
+        "name": "Formacje",
+        "help": "Przeciwnicy grają w innej formacji, w składzie 11 na 11."
+      },
+      "kits": {
+        "name": "Stroje",
+        "help": "Przeciwnicy noszą stroje innej drużyny."
+      },
+      "shops": {
+        "name": "Sklepy",
+        "help": "Towary przemieszczają się między sklepami, a każdy z nich zastępuje jeden egzemplarz tego samego rodzaju; ceny pozostają bez zmian."
+      },
+      "recruits": {
+        "name": "Rekrutacja",
+        "help": "Zawodnicy, których można zrekrutować, zamieniają się statystykami z innym zawodnikiem grającym na tej samej pozycji."
+      },
+      "recruit_costs": {
+        "name": "Koszty rekrutacji",
+        "help": "Koszty rekrutacji wynoszą od połowy do półtorej razy więcej niż w grze."
+      },
+      "chaos_techniques": {
+        "name": "Dowolny ruch",
+        "help": "Każdy specjalny ruchów, gdziekolwiek (bramkarze wciąż dostają ruchy chwytu)."
+      },
+      "chaos_opponents": {
+        "name": "Przeciwnicy o dowolnej sile",
+        "help": "Zmierz się z przeciwnikami o dowolnym poziomie umiejętności od najsłabszych po najsilniejszych."
+      },
+      "chaos_elements": {
+        "name": "Losowe żywioły",
+        "help": "Każdy gracz, z wyjątkiem graczy z drużyny Raimona, otrzymuje losowy żywioł."
+      },
+      "chaos_levels": {
+        "name": "Poziomy meczów",
+        "help": "Poziom przeciwnika w każdym meczu wynosi od 0,7 do 1,3-krotności poziomu gry."
+      },
+      "chaos_kits": {
+        "name": "Strój Raimona",
+        "help": "Raimon nosi również strój innej drużyny."
+      }
+    },
+    "intro3ds": "Ziarno z kodem początkowym i kilkoma opcjami w grze Inazuma Eleven 3: specjalne ruchy, żywioły, statystyki i siła. Udostępnij kod początkowy: twoi znajomi otrzymają tę samą grę na swoich kartridżach.",
+    "changed3ds": "Zmieniono: {{players}} graczy, {{techniques}} specjalne ruchy",
+    "opt3ds": {
+      "elements": {
+        "name": "Żywioły",
+        "help": "Gracze i specjalne ruchy otrzymują losowy żywioł (wiatr, drewno, ogień, ziemia)."
+      },
+      "techniques": {
+        "name": "Specjalne ruchy",
+        "help": "Każdy specjalny ruch dla jednego gracza przekształca się w inny ruch tego samego rodzaju (bramkarze wciąż dostają ruchy chwytu), opanowaną na tym samym poziomie."
+      },
+      "stats": {
+        "name": "Statystyki",
+        "help": "PS, PT oraz siedem statystyk zmieniają się w zakresie od −20 % do +25 % (poziom 1 i poziom 99 łącznie)."
+      },
+      "power": {
+        "name": "Moc",
+        "help": "Siła specjalnych ruchów zmienia się w zakresie od −15 % do +20 %."
+      }
     }
   }
 }
