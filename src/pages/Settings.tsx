@@ -564,8 +564,8 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
 
   return (
     <>
-      <div className="ttl settings-ttl"><h1>{t("settings.title")}</h1><span>{t("settings.subtitle")}</span>
-        {game && <span className="set-for">{t("settings.forGame", { game: family })}</span>}</div>
+      <div className="ttl settings-ttl"><h1>{t("settings.title")}</h1>
+        {game ? <span className="set-for">{t("settings.forGame", { game: family })}</span> : <span>{t("settings.subtitle")}</span>}</div>
       <div className="tools" />
       <GameScope.Provider value={family}>
       <div className="page settings" onKeyDown={onSettingsKeyDown}>

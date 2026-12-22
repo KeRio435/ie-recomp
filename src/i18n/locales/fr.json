@@ -497,29 +497,29 @@
       "ready": "{{version}} prête",
       "latest": "c’est la dernière",
       "check": "Nouvelles versions",
-      "source": "Lues sur le dépôt public du launcher, sans compte",
+      "source": "Vérifiées sur la page publique du projet, sans compte",
       "checking": "Vérification…",
       "checked": "Vérifié à {{time}}",
       "devKit": "Kit de dev {{version}}",
       "devKitHint": "Installé depuis IE_RECOMP_DEV_KIT : le kit n’est pas mis à jour depuis GitHub",
-      "managed": "Géré par votre lanceur de jeux",
+      "managed": "Géré par ton lanceur de jeux",
       "managedBy": "Géré par {{name}}",
       "managedHint": "Installé depuis Quiver Launcher ou RecompLauncher : les mises à jour viennent de lui, et tout est rangé dans son dossier de données.",
-      "portable": "Version portable : les mises à jour sont désactivées. Téléchargez la nouvelle version depuis la page des versions.",
+      "portable": "Version portable : les mises à jour sont désactivées. Télécharge la nouvelle version depuis la page des versions.",
       "portableHint": "Cette copie n'est pas installée : elle ne se met jamais à jour et ne cherche pas de nouvelle version.",
       "releases": "Page des versions"
     },
     "language": {
       "name": "Langue",
       "desc": "Du launcher et du menu pause du jeu",
-      "note": "Le texte du jeu lui-même reste dans la langue de ta cartouche : les mods de traduction le changent. Le menu pause du jeu suit ce choix ; un kit du jeu qui n’a pas encore la langue l’affiche en anglais."
+      "note": "Le texte du jeu reste dans la langue de ta cartouche ; les mods de traduction peuvent le changer. Le menu pause suit ce choix (en anglais quand le jeu n’a pas encore cette langue)."
     },
     "gameText": {
       "name": "Texte du jeu",
       "desc": "Les dialogues, menus et sous-titres du jeu",
       "cartridge": "Cartouche ({{region}})",
       "note": "Une traduction est un mod : en choisir une l'active et désactive les autres traductions. Pris en compte au prochain lancement du jeu.",
-      "none": "Aucune traduction installée : un mod de traduction (fait avec tools/ie2_text.py du moteur) ajoute sa langue ici une fois dans la page Mods."
+      "none": "Aucune traduction installée : un mod de traduction ajoute sa langue ici dès qu’il est installé dans la page Mods."
     },
     "about": {
       "versions": "Versions",
@@ -614,7 +614,7 @@
     },
     "checkUpdates": {
       "name": "Chercher les mises à jour",
-      "desc": "Au démarrage et toutes les 30 minutes, sur la page GitHub publique du launcher. Désactivé : seulement quand tu le demandes (Nouveautés, Paramètres › Mises à jour)."
+      "desc": "Au démarrage et toutes les 30 minutes. Désactivé : seulement quand tu le demandes (Nouveautés, Paramètres › Mises à jour)."
     },
     "rebuild": {
       "name": "Préparer le jeu à nouveau",
@@ -676,7 +676,7 @@
     },
     "widescreen": {
       "name": "Écran large",
-      "desc": "Un écran en grand, l’autre en petit par-dessus, et la 3D élargie à la forme de l’écran (expérimental : les menus restent en 4:3) ; Auto choisit 16:9, 16:10, 21:9 ou Désactivé d’après la forme de ton écran.",
+      "desc": "Un écran en grand, l’autre en petit par-dessus, et la 3D élargie à ton écran (expérimental : les menus restent en 4:3). Auto suit la forme de ton écran.",
       "auto": "Auto"
     },
     "secondWindow": {
@@ -699,7 +699,7 @@
     },
     "resolution3d": {
       "name": "Résolution 3D",
-      "desc": "Le niveau de détail de la 3D. « DS d’origine » la dessine à la taille de la DS, 256 × 192 par écran ; les autres choix multiplient cette taille par le petit nombre. « Auto » choisit pendant la partie la plus haute que ton processeur tient à pleine vitesse (jusqu’à ×8). Au-delà de 1024 × 768, il faut un processeur à plusieurs cœurs.",
+      "desc": "Le niveau de détail de la 3D : « DS d’origine » la dessine en 256 × 192 par écran, les autres choix multiplient cette taille. « Auto » prend pendant la partie la plus haute que ton PC tient à pleine vitesse.",
       "ds": "DS d’origine",
       "auto": "Auto",
       "ctr": "3DS d’origine"
@@ -904,7 +904,7 @@
     "shotsTitle": "Aucune capture",
     "shots": "Appuie sur F12 en jeu pour faire une capture : elle arrive ici, et dans le dossier « screenshots » du jeu.",
     "modsTitle": "Aucun mod",
-    "mods": "Dépose un mod (un dossier ou un .zip avec son mod.ini) dans le dossier « mods » du jeu : il apparaîtra ici.",
+    "mods": "Glisse un mod ici (un dossier ou un .zip), ou clique pour en choisir un.",
     "saves3ds": "Aucune sauvegarde pour le moment. Lance le jeu et sauvegarde en partie : tes données seront gardées dans le dossier saves et sauvegardées par sécurité avant chaque session."
   },
   "size": {
@@ -992,7 +992,7 @@
       "check": "Recherche de la version…",
       "download": "Téléchargement…",
       "install": "Installation…",
-      "open": "Ouverture de la nouvelle version : glissez Inazuma Eleven Recomp sur Applications…"
+      "open": "Ouverture de la nouvelle version : glisse Inazuma Eleven Recomp sur Applications…"
     },
     "inThisVersion": "Nouveautés · {{what}}",
     "noteSep": " : ",
@@ -1046,7 +1046,7 @@
     "edited": "modifié",
     "reset": "Valeurs du jeu",
     "none": "Rien trouvé",
-    "tip": "Enregistré comme le mod « Editor » : des correctifs sur les tables de ta cartouche, que tu peux partager (page Mods). Il change le jeu lui-même, pour toutes les sauvegardes de cette cartouche, dès le prochain lancement. Les supertechniques déjà apprises et ta propre équipe restent celles de chaque sauvegarde : pour changer une seule sauvegarde, utilise « Modifier cette sauvegarde » sur la page Sauvegardes.",
+    "tip": "Enregistré comme le mod « Editor » (page Mods), dès le prochain lancement. Les supertechniques déjà apprises et ta propre équipe restent celles de chaque sauvegarde : pour changer une seule sauvegarde, utilise « Modifier cette sauvegarde » sur la page Sauvegardes.",
     "scope": "Change le jeu lui-même, pour toutes les sauvegardes de cette cartouche — pas une seule sauvegarde.",
     "knownNote": "Ces quatre techniques sont celles que {{name}} apprend en montant de niveau (nouvelles parties, nouvelles recrues, prochains niveaux). Les techniques que {{name}} connaît déjà sont gardées dans chaque sauvegarde : elles se changent dans l’éditeur de sauvegarde.",
     "knownEdit": "Changer les techniques de {{name}} dans cette sauvegarde",
@@ -1059,7 +1059,7 @@
     "recruitCost": "Points d'amitié",
     "transfer": "Transfert",
     "searchPlace": "Recherche par lieu",
-    "recruitNote": "Ligne {{line}} des tables de prix du jeu, partagée par {{count}} joueurs de l'éditeur : la changer change aussi leur prix. Le prix des transferts est vérifié dans le jeu.",
+    "recruitNote": "Ce prix est partagé par {{count}} joueurs de l’éditeur : le changer change aussi le leur. Le prix des transferts est vérifié dans le jeu.",
     "nicknameNote": "Affiché par la recherche de joueurs du jeu ; beaucoup de joueurs ont « ??? ».",
     "position": "Poste",
     "element": "Élément",
@@ -1107,11 +1107,11 @@
     "teamName": "Nom de l'équipe",
     "captain": "Capitaine",
     "places": "Joueurs",
-    "player": "Joueur (tapez un nom)",
+    "player": "Joueur (tape un nom)",
     "shirt": "Maillot",
     "members_one": "{{count}} joueur",
     "members_other": "{{count}} joueurs",
-    "teamNote": "Votre propre équipe est gardée dans votre sauvegarde : ces changements valent pour les équipes que vous affrontez, et pour la vôtre dans une nouvelle partie.",
+    "teamNote": "Ta propre équipe est gardée dans ta sauvegarde : ces changements valent pour les équipes que tu affrontes, et pour la tienne dans une nouvelle partie.",
     "matches": "Matchs",
     "matchNumber": "Match {{number}}",
     "opponent": "Adversaire",
@@ -1129,8 +1129,8 @@
     "scriptOf": "Celui du match {{number}} ({{opponent}})",
     "scriptOfMany": "Celui du match {{number}} ({{opponent}}) et de {{count}} autres",
     "vsScreen": "Écran « Raimon VS »",
-    "keepRecruited": "L'adversaire garde les joueurs que vous avez recrutés",
-    "keepRecruitedHint": "Désactivé (matchs de l'histoire) : les joueurs adverses que vous avez déjà dans votre équipe, et leurs autres versions, sont retirés de l'équipe adverse. Activé (matchs amicaux et rencontres) : l'adversaire joue avec tous ses joueurs.",
+    "keepRecruited": "L’adversaire garde les joueurs que tu as recrutés",
+    "keepRecruitedHint": "Désactivé (matchs de l’histoire) : les joueurs adverses que tu as déjà dans ton équipe, et leurs autres versions, sont retirés de l’équipe adverse. Activé (matchs amicaux et rencontres) : l’adversaire joue avec tous ses joueurs.",
     "matchNote": "L'équipe choisie ici joue le match à la place de celle du jeu ; le lieu et l'histoire autour du match restent ceux du jeu. Certains matchs de l'histoire (comme le premier) se jouent à 4 contre 4.",
     "matchMoreNote": "La règle fixe la durée du match et, dans les matchs à 4 contre 4, son objectif. La musique et ce qui se dit avant le coup d'envoi ne peuvent être que ceux d'un match du jeu. Sans l'écran « Raimon VS », le jeu passe directement du dialogue au terrain.",
     "musicSr": "Seconde séquence",
@@ -1236,8 +1236,8 @@
     "techReset": "Réinitialiser",
     "techHint": "Modifie les 6 supertechniques déjà apprises dans cette sauvegarde. Choisis un emplacement ci-dessus pour le remplacer ou le vider.",
     "techUnknown": "Supertechnique #{{id}}",
-    "noCartridge": "Préparez d'abord le jeu : noms et niveaux sont lus dans la cartouche copiée. D'ici là, seul l'argent est modifiable.",
-    "closeGame": "Fermez le jeu avant de modifier une sauvegarde : il écrirait par-dessus.",
+    "noCartridge": "Prépare d’abord le jeu : noms et niveaux sont lus dans la cartouche copiée. D’ici là, seul l’argent est modifiable.",
+    "closeGame": "Ferme le jeu avant de modifier une sauvegarde : il écrirait par-dessus.",
     "ie1Summary": {
       "player": "Joueur",
       "team": "Équipe",
@@ -1375,7 +1375,7 @@
       "truncated3ds": "La copie est incomplète. Refais le dump de ta cartouche."
     },
     "editor": {
-      "noCartridge": "Préparez d'abord le jeu : l'éditeur lit la cartouche copiée",
+      "noCartridge": "Prépare d’abord le jeu : l’éditeur lit la cartouche copiée",
       "notIe2": "La cartouche copiée n'a pas les tables d'Inazuma Eleven 2",
       "badName": "« {{name}} » est trop long : 31 lettres au plus, dans la police du jeu",
       "badNameMax": "« {{name}} » est trop long : {{max}} lettres au plus, dans la police du jeu",
@@ -1390,21 +1390,21 @@
       "cancelled": "Préparation annulée",
       "cartridgeMissing": "La cartouche est introuvable : dépose-la de nouveau",
       "cartridgeReadFailed": "Lecture de la cartouche impossible : {{detail}}",
-      "extractFailed": "L’extraction du code a échoué : détails dans logs/preparation.log",
+      "extractFailed": "La lecture de la cartouche a échoué : le journal dit pourquoi",
       "kitIncomplete": "Kit incomplet (manifest.tsv) : {{detail}}",
-      "kitTooOld": "Cette version du jeu demande un kit plus récent : mettez le jeu à jour, puis réessayez",
+      "kitTooOld": "Cette version du jeu a besoin d’une mise à jour : mets le jeu à jour, puis réessaie",
       "noGameKit": "Ce jeu a besoin de son propre kit, pas encore disponible",
-      "recompileFailed": "La recompilation a échoué : détails dans logs/preparation.log",
-      "compileFailed": "La compilation a échoué : détails dans logs/preparation.log",
+      "recompileFailed": "La traduction du code a échoué : le journal dit pourquoi",
+      "compileFailed": "La fabrication du jeu a échoué : le journal dit pourquoi",
       "compilerMissing": "Aucun compilateur C++ sur cet ordinateur. Sur macOS, installe les « Command Line Tools » d’Apple (la fenêtre qui vient de s’ouvrir, ou « xcode-select --install » dans le Terminal) ; sur Linux, le paquet g++. Puis réessaie.",
-      "linkFailed": "L’édition des liens a échoué : détails dans logs/preparation.log",
+      "linkFailed": "L’assemblage du jeu a échoué : le journal dit pourquoi",
       "replaceFailed": "Impossible de remplacer le jeu (est-il ouvert ?) : {{detail}}",
       "compilerDownloadFailed": "Le téléchargement du compilateur a échoué ({{detail}}). Vérifie la connexion, puis réessaie.",
       "compilerDamaged": "Le compilateur téléchargé est abîmé (SHA-256 différent) : réessaie",
       "compilerExtractFailed": "Impossible d’extraire le compilateur : {{detail}}",
       "compilerIncomplete": "Le compilateur extrait est incomplet",
       "wait": "Une cartouche est en cours de préparation : attends la fin, ou annule-la sur l’accueil",
-      "crashed": "La préparation s’est arrêtée de façon inattendue : détails dans logs/preparation.log"
+      "crashed": "La préparation s’est arrêtée de façon inattendue : le journal dit pourquoi"
     },
     "updates": {
       "unknownTarget": "Mise à jour inconnue : {{target}}",
@@ -1432,7 +1432,7 @@
       "replaceFailed": "Le launcher ne peut pas être remplacé : {{detail}}",
       "placeFailed": "Le nouveau launcher n’a pas pu être posé : {{detail}}",
       "managed": "Cette copie est mise à jour par le lanceur de jeux qui l'a installée",
-      "portable": "Cette copie portable ne se met pas à jour : téléchargez la nouvelle version depuis la page des versions",
+      "portable": "Cette copie portable ne se met pas à jour : télécharge la nouvelle version depuis la page des versions",
       "devKit": "Un kit de développement est utilisé (IE_RECOMP_DEV_KIT) : les mises à jour du kit sont coupées",
       "devKitMissing": "Le kit de développement est introuvable : {{path}}",
       "devKitFailed": "Le kit de développement n’a pas pu être installé : {{detail}}",
@@ -1452,7 +1452,7 @@
       "badChecksum": "Les sommes de contrôle de cette sauvegarde sont fausses : elle n'est pas modifiée",
       "badValue": "{{what}} invalide : {{value}}",
       "ie1": "Ce champ n’est pas vérifié pour les sauvegardes d’Inazuma Eleven 1",
-      "closeGame": "Fermez le jeu avant de modifier une sauvegarde",
+      "closeGame": "Ferme le jeu avant de modifier une sauvegarde",
       "regionNotChecked": "Les sauvegardes de cette cartouche ne se modifient pas encore : leur format n’a pas encore été vérifié pour cette région"
     },
     "logs": {

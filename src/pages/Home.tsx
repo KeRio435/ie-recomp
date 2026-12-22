@@ -70,32 +70,39 @@ export function GameInfo({ game, onClose }: { game: Game; onClose: () => void })
   );
 }
 
-/** Shared cartridge heading on Home and Home3ds: original cartridge title in large, exact
- *  Region · Language badge always visible, small grey translated edition subtitle underneath when
- *  different, Preview pill on YEEJ, and edition-safe region switcher when multiple regions are owned. */
+/** The series a cartridge belongs to, as written on its box ("Inazuma Eleven 2"), when its full
+ *  title has more than the edition's name; empty for "Inazuma Eleven" and the Japanese title. */
+function seriesOf(full: string, short: string): string {
+  if (full === short || !full.endsWith(short)) return "";
+  return full.slice(0, full.length - short.length).replace(/[\s:\-–—]+$/, "").trim();
+}
+
+/** Shared cartridge heading on Home and Home3ds: the original cartridge title in large (the series
+ *  above it, small), the exact Region · Language badge always visible, the small grey translated
+ *  edition name when different, the Preview pill, and the edition-safe region switcher when several
+ *  regions were given. */
 function GameHeading({ game, regions, onRegion, info, onToggleInfo }: {
   game: Game; regions: RegionOf[]; onRegion?: (region: string) => void; info: boolean; onToggleInfo: () => void;
 }) {
   const { t } = useTranslation();
-  const title = cartridgeTitle(game, "full", t);
+  const title = cartridgeTitle(game, "short", t);
+  const series = seriesOf(cartridgeTitle(game, "full", t), title);
   const sub = cartridgeSubtitle(t, game);
   const fullLangs = cartridgeLanguages(game.languages);
   const regionTip = [t(`regions.${game.region}`, { defaultValue: game.region }), fullLangs].filter(Boolean).join(" · ");
   const hasSwitch = regions.length > 1 && !!onRegion;
   return (
     <div className="gname">
+      {series && <span className="gname-series">{series}</span>}
+      <h2 className="logo gname-title">{title}</h2>
       <div className="gname-row">
-        <span className="gname-main">{title}</span>
-        <Region code={game.region} title={regionTip} lang={fullLangs} />
+        {hasSwitch
+          ? <span className="rgl"><RegionSwitch regions={regions} current={regionKey(game)} edition={editionOf(game)} onPick={onRegion} /><span className="rl">{fullLangs}</span></span>
+          : <Region code={game.region} title={regionTip} lang={fullLangs} />}
         {isPreview(game) && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
-        <button className="info-b" title={t("games.about.title")} aria-expanded={info} onClick={onToggleInfo}><Icon name="info" /></button>
+        {sub && <span className="gname-sub">{sub}</span>}
+        <button className="info-b" title={t("games.about.title")} aria-label={t("games.about.title")} aria-expanded={info} onClick={onToggleInfo}><Icon name="info" /></button>
       </div>
-      {(sub || hasSwitch) && (
-        <div className="gname-meta">
-          {sub && <span className="gname-sub">{sub}</span>}
-          {hasSwitch && <RegionSwitch regions={regions} current={regionKey(game)} edition={editionOf(game)} onPick={onRegion} />}
-        </div>
-      )}
     </div>
   );
 }
@@ -114,10 +121,9 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
   return (
     <>
       <div className={`hero${info ? " raised" : ""}`}>
+        <div className="label">{when ? t("home.lastPlayed", { when }) : t("home.ie3Ready")}</div>
         <GameHeading game={game} regions={regions} onRegion={onRegion} info={info} onToggleInfo={() => setInfo((v) => !v)} />
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
-        <div className="label">{when ? t("home.lastPlayed", { when }) : t("home.ie3Ready")}</div>
-        <div className="logo">IE <span>RECOMP</span></div>
         <p>{hasMetadata ? t("home.summary", { player: save.player, team: save.team, chapter: save.chapter }) : t("home.ie3Subtitle", { game: gameName(t, game) })}</p>
         <Act label={t(running ? "home.playing" : hasSave ? "home.continue" : "saves.play")} busy={running} onClick={onPlay} />
         {error != null && <div className="play-error">{t("home.error", { reason: errorText(error, t) })}</div>}
@@ -165,10 +171,9 @@ export function Home({ game, regions = [], onRegion, save, count, running, error
   return (
     <>
       <div className={`hero${info ? " raised" : ""}`}>
+        <div className="label">{t("home.lastPlayed", { when: when })}</div>
         <GameHeading game={game} regions={regions} onRegion={onRegion} info={info} onToggleInfo={() => setInfo((v) => !v)} />
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
-        <div className="label">{t("home.lastPlayed", { when: when })}</div>
-        <div className="logo">IE <span>RECOMP</span></div>
         <p>{t("home.summary", { player: save.player, team: save.team, chapter: save.chapter })}</p>
         <Act label={t(running ? "home.playing" : "home.continue")} busy={running} onClick={onPlay} />
         {error != null && <div className="play-error">{t("home.error", { reason: errorText(error, t) })}</div>}

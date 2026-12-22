@@ -948,15 +948,17 @@ b > .tag { margin-left: 8px; }
 .veil.clear { position: fixed; inset: 0; background: transparent; backdrop-filter: none; }
 .hero.raised { z-index: 40; }
 .hero .gname { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
-.hero .gname-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.hero .gname-main { font-family: KT; font-size: 18px; line-height: 1.15; color: #fff; letter-spacing: -.1px; text-shadow: 0 2px 10px rgba(3, 8, 24, .7); }
+.hero .gname-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.hero .gname-row .rgl { align-items: center; gap: 6px; }
+.hero .gname-series { font-family: KT; font-size: 17px; line-height: 1.1; letter-spacing: .2px; background: linear-gradient(90deg, var(--cyan), #7fe3ff); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 6px; }
+.hero .gname-title { margin: 0; max-width: min(820px, calc(100vw - 120px)); font-weight: 400; text-shadow: 0 4px 22px rgba(3, 8, 24, .55); overflow-wrap: anywhere; }
 .hero .gname-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .hero .gname-sub { font-family: KS; font-size: 12.5px; color: #95aacf; letter-spacing: .1px; }
 .info-b { display: inline-grid; place-items: center; width: 22px; height: 20px; margin-left: 2px; border: 1px solid rgba(127, 216, 255, .45); border-radius: 3px;
   transform: skewX(var(--skew-icon)); color: #9fd3ff; background: rgba(58, 208, 255, .06); }
 .info-b:hover, .info-b[aria-expanded="true"] { border-color: #ffe9a8; color: #fff; background: rgba(255, 255, 255, .1); }
 .info-b .ic { width: 13px; height: 13px; transform: none; --i2: #0a1a42; }
-.game-info { position: absolute; left: 0; top: 52px; z-index: 40; width: 460px; padding: 12px 16px 12px; font-family: KS; font-size: 13px; line-height: 1.45; color: #dbe6ff;
+.game-info { position: absolute; left: 0; top: 150px; z-index: 40; width: 460px; padding: 12px 16px 12px; font-family: KS; font-size: 13px; line-height: 1.45; color: #dbe6ff;
   background: linear-gradient(180deg, rgba(10, 24, 62, .97), rgba(6, 14, 40, .98)); border: 1px solid rgba(120, 190, 255, .3); border-radius: 4px; box-shadow: 0 20px 50px rgba(0, 0, 0, .55); }
 .game-info .vt { margin: 0 0 6px; }
 .game-info p { margin: 0 0 6px; font-size: 13px; color: #dbe6ff; }
@@ -1112,7 +1114,7 @@ button.brow { width: 100%; text-align: left; color: inherit; font: inherit; curs
   .toast { left: 20px; max-width: calc(100vw - 40px); }
 
   .hero { left: 20px; right: 20px; }
-  .hero .gname-main { font-size: 16px; }
+  .hero .gname-series { font-size: 15px; }
   .logo { font-size: 48px; }
   .strip { left: 20px; right: 20px; gap: 12px; }
   .hsave { width: auto; flex: 1 1 420px; min-width: 0; gap: 12px; padding: 10px 14px 10px 10px; }
@@ -1207,7 +1209,7 @@ button.brow { width: 100%; text-align: left; color: inherit; font: inherit; curs
 
   .hero { top: 96px; }
   .hero .gname { gap: 2px; margin-bottom: 4px; }
-  .hero .gname-main { font-size: 15.5px; }
+  .hero .gname-series { font-size: 14px; }
   .hero .label { margin-bottom: 6px; }
   .logo { font-size: 44px; }
   .hero p { margin: 5px 0 10px; font-size: 13px; }
@@ -1264,3 +1266,9 @@ button.brow { width: 100%; text-align: left; color: inherit; font: inherit; curs
 .dont-ask { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: #cfe0ff; cursor: pointer; user-select: none; }
 .dont-ask input { width: 16px; height: 16px; margin: 0; accent-color: var(--cyan); cursor: pointer; }
 
+
+/* The editor's title shares its line with a long row of tabs: below 1500 px, its subtitle stays on
+   one line and is cut with an ellipsis before it reaches them. */
+@media (max-width: 1500px) {
+  .ttl.ed-ttl > span { max-width: max(160px, calc(100vw - 990px)); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

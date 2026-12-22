@@ -497,7 +497,7 @@
       "ready": "{{version}} lista",
       "latest": "al día",
       "check": "Nuevas versiones",
-      "source": "Leído desde el repositorio público del lanzador, sin cuenta",
+      "source": "Se comprueban en la página pública del proyecto, sin cuenta",
       "checking": "Comprobando…",
       "checked": "Comprobado a las {{time}}",
       "devKit": "Kit de desarrollo {{version}}",
@@ -512,14 +512,14 @@
     "language": {
       "name": "Idioma",
       "desc": "Del lanzador y del menú de pausa del juego",
-      "note": "El texto propio del juego sigue en el idioma de tu cartucho: los mods de traducción lo cambian. El menú de pausa del juego sigue esta elección; un kit que aún no incluya este idioma lo muestra en inglés."
+      "note": "El texto del juego sigue en el idioma de tu cartucho; los mods de traducción pueden cambiarlo. El menú de pausa sigue esta elección (en inglés cuando el juego aún no tiene este idioma)."
     },
     "gameText": {
       "name": "Texto del juego",
       "desc": "Los diálogos, menús y subtítulos del juego",
       "cartridge": "Cartucho ({{region}})",
       "note": "Una traducción es un mod: al elegir una se activa y se desactivan las demás traducciones. Se aplica al iniciar el juego de nuevo.",
-      "none": "No hay ninguna traducción instalada: un mod de traducción (creado con tools/ie2_text.py del motor) añade su idioma aquí en cuanto aparece en la página Mods."
+      "none": "No hay ninguna traducción instalada: un mod de traducción añade su idioma aquí en cuanto se instala en la página Mods."
     },
     "about": {
       "versions": "Versiones",
@@ -614,7 +614,7 @@
     },
     "checkUpdates": {
       "name": "Buscar actualizaciones",
-      "desc": "Al iniciar y cada 30 minutos, en la página pública de GitHub del lanzador. Desactivado: solo cuando lo pidas (Novedades, Ajustes › Actualizaciones)."
+      "desc": "Al iniciar y cada 30 minutos. Desactivado: solo cuando lo pidas (Novedades, Ajustes › Actualizaciones)."
     },
     "rebuild": {
       "name": "Preparar el juego de nuevo",
@@ -676,7 +676,7 @@
     },
     "widescreen": {
       "name": "Pantalla panorámica",
-      "desc": "Una pantalla grande con la otra pequeña encima y el 3D ampliado a la forma de la pantalla (experimental: los menús siguen en 4:3); Auto elige 16:9, 16:10, 21:9 o Desactivado según tu pantalla.",
+      "desc": "Una pantalla grande con la otra pequeña encima y el 3D ampliado a tu pantalla (experimental: los menús siguen en 4:3). Auto sigue la forma de tu pantalla.",
       "auto": "Auto"
     },
     "secondWindow": {
@@ -699,7 +699,7 @@
     },
     "resolution3d": {
       "name": "Resolución 3D",
-      "desc": "Nivel de detalle del 3D. DS original lo dibuja al tamaño de la DS, 256 × 192 por pantalla; cada otra opción multiplica ese tamaño por el número pequeño. Auto elige mientras juegas la más alta que tu procesador mantiene a velocidad completa (hasta ×8). Por encima de 1024 × 768 necesita un procesador de varios núcleos.",
+      "desc": "Nivel de detalle del 3D: DS original lo dibuja a 256 × 192 por pantalla y cada otra opción multiplica ese tamaño. Auto elige mientras juegas la más alta que tu PC mantiene a velocidad completa.",
       "ds": "DS original",
       "auto": "Auto",
       "ctr": "3DS original"
@@ -904,7 +904,7 @@
     "shotsTitle": "Sin capturas de pantalla",
     "shots": "Pulsa F12 en partida para hacer una captura de pantalla: aparecerá aquí y en la carpeta «screenshots» del juego.",
     "modsTitle": "Sin mods",
-    "mods": "Suelta un mod (una carpeta o un .zip con su mod.ini) en la carpeta «mods» del juego: aparecerá aquí.",
+    "mods": "Arrastra un mod aquí (una carpeta o un .zip) o haz clic para elegir uno.",
     "saves3ds": "Aún no hay partidas guardadas. Inicia el juego y guarda dentro de él: tus datos guardados se conservarán en la carpeta de partidas con copia de seguridad automática."
   },
   "size": {
@@ -1046,7 +1046,7 @@
     "edited": "modificado",
     "reset": "Valores del juego",
     "none": "No se ha encontrado nada",
-    "tip": "Se guarda como el mod «Editor»: parches sobre las tablas de tu cartucho que puedes compartir (página Mods). Cambia el juego en sí, para todas las partidas de este cartucho, desde el próximo inicio. Las supertécnicas ya aprendidas y tu propio equipo siguen como en cada partida: para cambiar una sola partida, usa «Editar esta partida» en la página Partidas guardadas.",
+    "tip": "Se guarda como el mod «Editor» (página Mods), desde el próximo inicio. Las supertécnicas ya aprendidas y tu propio equipo siguen como en cada partida: para cambiar una sola partida, usa «Editar esta partida» en la página Partidas guardadas.",
     "scope": "Cambia el juego en sí, para todas las partidas de este cartucho — no una sola partida.",
     "knownNote": "Estas cuatro son las técnicas que {{name}} aprende al subir de nivel (partidas nuevas, nuevos fichajes, próximos niveles). Las técnicas que {{name}} ya conoce se guardan en cada partida: se cambian en el editor de partidas.",
     "knownEdit": "Cambiar las técnicas de {{name}} en esta partida",
@@ -1059,7 +1059,7 @@
     "recruitCost": "Puntos de amistad",
     "transfer": "Traspaso",
     "searchPlace": "Buscar por lugar",
-    "recruitNote": "Línea {{line}} de las tablas de precios del juego, compartida por {{count}} jugadores del editor: cambiarla cambia también su precio. El precio de traspaso está verificado en el juego.",
+    "recruitNote": "Este precio lo comparten {{count}} jugadores del editor: cambiarlo cambia también el suyo. El precio de traspaso está verificado en el juego.",
     "nicknameNote": "Se muestra en el buscador de jugadores del juego; muchos jugadores tienen \"???\".",
     "position": "Posición",
     "element": "Afinidad",
@@ -1390,21 +1390,21 @@
       "cancelled": "Preparación cancelada",
       "cartridgeMissing": "No se encuentra el cartucho: vuelve a soltarlo aquí",
       "cartridgeReadFailed": "No se pudo leer el cartucho: {{detail}}",
-      "extractFailed": "Falló la extracción del código: detalles en logs/preparation.log",
+      "extractFailed": "La lectura del cartucho falló: el registro explica por qué",
       "kitIncomplete": "El kit está incompleto (manifest.tsv): {{detail}}",
-      "kitTooOld": "Esta versión del juego necesita un kit más reciente: actualiza el juego y vuelve a intentarlo",
+      "kitTooOld": "Esta versión del juego necesita una actualización: actualiza el juego y vuelve a intentarlo",
       "noGameKit": "Este juego necesita su propio kit, que todavía no está disponible",
-      "recompileFailed": "Falló la recompilación: detalles en logs/preparation.log",
-      "compileFailed": "Falló la compilación: detalles en logs/preparation.log",
+      "recompileFailed": "La traducción del código falló: el registro explica por qué",
+      "compileFailed": "La creación del juego falló: el registro explica por qué",
       "compilerMissing": "No hay ningún compilador de C++ en este ordenador. En macOS, instala las Command Line Tools de Apple (la ventana que acaba de abrirse, o «xcode-select --install» en Terminal); en Linux, el paquete g++. Después vuelve a intentarlo.",
-      "linkFailed": "Falló el enlazado: detalles en logs/preparation.log",
+      "linkFailed": "El ensamblaje del juego falló: el registro explica por qué",
       "replaceFailed": "No se pudo sustituir el juego (¿está abierto?): {{detail}}",
       "compilerDownloadFailed": "Falló la descarga del compilador ({{detail}}). Comprueba la conexión y vuelve a intentarlo.",
       "compilerDamaged": "El compilador descargado está dañado (SHA-256 distinto): vuelve a intentarlo",
       "compilerExtractFailed": "No se pudo extraer el compilador: {{detail}}",
       "compilerIncomplete": "El compilador extraído está incompleto",
       "wait": "Se está preparando un cartucho: espera a que termine o cancélalo en la página Inicio",
-      "crashed": "La preparación se detuvo de forma inesperada: detalles en logs/preparation.log"
+      "crashed": "La preparación se detuvo de forma inesperada: el registro explica por qué"
     },
     "updates": {
       "unknownTarget": "Actualización desconocida: {{target}}",

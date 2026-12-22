@@ -289,7 +289,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
 
   return (
     <>
-      <div className="ttl"><h1>{t("editor.title")}</h1><span>{which} · {t("editor.changed", { count: changedCount })}</span></div>
+      <div className="ttl ed-ttl"><h1>{t("editor.title")}</h1><span>{which}{changedCount > 0 && <> · {t("editor.changed", { count: changedCount })}</>}</span></div>
       <div className="tools">
         {(["players", "techniques", "teams", ...(data.matches ? ["matches"] : []), ...(data.items ? ["items", "shops"] : [])] as Tab[]).map((k) => (
           <Sk key={k} size="sm" on={tab === k} onClick={() => { setTab(k); setSel(null); }}>{t(`editor.${k}`)}</Sk>
@@ -415,7 +415,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
                       <td><Num value={x[1]} max={65535} onChange={(n) => editP((m) => { m[k]![1] = n; })} /></td></tr>); })}
                 </tbody>
               </table>
-              <div className="ed-note">{t("editor.recruitNote", { line: v.price, count: data.players.filter((o) => o.price === v.price).length })}</div>
+              <div className="ed-note">{t("editor.recruitNote", { count: data.players.filter((o) => o.price === v.price).length })}</div>
             </>}
             <div className="ed-sub">{t("editor.moves")}</div>
             <div className="ed-known">

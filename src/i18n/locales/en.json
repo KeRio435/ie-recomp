@@ -497,7 +497,7 @@
       "ready": "{{version}} ready",
       "latest": "latest",
       "check": "New versions",
-      "source": "Read from the launcher's public repository, no account needed",
+      "source": "Checked on the project’s public page, no account needed",
       "checking": "Checking…",
       "checked": "Checked at {{time}}",
       "devKit": "Dev kit {{version}}",
@@ -512,14 +512,14 @@
     "language": {
       "name": "Language",
       "desc": "Of the launcher and of the game's pause menu",
-      "note": "The game's own text stays in the language of your cartridge: translation mods change it. The game's pause menu follows this choice; a game kit that does not have the language yet shows it in English."
+      "note": "The game’s own text stays in the language of your cartridge; translation mods can change it. The pause menu follows this choice (in English when the game does not have this language yet)."
     },
     "gameText": {
       "name": "Game text",
       "desc": "The dialogues, menus and subtitles of the game",
       "cartridge": "Cartridge ({{region}})",
       "note": "A translation is a mod: picking one turns it on and the other translations off. Takes effect at the next start of the game.",
-      "none": "No translation installed: a translation mod (made with the engine's tools/ie2_text.py) adds its language here once it is in the Mods page."
+      "none": "No translation installed: a translation mod adds its language here once it is installed on the Mods page."
     },
     "about": {
       "versions": "Versions",
@@ -614,7 +614,7 @@
     },
     "checkUpdates": {
       "name": "Look for updates",
-      "desc": "At startup and every 30 minutes, on the launcher's public GitHub page. Off: only when you ask (What's new, Settings › Updates)."
+      "desc": "At startup and every 30 minutes. Off: only when you ask (What’s new, Settings › Updates)."
     },
     "rebuild": {
       "name": "Prepare the game again",
@@ -676,7 +676,7 @@
     },
     "widescreen": {
       "name": "Widescreen",
-      "desc": "One screen large with the other small over it and the 3D widened to the screen's shape (experimental: menus stay 4:3); Auto picks 16:9, 16:10, 21:9 or Off from your screen's shape.",
+      "desc": "One screen large with the other small over it, and the 3D widened to your screen (experimental: menus stay 4:3). Auto follows your screen’s shape.",
       "auto": "Auto"
     },
     "secondWindow": {
@@ -699,7 +699,7 @@
     },
     "resolution3d": {
       "name": "3D resolution",
-      "desc": "How detailed the 3D is. DS original draws it at the DS's own size, 256 × 192 per screen; every other choice is that size times the small number. Auto picks, while you play, the highest one your processor keeps at full speed (up to ×8). Above 1024 × 768 it needs a processor with several cores.",
+      "desc": "How detailed the 3D is: DS original draws it at 256 × 192 per screen, every other choice multiplies that size. Auto picks, while you play, the highest one your PC keeps at full speed.",
       "ds": "DS original",
       "auto": "Auto",
       "ctr": "3DS original"
@@ -904,7 +904,7 @@
     "shotsTitle": "No screenshot",
     "shots": "Press F12 in game to take a screenshot: it shows up here, and in the game’s “screenshots” folder.",
     "modsTitle": "No mod",
-    "mods": "Drop a mod (a folder or a .zip with its mod.ini) into the game’s “mods” folder: it will show up here.",
+    "mods": "Drag a mod here (a folder or a .zip), or click to pick one.",
     "saves3ds": "No save yet. Start the game and save in-game: your save data will be kept in the saves folder and backed up automatically."
   },
   "size": {
@@ -1046,7 +1046,7 @@
     "edited": "changed",
     "reset": "Game's values",
     "none": "Nothing found",
-    "tip": "Saved as the “Editor” mod: patches over your cartridge's tables, which you can share (Mods page). It changes the game itself, for every save of this cartridge, from the next start. Special techniques already learnt and your own team stay as each save has them: to change one save only, use “Edit this save” on the Saves page.",
+    "tip": "Saved as the “Editor” mod (Mods page), from the next start. Special techniques already learnt and your own team stay as each save has them: to change one save only, use “Edit this save” on the Saves page.",
     "scope": "Changes the game itself, for every save of this cartridge — not one save.",
     "knownNote": "These four are the techniques {{name}} learns by levelling up (new games, new recruits, next level-ups). The techniques {{name}} already knows are kept in each save: change them in the save editor.",
     "knownEdit": "Change the techniques {{name}} knows in this save",
@@ -1059,7 +1059,7 @@
     "recruitCost": "Friendship points",
     "transfer": "Transfer",
     "searchPlace": "Search by place",
-    "recruitNote": "Line {{line}} of the game's price tables, shared by {{count}} players of the editor: changing it changes their price too. The transfer price is checked in the game.",
+    "recruitNote": "This price is shared by {{count}} players of the editor: changing it changes theirs too. The transfer price is checked in the game.",
     "nicknameNote": "Shown by the game's player search; many players have \"???\".",
     "position": "Position",
     "element": "Element",
@@ -1390,21 +1390,21 @@
       "cancelled": "Preparation cancelled",
       "cartridgeMissing": "The cartridge cannot be found: drop it again",
       "cartridgeReadFailed": "Could not read the cartridge: {{detail}}",
-      "extractFailed": "Extracting the code failed: details in logs/preparation.log",
+      "extractFailed": "Reading the cartridge failed: the log says why",
       "kitIncomplete": "The kit is incomplete (manifest.tsv): {{detail}}",
-      "kitTooOld": "This version of the game needs a newer kit: update the game, then try again",
+      "kitTooOld": "This version of the game needs an update: update the game, then try again",
       "noGameKit": "This game needs its own kit, which is not available yet",
-      "recompileFailed": "The recompilation failed: details in logs/preparation.log",
-      "compileFailed": "The compilation failed: details in logs/preparation.log",
+      "recompileFailed": "Translating the code failed: the log says why",
+      "compileFailed": "Building the game failed: the log says why",
       "compilerMissing": "No C++ compiler on this computer. On macOS, install Apple’s Command Line Tools (the window that just opened, or “xcode-select --install” in Terminal); on Linux, the g++ package. Then try again.",
-      "linkFailed": "Linking failed: details in logs/preparation.log",
+      "linkFailed": "Putting the game together failed: the log says why",
       "replaceFailed": "Could not replace the game (is it open?): {{detail}}",
       "compilerDownloadFailed": "Downloading the compiler failed ({{detail}}). Check the connection, then try again.",
       "compilerDamaged": "The downloaded compiler is damaged (different SHA-256): try again",
       "compilerExtractFailed": "Could not extract the compiler: {{detail}}",
       "compilerIncomplete": "The extracted compiler is incomplete",
       "wait": "A cartridge is being prepared: wait for the end, or cancel it on the home page",
-      "crashed": "The preparation stopped unexpectedly: details in logs/preparation.log"
+      "crashed": "The preparation stopped unexpectedly: the log says why"
     },
     "updates": {
       "unknownTarget": "Unknown update: {{target}}",

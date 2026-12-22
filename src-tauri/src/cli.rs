@@ -943,7 +943,7 @@ mod tests {
         let (code, out, err) = run(&paths, Some(&sdk), &[(ice, zipped.clone())], &failing);
         assert_eq!(code, EXIT_FAILED);
         assert!(out.lines().all(|l| l.starts_with("progress ")));
-        assert!(err.trim_end().ends_with("The compilation failed: details in logs/preparation.log") && err.contains("Full log:"), "{err}");
+        assert!(err.trim_end().ends_with("Building the game failed: the log says why") && err.contains("Full log:"), "{err}");
         assert!(!paths.game().join(DONE).exists());
         // A dump the preparation does not recognise: that row is asked again.
         let unknown = Fake { fail: Some(crate::error::fail("cartridge.unknown").with("sha1", "00").with("expected", "11").into()), ..Fake::default() };

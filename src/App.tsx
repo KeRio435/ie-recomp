@@ -65,6 +65,10 @@ const hints: Record<PageId, [Hint, string][]> = {
 };
 /** A 3DS edition has one game save: nothing to pick or duplicate on its Saves page. */
 const hints3dsSaves: [Hint, string][] = [["A", "hints.play"], ["B", "hints.back"], ["LR", "hints.tabs"]];
+/** A list page with nothing in it: only the keys that still do something. */
+const hintsEmpty: [Hint, string][] = [["B", "hints.back"], ["LR", "hints.tabs"]];
+/** Home while the game is being prepared: there is nothing to play yet. */
+const hintsPrep: [Hint, string][] = [["LR", "hints.tabs"], ["K", "hints.search"]];
 
 /** Reads the initial state from the address (#page/menu), handy for screenshots and development. */
 function fromHash(): { page: PageId; menu: Menu; news: boolean } {
@@ -501,10 +505,26 @@ export default function App() {
   logsOpen.current = !!logs;
   const restoringOpen = useRef(false);
   restoringOpen.current = !!restoring;
+  // Something drawn over the page (a menu, a dialog, the search): Back closes it first.
+  const overlayOpen = useRef(false);
+  overlayOpen.current = !!(report || addFor || search || menu || news || confirmDelete || uninstalling || renaming || backups || confirmNew || files || modBin);
   const back = useCallback(() => {
     if (logsOpen.current) { setLogs(null); return; }
     if (restoringOpen.current) { setRestoring(null); return; }
-    setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setRenaming(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
+    if (overlayOpen.current) {
+      setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setRenaming(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
+      return;
+    }
+    // Nothing open: Back leaves a text field, then a settings panel for its list of sections,
+    // then goes back to the side's home page, like the hint at the bottom promises.
+    const at = document.activeElement;
+    if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement) { at.blur(); return; }
+    if (at instanceof HTMLElement && at.closest(".page.settings .opts")) {
+      document.querySelector<HTMLElement>(".page.settings .side-menu .sk.on")?.focus();
+      return;
+    }
+    const home: PageId = modeRef.current === "multi" ? "online" : "home";
+    setPage(home);
   }, []);
   const tab = useCallback((step: 1 | -1) => {
     setMenu(null);
@@ -627,7 +647,11 @@ export default function App() {
       {page === "settings" && <Settings key={`${mode}-${settingsAt?.n ?? 0}`} multi={!solo} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
 
-      <Footer hints={ctr && page === "saves" ? hints3dsSaves : hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
+      <Footer hints={page === "home" && prepping ? hintsPrep
+        : ctr && page === "saves" ? hints3dsSaves
+        : page === "saves" && saves?.length === 0 ? hints3dsSaves
+          : (page === "gallery" && shots.length === 0) || (page === "mods" && mods.length === 0) ? hintsEmpty
+            : hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
 
       {(menu || news) && <div className="veil" onClick={() => { setMenu(null); setNews(false); }} />}
       {search && <><div className="veil" onClick={() => setSearch(false)} /><Search items={searchItems} onClose={() => setSearch(false)} /></>}

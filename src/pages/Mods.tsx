@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { inTauri } from "../lib/backend";
 import { useTranslation } from "react-i18next";
-import { Empty, Region, Sk, Tag, Toggle } from "../components/ui";
+import { Region, Sk, Tag, Toggle } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { gameName, gameOfCode, openFolder } from "../data/source";
 import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
@@ -140,9 +140,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
         <h1>{t("mods.title")}</h1>
         <span>{t("mods.installed", { count: mods.length })} · {t("mods.active", { count: order.length })}</span>
         {conflictCount > 0 && (
-          <span className="mod-conflict-pill" title={t("mods.conflictTitle")}>
-            <Icon name="bolt" /> {t("mods.conflict")} · {conflictCount}
-          </span>
+          <Tag tone="conflict" className="mod-conflict-pill" title={t("mods.conflictTitle")}>{t("mods.conflict")} · {conflictCount}</Tag>
         )}
       </div>
       <div className="tools">
@@ -152,10 +150,10 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
       </div>
       {!m ? (
         <div className="page mods-empty">
-          <Empty icon="mods" title={t("empty.modsTitle")} text={t("empty.mods")} />
-          <button type="button" className={`drop${over ? " over" : ""}`} onClick={() => onInstall()}
+          <button type="button" className={`empty-card drop-empty${over ? " over" : ""}`} onClick={() => onInstall()}
             onDragOver={onDropZoneDragOver} onDragLeave={onDropZoneDragLeave} onDrop={onDropZoneDrop}>
-            <Icon name="import" /> {t("mods.drop")}
+            <Icon name="mods" />
+            <span className="tx"><b>{t("empty.modsTitle")}</b><p>{t("empty.mods")}</p></span>
           </button>
         </div>
       ) : (

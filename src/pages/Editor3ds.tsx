@@ -139,7 +139,7 @@ export function Editor3ds({ game, onNote }: { game: Game; onNote: (n: { text: st
 
   return (
     <>
-      <div className="ttl"><h1>{t("editor.title")}</h1><span>{which} · {editable ? t("editor.changed", { count: changed.size }) : t("editor.readOnly")}</span></div>
+      <div className="ttl ed-ttl"><h1>{t("editor.title")}</h1><span>{which}{editable ? changed.size > 0 && <> · {t("editor.changed", { count: changed.size })}</> : <> · {t("editor.readOnly")}</>}</span></div>
       <div className="tools">
         {(["players", "techniques", "items", "curves"] as Tab[]).map((k) => (
           <Sk key={k} size="sm" on={tab === k} onClick={() => { setTab(k); setSel(null); }}>{t(`editor.${k}`)}</Sk>

@@ -497,7 +497,7 @@
       "ready": "{{version}} bereit",
       "latest": "aktuell",
       "check": "Neue Versionen",
-      "source": "Aus dem öffentlichen Repository des Launchers gelesen, ohne Konto",
+      "source": "Auf der öffentlichen Seite des Projekts geprüft, ohne Konto",
       "checking": "Wird geprüft…",
       "checked": "Geprüft um {{time}}",
       "devKit": "Entwickler-Kit {{version}}",
@@ -512,14 +512,14 @@
     "language": {
       "name": "Sprache",
       "desc": "Für den Launcher und das Pausenmenü des Spiels",
-      "note": "Der Spieltext selbst bleibt in der Sprache deines Moduls: Übersetzungs-Mods können ihn ändern. Das Pausenmenü folgt dieser Auswahl; ein Spiel-Kit, das die Sprache noch nicht enthält, zeigt es auf Englisch."
+      "note": "Der Spieltext bleibt in der Sprache deines Moduls; Übersetzungs-Mods können ihn ändern. Das Pausenmenü folgt dieser Auswahl (auf Englisch, solange das Spiel diese Sprache noch nicht hat)."
     },
     "gameText": {
       "name": "Spieltext",
       "desc": "Dialoge, Menüs und Untertitel des Spiels",
       "cartridge": "Modul ({{region}})",
       "note": "Eine Übersetzung ist eine Mod: Die Auswahl aktiviert sie und schaltet andere Übersetzungen aus. Wirkt beim nächsten Spielstart.",
-      "none": "Keine Übersetzung installiert: Eine Übersetzungs-Mod (erstellt mit tools/ie2_text.py der Engine) fügt ihre Sprache hier hinzu, sobald sie auf der Seite Mods liegt."
+      "none": "Keine Übersetzung installiert: Eine Übersetzungs-Mod fügt ihre Sprache hier hinzu, sobald sie auf der Seite Mods installiert ist."
     },
     "about": {
       "versions": "Versionen",
@@ -614,7 +614,7 @@
     },
     "checkUpdates": {
       "name": "Nach Updates suchen",
-      "desc": "Beim Start und alle 30 Minuten auf der öffentlichen GitHub-Seite des Launchers. Aus: nur auf Anfrage (Neuigkeiten, Einstellungen › Updates)."
+      "desc": "Beim Start und alle 30 Minuten. Aus: nur auf Anfrage (Neuigkeiten, Einstellungen › Updates)."
     },
     "rebuild": {
       "name": "Spiel erneut vorbereiten",
@@ -676,7 +676,7 @@
     },
     "widescreen": {
       "name": "Breitbild",
-      "desc": "Ein großer Bildschirm mit dem anderen klein darüber und verbreitertem 3D-Bild (experimentell: Menüs bleiben in 4:3); Auto wählt je nach Bildschirmformat 16:9, 16:10, 21:9 oder Aus.",
+      "desc": "Ein großer Bildschirm mit dem anderen klein darüber und auf deinen Monitor verbreitertes 3D (experimentell: Menüs bleiben in 4:3). Auto folgt dem Format deines Bildschirms.",
       "auto": "Auto"
     },
     "secondWindow": {
@@ -699,7 +699,7 @@
     },
     "resolution3d": {
       "name": "3D-Auflösung",
-      "desc": "Detailgrad der 3D-Grafik. Original-DS zeichnet in der Originalgröße des DS, 256 × 192 je Bildschirm; jede andere Stufe vervielfacht diese Größe um die kleine Zahl. Auto wählt im Spiel die höchste Stufe, die dein Prozessor flüssig hält (bis ×8). Oberhalb von 1024 × 768 wird ein Mehrkernprozessor empfohlen.",
+      "desc": "Detailgrad der 3D-Grafik: Original-DS zeichnet sie mit 256 × 192 je Bildschirm, jede andere Stufe vervielfacht diese Größe. Auto wählt im Spiel die höchste Stufe, die dein PC flüssig hält.",
       "ds": "Original-DS",
       "auto": "Auto",
       "ctr": "Original-3DS"
@@ -904,7 +904,7 @@
     "shotsTitle": "Kein Bildschirmfoto",
     "shots": "Drücke im Spiel F12 für ein Bildschirmfoto: Es erscheint hier und im Ordner „screenshots“ des Spiels.",
     "modsTitle": "Keine Mod",
-    "mods": "Lege eine Mod (einen Ordner oder eine .zip-Datei mit mod.ini) im Ordner „mods“ des Spiels ab: Sie erscheint hier.",
+    "mods": "Zieh eine Mod hierher (einen Ordner oder eine .zip-Datei) oder klicke, um eine auszuwählen.",
     "saves3ds": "Noch kein Spielstand. Starte das Spiel und speichere darin: Dein Spielstand wird im Spielstand-Ordner abgelegt und automatisch gesichert."
   },
   "size": {
@@ -1046,7 +1046,7 @@
     "edited": "geändert",
     "reset": "Spielwerte",
     "none": "Nichts gefunden",
-    "tip": "Wird als Mod „Editor“ gespeichert: Patches über den Tabellen deines Moduls, die du teilen kannst (Seite Mods). Er ändert das Spiel selbst, für alle Spielstände dieses Moduls, ab dem nächsten Start. Bereits gelernte Spezialtechniken und dein eigenes Team bleiben in jedem Spielstand erhalten: Um nur einen Spielstand zu ändern, nutze „Diesen Spielstand bearbeiten“ auf der Seite Spielstände.",
+    "tip": "Wird als Mod „Editor“ gespeichert (Seite Mods), ab dem nächsten Start. Bereits gelernte Spezialtechniken und dein eigenes Team bleiben in jedem Spielstand erhalten: Um nur einen Spielstand zu ändern, nutze „Diesen Spielstand bearbeiten“ auf der Seite Spielstände.",
     "scope": "Ändert das Spiel selbst, für alle Spielstände dieses Moduls — nicht nur einen Spielstand.",
     "knownNote": "Diese vier sind die Techniken, die {{name}} durch Stufenaufstiege lernt (neue Spiele, neue Spieler, nächste Stufen). Die Techniken, die {{name}} schon kann, stehen in jedem Spielstand: Ändere sie im Spielstand-Editor.",
     "knownEdit": "Techniken von {{name}} in diesem Spielstand ändern",
@@ -1059,7 +1059,7 @@
     "recruitCost": "Freundschaftspunkte",
     "transfer": "Transfer",
     "searchPlace": "Nach Ort suchen",
-    "recruitNote": "Zeile {{line}} der Preistabellen des Spiels, geteilt von {{count}} Spielern im Editor: Eine Änderung wirkt sich auch auf deren Preis aus. Der Transferpreis ist im Spiel geprüft.",
+    "recruitNote": "Dieser Preis wird von {{count}} Spielern im Editor geteilt: Eine Änderung ändert auch deren Preis. Der Transferpreis ist im Spiel geprüft.",
     "nicknameNote": "Wird in der Spielersuche des Spiels angezeigt; viele Spieler haben \"???\".",
     "position": "Position",
     "element": "Element",
@@ -1390,21 +1390,21 @@
       "cancelled": "Vorbereitung abgebrochen",
       "cartridgeMissing": "Das Modul wurde nicht gefunden: Lege es erneut hier ab",
       "cartridgeReadFailed": "Das Modul konnte nicht gelesen werden: {{detail}}",
-      "extractFailed": "Das Entpacken des Codes ist fehlgeschlagen: Details in logs/preparation.log",
+      "extractFailed": "Das Lesen des Moduls ist fehlgeschlagen: Das Protokoll sagt, warum",
       "kitIncomplete": "Das Kit ist unvollständig (manifest.tsv): {{detail}}",
-      "kitTooOld": "Diese Spielversion braucht ein neueres Kit: Aktualisiere das Spiel und versuche es erneut",
+      "kitTooOld": "Diese Spielversion braucht ein Update: Aktualisiere das Spiel und versuche es erneut",
       "noGameKit": "Dieses Spiel braucht sein eigenes Kit, das noch nicht verfügbar ist",
-      "recompileFailed": "Die Neukompilierung ist fehlgeschlagen: Details in logs/preparation.log",
-      "compileFailed": "Die Kompilierung ist fehlgeschlagen: Details in logs/preparation.log",
+      "recompileFailed": "Das Übersetzen des Codes ist fehlgeschlagen: Das Protokoll sagt, warum",
+      "compileFailed": "Das Erstellen des Spiels ist fehlgeschlagen: Das Protokoll sagt, warum",
       "compilerMissing": "Kein C++-Compiler auf diesem Computer. Installiere unter macOS Apples Command Line Tools (das gerade geöffnete Fenster oder „xcode-select --install“ im Terminal), unter Linux das Paket g++. Versuche es danach erneut.",
-      "linkFailed": "Das Verknüpfen ist fehlgeschlagen: Details in logs/preparation.log",
+      "linkFailed": "Das Zusammensetzen des Spiels ist fehlgeschlagen: Das Protokoll sagt, warum",
       "replaceFailed": "Das Spiel konnte nicht ersetzt werden (ist es geöffnet?): {{detail}}",
       "compilerDownloadFailed": "Download des Compilers fehlgeschlagen ({{detail}}). Prüfe die Verbindung und versuche es erneut.",
       "compilerDamaged": "Der heruntergeladene Compiler ist beschädigt (abweichende SHA-256-Prüfsumme): Versuche es erneut",
       "compilerExtractFailed": "Der Compiler konnte nicht entpackt werden: {{detail}}",
       "compilerIncomplete": "Der entpackte Compiler ist unvollständig",
       "wait": "Ein Modul wird gerade vorbereitet: Warte bis zum Ende oder brich auf der Startseite ab",
-      "crashed": "Die Vorbereitung wurde unerwartet beendet: Details in logs/preparation.log"
+      "crashed": "Die Vorbereitung wurde unerwartet beendet: Das Protokoll sagt, warum"
     },
     "updates": {
       "unknownTarget": "Unbekanntes Update: {{target}}",
