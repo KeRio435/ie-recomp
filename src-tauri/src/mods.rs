@@ -238,6 +238,18 @@ fn zip_has_manifest(path: &Path) -> bool {
     names.contains(&manifest.as_str())
 }
 
+/// The manifest of a native mod still in its `.zip` (what it says, not whether its library is there).
+fn zip_manifest(path: &Path) -> Option<crate::native_mods::NativeMod> {
+    if !zip_has_manifest(path) {
+        return None;
+    }
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+    let name = archive.file_names().filter(|n| *n == "mod.json" || (n.ends_with("/mod.json") && n.matches('/').count() == 1)).min_by_key(|n| n.len())?.to_string();
+    let mut bytes = Vec::new();
+    archive.by_name(&name).ok()?.take(MAX_MOD_INI_BYTES * 4).read_to_end(&mut bytes).ok()?;
+    Some(crate::native_mods::parse(&bytes, crate::native_mods::platform(), |_| None))
+}
+
 /// Moves an enabled mod one place earlier (`step` -1) or later (1) in the load order: of two
 /// mods that replace the same file, the game takes the later one.
 pub fn move_enabled(root: &Path, id: &str, step: i32) -> Result<(), String> {
@@ -319,7 +331,8 @@ pub fn set_enabled_for(root: &Path, v: &crate::cartridge::Version, id: &str, on:
 // BEBF Blizzard: "BEEF, BEBF" for both; YEEF for IE1; AXGP... for IE3 3DS; the game turns off a
 // mod made for another version). The other copies of the same mod (same name in mod.ini, version
 // not newer) give it their place in the list. On 3DS, `.zip` mods are unpacked into a folder in
-// `mods/` because the 3DS engine loads mod directories; DS `.zip` mods stay `.zip`.
+// `mods/` because the 3DS engine loads mod directories; DS `.zip` mods stay `.zip`, but native ones
+// (a library is loaded from a folder only).
 // Uninstalling sets the mod aside in mods/.deleted/ (nothing is erased for good).
 
 /// `game` of a mod.ini fits a game the launcher knows: empty (any version of IE2) or a list
@@ -539,7 +552,9 @@ pub fn install_for(root: &Path, v: &crate::cartridge::Version, from: &Path) -> R
     let text = read_mod_ini(from, !dir).ok_or_else(|| fail("mods.noModIni").with("file", &file))?;
     let game = game::ini_get(&text, "mod", "game").unwrap_or_default();
     // A mod of the other game (IE1 while IE2 is played, or IE2 while IE3 is played) would be installed but never shown.
-    let native = if dir { crate::native_mods::read_folder(from, crate::native_mods::platform()) } else { None };
+    let native = if dir { crate::native_mods::read_folder(from, crate::native_mods::platform()) } else { zip_manifest(from) };
+    // The game loads a library from a folder only: a native mod shared as a .zip is unpacked.
+    let unpack = !dir && (v.is_3ds() || native.is_some());
     let mine = games_of(&game, native.as_ref());
     if !fits_ie2(&game) || !fits_game(&mine, v) {
         return Err(fail("mods.otherGame").with("game", game).into());
@@ -550,7 +565,7 @@ pub fn install_for(root: &Path, v: &crate::cartridge::Version, from: &Path) -> R
         let stem = folder_name(from.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default().as_ref());
         if stem.is_empty() {
             String::new()
-        } else if v.is_3ds() {
+        } else if unpack {
             stem
         } else {
             format!("{stem}.zip")
@@ -570,7 +585,7 @@ pub fn install_for(root: &Path, v: &crate::cartridge::Version, from: &Path) -> R
     let _ = std::fs::remove_file(&tmp);
     let copied = if dir {
         copy_dir(from, &tmp)
-    } else if v.is_3ds() {
+    } else if unpack {
         extract_zip_mod(from, &tmp)
     } else {
         std::fs::copy(from, &tmp).map(|_| ())
@@ -994,6 +1009,17 @@ mod tests {
         assert_eq!(shown("YEEF"), ["any", "ie1-only"]);
         assert_eq!(shown("BEEF"), ["any"]);
         assert!(shown("AXGP").is_empty(), "the 3DS engine has no native mods");
+        // Shared as a .zip, a native mod is unpacked, so it runs; the copy in place is replaced by it.
+        let z = r.join("Shared Mod.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&z).unwrap());
+        for (name, text) in [("m/mod.ini", "[mod]\nname = Shared\n".to_string()), ("m/mod.json", format!(r#"{{"id":"shared","api_version":1,"games":["YEEF"],"library":{{"{os}":"native/s.bin"}}}}"#)), ("m/native/s.bin", "lib".to_string())] {
+            w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(text.as_bytes()).unwrap();
+        }
+        w.finish().unwrap();
+        assert_eq!(install_for(&r, v, &z).unwrap().id, "Shared Mod");
+        assert!(r.join("mods/Shared Mod/native/s.bin").is_file());
+        set_enabled_for(&r, v, "Shared Mod", true).unwrap();
         std::fs::remove_dir_all(&r).unwrap();
     }
 

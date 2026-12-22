@@ -698,6 +698,7 @@
     "resolution3d": {
       "name": "Résolution 3D",
       "desc": "Le niveau de détail de la 3D : « DS d’origine » la dessine en 256 × 192 par écran, les autres choix multiplient cette taille. « Auto » prend pendant la partie la plus haute que ton PC tient à pleine vitesse.",
+      "desc3ds": "Le niveau de détail de la 3D : « 3DS d’origine » la dessine en 400 × 240 sur l’écran du haut, les autres choix multiplient cette taille. « Auto » prend pendant la partie la plus haute que ton PC tient à pleine vitesse.",
       "ds": "DS d’origine",
       "auto": "Auto",
       "ctr": "3DS d’origine"
@@ -705,6 +706,7 @@
     "filter": {
       "name": "Filtre d’écran",
       "desc": "Comment l’image est agrandie : Pixels garde des pixels carrés et nets, Doux les adoucit un peu, Net les garde nets et réguliers à toute taille, LCD ajoute la grille de l’écran de la DS.",
+      "desc3ds": "Comment l’image est agrandie : Pixels garde des pixels carrés et nets, Doux les adoucit un peu, Net les garde nets et réguliers à toute taille, LCD ajoute la grille de l’écran de la 3DS.",
       "fsr": "Inutilisé tant que la mise à l’échelle (FSR 1) est activée.",
       "choices": {
         "nearest": "Pixels",
@@ -775,6 +777,7 @@
     "vsync": {
       "name": "Synchro verticale",
       "desc": "Chaque image s'affiche en rythme avec l'écran : l'image ne saccade plus et ne se déchire plus en défilant. Auto : sur les écrans à environ 60 Hz ; Activée : sur tous les écrans ; Désactivée : le rythme propre de la DS.",
+      "desc3ds": "Chaque image s'affiche en rythme avec l'écran : l'image ne saccade plus et ne se déchire plus en défilant. Auto : sur les écrans à environ 60 Hz ; Activée : sur tous les écrans ; Désactivée : le rythme propre de la 3DS.",
       "auto": "Auto",
       "on": "Activée",
       "off": "Désactivée"

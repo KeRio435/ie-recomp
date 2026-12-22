@@ -44,11 +44,11 @@ export function DisplaySection({ g, save, ctr = false, family }: { g: GameSettin
       <Group>{t("settings.scopeAll")}</Group>
       <Opt k="mode"><Pick values={["false", "true"]} labels={[t("settings.mode.window"), t("settings.mode.fullscreen")]} value={g["video.fullscreen"]} onChange={set("video.fullscreen")} /></Opt>
       <Opt k="widescreen"><Pick values={activeWides} labels={activeWides.map((w) => (w === "off" ? t("settings.off") : w === "auto" ? <>{t("settings.widescreen.auto")}<em className="times">{picked === "off" ? t("settings.off") : picked}</em></> : w))} value={widescreen} onChange={set("video.widescreen")} /></Opt>
-      <Opt k="filter" dim={fsr} desc={fsr ? t("settings.filter.fsr") : undefined}><Pick values={["nearest", "linear", "sharp", "lcd"]} disabled={fsr}
+      <Opt k="filter" dim={fsr} desc={fsr ? t("settings.filter.fsr") : ctr ? t("settings.filter.desc3ds") : undefined}><Pick values={["nearest", "linear", "sharp", "lcd"]} disabled={fsr}
         labels={["nearest", "linear", "sharp", "lcd"].map((f) => t(`settings.filter.choices.${f}`))} value={g["video.filter"]} onChange={set("video.filter")} /></Opt>
-      <Opt k="vsync"><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.vsync.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
+      <Opt k="vsync" desc={ctr ? t("settings.vsync.desc3ds") : undefined}><Pick values={["auto", "on", "off"]} labels={[t("settings.vsync.auto"), t("settings.vsync.on"), t("settings.vsync.off")]} value={g["video.vsync"]} onChange={set("video.vsync")} /></Opt>
       <Group>{t("settings.scopeGame", { game: family })}</Group>
-      <Opt k="resolution3d" wide><Pick values={activeScales.map((s) => s.value)} value={resValue} onChange={set("video.resolution_3d")}
+      <Opt k="resolution3d" wide desc={ctr ? t("settings.resolution3d.desc3ds") : undefined}><Pick values={activeScales.map((s) => s.value)} value={resValue} onChange={set("video.resolution_3d")}
         labels={activeScales.map((s) => <>{s.key ? t(s.name) : s.name}{s.n && <em className="times">×{s.n}</em>}</>)} /></Opt>
       <Opt k="secondWindow">{toggle("video.second_window")}</Opt>
       {showLayout && <Opt k="layout" desc={ctr ? t("settings.layout.desc3ds") : undefined}><Pick values={layouts}

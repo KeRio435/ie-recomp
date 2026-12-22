@@ -12,6 +12,14 @@ export function ago(t: TFunction, iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { day: "2-digit", month: "2-digit" }).format(new Date(iso));
 }
 
+/** A sentence that names the team. A save whose team has no name yet (IE3 writes « ??? » until the
+ *  player gives one, toSave) is told without that part. */
+export function withTeam(t: TFunction, key: "home.summary" | "home.cardInfo" | "home.menuInfo" | "saves.team", team: string, values: Record<string, string | number>): string {
+  if (team) return t(key, { ...values, team });
+  const none = "\u0000";
+  return t(key, { ...values, team: none }).split(" · ").filter((part) => !part.includes(none)).join(" · ");
+}
+
 /** Play time: "12 h 40". */
 export function playTime(t: TFunction, minutes: number): string {
   return t("time.play", { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, "0") });

@@ -54,7 +54,7 @@ i.art { display: block; font-style: normal; }
 .upd-part h4 { margin: 8px 0 2px; font-family: KT; font-weight: 400; font-size: var(--t-sm); color: var(--cyan); text-transform: uppercase; letter-spacing: .5px; }
 .upd-part p { margin: 2px 0; font-size: var(--t-md); color: var(--mute); }
 .upd-history-bar { display: flex; align-items: center; gap: var(--s-3); margin: 6px 0 4px; }
-.upd-history-bar select { margin-left: auto; background: var(--field); color: var(--white); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 5px 8px; font: inherit; font-size: var(--t-md); }
+.upd-history-bar select { margin-left: auto; color: var(--white); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 5px 26px 5px 8px; font: inherit; font-size: var(--t-md); }
 .upd-ok { display: flex; align-items: center; gap: var(--s-4); padding: 6px 0 10px; }
 .upd-ok > .ic { width: 28px; height: 28px; color: var(--cyan); transform: none; }
 .upd-ok b { font-family: KT; font-weight: 400; font-size: var(--t-xl); color: var(--white); }

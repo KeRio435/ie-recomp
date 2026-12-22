@@ -698,6 +698,7 @@
     "resolution3d": {
       "name": "3D-Auflösung",
       "desc": "Detailgrad der 3D-Grafik: Original-DS zeichnet sie mit 256 × 192 je Bildschirm, jede andere Stufe vervielfacht diese Größe. Auto wählt im Spiel die höchste Stufe, die dein PC flüssig hält.",
+      "desc3ds": "Detailgrad der 3D-Grafik: Original-3DS zeichnet sie mit 400 × 240 auf dem oberen Bildschirm, jede andere Stufe vervielfacht diese Größe. Auto wählt im Spiel die höchste Stufe, die dein PC flüssig hält.",
       "ds": "Original-DS",
       "auto": "Auto",
       "ctr": "Original-3DS"
@@ -705,6 +706,7 @@
     "filter": {
       "name": "Bildschirmfilter",
       "desc": "Wie das Bild vergrößert wird: Pixel bewahrt scharfe quadratische Pixel, Weich glättet sie leicht, Scharf hält sie bei jeder Größe klar und gleichmäßig, LCD fügt das Raster des DS-Displays hinzu.",
+      "desc3ds": "Wie das Bild vergrößert wird: Pixel bewahrt scharfe quadratische Pixel, Weich glättet sie leicht, Scharf hält sie bei jeder Größe klar und gleichmäßig, LCD fügt das Raster des 3DS-Displays hinzu.",
       "fsr": "Nicht aktiv, solange Hochskalierung (FSR 1) eingeschaltet ist.",
       "choices": {
         "nearest": "Pixel",
@@ -775,6 +777,7 @@
     "vsync": {
       "name": "VSync",
       "desc": "Zeigt jedes Bild im Takt des Monitors, sodass beim Scrollen weder Ruckler noch Bildrisse auftreten. Auto: auf Bildschirmen um 60 Hz; Ein: auf jedem Bildschirm; Aus: im eigenen Takt des DS.",
+      "desc3ds": "Zeigt jedes Bild im Takt des Monitors, sodass beim Scrollen weder Ruckler noch Bildrisse auftreten. Auto: auf Bildschirmen um 60 Hz; Ein: auf jedem Bildschirm; Aus: im eigenen Takt des 3DS.",
       "auto": "Auto",
       "on": "Ein",
       "off": "Aus"

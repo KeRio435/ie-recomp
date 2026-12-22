@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Act, Chapters, Region, Sk, Tag } from "../components/ui";
 import { Icon, LineIcon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago, cartridgeLanguages, isOtherVersion, playTime, saveName, saveOrigin } from "../lib/format";
+import { ago, cartridgeLanguages, isOtherVersion, playTime, saveName, saveOrigin, withTeam } from "../lib/format";
 import type { Game, Save } from "../data/types";
 import { gameName, openFolder } from "../data/source";
 import { errorText } from "../lib/errors";
@@ -124,7 +124,7 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
         <div className="label">{when ? t("home.lastPlayed", { when }) : t("home.ie3Ready")}</div>
         <GameHeading game={game} regions={regions} onRegion={onRegion} info={info} onToggleInfo={() => setInfo((v) => !v)} />
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
-        <p>{hasMetadata ? t("home.summary", { player: save.player, team: save.team, chapter: save.chapter }) : t("home.ie3Subtitle", { game: gameName(t, game) })}</p>
+        <p>{hasMetadata ? withTeam(t, "home.summary", save.team, { player: save.player, chapter: save.chapter }) : t("home.ie3Subtitle", { game: gameName(t, game) })}</p>
         <Act label={t(running ? "home.playing" : hasSave ? "home.continue" : "saves.play")} busy={running} onClick={onPlay} />
         {error != null && <div className="play-error">{t("home.error", { reason: errorText(error, t) })}</div>}
       </div>
@@ -137,7 +137,7 @@ export function Home3ds({ game, regions = [], onRegion, save, running, error, on
             <small>
               {hasSave && isOtherVersion(save, game.id) && <Tag tone="region" title={t("saves.originTitle", { code: save.code })}>{saveOrigin(t, save.code, game.id)}</Tag>}
               {hasMetadata
-                ? [save.location, t("home.cardInfo", { team: save.team, members: save.members, time: playTime(t, save.playMinutes), when: when! })].filter(Boolean).join(" · ")
+                ? [save.location, withTeam(t, "home.cardInfo", save.team, { members: save.members, time: playTime(t, save.playMinutes), when: when! })].filter(Boolean).join(" · ")
                 : when ? t("home.lastPlayed", { when }) : t("home.ie3SaveHint")}
             </small>
             {hasMetadata && <Chapters done={save.chapter} />}
@@ -174,7 +174,7 @@ export function Home({ game, regions = [], onRegion, save, count, running, error
         <div className="label">{t("home.lastPlayed", { when: when })}</div>
         <GameHeading game={game} regions={regions} onRegion={onRegion} info={info} onToggleInfo={() => setInfo((v) => !v)} />
         {info && <GameInfo game={game} onClose={() => setInfo(false)} />}
-        <p>{t("home.summary", { player: save.player, team: save.team, chapter: save.chapter })}</p>
+        <p>{withTeam(t, "home.summary", save.team, { player: save.player, chapter: save.chapter })}</p>
         <Act label={t(running ? "home.playing" : "home.continue")} busy={running} onClick={onPlay} />
         {error != null && <div className="play-error">{t("home.error", { reason: errorText(error, t) })}</div>}
       </div>
@@ -184,7 +184,7 @@ export function Home({ game, regions = [], onRegion, save, count, running, error
           <div className="in">
             <div className="lab">{t("home.selected")}</div>
             <b>{saveName(t, save)}</b>
-            <small>{t("home.cardInfo", { team: save.team, members: save.members, time: playTime(t, save.playMinutes), when: when })}</small>
+            <small>{withTeam(t, "home.cardInfo", save.team, { members: save.members, time: playTime(t, save.playMinutes), when: when })}</small>
             <Chapters done={save.chapter} />
           </div>
           <div className="lv">{t("home.level")}<em>{save.level}</em></div>

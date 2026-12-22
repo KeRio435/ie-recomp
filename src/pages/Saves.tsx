@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Act, Chapters, Empty, PageTitle, Sk, Tag } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago, isOtherVersion, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
+import { ago, isOtherVersion, playTime, saveName, saveNameParts, saveOrigin, withTeam } from "../lib/format";
 import { rulesFor, unlockedCount } from "../data/achievements";
 import type { Game, Save } from "../data/types";
 import { usePageKeys } from "../lib/nav";
@@ -61,7 +61,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             {x === others[0] && <div className="list-sep" title={t("saves.otherVersionsHint")}>{t("saves.otherVersions")}</div>}
             <button className={`row save-row${x.id === s.id ? " picked" : ""}`} onClick={() => onPick(x.id)} onDoubleClick={onPlay}>
               <Art id={x.art} className="thumb-row" />
-              <div><b className="nm2" title={name(x)}><span>{saveNameParts(t, x)[0]}</span>{saveNameParts(t, x)[1] && <em>{saveNameParts(t, x)[1]}</em>}</b><div className="sub chips-line">{tag(x)}<span className="tx-cut">{x.team} · {playTime(t, x.playMinutes)} · {when(x)}</span></div></div>
+              <div><b className="nm2" title={name(x)}><span>{saveNameParts(t, x)[0]}</span>{saveNameParts(t, x)[1] && <em>{saveNameParts(t, x)[1]}</em>}</b><div className="sub chips-line">{tag(x)}<span className="tx-cut">{[x.team, playTime(t, x.playMinutes), when(x)].filter(Boolean).join(" · ")}</span></div></div>
               <Chapters done={x.chapter} />
               <div className="n"><small>{t("home.level")}</small>{x.level}</div>
             </button>
@@ -85,7 +85,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             <div><small>{t("saves.time")}</small><b>{playTime(t, s.playMinutes)}</b></div>
             <div><small>{t("saves.achievements")}</small><b>{unlockedCount(s, game.game)}/{rulesFor(game.game).length}</b></div>
           </div>
-          <div className="row2">{t("saves.team", { team: s.team, when: when(s) })}<b>{t("saves.chapterOf", { chapter: s.chapter })}</b></div>
+          <div className="row2">{withTeam(t, "saves.team", s.team, { when: when(s) })}<b>{t("saves.chapterOf", { chapter: s.chapter })}</b></div>
           <Chapters done={s.chapter} />
           <div className="actions">
             <Act compact label={t(running ? "home.playing" : "saves.play")} busy={running} onClick={onPlay} />
@@ -172,7 +172,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
               <div><small>{t("saves.achievements")}</small><b>{unlockedCount(save, game.game)}/{rulesFor(game.game).length}</b></div>
             </div>
             <div className="row2">
-              {t("saves.team", { team: save.team, when })}
+              {withTeam(t, "saves.team", save.team, { when: when ?? "" })}
               <b>{t("saves.chapterOf", { chapter: save.chapter })}{save.finished ? " ★" : ""}</b>
             </div>
             <Chapters done={save.chapter} />

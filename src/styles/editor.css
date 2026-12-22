@@ -17,7 +17,9 @@
 .ed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-4); }
 .ed-grid label, .ed-move label { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--t-sm); color: var(--mute); }
 .ed-grid label.ed-tog { flex-direction: row; align-items: center; gap: var(--s-4); }
-.ed input, .ed select { background: var(--field); color: var(--white); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 5px 8px; font: inherit; font-size: var(--t-md); user-select: text; }
+.ed input { background: var(--field); }
+.ed input, .ed select { color: var(--white); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 5px 8px; font: inherit; font-size: var(--t-md); user-select: text; }
+.ed select { padding-right: 26px; }
 .ed-search input { border: 0; background: none; flex: 1; outline: 0; }
 .ed-find { display: flex; gap: var(--s-3); align-items: center; }
 .ed-find .ed-search { flex: 1; }

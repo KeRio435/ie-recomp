@@ -698,6 +698,7 @@
     "resolution3d": {
       "name": "Resolución 3D",
       "desc": "Nivel de detalle del 3D: DS original lo dibuja a 256 × 192 por pantalla y cada otra opción multiplica ese tamaño. Auto elige mientras juegas la más alta que tu PC mantiene a velocidad completa.",
+      "desc3ds": "Nivel de detalle del 3D: 3DS original lo dibuja a 400 × 240 en la pantalla superior y cada otra opción multiplica ese tamaño. Auto elige mientras juegas la más alta que tu PC mantiene a velocidad completa.",
       "ds": "DS original",
       "auto": "Auto",
       "ctr": "3DS original"
@@ -705,6 +706,7 @@
     "filter": {
       "name": "Filtro de pantalla",
       "desc": "Cómo se amplía la imagen: Píxel mantiene píxeles cuadrados y marcados, Suave los difumina ligeramente, Nítido los mantiene claros y uniformes a cualquier tamaño, LCD añade la rejilla de la pantalla de la DS.",
+      "desc3ds": "Cómo se amplía la imagen: Píxel mantiene píxeles cuadrados y marcados, Suave los difumina ligeramente, Nítido los mantiene claros y uniformes a cualquier tamaño, LCD añade la rejilla de la pantalla de la 3DS.",
       "fsr": "No se usa mientras el reescalado (FSR 1) está activado.",
       "choices": {
         "nearest": "Píxel",
@@ -775,6 +777,7 @@
     "vsync": {
       "name": "Sincronización vertical",
       "desc": "Muestra cada fotograma al ritmo de la pantalla, para que la imagen no dé tirones ni se corte al desplazarse. Auto: en pantallas de unos 60 Hz; Activada: en cualquier pantalla; Desactivada: al ritmo propio de la DS.",
+      "desc3ds": "Muestra cada fotograma al ritmo de la pantalla, para que la imagen no dé tirones ni se corte al desplazarse. Auto: en pantallas de unos 60 Hz; Activada: en cualquier pantalla; Desactivada: al ritmo propio de la 3DS.",
       "auto": "Auto",
       "on": "Activada",
       "off": "Desactivada"

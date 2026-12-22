@@ -3,7 +3,7 @@ import { Fragment, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
 import { Art, GameThumb } from "../lib/art";
-import { ago, cartridgeLanguages, cartridgeLanguagesCompact, isOtherVersion, saveName, saveOrigin } from "../lib/format";
+import { ago, cartridgeLanguages, cartridgeLanguagesCompact, isOtherVersion, saveName, saveOrigin, withTeam } from "../lib/format";
 import type { Game, Language, Save } from "../data/types";
 import { FireIce } from "./FireIce";
 import { RegionBadge } from "./Cartridges";
@@ -41,7 +41,7 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
           <Art id={s.art} className="mthumb" />
           <div className="tx"><b>{saveName(t, s)}</b>
             <small className="chips-line">{others.includes(s) && <Tag tone="region" title={t("saves.originTitle", { code: s.code })}>{saveOrigin(t, s.code, game)}</Tag>}
-              <span className="tx-cut">{t("home.menuInfo", { team: s.team, level: s.level, when: ago(t, s.lastPlayed, i18n.language) })}</span></small></div>
+              <span className="tx-cut">{withTeam(t, "home.menuInfo", s.team, { level: s.level, when: ago(t, s.lastPlayed, i18n.language) })}</span></small></div>
           {s.id === current && <Icon name="check" />}
         </button>
         </Fragment>

@@ -698,6 +698,7 @@
     "resolution3d": {
       "name": "3D resolution",
       "desc": "How detailed the 3D is: DS original draws it at 256 × 192 per screen, every other choice multiplies that size. Auto picks, while you play, the highest one your PC keeps at full speed.",
+      "desc3ds": "How detailed the 3D is: 3DS original draws it at 400 × 240 on the top screen, every other choice multiplies that size. Auto picks, while you play, the highest one your PC keeps at full speed.",
       "ds": "DS original",
       "auto": "Auto",
       "ctr": "3DS original"
@@ -705,6 +706,7 @@
     "filter": {
       "name": "Screen filter",
       "desc": "How the picture is enlarged: Pixels keeps hard square pixels, Soft blurs them slightly, Sharp keeps them crisp and even at any size, LCD adds the DS screen's grid.",
+      "desc3ds": "How the picture is enlarged: Pixels keeps hard square pixels, Soft blurs them slightly, Sharp keeps them crisp and even at any size, LCD adds the 3DS screen's grid.",
       "fsr": "Not used while Upscaling (FSR 1) is on.",
       "choices": {
         "nearest": "Pixels",
@@ -775,6 +777,7 @@
     "vsync": {
       "name": "Vsync",
       "desc": "Each frame is shown in step with the screen, so the picture no longer judders or tears when it scrolls. Auto: on screens at about 60 Hz; On: on every screen; Off: the DS's own pace.",
+      "desc3ds": "Each frame is shown in step with the screen, so the picture no longer judders or tears when it scrolls. Auto: on screens at about 60 Hz; On: on every screen; Off: the 3DS's own pace.",
       "auto": "Auto",
       "on": "On",
       "off": "Off"
