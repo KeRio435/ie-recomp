@@ -2,10 +2,10 @@
 // map. Names only: the game draws the sprite from each player's own cartridge, the launcher holds
 // no game art.
 import { useTranslation } from "react-i18next";
-import { Sk, Region } from "./ui";
-import { ONLINE_LOOKS } from "../lib/cloud";
-import { gameOfCode, regionOfCode } from "../data/source";
-import { cartridgeLanguages } from "../lib/format";
+import { Sk, Region } from "../ui";
+import { ONLINE_LOOKS } from "../../lib/cloud";
+import { gameOfCode, regionOfCode } from "../../data/source";
+import { cartridgeLanguages } from "../../lib/format";
 
 /** A look's name in the launcher's language (`online.looks.<id>`). */
 export function useLookName() {

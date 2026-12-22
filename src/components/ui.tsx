@@ -1,7 +1,7 @@
 // Basic style building blocks: slanted shapes, orange action, bars, switch.
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
-import { Icon, PlayIcon, type FilledName } from "../icons/Icon";
+import { Icon, LineIcon, PlayIcon, type FilledName } from "../icons/Icon";
 
 type SkProps = {
   children?: ReactNode; icon?: FilledName; on?: boolean; size?: "sm" | "lg"; red?: boolean;
@@ -73,6 +73,23 @@ export function Toggle({ on, mini, onChange, label, inert }: {
     >
       <i />
     </button>
+  );
+}
+
+/** A page's title, and after it what the page is about in a few words. The cartridge is in the title
+ *  bar on every page: it is not repeated here. */
+export function PageTitle({ title, className, children }: { title: ReactNode; className?: string; children?: ReactNode }) {
+  return <div className={`ttl${className ? ` ${className}` : ""}`}><h1>{title}</h1>{children && <span>{children}</span>}</div>;
+}
+
+/** What most players never need, folded under one line. `open`: unfolded at first (something in it
+ *  was changed). */
+export function More({ label, open = false, tone, children }: { label: ReactNode; open?: boolean; tone?: "warn"; children: ReactNode }) {
+  return (
+    <details className={`more${tone ? ` more-${tone}` : ""}`} open={open}>
+      <summary><LineIcon name="chev" />{label}</summary>
+      <div className="more-body">{children}</div>
+    </details>
   );
 }
 

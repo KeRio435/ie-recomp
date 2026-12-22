@@ -1,17 +1,15 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Act, Chapters, Empty, Sk, Tag } from "../components/ui";
+import { Act, Chapters, Empty, PageTitle, Sk, Tag } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { Art } from "../lib/art";
-import { ago, cartridgeLanguages, isOtherVersion, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
+import { ago, isOtherVersion, playTime, saveName, saveNameParts, saveOrigin } from "../lib/format";
 import { rulesFor, unlockedCount } from "../data/achievements";
 import type { Game, Save } from "../data/types";
 import { usePageKeys } from "../lib/nav";
 import { gameName, openFolder } from "../data/source";
-import { Region } from "../components/ui";
 import { SaveEditButton } from "../components/SaveEditor";
-import { AccountCloud } from "../components/AccountCloud";
-import { cartridgeSubtitle, isPreview } from "../lib/cartridges";
+import { CloudSaves } from "../components/account/CloudSaves";
 
 type Sort = "recent" | "chapter" | "level";
 const sorters: Record<Sort, (a: Save, b: Save) => number> = {
@@ -33,7 +31,6 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
   const when = (x: Save) => ago(t, x.lastPlayed, i18n.language);
   const name = (x: Save) => saveName(t, x);
   const origin = (x: Save) => saveOrigin(t, x.code, game.id);
-  const sub = cartridgeSubtitle(t, game);
   // The version's own saves first; those made by another cartridge after, under « Other versions ».
   const all = [...saves].sort(sorters[sort]);
   const others = all.filter((x) => isOtherVersion(x, game.id));
@@ -45,25 +42,16 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
       {origin(x) && <Tag tone="region" title={t("saves.originTitle", { code: x.code })}>{origin(x)}</Tag>}
       {x.marks?.modified && <Tag tone="warn" title={t("saves.markModifiedTitle")}>{t("saves.markModified")}</Tag>}
       {x.marks?.imported && <Tag tone="warn" title={t("saves.markImportedTitle")}>{t("saves.markImported")}</Tag>}
-      {x.randomizer && <Tag tone="info" title={t("saves.randomizerTitle")}>🎲 {t("saves.randomizer", { seed: x.randomizer })}</Tag>}
+      {x.randomizer && <Tag tone="info" title={t("saves.randomizerTitle")}><Icon name="dice" /> {t("saves.randomizer", { seed: x.randomizer })}</Tag>}
     </>
   );
   return (
     <>
-      <div className="ttl">
-        <h1>{t("saves.title")}</h1>
-        <span className="ttl-game">
-          {t("saves.count", { count: saves.length, game: gameName(t, game) })}
-          {sub && <span className="sub-ed-inline">({sub})</span>}
-          <Region code={game.region} title={[t(`regions.${game.region}`, { defaultValue: game.region }), cartridgeLanguages(game.languages)].filter(Boolean).join(" · ")} lang={cartridgeLanguages(game.languages)} />
-          {isPreview(game) && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
-        </span>
-      </div>
+      <PageTitle title={t("saves.title")}>{t("home.count", { count: saves.length })}</PageTitle>
       <div className="tools">
         {(["recent", "chapter", "level"] as Sort[]).map((k) => (
           <Sk key={k} size="sm" icon={k === "recent" ? "clock" : undefined} on={sort === k} onClick={() => setSort(k)}>{t(`saves.${k}`)}</Sk>
         ))}
-        <Sk size="sm" icon="import" onClick={actions.onImport}>{t("saves.import")}</Sk>
         <Sk size="sm" icon="ball" disabled={running} onClick={onNew}>{t("home.newFile")}</Sk>
       </div>
       <div className="page split">
@@ -85,7 +73,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             <Sk size="sm" icon="bolt" onClick={() => onFiles("states")}>{t("saves.states.button", { count: states })}</Sk>
             {deleted > 0 && <Sk size="sm" icon="refresh" onClick={() => onFiles("deleted")}>{t("saves.deletedButton", { count: deleted })}</Sk>}
           </div>
-          <AccountCloud game={game} saves={saves} selected={s} running={running} />
+          <CloudSaves game={game} selected={s} running={running} />
         </div>
         <div className="vp detail">
           <Art id={s.art} className="img">
@@ -105,7 +93,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
             <Sk size="lg" icon="pen" className="icon-only" title={t("saves.rename")} onClick={() => actions.onRename(s.id)} />
             <SaveEditButton save={s} running={running} unchecked={game.editor === false} />
             <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => actions.onBackups(s.id)} />
-            <Sk size="lg" icon="folder" className="icon-only" title={t("saves.export")} onClick={() => actions.onExport(s.id)} />
+            <Sk size="lg" icon="export" className="icon-only" title={t("saves.export")} onClick={() => actions.onExport(s.id)} />
             <Sk size="lg" red icon="trash" className="icon-only" title={t("saves.delete")} onClick={() => actions.onDelete(s.id)} />
           </div>
         </div>
@@ -129,7 +117,6 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
   const hasSave = !!save && !save.empty;
   const hasMetadata = hasSave && save.chapter > 0;
   const when = hasSave ? ago(t, save.lastPlayed, i18n.language) : null;
-  const sub = cartridgeSubtitle(t, game);
   const folder = `saves/${game.stem ?? "ie3"}/`;
   // A save another edition made (imported from its `ina3?_save.dat`) is shown as on DS, under
   // « Other versions », and only played after « Play anyway ».
@@ -138,19 +125,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
   usePageKeys({ a: onPlay });
   return (
     <>
-      <div className="ttl">
-        <h1>{t("saves.title")}</h1>
-        <span className="ttl-game">
-          {gameName(t, game)}
-          {sub && <span className="sub-ed-inline">({sub})</span>}
-          <Region code={game.region} title={[t(`regions.${game.region}`, { defaultValue: game.region }), cartridgeLanguages(game.languages)].filter(Boolean).join(" · ")} lang={cartridgeLanguages(game.languages)} />
-        </span>
-      </div>
-      <div className="tools">
-        <Sk size="sm" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
-        <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
-        {hasSave && <Sk size="sm" icon="clock" onClick={() => onBackups(save.id)}>{t("backups.title")}</Sk>}
-      </div>
+      <PageTitle title={t("saves.title")} />
       {hasMetadata ? (
         <div className="page split">
           <div className="list">
@@ -178,7 +153,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
             <p className="opt-note">
               {t("saves.ie3FolderNote", { folder })}
             </p>
-            <AccountCloud game={game} saves={save ? [save] : []} selected={save} running={running} />
+            <CloudSaves game={game} selected={save} running={running} />
           </div>
           <div className="vp detail">
             <Art id={save.art} className="img">
@@ -203,10 +178,9 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
             <Chapters done={save.chapter} />
             <div className="actions">
               <Act compact label={t(running ? "home.playing" : "saves.play")} busy={running} onClick={onPlay} />
-              <Sk size="lg" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
               {game.game === "ie3" && <SaveEditButton save={save} running={running} />}
               <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => onBackups(save.id)} />
-              <Sk size="lg" icon="folder" className="icon-only" title={t("saves.export")} onClick={() => onExport(save.id)} />
+              <Sk size="lg" icon="export" className="icon-only" title={t("saves.export")} onClick={() => onExport(save.id)} />
               <Sk size="lg" red icon="trash" className="icon-only" title={t("saves.delete")} disabled={running} onClick={() => onDelete(save.id)} />
             </div>
           </div>
@@ -223,7 +197,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
               {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("saves.deletedButton", { count: deleted })}</Sk>}
               <Sk size="sm" icon="folder" onClick={() => void openFolder("saves")}>{t("saves.openFolder")}</Sk>
             </div>} />
-          <AccountCloud game={game} saves={hasSave ? [save] : []} selected={undefined} running={running} />
+          <CloudSaves game={game} selected={undefined} running={running} />
         </div>
       )}
     </>

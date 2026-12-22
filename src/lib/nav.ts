@@ -27,7 +27,7 @@ type ModalCloser = { id: number; close: () => void };
 let nextCloserId = 1;
 const modalClosers: ModalCloser[] = [];
 
-const focusable = "button:not([disabled]), [role=button][tabindex='0'], [role=switch][tabindex='0'], input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select, a[href]";
+const focusable = "button:not([disabled]), [role=button][tabindex='0'], [role=switch][tabindex='0'], input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select, summary, a[href]";
 
 const layerSelector = ".modal:not([hidden]), [role='dialog']:not([hidden]), [role='alertdialog']:not([hidden]), .menu:not([hidden]), .game-info:not([hidden])";
 const dialogSelector = ".modal:not([hidden]), [role='dialog']:not([hidden]), [role='alertdialog']:not([hidden]), .game-info:not([hidden])";

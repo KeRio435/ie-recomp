@@ -130,12 +130,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
     return () => window.removeEventListener("keydown", onKey);
   }, [m, mods, onMove]);
 
-  // An example carries translation keys; a real mod, the text of its mod.ini.
-  const txt = (x: Mod, v: string) => (x.example ? t(v) : v);
-  const nameOf = (id: string, fallback: string) => { const x = mods.find((o) => o.id === id); return x ? txt(x, x.name) : fallback; };
-  const base = m?.example ? m.name.replace(/\.name$/, "") : "";
-  const warn = base ? t(`${base}.warning`) : "";
-  const long = m && (base ? t(`${base}.long`) : m.description);
+  const nameOf = (id: string, fallback: string) => mods.find((o) => o.id === id)?.name ?? fallback;
 
   const onDropZoneDragOver = (e: DragEvent<HTMLButtonElement>) => { e.preventDefault(); setOver(true); };
   const onDropZoneDragLeave = () => setOver(false);
@@ -159,13 +154,12 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
         {randomizer && (
           <div className="seg mods-views" role="tablist">
             <Sk role="tab" size="sm" icon="mods" on={!rando} onClick={() => setView("mods")}>{t("randomizer.tabMods")}</Sk>
-            <Sk role="tab" size="sm" on={rando} onClick={() => setView("randomizer")}><span aria-hidden="true">🎲</span> {t("randomizer.tab")}</Sk>
+            <Sk role="tab" size="sm" icon="dice" on={rando} onClick={() => setView("randomizer")}>{t("randomizer.tab")}</Sk>
           </div>
         )}
         {!rando && <>
           {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("mods.deletedButton", { count: deleted })}</Sk>}
           <Sk size="sm" icon="folder" onClick={() => openFolder("mods")}>{t("mods.folder")}</Sk>
-          <Sk size="sm" icon="import" onClick={() => onInstall()}>{t("mods.install")}</Sk>
         </>}
       </div>
       {rando ? (
@@ -215,16 +209,15 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                 <i className="mod-ic">{x.enabled && order.length > 1 ? <em className="mod-order" title={t("mods.orderTitle")}>{order.indexOf(x) + 1}</em> : <Icon name="mods" />}</i>
                 <div className="mod-row-tx">
                   <b>
-                    {txt(x, x.name)}
-                    {x.hasUpdate && <Tag tone="solid">{t("mods.update")}</Tag>}
+                    {x.name}
                     {x.builtin && <Tag tone="solid">{t("mods.builtin")}</Tag>}
                     {x.native && <Tag tone="code" title={t("mods.native.badgeTitle")}>{"</>"} {t("mods.native.badge")}</Tag>}
                     {x.native?.problem && <Tag tone="danger" title={t(`mods.native.problem.${x.native.problem}`)}>{t("mods.native.cannotRun")}</Tag>}
                     {x.native && !x.native.problem && unmetDependencies(x).length > 0 && <Tag tone="warn" title={t("mods.native.depsTitle")}>{t("mods.native.depsTag", { count: unmetDependencies(x).length })}</Tag>}
-                    {x.randomizer && <Tag tone="info" title={t("randomizer.title")}>🎲 {t("randomizer.seedTag", { seed: x.randomizer })}</Tag>}
+                    {x.randomizer && <Tag tone="info" title={t("randomizer.title")}><Icon name="dice" /> {t("randomizer.seedTag", { seed: x.randomizer })}</Tag>}
                     {hasConflicts && <Tag tone="conflict" title={t("mods.conflictTitle")}>{t("mods.conflict")} · {filesInConflict}</Tag>}
                   </b>
-                  <small>{txt(x, x.description)}</small>
+                  <small>{x.description}</small>
                 </div>
                 <span className="ver">{x.version && `v${x.version}`}</span>
                 <Toggle inert on={x.enabled} onChange={(v) => { if (!v || !nativeBlocked(x)) onToggle(x.id, v); }} />
@@ -241,8 +234,8 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
         </div>
         <div className="vp mod-detail">
           <div className="by">{m.enabled ? t("mods.stateOn") : t("mods.stateOff")}</div>
-          <h2>{txt(m, m.name)}</h2>
-          {long && <p>{long}</p>}
+          <h2>{m.name}</h2>
+          {m.description && <p>{m.description}</p>}
           <div className="kv">
             {m.author && <><span>{t("mods.author")}</span><b>{m.author}</b></>}
             {m.version && <><span>{t("mods.version")}</span><b>{m.version}</b></>}
@@ -258,7 +251,6 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                 <Sk size="sm" disabled={!canMoveUp} onClick={() => onMove(m.id, -1)}>{t("mods.moveUp")} <i className="key">Alt ↑</i></Sk>
                 <Sk size="sm" disabled={!canMoveDown} onClick={() => onMove(m.id, 1)}>{t("mods.moveDown")} <i className="key">Alt ↓</i></Sk></b></>}
           </div>
-          {warn && <div className="warn"><Icon name="bolt" /> {warn}</div>}
           {m.native && <NativeDetails mod={m} mods={mods} onJump={(id) => selectAndReveal(id, true)} />}
           {m.conflicts?.map((c) => {
             const otherExists = mods.some((o) => o.id === c.id);
@@ -274,9 +266,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                   </ul>
                   <div className="conflict-actions">
                     {otherExists && (
-                      <button type="button" className="conflict-jump" onClick={() => selectAndReveal(c.id, true)}>
-                        <Icon name="mods" /> {otherName}
-                      </button>
+                      <Sk size="sm" icon="mods" onClick={() => selectAndReveal(c.id, true)}>{otherName}</Sk>
                     )}
                     {!c.wins && canMoveDown && (
                       <Sk size="sm" onClick={() => onMove(m.id, 1)}>{t("mods.moveDown")}</Sk>
@@ -291,7 +281,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
           })}
           <div className="actions">
             <Sk size="lg" on={m.enabled} disabled={!m.enabled && nativeBlocked(m)} onClick={() => toggle(m)}><Toggle mini on={m.enabled} /> {m.enabled ? t("mods.enabled") : t("mods.disabled")}</Sk>
-            {!m.example && !m.builtin && <Sk size="lg" red icon="trash" onClick={() => onUninstall(m)}>{t("mods.uninstall")}</Sk>}
+            {!m.builtin && <Sk size="lg" red icon="trash" onClick={() => onUninstall(m)}>{t("mods.uninstall")}</Sk>}
           </div>
         </div>
       </div>

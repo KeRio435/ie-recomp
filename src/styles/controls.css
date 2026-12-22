@@ -85,8 +85,8 @@
 .row .sub { font-size: var(--t-sm); opacity: .8; }
 .row.picked { color: var(--white); }
 .row.picked, .row.selected { padding-left: 21px; }
-.row.picked::before, .mi.on::before { border-width: 0; background: linear-gradient(90deg, var(--white) 0 7px, var(--orange-edge) 7px 8px, transparent 8px), linear-gradient(90deg, var(--orange), var(--orange-2)); }
-.row.picked::after, .mi.on::after { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px solid var(--orange-line); opacity: .7;
+.row.picked::before, .mi.mi-save::before { border-width: 0; background: linear-gradient(90deg, var(--white) 0 7px, var(--orange-edge) 7px 8px, transparent 8px), linear-gradient(90deg, var(--orange), var(--orange-2)); }
+.row.picked::after, .mi.mi-save::after { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px solid var(--orange-line); opacity: .7;
   border-radius: var(--r-1); background: transparent; pointer-events: none; }
 .row.picked .chapters i { background: var(--glint); }
 .row.picked .chapters i.done { background: var(--white); }
@@ -105,6 +105,38 @@
 .tip + .tip { margin-top: 0; }
 .tip .ic { color: var(--accent-icon); --i2: var(--bg); }
 .actions { display: flex; gap: var(--s-2); align-items: center; flex-wrap: nowrap; }
+
+/* ---------- card and items (components/account/parts.tsx Card) ----------
+   A card holds one subject, with its title; the lines inside it (a device, a friend, a cloud save,
+   a backup) are items, all alike. A state is the item's left edge. */
+.card { position: relative; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-1); background: var(--glass); }
+.card h2 { margin: 0 0 8px; font-family: KT; font-size: var(--t-md); font-weight: 400; letter-spacing: .4px; text-transform: uppercase; color: var(--accent-title); }
+.card h4 { margin: 12px 0 6px; font-family: KS; font-size: var(--t-sm); font-weight: 400; color: var(--mute); }
+.card p { margin: 0 0 8px; font-size: var(--t-md); line-height: 1.45; color: var(--soft); }
+.card p:last-child { margin-bottom: 0; }
+.card-head { display: flex; align-items: center; gap: var(--s-3); margin-bottom: 8px; }
+.card-head h2 { margin: 0 auto 0 0; }
+.card-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: 8px; }
+.items { display: flex; flex-direction: column; gap: var(--s-2); }
+.item { display: flex; align-items: center; gap: var(--s-4); padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-1); background: var(--lift); }
+.item > .ic { color: var(--accent-icon); }
+.item-tx { flex: 1; min-width: 0; }
+.item-tx b, .item-line b { display: block; font-family: KS; font-size: var(--t-lg); font-weight: 400; color: var(--ink); }
+.item-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); }
+.item small { font-size: var(--t-sm); color: var(--mute); }
+.item.is-ok { border-left: 3px solid var(--ok); }
+.item.is-warn { border-color: var(--line-yellow); background: var(--tint-yellow); }
+
+/* ---------- folded block (components/ui.tsx More) ---------- */
+.more { flex-shrink: 0; margin-top: 12px; }
+.more summary { display: inline-flex; align-items: center; gap: var(--s-3); padding: 6px 0; cursor: pointer; list-style: none; user-select: none;
+  font-family: KS; font-size: var(--t-lg); color: var(--mute); }
+.more summary::-webkit-details-marker { display: none; }
+.more summary:hover { color: var(--white); }
+.more summary .ic { width: 14px; height: 14px; color: var(--accent-icon); transition: transform var(--fast); }
+.more[open] summary .ic { transform: rotate(90deg); }
+.more summary:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.more-warn summary, .more-warn summary .ic { color: var(--warn-ink); }
 
 /* ---------- nothing to show: dotted frame, like the drop area ---------- */
 .empty-card { position: relative; display: flex; align-items: center; gap: var(--s-5); min-height: 96px; padding: 18px 28px; isolation: isolate; }
@@ -146,6 +178,7 @@
 /* A version's region (FR, EU, IT, JP) or edition (« Blizzard · ES »): its text as written. */
 .tag-region { color: var(--soft); background: var(--lift); border-color: var(--line-hover); letter-spacing: .5px; text-transform: none; }
 /* Filled: a list row's badge (Edited, Built in, Update) and a mod conflict. */
+.tag .ic { width: 11px; height: 11px; margin-right: 4px; transform: none; }
 .tag-solid { color: var(--on-bright); background: var(--yellow); border-color: var(--yellow); }
 .tag-conflict { color: var(--on-bright); background: var(--orange); border-color: var(--orange); }
 .tag-code { color: var(--ok-ink); background: var(--tint-ok); border-color: var(--line-ok); font-family: var(--mono); }

@@ -1,7 +1,7 @@
 //! Safety copies (decision record 0005): before each game, a copy of the chosen save in
 //! `backups/<save>/<date>.sav`, with its achievements. The space is limited (50 MB to 1 GB, or
-//! unlimited): the oldest copies go first, but the last 3 of each save always stay. Optionally,
-//! the quick saves (≈ 6 MB each) in `backups/states/<date>/`.
+//! unlimited): the oldest copies go first, but the last 3 of each save always stay. The quick
+//! saves (≈ 6 MB each) are copied too, in `backups/states/<date>/`.
 
 use crate::error::fail;
 use serde::{Deserialize, Serialize};
@@ -17,13 +17,11 @@ pub struct Settings {
     pub enabled: bool,
     /// Maximum space in MB; 0 = unlimited.
     pub max_mb: u64,
-    /// Also copy the quick saves.
-    pub states: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { enabled: true, max_mb: 250, states: true }
+        Settings { enabled: true, max_mb: 250 }
     }
 }
 

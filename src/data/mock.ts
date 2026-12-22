@@ -40,28 +40,23 @@ export const ie3Save: Save = {
   ],
 };
 
+// Only mods a player can really have: the ones the launcher makes (the editor's, a randomizer), the one
+// that comes with the game, and the engine's own native example (examples/native-mods). Nothing invented.
 export const mods: Mod[] = [
-  { id: "wide", name: "mods.examples.wide.name", description: "mods.examples.wide.desc", example: true, version: "1.2", enabled: true, author: "IE Recomp community",
-    conflicts: [{ id: "fast", name: "", files: ["data_iz/logic/gamerule.dat", "overlays/ov012.bin"], count: 2, wins: false }] },
-  { id: "fast", name: "mods.examples.fast.name", description: "mods.examples.fast.desc", example: true, version: "0.9", enabled: true, author: "IE Recomp community",
-    conflicts: [{ id: "wide", name: "", files: ["data_iz/logic/gamerule.dat", "overlays/ov012.bin"], count: 2, wins: true }] },
-  { id: "hdfont", name: "mods.examples.hdfont.name", description: "mods.examples.hdfont.desc", example: true, version: "0.4", enabled: false, author: "IE Recomp" },
-  // Native mods (code), as the engine's examples/native-mods ship them.
-  { id: "sans-tactile", name: "Sans tactile", description: "Play the touch-only screens with buttons: A types the name keyboard, Select opens the bag.", version: "1.0.0", enabled: false, author: "IE Recomp",
-    native: { id: "sans-tactile", version: "1.0.0", apiVersion: 1, kitApiVersion: 1, library: "native/sans_tactile.dll", platforms: ["linux", "macos", "windows"],
-      hooks: [{ game: "*", targets: ["FieldMenu_OnTouch"] }, { game: "YEEF", targets: ["ov066:0x02167230"] }, { game: "YEEP", targets: ["ov066:0x02166cd0"] }],
-      dependencies: [{ id: "debug-overlay", version: "1.0", state: "disabled" }], hash: "5c1e0a9b7d3f2e41" } },
-  { id: "debug-overlay", name: "Debug overlay", description: "A panel over the game with the files and overlays it loads, for modders.", version: "1.0.0", enabled: false, author: "IE Recomp",
+  { id: "editor-ie2fr", name: "Editor", description: "3 players, special techniques, teams, formations, matches, match rules, items and shops changed in the launcher's editor.",
+    version: "1", enabled: true, author: "", games: ["BEEF", "BEBF"], conflicts: [{ id: "randomizer-ie2fr-hello", name: "", files: ["data_iz/logic/unitbase.dat"], count: 1, wins: false }] },
+  { id: "randomizer-ie2fr-hello", name: "Randomizer hello", description: "Randomizer: seed hello, default options.", version: "1.0", enabled: true, author: "ie_randomizer",
+    randomizer: "hello", games: ["BEEF", "BEBF"], conflicts: [{ id: "editor-ie2fr", name: "", files: ["data_iz/logic/unitbase.dat"], count: 1, wins: true }] },
+  { id: "TexteHD-en", name: "HD text (choose a font)", description: "Draws the game's text again at high resolution, in the same place, with the font chosen in the mod's options (Atkinson Hyperlegible or Rubik). By default, “The game's letters”: nothing is replaced, the text stays the DS's. Visible with the 3D resolution above ×1.",
+    version: "1.1", enabled: true, author: "ie2-recomp", builtin: true, games: ["BEEP", "BEBP"] },
+  { id: "debug-overlay", name: "Debug overlay", description: "A panel with the files and overlays the game loads, for modders.", version: "1.0.0", enabled: false, author: "IE Recomp",
     native: { id: "debug-overlay", version: "1.0.0", apiVersion: 1, kitApiVersion: 1, library: "native/debug_overlay.dll", platforms: ["linux", "macos", "windows"],
       hooks: [{ game: "*", targets: ["FS_OpenFileEx", "FS_StartOverlay"] }], dependencies: [], hash: "a83f06d2c9e14b77" } },
-  { id: "turbo-ia", name: "Turbo IA", description: "Smarter opponents in matches.", version: "0.3.0", enabled: false, author: "Community",
-    native: { id: "turbo-ia", version: "0.3.0", apiVersion: 2, kitApiVersion: 1, library: "native/turbo_ia.dll", platforms: ["windows"],
-      hooks: [{ game: "*", targets: ["0x0209b438"] }], dependencies: [{ id: "ie-mod-core", version: "1.2", state: "missing" }], problem: "apiNewer", hash: "0d4b9e6a12c7f583" } },
 ];
 
 // Mods set aside in mods/.deleted/ (uninstalled, or replaced by a newer version).
 export const deletedMods: Mod[] = [
-  { id: "1-elite-pack", name: "Elite pack", description: "Stronger opponents in the story matches.", version: "1.0", enabled: false, author: "Community" },
+  { id: "1-randomizer-ie2fr-raimon", name: "Randomizer raimon", description: "Randomizer: seed raimon, default options.", version: "1.0", enabled: false, author: "ie_randomizer", randomizer: "raimon", games: ["BEEF", "BEBF"] },
 ];
 
 // Saves set aside in saves/deleted/ (restorable from the Saves page).
@@ -75,7 +70,7 @@ export const states: QuickSave[] = [
   { id: "ie2firestorm-slot1.state", slot: 1, mods: null, saved: savedAt(0.5), size: 6_291_456, damaged: false, art: "a16", place: "Inazuma Town · Riverside" },
   { id: "ie2firestorm-slot2.state", slot: 2, mods: null, saved: savedAt(30), size: 6_291_456, damaged: false, art: "a02", place: "Raimon Junior High" },
   { id: "ie2firestorm-slot5.state", slot: 5, mods: null, saved: savedAt(24 * 12), size: 6_029_312, damaged: false, art: "a25", place: null },
-  { id: "mods-3f2a9c41d07be815/ie2firestorm-slot1.state", slot: 1, mods: "3f2a9c41d07be815", modNames: ["Elite Pack v1.2"], saved: savedAt(52), size: 6_291_456, damaged: false, art: "a12", place: "Hokkaido" },
+  { id: "mods-3f2a9c41d07be815/ie2firestorm-slot1.state", slot: 1, mods: "3f2a9c41d07be815", modNames: ["Randomizer hello v1.0"], saved: savedAt(52), size: 6_291_456, damaged: false, art: "a12", place: "Hokkaido" },
 ];
 
 // Named as the game names them: the version, then the date.
@@ -190,7 +185,7 @@ const logHeader = (game: string, code: string, title: string, started: string, d
   `Diagnostic mode: ${diagnostic ? "on" : "off"}\nEnvironment: ${diagnostic ? "NTR_PACING_LOG=1 NTR_LOG_3D=1 NTR_LOG_WM=1" : "-"}\n----\n`;
 const gameOutput = (diagnostic: boolean) => {
   const lines = ["[host] Direct3D 12: NVIDIA GeForce RTX 3060 (driver 32.0.15.6094)", "[host] window 1280x960, vsync auto (display 60 Hz)",
-    "[mods] 2 enabled: hd-text, faster-dialogues", "[save] saves/mark-1.sav (65536 bytes)", "[audio] 48000 Hz, queue target 50 ms"];
+    "[mods] 2 enabled: editor-ie2fr, randomizer-ie2fr-hello", "[save] saves/mark-1.sav (65536 bytes)", "[audio] 48000 Hz, queue target 50 ms"];
   for (let s = 0; diagnostic && s < 40; s++) {
     lines.push(`[pacing] ${(59.9 + (s % 3) * 0.03).toFixed(2)} fps, 60 shown, ${s === 17 ? 3 : 0} caught up, audio queue min ${(38 + (s * 7) % 9).toFixed(1)} ms, target 50.0 ms`);
     if (s % 5 === 0) lines.push(`[3d] swap: ${1180 + s * 3} polygons drawn, ${4012 + s * 11} vertices, ${210 + s} culled, 12 clipped away; DISP3DCNT 0x1003`);

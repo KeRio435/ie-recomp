@@ -65,6 +65,7 @@ i.art { display: block; font-style: normal; }
 
 /* ---------- the game's logs and the bug report (Dialogs.tsx: Logs, BugReport) ---------- */
 .modal[hidden] { display: none; }
+.foot-preview + .report-bug { margin-left: 0 !important; }
 .foot .report-bug { margin-left: auto; display: flex; align-items: center; gap: var(--s-2); color: var(--mute); font-family: KS; font-size: var(--t-md); opacity: .8; }
 .foot .report-bug .ic { width: 15px; height: 15px; color: var(--accent-icon); --i2: var(--cutout); }
 .foot .report-bug:hover { opacity: 1; color: var(--white); }

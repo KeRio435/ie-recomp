@@ -4,7 +4,7 @@
 // without external test frameworks or temporary build artifacts.
 import test, { describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -12,6 +12,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(import.meta.dirname, "..");
 const srcDir = join(root, "src");
+
+/** The text of source files, or of every file of a folder: a page split in several files is one page. */
+function sources(...paths) {
+  return paths.flatMap((p) => {
+    const full = join(srcDir, p);
+    return statSync(full).isDirectory() ? readdirSync(full).sort().map((f) => readFileSync(join(full, f), "utf8")) : [readFileSync(full, "utf8")];
+  }).join("\n");
+}
 
 // ---------- Controllable browser + Tauri test harness ----------
 
@@ -1033,7 +1041,7 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
   });
 
   test("searchableSettings indexes widescreen, vsync, fpsCap, and secondWindow across all 6 locales (I18N-25)", () => {
-    const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const settingsSrc = sources("pages/Settings.tsx", "pages/settings");
     const blockMatch = settingsSrc.match(/export const searchableSettings[\s\S]*?\];/);
     assert.ok(blockMatch, "searchableSettings declaration must exist in Settings.tsx");
     const block = blockMatch[0];
@@ -1066,7 +1074,7 @@ describe("modal isolation, CSS escaping, and i18n regressions", () => {
     assert.deepEqual(scale.wides3ds, ["auto", "16:9", "16:10", "21:9", "off"]);
     assert.deepEqual(scale.wides, scale.wides3ds);
 
-    const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const settingsSrc = sources("pages/Settings.tsx", "pages/settings");
     assert.ok(!settingsSrc.includes('rawPicked === "16:10"'), "Settings.tsx must not remap 3DS auto 16:10 to 16:9");
     assert.ok(!settingsSrc.includes('widescreen === "16:10"'), "Settings.tsx must not remap 3DS 16:10 to 16:9");
     assert.ok(settingsSrc.includes('<Opt k="fpsCap">'), "Settings.tsx must render fpsCap");
@@ -1857,12 +1865,12 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
       ],
     );
 
-    // Strict offline-by-default UI gating: AccountBadge, AccountCloud, AccountSettingsSection, and Settings.tsx
-    // must gate every Account panel behind status?.configured / accountSt?.configured.
-    const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
-    assert.match(accountCloudSrc, /export function AccountSettingsSection[\s\S]*?if\s*\(!status\?\.configured\)\s*return null;/);
-    assert.match(settingsSrc, /accountSt\?\.configured/);
+    // Strict offline-by-default UI gating: AccountBadge and CloudSaves show nothing
+    // without a configured server.
+    const accountCloudSrc = sources("components/account", "components/online");
+    const settingsSrc = sources("pages/Settings.tsx", "pages/settings");
+    assert.equal(accountCloudSrc.match(/if \(!status\?\.configured\) return null;/g)?.length, 2, "the account button and the cloud saves show nothing without a server");
+    assert.ok(!settingsSrc.includes("AccountPanel"), "the account has its window and its page, not a third place in Settings");
   });
 
   test("onlinePlayBlocker names the first thing to fix before « Play online », and the old ticket buttons are gone", async () => {
@@ -1874,7 +1882,7 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     assert.equal(cloud.onlinePlayBlocker({ ageDeclared: true, emailVerified: false }, "YEEF", "YEEF"), "email");
     assert.equal(cloud.onlinePlayBlocker(ok, "YEEF", "YEEP"), "cartridge");
     assert.equal(cloud.onlinePlayBlocker(null, "YEES", "YEES"), null);
-    const src = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    const src = sources("components/account", "components/online");
     assert.doesNotMatch(src, /online\.(requestTicket|joinQueue|ticketAdmitted)/, "no raw ticket or manual queue in the window");
     assert.match(src, /onlinePlay\(\)/);
   });
@@ -1903,10 +1911,10 @@ describe("Decision 0014 Jalon B/C account legal & moderation client", () => {
     assert.equal(cloud.cloudGroupForGame(mk("AXGJ", "ie3", "3ds", "JP")), null, "JP 3DS excluded from EU cloud");
     assert.equal(cloud.cloudGroupForGame(mk("BOEJ", "ie3", "nds", "JP")), null, "JP DS IE3 excluded from EU cloud");
 
-    // Saves3ds wires AccountCloud (strictly gated behind status?.configured) in both active and empty states.
+    // Saves3ds wires CloudSaves (strictly gated behind status?.configured) in both active and empty states.
     const savesSrc = readFileSync(join(srcDir, "pages", "Saves.tsx"), "utf8");
     const saves3dsSrc = savesSrc.slice(savesSrc.indexOf("export function Saves3ds"));
-    assert.equal((saves3dsSrc.match(/<AccountCloud\b/g) ?? []).length, 2, "Saves3ds should render AccountCloud in active and empty views");
+    assert.equal((saves3dsSrc.match(/<CloudSaves\b/g) ?? []).length, 2, "Saves3ds should render CloudSaves in active and empty views");
   });
 });
 
@@ -1988,7 +1996,7 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
     assert.equal(ctrSecondPlain.showPip, false);
     assert.equal(ctrSecondPlain.effectiveLayout("hybrid"), "");
 
-    const settingsSrc = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const settingsSrc = sources("pages/Settings.tsx", "pages/settings");
     assert.ok(settingsSrc.includes('<Opt k="secondWindow">{toggle("video.second_window")}</Opt>'), "secondWindow must be rendered for both DS and 3DS");
     assert.ok(!settingsSrc.includes('{!ctr && <Opt k="secondWindow">'), "secondWindow must not be hidden on 3DS");
     assert.ok(settingsSrc.includes('const secondWin = on("video.second_window");'), "secondWin must apply to 3DS too");
@@ -2203,16 +2211,12 @@ describe("Online PvP Hub (5.3 leaderboard, live matches, personal history)", () 
   });
 
   test("AccountCloud OnlineHub wires PvP Overview strictly gated behind status.configured with full 6-locale coverage", () => {
-    const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    const modalIdx = accountCloudSrc.indexOf("function OnlineHub");
-    assert.ok(modalIdx > 0, "OnlineHub must exist in AccountCloud.tsx");
-    const badgeIdx = accountCloudSrc.indexOf("export function AccountBadge", modalIdx);
-    const modalSrc = accountCloudSrc.slice(modalIdx, badgeIdx);
+    const modalSrc = sources("components/online");
 
     assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return;/);
-    assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return null;/);
-    assert.ok(modalSrc.includes("onlineLiveMatches()"), "OnlineHub must fetch live matches");
-    assert.ok(modalSrc.includes("onlineLeaderboard()"), "OnlineHub must fetch seasonal leaderboard");
+    assert.match(modalSrc, /if\s*\(!status\.configured \|\| !status\.signedIn\)\s*return null;/);
+    // The live matches, the leaderboard and the club have no page yet: nothing is fetched for them.
+    for (const fn of ["onlineLiveMatches(", "onlineLeaderboard(", "onlineMyClub("]) assert.ok(!modalSrc.includes(fn), `${fn} is fetched for no page`);
     assert.ok(modalSrc.includes("onlineMyMatches()"), "OnlineHub must fetch personal matches");
     assert.ok(!modalSrc.includes("profile?.email"), "OnlineHub must never render player emails");
     assert.ok(!modalSrc.includes("profile?.id"), "OnlineHub must never render account IDs");
@@ -2417,27 +2421,17 @@ describe("Online Social & Co-op Hub (5.2 friends, clubs, trades; 5.4 co-op miles
   });
 
   test("OnlineHub gates Social & Co-op hub behind status.configured & character, leaks zero private fields, and covers all 6 locales", () => {
-    const accountCloudSrc = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    const modalIdx = accountCloudSrc.indexOf("function OnlineHub");
-    assert.ok(modalIdx > 0, "OnlineHub must exist in AccountCloud.tsx");
-    const badgeIdx = accountCloudSrc.indexOf("export function AccountBadge", modalIdx);
-    const modalSrc = accountCloudSrc.slice(modalIdx, badgeIdx);
+    const modalSrc = sources("components/online");
 
     assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return;/);
-    assert.match(modalSrc, /if\s*\(!status\.configured\)\s*return null;/);
-    assert.match(modalSrc, /const hasCharacter = Boolean\(status\.signedIn && character\);/);
-    // Friends and Club are pages of the Multiplayer side: shown only once a character exists.
-    assert.match(modalSrc, /section === "friends" && \(gate \?\? \(character &&/);
-    assert.match(modalSrc, /section === "club" && \(gate \?\? \(character &&/);
+    assert.match(modalSrc, /if\s*\(!status\.configured \|\| !status\.signedIn\)\s*return null;/);
+    // Friends is a page of the Multiplayer side: shown only once a character exists.
+    assert.match(modalSrc, /character === null \? <CreateCharacter[\s\S]*section === "friends" \? <OnlineFriendsPage/);
     for (const fn of [
       "onlineFriends()",
       "onlineSendFriendRequest(",
       "onlineAcceptFriendRequest(",
       "onlineRemoveFriend(",
-      "onlineMyClub()",
-      "onlineCreateClub(",
-      "onlineJoinClub(",
-      "onlineLeaveClub()",
       "onlineMyTrades()",
       "onlineMyCoopMilestones()",
     ]) {
@@ -2862,7 +2856,7 @@ describe("cartridge UX, title rule, strict Fire/Ice switching, YEEJ preview & Ct
     assert.ok(fireIceSrc.includes("cartridgeSubtitle("), "FireIce must render translated subtitle when different");
     assert.ok(titleBarSrc.includes("cartridgeSubtitle(") && titleBarSrc.includes("isPreview("), "TitleBar must apply title rule and Preview pill");
     assert.ok(homeSrc.includes("edition={editionOf(game)}") && homeSrc.includes("isPreview("), "Home must keep RegionSwitch edition-safe and show Preview pill");
-    assert.ok(savesSrc.includes("cartridgeSubtitle(") && savesSrc.includes("isPreview("), "Saves must show translated subtitle and Preview pill");
+    assert.ok(!savesSrc.includes("isPreview("), "the title bar names the cartridge on every page: Saves does not repeat it");
     assert.ok(cartSrc.includes("regionStatus(") && cartSrc.includes("compat-ed"), "Compatible must render per-edition pills and exact ratios");
   });
 });
@@ -3080,14 +3074,14 @@ describe("Tag component", () => {
 // ---------- Online character look (roadmap 5.2) ----------
 describe("Online player preferences", () => {
   test("Multiplayer › Settings › Online: every setting has a name and a help sentence in the 6 languages, saved through the API", () => {
-    const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const settings = sources("pages/Settings.tsx", "pages/settings");
     const cloud = readFileSync(join(srcDir, "lib", "cloud.ts"), "utf8");
     assert.match(cloud, /invoke<OnlinePreferences>\("online_preferences"\)/);
     assert.match(cloud, /invoke<OnlinePreferences>\("online_set_preferences", \{ patch \}\)/);
     assert.match(settings, /export const multiOnlySettings = \["online"\]/);
-    assert.match(settings, /activeSection === "online"\) body = <OnlinePrefsSection/);
+    assert.match(settings, /online: \(\) => <OnlinePrefsSection/);
     // The chat filter is shown but has no control: never settable.
-    const section = settings.slice(settings.indexOf("export function OnlinePrefsSection"), settings.indexOf("/** The Settings pages of the Solo side only"));
+    const section = settings.slice(settings.indexOf("export function OnlinePrefsSection"), settings.indexOf("// Settings › In game"));
     assert.match(section, /<Opt k="online.chatFilter"><Tag>/);
     assert.ok(!/chatFilter:/.test(section), "the chat filter must not be changeable");
     const keys = ["appearOffline", "friendRequests", "friendOnlineNotify", "showNames", "chatBubbles", "chatChannel", "chatFilter"];
@@ -3129,18 +3123,17 @@ describe("Online character look", () => {
       for (const k of ["title", "change", "save", "cancel", "saved", "hint"]) assert.equal(typeof cat.online?.look?.[k], "string", `${loc}.json missing online.look.${k}`);
       assert.equal(typeof cat.online?.errors?.badLook, "string");
     }
-    const hub = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    assert.match(hub, /onlineCreateCharacter\(game\.id, charName, teamName, oneLook \? DEFAULT_LOOK : newLook\)/);
-    assert.match(hub, /onlineSetLook\(lookDraft\)/);
+    const hub = sources("components/account", "components/online");
+    assert.match(hub, /onlineCreateCharacter\(game\.id, name, team, oneLook \? DEFAULT_LOOK : look\)/);
+    assert.match(hub, /onlineSetLook\(draft\)/);
     // Names only: no picture of a character in the launcher.
-    const look = readFileSync(join(srcDir, "components", "OnlineLook.tsx"), "utf8");
+    const look = readFileSync(join(srcDir, "components", "online", "OnlineLook.tsx"), "utf8");
     assert.ok(!/<img|background-image|\.png/.test(look));
   });
 
   test("the Multiplayer pages name cartridges by region and language, never by their raw code", () => {
-    const hub = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    const start = hub.indexOf("export function OnlineHub");
-    const body = hub.slice(start, hub.indexOf('{section === "club"', start));
+    const hub = sources("components/account", "components/online");
+    const body = hub;
     assert.ok(!/<Tag>\{[a-z.]*[cC]artridge\}<\/Tag>/.test(body), "a raw cartridge code is shown");
     assert.ok(!body.includes("server.cartridges.join"), "the server's raw cartridge list is shown");
     assert.ok(!body.includes("online.play.ended"), "a developer message is shown");
@@ -3158,13 +3151,13 @@ describe("Solo and Multiplayer sides", () => {
     for (const id of ["saves", "mods", "gallery", "editor", "achievements", "onlineSave", "club", "matches"]) assert.ok(!multi.includes(`"${id}"`), `multiPages must not list ${id}`);
     const binder = readFileSync(join(srcDir, "components", "Binder.tsx"), "utf8");
     for (const a of ["fast_forward", "rewind", "save_state", "load_state", "turbo"]) assert.ok(binder.includes(`"${a}"`), `offlineShortcuts must hide ${a}`);
-    const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
-    assert.match(settings, /soloOnlySettings = \["saves", "folders", "android", "account", "play"\]/);
+    const settings = sources("pages/Settings.tsx", "pages/settings");
+    assert.match(settings, /soloOnlySettings = \["saves", "android", "play", "about"\]/);
     const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
     assert.match(app, /setLauncherSettings\(\{ \.\.\.c, mode: m \}\)/);
     assert.match(app, /onMode=\{online \? setMode : undefined\}/);
     // The old « Online mode » button and modal are gone: the Multiplayer pages replace them.
-    const cloud = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    const cloud = sources("components/account", "components/online");
     assert.ok(!cloud.includes("online.openButton") && !cloud.includes("OnlineIe1Modal"));
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
@@ -3175,11 +3168,10 @@ describe("Solo and Multiplayer sides", () => {
 
 // ---------- Settings: the game's new options (accessibility, photo mode, speedrun, match difficulty) ----------
 describe("Settings: the game's accessibility, In game page and new shortcuts (roadmap 2.3.e)", () => {
-  const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+  const settings = sources("pages/Settings.tsx", "pages/settings");
   test("every new setting writes the engine's own key", () => {
     for (const k of ["accessibility.color_filter", "accessibility.color_strength", "accessibility.ui_scale", "accessibility.high_contrast", "accessibility.reduce_flashes",
-      "accessibility.hold_toggles", "photo.size", "photo.replay_offer", "photo.replay_speed", "photo.replay_seconds", "ui.match_stats", "ui.speedrun_timer",
-      "ui.speedrun_corner", "game.match_difficulty"]) assert.ok(settings.includes(`"${k}"`), `Settings.tsx must set ${k}`);
+      "accessibility.hold_toggles", "ui.match_stats", "ui.speedrun_timer", "game.match_difficulty"]) assert.ok(settings.includes(`"${k}"`), `Settings.tsx must set ${k}`);
   });
   test("press instead of hold and the In game page stay off the Multiplayer side; IE3 follows has.*", () => {
     assert.match(settings, /!multi && <Opt k="gameA11y\.holdToggles">/);
@@ -3195,7 +3187,7 @@ describe("Settings: the game's accessibility, In game page and new shortcuts (ro
       const s = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8")).settings;
       assert.equal(typeof s.sections.play, "string", loc);
       for (const k of ["colorFilter", "colorStrength", "menuSize", "highContrast", "reduceFlashes", "holdToggles"]) assert.equal(typeof s.gameA11y[k].desc, "string", `${loc} gameA11y.${k}`);
-      for (const k of ["difficulty", "matchStats", "photoSize", "replayOffer", "replaySpeed", "replaySeconds", "speedrunTimer", "speedrunCorner"]) assert.equal(typeof s.play[k].desc, "string", `${loc} play.${k}`);
+      for (const k of ["difficulty", "matchStats", "speedrunTimer"]) assert.equal(typeof s.play[k].desc, "string", `${loc} play.${k}`);
       for (const a of ["photo_mode", "goal_replay"]) assert.equal(typeof s.binder.help[a], "string", `${loc} binder.help.${a}`);
     }
   });
@@ -3269,9 +3261,9 @@ describe("IE2 online (roadmap 5.8)", () => {
     // The choice only when the server opens more than one game; the hub waits for the game to be set.
     assert.match(multi, /openGames\.length > 1 && .*<GamePick/);
     assert.match(multi, /gameSet === onlineGame/);
-    const hub = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    const hub = sources("components/account", "components/online");
     // No PvP, look picker or avatar editor where the server does not offer them.
-    assert.match(hub, /section === "matches" && pvp/);
+    assert.match(hub, /pvp \? onlineMyMatches\(\)/);
     assert.match(hub, /\{hasAvatar && \(/);
     assert.match(hub, /oneLook \? \(/);
     // Feu ↔ Glace warns with « Don't show this message again », never blocks.
@@ -3365,7 +3357,7 @@ describe("src/lib/randomizer.ts and Mods › Randomizer (roadmap 4.3)", () => {
     const saves = readFileSync(join(srcDir, "pages", "Saves.tsx"), "utf8");
     assert.ok(saves.includes("x.randomizer &&"), "the badge on a save played with a randomizer");
     const rando = readFileSync(join(srcDir, "components", "Randomizer.tsx"), "utf8");
-    assert.ok(rando.includes("<details className=\"rando-chaos\">"), "chaos is folded");
+    assert.ok(rando.includes('<More tone="warn"'), "chaos is folded");
     assert.ok(/spoiler !== null && <pre/.test(rando), "the spoiler is shown only once asked");
     for (const loc of ["en", "fr", "it", "es", "de", "ja"]) {
       const l = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));

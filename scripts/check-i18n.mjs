@@ -372,7 +372,6 @@ export const DYNAMIC_KEY_PATTERNS = [
   /^achievements\./,
   /^keys\./,
   /^games\.full\./,
-  /^mods\.examples\./,
   /^(?:account|cloud|online)\.errors\./,
 ];
 

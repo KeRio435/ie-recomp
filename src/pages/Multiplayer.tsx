@@ -5,9 +5,10 @@
 // going from one page to the next.
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AccountPanel, OnlineHub, type OnlineSection } from "../components/AccountCloud";
-import { Empty, Sk } from "../components/ui";
-import { CartLabel } from "../components/OnlineLook";
+import { AccountPanel } from "../components/account/AccountPanel";
+import { OnlineHub, type OnlineSection } from "../components/online/OnlineHub";
+import { PageTitle, Empty, Sk } from "../components/ui";
+import { CartLabel } from "../components/online/OnlineLook";
 import {
   ONLINE_GAME_CARTRIDGES, onlineGameDetails, onlineGameOf, onlineGamesOf, onlineSetGame, onlineStatus,
   type AccountStatus, type OnlineGame, type OnlineServerStatus,
@@ -29,8 +30,8 @@ function Eligible({ online, games, onPick, onAdd }: { online: OnlineGame; games:
   const { t } = useTranslation();
   const owned = games.filter((g) => g.ready && isOnlineGame(g, online));
   return (
-    <div className="cloud-section mp-eligible">
-      <h3 aria-level={2}>{t("multi.eligible.title")}</h3>
+    <div className="card mp-eligible">
+      <h2>{t("multi.eligible.title")}</h2>
       <p>{t(online === "ie2" ? "multi.eligible.descIe2" : "multi.eligible.desc")}</p>
       <div className="mp-carts">
         {ONLINE_GAME_CARTRIDGES[online].map((code) => <CartLabel key={code} code={code} />)}
@@ -38,7 +39,7 @@ function Eligible({ online, games, onPick, onAdd }: { online: OnlineGame; games:
       {owned.length > 0 ? (
         <>
           <p>{t("multi.eligible.switch")}</p>
-          <div className="cloud-providers">
+          <div className="card-actions">
             {owned.map((g) => (
               <Sk key={g.id} size="sm" on icon="cart" onClick={() => onPick(g.id)}>
                 {[cartridgeTitle(g, "short", t), g.region, cartridgeLanguages(g.languages)].filter(Boolean).join(" · ")}
@@ -49,7 +50,7 @@ function Eligible({ online, games, onPick, onAdd }: { online: OnlineGame; games:
       ) : (
         <>
           <p>{t("multi.eligible.none")}</p>
-          <div className="cloud-providers">
+          <div className="card-actions">
             <Sk size="sm" on icon="import" onClick={() => onAdd({ family: online })}>{t("multi.eligible.add")}</Sk>
           </div>
         </>
@@ -110,13 +111,13 @@ export function Multiplayer({ page, game, games, status, onPage, onPick, onAdd, 
   const ready = !!status?.configured && status.signedIn && eligible && gameSet === onlineGame;
 
   let body: React.ReactNode = null;
-  if (!status) body = <div className="cloud-section"><p className="cloud-muted">{t("multi.loading")}</p></div>;
+  if (!status) body = <div className="card"><p className="cloud-muted">{t("multi.loading")}</p></div>;
   else if (!status.configured) body = <Empty icon="lock" title={t("multi.unavailableTitle")} text={t("multi.unavailable")} />;
   else if (page === "account") body = <AccountPanel status={status} onRefresh={onRefresh} />;
   else if (!status.signedIn) body = (
     <div className="mp-signin">
-      <div className="cloud-section mp-signin-intro">
-        <h3>{t("multi.signIn.title")}</h3>
+      <div className="card mp-signin-intro">
+        <h2>{t("multi.signIn.title")}</h2>
         <p>{t("multi.signIn.desc")}</p>
       </div>
       <AccountPanel status={status} onRefresh={onRefresh} />
@@ -127,10 +128,7 @@ export function Multiplayer({ page, game, games, status, onPage, onPick, onAdd, 
   return (
     <>
       {shown && (
-        <div className="ttl mp-ttl">
-          <h1>{t(`multi.titles.${page}`)}</h1>
-          <span>{t(page === "online" && onlineGame === "ie2" ? "multi.subtitles.onlineIe2" : `multi.subtitles.${page}`)}</span>
-        </div>
+        <PageTitle title={t(`multi.titles.${page}`)} className="mp-ttl">{page === "online" && t(onlineGame === "ie2" ? "multi.subtitles.onlineIe2" : "multi.subtitles.online")}</PageTitle>
       )}
       {shown && (
         <div className="tools">

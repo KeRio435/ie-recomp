@@ -11,6 +11,8 @@
   border: 2px solid var(--line); border-radius: var(--r-1); z-index: -1; }
 .mi:hover::before { border-color: var(--line-hover); }
 .mi.on { color: var(--white); padding-left: 21px; }
+.mi.on:not(.mi-save)::before { border-width: 0; background: linear-gradient(90deg, var(--accent-notch) 0 7px, var(--accent-edge) 7px 8px, transparent 8px), linear-gradient(90deg, var(--accent-fill-1), var(--accent-fill-2)); }
+.mi.on:not(.mi-save)::after { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px solid var(--accent-line); border-radius: var(--r-1); pointer-events: none; }
 .mi.dim .mthumb { filter: grayscale(.8) brightness(.6); }
 .mi.dim b { color: var(--mute); }
 .mthumb { width: 44px; height: 34px; border-radius: var(--r-1); flex: none; }
@@ -215,8 +217,7 @@
 .prep-carts .compat ul { display: flex; flex-direction: column; gap: var(--s-2); }
 .prep-carts > p { margin: 4px 0 0; font-size: var(--t-sm); color: var(--mute); }
 /* Settings: the version whose game settings are shown. */
-.ttl .set-for { margin-left: 6px; color: var(--soft); font-size: var(--t-md); }
-.ttl .set-for span, .ttl .rgl, .ttl .rgl .rl { margin-bottom: 0; }
+ .ttl .rgl, .ttl .rgl .rl { margin-bottom: 0; }
 /* The first run: the cartridges the launcher takes, with their region and language. */
 .prep-carts { margin: 2px 0 4px; padding-left: 12px; font-family: KS; font-size: var(--t-md); color: var(--mute); }
 .prep-carts b { display: block; font-weight: 400; color: var(--soft); margin-bottom: 4px; }
@@ -233,7 +234,6 @@
 .hero .gname-row .rgl { align-items: center; gap: var(--s-2); }
 .hero .gname-series { font-family: KT; font-size: var(--t-xl); line-height: 1.1; letter-spacing: .2px; background: linear-gradient(90deg, var(--cyan), var(--cyan-soft)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 6px; }
 .hero .gname-title { margin: 0; max-width: min(820px, calc(100vw - 120px)); font-weight: 400; text-shadow: 0 4px 22px var(--shade); overflow-wrap: anywhere; }
-.hero .gname-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); }
 .hero .gname-sub { font-family: KS; font-size: var(--t-md); color: var(--mute); letter-spacing: .1px; }
 .info-b { display: inline-grid; place-items: center; width: 22px; height: 20px; margin-left: 2px; border: 1px solid var(--line-cyan); border-radius: var(--r-1);
   transform: skewX(var(--skew-icon)); color: var(--cyan-soft); background: var(--lift); }

@@ -87,5 +87,3 @@
 .gsel.on .rgl .rl { color: var(--white); }
 .mi:disabled { cursor: default; }
 .mi:disabled:hover::before { border-color: var(--line); }
-.ttl .ttl-game { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
-.sub-ed-inline { color: var(--mute); font-size: var(--t-md); }

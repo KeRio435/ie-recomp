@@ -6,7 +6,6 @@
 .brand { font-family: KT; font-size: var(--t-xl); margin-right: 12px; padding-right: 4px; user-select: none; white-space: nowrap; flex-shrink: 0; }  /* italic font: room for the last letter */
 .brand span { color: var(--cyan); }
 .tbar .sk { height: 30px; font-size: var(--t-md); }
-.tbar .sk small { color: var(--accent-icon); font-family: KS; font-size: var(--t-xs); margin-right: 2px; }
 .gsel { padding: 0 14px 0 6px; color: var(--white); }
 .gsel.has-sub { height: 34px; }
 .gsel-tx { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.08; min-width: 0; max-width: 176px; text-align: left; }
@@ -49,6 +48,7 @@
 .foot::after { content: ""; position: absolute; right: 0; top: 0; width: 300px; height: 2px; background: linear-gradient(90deg, var(--accent-2), var(--accent-1));
   clip-path: polygon(4px 0, 100% 0, 100% 100%, 0 100%); }
 .foot span { display: flex; align-items: center; gap: var(--s-2); }
+.foot-preview { margin-left: auto; }
 .foot .news { margin-left: auto; color: var(--yellow); }
 .foot .news .ic { color: var(--yellow); }
 .glyph { width: 22px; height: 22px; flex: none; display: block; }
@@ -59,7 +59,7 @@
 /* ---------- pages: title ---------- */
 .ttl { position: absolute; left: 44px; top: 120px; z-index: 3; display: flex; align-items: flex-end; gap: var(--s-5); }
 .ttl h1 { font-family: KT; font-weight: 400; font-size: var(--t-page); line-height: 1; margin: 0; }
-.ttl span { font-family: KS; color: var(--mute); font-size: var(--t-lg); margin-bottom: 4px; }
+.ttl > span:not(.tag) { font-family: KS; color: var(--mute); font-size: var(--t-lg); margin-bottom: 4px; }
 .tools { position: absolute; right: 44px; top: 132px; z-index: 3; display: flex; gap: var(--s-2); }
 .page { position: absolute; left: 44px; right: 44px; top: 200px; bottom: 60px; z-index: 3; }
 .split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s-6); }

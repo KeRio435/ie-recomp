@@ -121,7 +121,7 @@ pub fn load(data: &Path) -> Settings {
     s
 }
 
-/// Once: a player still on the old 100 MB default moves to 250 MB with the quick saves; any
+/// Once: a player still on the old 100 MB default moves to 250 MB; any
 /// other choice stays, and so does a later choice of 100 MB.
 fn migrate(s: &mut Settings) {
     // A size from an edited file that is not offered goes back to 100 %.
@@ -133,7 +133,6 @@ fn migrate(s: &mut Settings) {
     }
     s.backups_250 = true;
     if s.backups.max_mb == 100 {
-        s.backups = backups::Settings { states: true, ..s.backups };
         s.backups.max_mb = 250;
     }
 }
@@ -155,14 +154,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(file(&dir), r#"{"backups":{"enabled":true,"maxMb":100,"states":false}}"#).unwrap();
         let mut s = load(&dir);
-        assert_eq!(s.backups, backups::Settings { enabled: true, max_mb: 250, states: true });
+        assert_eq!(s.backups, backups::Settings { enabled: true, max_mb: 250 });
         // A later choice of 100 MB is kept.
         s.backups.max_mb = 100;
         save(&dir, &s).unwrap();
         assert_eq!(load(&dir).backups.max_mb, 100);
         // Another value is never touched.
         std::fs::write(file(&dir), r#"{"backups":{"enabled":true,"maxMb":500,"states":false}}"#).unwrap();
-        assert_eq!(load(&dir).backups, backups::Settings { enabled: true, max_mb: 500, states: false });
+        assert_eq!(load(&dir).backups, backups::Settings { enabled: true, max_mb: 500 });
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -171,11 +170,11 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ie-settings-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         assert_eq!(load(&d), Settings::default());
-        // The safety copies: 250 MB with the quick saves, by default.
-        assert_eq!(Settings::default().backups, backups::Settings { enabled: true, max_mb: 250, states: true });
+        // The safety copies: 250 MB by default. « states » (quick saves copied or not, until 0.1.33) is
+        // ignored: they always are.
+        assert_eq!(Settings::default().backups, backups::Settings { enabled: true, max_mb: 250 });
         let mut s = Settings::default();
         s.backups.max_mb = 0;
-        s.backups.states = false;
         save(&d, &s).unwrap();
         assert_eq!(load(&d), s);
         std::fs::write(file(&d), "{\"backups\":{\"enabled\":false},\"unknown\":1}").unwrap();

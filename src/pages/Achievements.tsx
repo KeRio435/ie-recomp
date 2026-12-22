@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Bar, Empty, Region, Sk } from "../components/ui";
+import { PageTitle, Bar, Empty, Sk } from "../components/ui";
 import { Icon, LineIcon } from "../icons/Icon";
 import type { Achievement, Game, Save } from "../data/types";
-import { gameName } from "../data/source";
-import { cartridgeLanguages, saveName } from "../lib/format";
+import { saveName } from "../lib/format";
 import { usePageKeys } from "../lib/nav";
 
 type Filter = "all" | "unlocked" | "inProgress" | "locked";
@@ -134,7 +133,7 @@ export function Achievements({ game, list, save, menuOpen, onSave }: { game?: Ga
   };
   return (
     <>
-      <div className="ttl"><h1>{t("achievements.title")}</h1><span>{game && <>{gameName(t, game)} <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />{save && onSave ? " · " : ""}</>}{save && onSave && t("achievements.save", { name: saveName(t, save) })}</span></div>
+      <PageTitle title={t("achievements.title")} />
       {save && onSave && <div className="tools"><Sk size="sm" icon="save" on={menuOpen} onClick={onSave}>{saveName(t, save)} <LineIcon name="down" /></Sk></div>}
       <div className="vp summary ach-summary">
         <div className="ach-totals">

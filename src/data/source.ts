@@ -132,8 +132,9 @@ export async function loadDeletedMods(): Promise<Mod[]> {
 export async function restoreMod(id: string): Promise<string> {
   if (inTauri) return invoke<string>("restore_mod", { id });
   const [m] = mock.deletedMods.splice(mock.deletedMods.findIndex((x) => x.id === id), 1);
-  mock.mods.push({ ...m, id: "elite-pack" });
-  return "elite-pack";
+  const back = m.id.replace(/^\d+-/, "");
+  mock.mods.push({ ...m, id: back });
+  return back;
 }
 
 /** Enables or disables a mod (the [mods] enabled list in ie2firestorm.ini). */
@@ -339,13 +340,13 @@ export async function deleteState(id: string): Promise<void> {
 }
 
 // ---------- safety copies and folders (Rust side: backups.rs, migrate.rs, paths.rs) ----------
-export interface BackupSettings { enabled: boolean; maxMb: number; states: boolean }
+export interface BackupSettings { enabled: boolean; maxMb: number }
 export interface BackupUsage { bytes: number; copies: number; maxMb: number }
 export interface Backup { id: string; save: string; taken: number; size: number }
 export interface Folders { data: string; shots: string; game: string }
 export interface ImportReport { saves: number; mods: number; shots: number; settings: boolean }
 
-const mockBackup: BackupSettings = { enabled: true, maxMb: 250, states: true };
+const mockBackup: BackupSettings = { enabled: true, maxMb: 250 };
 
 export async function backupSettings(): Promise<[BackupSettings, BackupUsage]> {
   if (!inTauri) return [mockBackup, { bytes: 23_400_000, copies: 312, maxMb: mockBackup.maxMb }];

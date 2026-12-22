@@ -39,20 +39,13 @@
 .field.bad { border-color: var(--danger); }
 .rando-seed-line { display: flex; gap: var(--s-2); align-items: center; }
 .rando-seed-line .field { flex: 1; font-family: var(--mono); font-size: var(--t-xl); letter-spacing: .5px; }
-.rando-dice span { font-size: var(--t-xl); line-height: 1; }
 .rando-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); }
 .rando-opt { display: flex; gap: var(--s-3); align-items: flex-start; padding: 8px 10px; background: var(--lift); border-radius: var(--r-1); cursor: pointer; }
 .rando-opt.off { opacity: .5; }
 .rando-opt > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rando-opt b { font-family: KS; font-weight: 400; font-size: var(--t-lg); }
 .rando-opt small { font-size: var(--t-sm); line-height: 1.35; color: var(--mute); }
-.rando-chaos { margin-top: 16px; }
-.rando-chaos summary { cursor: pointer; font-family: KS; font-size: var(--t-xl); color: var(--warn-ink); list-style: none; user-select: none; display: flex; gap: var(--s-3); align-items: center; }
-.rando-chaos summary::before { content: "▸"; color: var(--orange-2); }
-.rando-chaos[open] summary::before { content: "▾"; }
-.rando-chaos-warn { margin: 10px 0; }
 .rando-side { display: flex; flex-direction: column; gap: var(--s-4); }
-.rando-go { justify-content: center; width: 100%; }
 .rando-current { display: flex; gap: var(--s-3); align-items: center; font-size: var(--t-md); color: var(--ok-ink); }
 .rando-note { display: flex; gap: var(--s-3); margin: 0; font-size: var(--t-sm); line-height: 1.4; color: var(--mute); }
 .rando-note .ic { flex: none; width: 16px; height: 16px; }
@@ -103,12 +96,7 @@
 .conflict-body { flex: 1; min-width: 0; }
 .conflict-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: 8px; }
 .conflict-actions .sk.sm { height: 24px; padding: 0 10px; font-size: var(--t-sm); }
-.conflict-jump {
-  display: inline-flex; align-items: center; gap: var(--s-1); height: 24px; padding: 0 10px;
-  border-radius: var(--r-1); border: 1px solid var(--line-2);
-  background: var(--glass); color: var(--soft);
-  font-family: KS; font-size: var(--t-sm);
-  transition: border-color var(--fast) ease, color var(--fast) ease;
-}
-.conflict-jump:hover, .conflict-jump:focus-visible { border-color: var(--yellow); color: var(--white); outline: none; }
-.conflict-jump .ic { width: 12px; height: 12px; color: var(--cyan); --i2: var(--cutout); }
+
+/* The place where a mod is dropped stays in view under a long list. */
+.mods-page > .list > .drop { position: sticky; bottom: 0; z-index: 2; flex-shrink: 0; height: 48px; }
+.mods-page > .list > .drop::before { background: var(--panel-2); }

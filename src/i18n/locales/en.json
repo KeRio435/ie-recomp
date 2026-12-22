@@ -11,7 +11,8 @@
     "cancel": "Cancel",
     "ok": "OK",
     "open": "Open",
-    "discord": "Discord server"
+    "discord": "Discord server",
+    "preview": "Browser preview · example data"
   },
   "tabs": {
     "home": "Home",
@@ -114,7 +115,7 @@
       "ie3Versions": "Three editions: Team Ogre Attacks!, Bomb Blast and Lightning Bolt",
       "ie3Ogre": "Team Ogre Attacks! includes the Ogre story arc and extra post-game content.",
       "ie3BombSpark": "Bomb Blast and Lightning Bolt each feature their own exclusive characters, teams and side stories.",
-      "ie3Lang": "Choose the console language in Settings › Language (Auto follows the launcher language)."
+      "ie3Lang": "Choose the console language in Settings › Launcher (Auto follows the launcher language)."
     },
     "ogre": "Team Ogre Attacks!",
     "bomb": "Bomb Blast",
@@ -132,7 +133,6 @@
   },
   "languages": {
     "title": "Launcher language",
-    "complete": "Complete",
     "community": "Community · {{pct}} %",
     "note": "The game's text keeps the cartridge's language; the pause menu follows this choice."
   },
@@ -258,10 +258,8 @@
   "mods": {
     "title": "Mods",
     "folder": "Open folder",
-    "install": "Install a mod",
     "drop": "Drop a mod here or click to install it",
     "cartridge": "Mods never change your cartridge: they apply at launch.",
-    "update": "Update",
     "stateOn": "Mod enabled",
     "stateOff": "Mod disabled",
     "author": "Author",
@@ -271,26 +269,6 @@
     "disabled": "Disabled",
     "optionsInGame": "A mod's options, when it has some, are in the game's pause menu: Settings › Mods.",
     "uninstall": "Uninstall",
-    "examples": {
-      "wide": {
-        "name": "Widescreen",
-        "desc": "Shows more of the pitch during matches",
-        "long": "Widens the view on both screens during matches and exploration, without stretching the picture.",
-        "warning": "Some menu screens keep their original size."
-      },
-      "fast": {
-        "name": "Fast cutscenes",
-        "desc": "Skips through dialogue you've already seen",
-        "long": "Speeds up dialogue and scenes you have already seen.",
-        "warning": ""
-      },
-      "hdfont": {
-        "name": "HD font",
-        "desc": "Sharper game text at high resolution",
-        "long": "Redraws the game's text at high resolution.",
-        "warning": ""
-      }
-    },
     "installed_one": "{{count}} installed",
     "installed_other": "{{count}} installed",
     "active_one": "{{count}} enabled",
@@ -481,17 +459,12 @@
     "subtitle": "Launcher and game settings",
     "sections": {
       "controls": "Controls",
-      "language": "Language",
-      "updates": "Updates",
-      "folders": "Folders",
       "about": "About",
-      "saves": "Saves",
+      "saves": "Saves and files",
       "launcher": "Launcher",
-      "credits": "Credits",
       "display": "Display",
       "advanced": "Advanced",
       "android": "Android",
-      "account": "Account",
       "online": "Online",
       "accessibility": "Accessibility",
       "play": "In game"
@@ -507,14 +480,11 @@
         "keyboard": "Keyboard"
       }
     },
-    "inGameNote": "Sound, fast-forward speed, rewind and achievement notifications are set in the game's pause menu (Esc during the game). The display and the controls are set here or in the pause menu: both read and write the same game settings, like the button icons.",
+    "inGameNote": "The sound, the fast-forward speed and the rewind are set in the game’s pause menu (Esc).",
     "backups": {
-      "name": "Backups",
-      "desc": "A copy of the save before each session, to go back in one click."
-    },
-    "space": {
       "name": "Space for backups",
-      "desc": "The oldest go first; the last 3 of each save are always kept.",
+      "desc": "A copy of the save and of the quick saves before each session. The oldest go first; the last 3 of each save always stay.",
+      "group": "Backups",
       "unlimited": "Unlimited"
     },
     "used": {
@@ -523,23 +493,6 @@
       "backups_other": "{{count}} backups",
       "ofMax": "{{used}} / {{max}}",
       "total": "{{used}} used"
-    },
-    "states": {
-      "name": "Also back up quick saves",
-      "desc": "About 6 MB each: the space fills up faster."
-    },
-    "backupsFolder": {
-      "name": "Backups folder",
-      "desc": "A backup is restored from the Saves page."
-    },
-    "data": {
-      "name": "Player data"
-    },
-    "shots": {
-      "name": "Screenshots"
-    },
-    "game": {
-      "name": "Cartridge and prepared game"
     },
     "importInstall": {
       "name": "Bring back an old installation",
@@ -562,24 +515,20 @@
       "managedHint": "Installed from Quiver Launcher or RecompLauncher: updates come from there, and everything is kept in its data folder.",
       "portable": "Portable version: updates are off. Download the new version from the releases page.",
       "portableHint": "This copy is not installed, so it never updates itself or checks for new versions.",
-      "releases": "Releases page"
+      "releases": "Releases page",
+      "group": "Updates"
     },
     "language": {
       "name": "Language",
-      "desc": "Of the launcher and of the game's pause menu",
       "note": "The game’s own text stays in the language of your cartridge; translation mods can change it. The pause menu follows this choice (in English when the game does not have this language yet)."
     },
     "gameText": {
       "name": "Game text",
-      "desc": "The dialogues, menus and subtitles of the game",
       "cartridge": "Cartridge ({{region}})",
-      "note": "A translation is a mod: picking one turns it on and the other translations off. Takes effect at the next start of the game.",
-      "none": "No translation installed: a translation mod adds its language here once it is installed on the Mods page."
+      "note": "A translation is a mod: picking one turns it on and the other translations off. Takes effect at the next start of the game."
     },
     "about": {
-      "versions": "Versions",
       "versionsValue": "Launcher {{launcher}} · game {{kit}}",
-      "source": "Source code",
       "legal": "Inazuma Eleven is a trademark of its owners. IE Recomp is a fan project, with no link to them: it contains nothing from the game, which is built from your own cartridge."
     },
     "binder": {
@@ -673,7 +622,7 @@
     },
     "checkUpdates": {
       "name": "Look for updates",
-      "desc": "At startup and every 30 minutes. Off: only when you ask (What’s new, Settings › Updates)."
+      "desc": "At startup and every 30 minutes. Off: only when you ask."
     },
     "rebuild": {
       "name": "Prepare the game again",
@@ -682,10 +631,6 @@
       "title": "Prepare the game again?",
       "text": "The game is prepared again as the first time, which takes a few minutes; the home page shows its progress. Your saves, mods and settings stay as they are.",
       "ok": "Prepare"
-    },
-    "logs": {
-      "name": "Logs",
-      "desc": "The game's and the preparation's logs: send the latest one with a bug report."
     },
     "licences": {
       "name": "Credits and licences",
@@ -705,10 +650,8 @@
       "hideAll": "Hide the list"
     },
     "display": {
-      "screens": "Screens",
-      "picture": "Picture",
-      "gpu": "Graphics card",
-      "note": "Used the next time the game starts. During the game, the pause menu (Esc) changes them at once; both use the same settings."
+      "note": "Used the next time the game starts. During the game, the pause menu (Esc) changes them at once; both use the same settings.",
+      "more": "More picture settings"
     },
     "off": "Off",
     "mode": {
@@ -747,10 +690,6 @@
       "desc": "In Hybrid, the side of the window where the two small screens go.",
       "left": "Left",
       "right": "Right"
-    },
-    "windowScale": {
-      "name": "Window size",
-      "desc": "The window's size in multiples of the DS screens: ×2 is twice their size."
     },
     "integerScale": {
       "name": "Pixel-perfect scaling",
@@ -854,14 +793,9 @@
       "desc": "What the game wrote each time you played (the last 10 per game): read, copy or save one.",
       "button": "See the logs"
     },
-    "report": {
-      "name": "Report a bug",
-      "desc": "Sends a description, screenshots and the latest log to the bug forum of the Discord server.",
-      "button": "Report a bug"
-    },
     "uiScale": {
       "name": "Interface size",
-      "desc": "Makes the whole launcher larger or smaller. The game’s pause menu has its own, in General › Accessibility."
+      "desc": "100 % already follows the size of the window."
     },
     "reduceMotion": {
       "name": "Reduce motion",
@@ -903,7 +837,6 @@
     },
     "gameLanguage": {
       "name": "Console language",
-      "desc": "The language the 3DS reports to Inazuma Eleven 3 (takes effect at the next start)",
       "auto": "Auto",
       "note": "Auto follows the launcher language. The European cartridges include English, French and German (AXGP, AXBP, AXSP) or English, Spanish and Italian (AXGZ, AXBZ, AXSZ)."
     },
@@ -991,10 +924,6 @@
       }
     },
     "play": {
-      "match": "Match",
-      "photo": "Photo mode",
-      "replay": "Goal replay",
-      "speedrun": "Speedrun",
       "difficulty": {
         "name": "Match difficulty",
         "desc": "Normal is the original game. Hard and Expert: the rival team presses, marks and makes runs, and its players are stronger. Never online.",
@@ -1008,39 +937,23 @@
         "name": "Match statistics",
         "desc": "A card with the match's statistics after the final whistle; the pause menu shows them too during a match."
       },
-      "photoSize": {
-        "name": "Photo size",
-        "desc": "Times the 3D resolution of the Display page (at most ×16)."
-      },
-      "replayOffer": {
-        "name": "Offer the replay after each goal",
-        "desc": "A notice for 5 seconds: press the replay shortcut to watch it."
-      },
-      "replaySpeed": {
-        "name": "Replay speed",
-        "desc": "Slow motion is silent."
-      },
-      "replaySeconds": {
-        "name": "Start before the goal",
-        "desc": "Seconds; the replay needs rewind (General page)."
-      },
-      "photoNote": "Photos go to the screenshots folder, shown in the launcher's gallery.",
       "speedrunTimer": {
         "name": "Speedrun timer",
         "desc": "In-game time in a corner of the screen, with splits at each chapter and each match won, and your personal best."
       },
-      "speedrunCorner": {
-        "name": "Timer corner",
-        "desc": "Where the timer sits on the screen.",
-        "choices": {
-          "top_left": "Top left",
-          "top_right": "Top right",
-          "bottom_left": "Bottom left",
-          "bottom_right": "Bottom right"
-        }
-      },
       "speedrunNote": "Hold L + R + Select for one second to start a new run. Rewind, fast forward, savestates and cheats mark the run as assisted.",
-      "speedrunCombo": "Hold L + R + Select for one second during play to start a new run."
+      "speedrunCombo": "Hold L + R + Select for one second during play to start a new run.",
+      "pauseNote": "The photo mode, the goal replays and the timer’s place are set in the game’s pause menu (Esc)."
+    },
+    "folders": {
+      "group": "Files",
+      "name": "Open a folder",
+      "desc": "Where the launcher keeps your files. A backup is restored from the Saves page.",
+      "data": "Player data",
+      "shots": "Screenshots",
+      "game": "Prepared game",
+      "backups": "Backups",
+      "logs": "Logs"
     }
   },
   "logs": {
@@ -1103,7 +1016,7 @@
   },
   "empty": {
     "savesTitle": "No save",
-    "saves": "No save yet. Start a new game, import a .sav save, or bring back an old installation (Settings › Folders).",
+    "saves": "No save yet. Start a new game, import a .sav save, or bring back an old installation (Settings › Saves and files).",
     "shotsTitle": "No screenshot",
     "shots": "Press F12 in game to take a screenshot: it shows up here, and in the game’s “screenshots” folder.",
     "modsTitle": "No mod",
@@ -1124,7 +1037,7 @@
     "restoreTitle": "Restore this backup?",
     "restoreText": "“{{name}}” will go back to this backup. The current save is backed up first: you can come back to it.",
     "restored": "Backup restored",
-    "explanation": "A backup is made before each session (settings in Settings › Saves)."
+    "explanation": "A backup is made before each session (settings in Settings › Saves and files)."
   },
   "prep": {
     "welcome": "Welcome to IE Recomp",
@@ -2200,7 +2113,7 @@
       "clubFull": "This club is already full (50 members).",
       "clubNotFound": "No club matches that identifier.",
       "notInClub": "You are not currently in a club.",
-      "muted": "Your chat is muted for now. The sanction and how to appeal it are under Settings › Account.",
+      "muted": "Your chat is muted for now. The sanction and how to appeal it are on the Account page.",
       "profanityBlocked": "The chat filter blocked this text.",
       "linksNotAllowed": "Links and invitations to other apps are not allowed.",
       "noCharacter": "Create your online character first.",
@@ -2334,9 +2247,6 @@
     },
     "subtitles": {
       "online": "Inazuma Eleven · Europe",
-      "character": "Your player, your look, your save",
-      "friends": "Players you know",
-      "account": "Sign-in, profile, devices",
       "onlineIe2": "Inazuma Eleven 2 · France"
     },
     "loading": "Loading…",

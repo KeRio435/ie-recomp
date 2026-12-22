@@ -338,9 +338,7 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
             if let Err(e) = backups::backup_save(&dir, &d.saves(), save) {
                 eprintln!("[backups] {e}");
             }
-            if conf.states {
-                let _ = backups::backup_states(&dir, &d.data.join("savestates"));
-            }
+            let _ = backups::backup_states(&dir, &d.data.join("savestates"));
             backups::recycle(&dir, &conf);
         }
         let chosen = match &save {
@@ -453,9 +451,7 @@ fn play_3ds(app: tauri::AppHandle, d: paths::Paths, v: &'static cartridge::Versi
             eprintln!("[backups] {e}");
         }
         // The quick saves too, as on DS (Settings › Saves, « copies of the quick saves »).
-        if conf.states {
-            let _ = backups::backup_states(&dir, &d.data.join("savestates"));
-        }
+        let _ = backups::backup_states(&dir, &d.data.join("savestates"));
         backups::recycle(&dir, &conf);
     }
     let sdk3 = prepare_3ds::Sdk3ds::open(prepare_3ds::sdk_dir(&d));

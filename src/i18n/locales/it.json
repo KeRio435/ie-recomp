@@ -11,7 +11,8 @@
     "cancel": "Annulla",
     "ok": "OK",
     "open": "Apri",
-    "discord": "Server Discord"
+    "discord": "Server Discord",
+    "preview": "Anteprima nel browser · dati di esempio"
   },
   "tabs": {
     "home": "Home",
@@ -114,7 +115,7 @@
       "ie3Versions": "Tre edizioni: Ogre all’attacco!, Fuoco Esplosivo e Lampo Folgorante",
       "ie3Ogre": "Ogre all’attacco! include l’arco narrativo degli Ogre e contenuti extra dopo la storia.",
       "ie3BombSpark": "Fuoco Esplosivo e Lampo Folgorante hanno ciascuno personaggi, squadre e storie secondarie esclusivi.",
-      "ie3Lang": "Scegli la lingua della console in Impostazioni › Lingua (Auto segue la lingua del launcher)."
+      "ie3Lang": "Scegli la lingua della console in Impostazioni › Launcher (Auto segue la lingua del launcher)."
     },
     "ogre": "Ogre all’attacco!",
     "bomb": "Fuoco Esplosivo",
@@ -132,7 +133,6 @@
   },
   "languages": {
     "title": "Lingua del launcher",
-    "complete": "Completa",
     "community": "Comunità · {{pct}} %",
     "note": "Il testo del gioco resta nella lingua della cartuccia; il menu di pausa segue questa scelta."
   },
@@ -258,10 +258,8 @@
   "mods": {
     "title": "Mod",
     "folder": "Apri la cartella",
-    "install": "Installa una mod",
     "drop": "Trascina qui una mod o fai clic per installarla",
     "cartridge": "Le mod non cambiano mai la tua cartuccia: si applicano all’avvio.",
-    "update": "Aggiorna",
     "stateOn": "Mod attivata",
     "stateOff": "Mod disattivata",
     "author": "Autore",
@@ -271,26 +269,6 @@
     "disabled": "Disattivata",
     "optionsInGame": "Le opzioni di una mod, se ne ha, si trovano nel menu di pausa del gioco: Impostazioni › Mod.",
     "uninstall": "Disinstalla",
-    "examples": {
-      "wide": {
-        "name": "Schermo panoramico",
-        "desc": "Mostra una parte più ampia del campo durante le partite",
-        "long": "Allarga la visuale su entrambi gli schermi durante le partite e l’esplorazione, senza deformare l’immagine.",
-        "warning": "Alcune schermate di menu mantengono la dimensione originale."
-      },
-      "fast": {
-        "name": "Scene veloci",
-        "desc": "Scorre i dialoghi già visti",
-        "long": "Accelera i dialoghi e le scene che hai già visto.",
-        "warning": ""
-      },
-      "hdfont": {
-        "name": "Carattere HD",
-        "desc": "Testo del gioco più nitido ad alta risoluzione",
-        "long": "Ridisegna il testo del gioco ad alta risoluzione.",
-        "warning": ""
-      }
-    },
     "installed_one": "{{count}} installata",
     "installed_other": "{{count}} installate",
     "active_one": "{{count}} attivata",
@@ -481,17 +459,12 @@
     "subtitle": "Impostazioni del launcher e del gioco",
     "sections": {
       "controls": "Comandi",
-      "language": "Lingua",
-      "updates": "Aggiornamenti",
-      "folders": "Cartelle",
       "about": "Informazioni",
-      "saves": "Salvataggi",
+      "saves": "Salvataggi e file",
       "launcher": "Launcher",
-      "credits": "Riconoscimenti",
       "display": "Schermo",
       "advanced": "Avanzate",
       "android": "Android",
-      "account": "Account",
       "online": "Online",
       "accessibility": "Accessibilità",
       "play": "In gioco"
@@ -507,14 +480,11 @@
         "keyboard": "Tastiera"
       }
     },
-    "inGameNote": "Audio, velocità dell’avanti veloce, riavvolgimento e notifiche degli obiettivi si impostano nel menu di pausa del gioco (Esc durante la partita). Lo schermo e i comandi si impostano qui o nel menu di pausa: entrambi leggono e scrivono le stesse impostazioni del gioco, come le icone dei pulsanti.",
+    "inGameNote": "L’audio, la velocità dell’avanti veloce e il riavvolgimento si impostano nel menu di pausa del gioco (Esc).",
     "backups": {
-      "name": "Copie di sicurezza",
-      "desc": "Una copia del salvataggio prima di ogni sessione, per tornare indietro con un clic."
-    },
-    "space": {
       "name": "Spazio per le copie",
-      "desc": "Le più vecchie vengono eliminate per prime; le ultime 3 di ogni salvataggio sono sempre conservate.",
+      "desc": "Una copia del salvataggio e dei salvataggi rapidi prima di ogni sessione. Le più vecchie vengono eliminate per prime; le ultime 3 di ogni salvataggio restano sempre.",
+      "group": "Copie di sicurezza",
       "unlimited": "Illimitato"
     },
     "used": {
@@ -523,23 +493,6 @@
       "backups_other": "{{count}} copie",
       "ofMax": "{{used}} / {{max}}",
       "total": "{{used}} usati"
-    },
-    "states": {
-      "name": "Copia anche i salvataggi rapidi",
-      "desc": "Circa 6 MB ciascuno: lo spazio si riempie più in fretta."
-    },
-    "backupsFolder": {
-      "name": "Cartella delle copie",
-      "desc": "Una copia si ripristina dalla pagina Salvataggi."
-    },
-    "data": {
-      "name": "Dati del giocatore"
-    },
-    "shots": {
-      "name": "Screenshot"
-    },
-    "game": {
-      "name": "Cartuccia e gioco preparato"
     },
     "importInstall": {
       "name": "Recupera una vecchia installazione",
@@ -562,24 +515,20 @@
       "managedHint": "Installato da Quiver Launcher o RecompLauncher: gli aggiornamenti arrivano da lì, e tutto è conservato nella sua cartella dei dati.",
       "portable": "Versione portatile: aggiornamenti disattivati. Scarica la nuova versione dalla pagina delle versioni.",
       "portableHint": "Questa copia non è installata, quindi non si aggiorna mai da sola e non cerca nuove versioni.",
-      "releases": "Pagina delle versioni"
+      "releases": "Pagina delle versioni",
+      "group": "Aggiornamenti"
     },
     "language": {
       "name": "Lingua",
-      "desc": "Del launcher e del menu di pausa del gioco",
       "note": "Il testo del gioco resta nella lingua della tua cartuccia; le mod di traduzione possono cambiarlo. Il menu di pausa segue questa scelta (in inglese quando il gioco non ha ancora questa lingua)."
     },
     "gameText": {
       "name": "Testo del gioco",
-      "desc": "I dialoghi, i menu e i sottotitoli del gioco",
       "cartridge": "Cartuccia ({{region}})",
-      "note": "Una traduzione è una mod: sceglierne una la attiva e disattiva le altre traduzioni. Ha effetto al prossimo avvio del gioco.",
-      "none": "Nessuna traduzione installata: una mod di traduzione aggiunge qui la sua lingua appena è installata nella pagina Mod."
+      "note": "Una traduzione è una mod: sceglierne una la attiva e disattiva le altre traduzioni. Ha effetto al prossimo avvio del gioco."
     },
     "about": {
-      "versions": "Versioni",
       "versionsValue": "Launcher {{launcher}} · gioco {{kit}}",
-      "source": "Codice sorgente",
       "legal": "Inazuma Eleven è un marchio dei rispettivi proprietari. IE Recomp è un progetto di fan, senza alcun legame con loro: non contiene nulla del gioco, che viene costruito dalla tua cartuccia."
     },
     "binder": {
@@ -673,7 +622,7 @@
     },
     "checkUpdates": {
       "name": "Cerca aggiornamenti",
-      "desc": "All’avvio e ogni 30 minuti. Disattivato: solo quando lo chiedi (Novità, Impostazioni › Aggiornamenti)."
+      "desc": "All’avvio e ogni 30 minuti. Disattivato: solo quando lo chiedi."
     },
     "rebuild": {
       "name": "Prepara di nuovo il gioco",
@@ -682,10 +631,6 @@
       "title": "Preparare di nuovo il gioco?",
       "text": "Il gioco viene preparato di nuovo come la prima volta, il che richiede qualche minuto; la home ne mostra l’avanzamento. Salvataggi, mod e impostazioni restano come sono.",
       "ok": "Prepara"
-    },
-    "logs": {
-      "name": "Log",
-      "desc": "I log del gioco e della preparazione: invia il più recente con la segnalazione di un bug."
     },
     "licences": {
       "name": "Riconoscimenti e licenze",
@@ -705,10 +650,8 @@
       "hideAll": "Nascondi la lista"
     },
     "display": {
-      "screens": "Schermi",
-      "picture": "Immagine",
-      "gpu": "Scheda grafica",
-      "note": "Usate al prossimo avvio del gioco. Durante la partita, il menu di pausa (Esc) le cambia subito: entrambi usano le stesse impostazioni."
+      "note": "Usate al prossimo avvio del gioco. Durante la partita, il menu di pausa (Esc) le cambia subito: entrambi usano le stesse impostazioni.",
+      "more": "Altre impostazioni dell’immagine"
     },
     "off": "No",
     "mode": {
@@ -747,10 +690,6 @@
       "desc": "In Ibrido, il lato della finestra dove vanno i due schermi piccoli.",
       "left": "Sinistra",
       "right": "Destra"
-    },
-    "windowScale": {
-      "name": "Dimensione della finestra",
-      "desc": "La dimensione della finestra in multipli degli schermi del DS: ×2 è il doppio."
     },
     "integerScale": {
       "name": "Ingrandimento al pixel",
@@ -854,14 +793,9 @@
       "desc": "Ciò che il gioco ha scritto a ogni partita (gli ultimi 10 per gioco): da leggere, copiare o salvare.",
       "button": "Vedi i registri"
     },
-    "report": {
-      "name": "Segnala un bug",
-      "desc": "Invia una descrizione, degli screenshot e l'ultimo registro al forum dei bug del server Discord.",
-      "button": "Segnala un bug"
-    },
     "uiScale": {
       "name": "Dimensione dell’interfaccia",
-      "desc": "Ingrandisce o rimpicciolisce tutto il launcher. Il menu di pausa del gioco ha la sua, in Generale › Accessibilità."
+      "desc": "100 % segue già la dimensione della finestra."
     },
     "reduceMotion": {
       "name": "Riduci le animazioni",
@@ -903,7 +837,6 @@
     },
     "gameLanguage": {
       "name": "Lingua della console",
-      "desc": "La lingua che il 3DS comunica a Inazuma Eleven 3 (ha effetto al prossimo avvio)",
       "auto": "Auto",
       "note": "Auto segue la lingua del launcher. Le cartucce europee includono inglese, francese e tedesco (AXGP, AXBP, AXSP) oppure inglese, spagnolo e italiano (AXGZ, AXBZ, AXSZ)."
     },
@@ -991,10 +924,6 @@
       }
     },
     "play": {
-      "match": "Partita",
-      "photo": "Modalità foto",
-      "replay": "Replay dei gol",
-      "speedrun": "Speedrun",
       "difficulty": {
         "name": "Difficoltà delle partite",
         "desc": "Normale è il gioco originale. In Difficile ed Esperto la squadra avversaria pressa, marca e fa inserimenti, e i suoi giocatori sono più forti. Mai online.",
@@ -1008,39 +937,23 @@
         "name": "Statistiche della partita",
         "desc": "Una scheda con le statistiche della partita dopo il fischio finale; il menu di pausa le mostra anche durante una partita."
       },
-      "photoSize": {
-        "name": "Dimensione della foto",
-        "desc": "Volte la risoluzione 3D della pagina Schermo (al massimo ×16)."
-      },
-      "replayOffer": {
-        "name": "Proponi il replay dopo ogni gol",
-        "desc": "Un avviso per 5 secondi: premi la scorciatoia del replay per vederlo."
-      },
-      "replaySpeed": {
-        "name": "Velocità del replay",
-        "desc": "Il rallentatore è senza audio."
-      },
-      "replaySeconds": {
-        "name": "Inizio prima del gol",
-        "desc": "In secondi; il replay richiede il riavvolgimento (pagina Generale)."
-      },
-      "photoNote": "Le foto vanno nella cartella degli screenshot, mostrata nella galleria del launcher.",
       "speedrunTimer": {
         "name": "Timer speedrun",
         "desc": "Il tempo di gioco in un angolo dello schermo, con i tempi intermedi a ogni capitolo e a ogni partita vinta, e il tuo record personale."
       },
-      "speedrunCorner": {
-        "name": "Angolo del timer",
-        "desc": "Dove si trova il timer sullo schermo.",
-        "choices": {
-          "top_left": "In alto a sinistra",
-          "top_right": "In alto a destra",
-          "bottom_left": "In basso a sinistra",
-          "bottom_right": "In basso a destra"
-        }
-      },
       "speedrunNote": "Tieni premuti L + R + Select per un secondo per iniziare una nuova run. Riavvolgimento, avanzamento rapido, salvataggi rapidi e trucchi segnano la run come assistita.",
-      "speedrunCombo": "Tieni premuti L + R + Select per un secondo durante il gioco per iniziare una nuova run."
+      "speedrunCombo": "Tieni premuti L + R + Select per un secondo durante il gioco per iniziare una nuova run.",
+      "pauseNote": "La modalità foto, i replay dei gol e la posizione del cronometro si impostano nel menu di pausa del gioco (Esc)."
+    },
+    "folders": {
+      "group": "File",
+      "name": "Apri una cartella",
+      "desc": "Dove il launcher tiene i tuoi file. Una copia si ripristina dalla pagina Salvataggi.",
+      "data": "Dati del giocatore",
+      "shots": "Screenshot",
+      "game": "Gioco preparato",
+      "backups": "Copie",
+      "logs": "Log"
     }
   },
   "logs": {
@@ -1103,7 +1016,7 @@
   },
   "empty": {
     "savesTitle": "Nessun salvataggio",
-    "saves": "Ancora nessun salvataggio. Inizia una nuova partita, importa un salvataggio .sav o recupera una vecchia installazione (Impostazioni › Cartelle).",
+    "saves": "Ancora nessun salvataggio. Inizia una nuova partita, importa un salvataggio .sav o recupera una vecchia installazione (Impostazioni › Salvataggi e file).",
     "shotsTitle": "Nessuno screenshot",
     "shots": "Premi F12 in gioco per fare uno screenshot: compare qui e nella cartella “screenshots” del gioco.",
     "modsTitle": "Nessuna mod",
@@ -1124,7 +1037,7 @@
     "restoreTitle": "Ripristinare questa copia?",
     "restoreText": "“{{name}}” tornerà a questa copia. Il salvataggio attuale viene copiato prima: potrai tornarci.",
     "restored": "Copia ripristinata",
-    "explanation": "Prima di ogni sessione viene fatta una copia (impostazioni in Impostazioni › Salvataggi)."
+    "explanation": "Prima di ogni sessione viene fatta una copia (impostazioni in Impostazioni › Salvataggi e file)."
   },
   "prep": {
     "welcome": "Benvenuto in IE Recomp",
@@ -2200,7 +2113,7 @@
       "clubFull": "Questo club è già al completo (50 membri).",
       "clubNotFound": "Nessun club corrisponde a questo identificatore.",
       "notInClub": "Attualmente non fai parte di alcun club.",
-      "muted": "Per ora la tua chat è silenziata. La sanzione e come fare ricorso sono in Impostazioni › Account.",
+      "muted": "Per ora la tua chat è silenziata. La sanzione e come fare ricorso sono nella pagina Account.",
       "profanityBlocked": "Il filtro della chat ha bloccato questo testo.",
       "linksNotAllowed": "Link e inviti verso altre app non sono ammessi.",
       "noCharacter": "Crea prima il tuo personaggio online.",
@@ -2334,9 +2247,6 @@
     },
     "subtitles": {
       "online": "Inazuma Eleven · Europa",
-      "character": "Il tuo giocatore, il tuo aspetto, il tuo salvataggio",
-      "friends": "I giocatori che conosci",
-      "account": "Accesso, profilo, dispositivi",
       "onlineIe2": "Inazuma Eleven 2 · Francia"
     },
     "loading": "Caricamento…",

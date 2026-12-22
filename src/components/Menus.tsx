@@ -37,7 +37,7 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
       {list.map((s) => (
         <Fragment key={s.id}>
         {s === others[0] && <div className="vt vt-sub" title={t("saves.otherVersionsHint")}>{t("saves.otherVersions")}</div>}
-        <button className={`mi${s.id === current ? " on" : ""}`} onClick={() => onPick(s.id)}>
+        <button className={`mi${s.id === current ? " on mi-save" : ""}`} onClick={() => onPick(s.id)}>
           <Art id={s.art} className="mthumb" />
           <div className="tx"><b>{saveName(t, s)}</b>
             <small className="chips-line">{others.includes(s) && <Tag tone="region" title={t("saves.originTitle", { code: s.code })}>{saveOrigin(t, s.code, game)}</Tag>}
@@ -58,7 +58,7 @@ export function LangMenu({ langs, current, onPick }: { langs: Language[]; curren
       <div className="vt">{t("languages.title")}</div>
       {langs.map((l) => (
         <button key={l.code} className={`mi${l.code === current ? " on" : ""}`} onClick={() => onPick(l.code)}>
-          <div className="tx"><b>{l.name}</b><small>{l.done >= 100 ? t("languages.complete") : t("languages.community", { pct: l.done })}</small></div>
+          <div className="tx"><b>{l.name}</b>{l.done < 100 && <small>{t("languages.community", { pct: l.done })}</small>}</div>
           {l.code === current ? <Icon name="check" /> : l.done < 100 && <i className="pct"><i style={{ width: `${l.done}%` }} /></i>}
         </button>
       ))}

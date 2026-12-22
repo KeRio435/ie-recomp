@@ -3,7 +3,7 @@
 // part of the Multiplayer side.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sk, Tag, Toggle } from "./ui";
+import { Act, More, Sk, Tag, Toggle } from "./ui";
 import { Icon } from "../icons/Icon";
 import type { Mod } from "../data/types";
 import { randomizerGenerate, randomizerSpoiler, type RandomizerResult } from "../data/source";
@@ -75,24 +75,23 @@ export function Randomizer({ mods, ie3 = false, onGenerated, onError }: Props) {
           <div className="rando-seed-line">
             <input id="rando-seed" className={`field${ok ? "" : " bad"}`} value={seed} maxLength={SEED_MAX * 2} spellCheck={false} autoComplete="off"
               aria-invalid={!ok} onChange={(e) => { setSeed(e.target.value); setDone(null); }} onKeyDown={(e) => { if (e.key === "Enter") generate(); }} />
-            <Sk className="rando-dice" title={t("randomizer.dice")} onClick={() => { setSeed(randomSeed()); setDone(null); }}><span aria-hidden="true">🎲</span></Sk>
-            <Sk icon="copy" title={t("randomizer.copy")} disabled={!ok} onClick={copy}>{copied ? t("randomizer.copied") : ""}</Sk>
+            <Sk icon="dice" className="icon-only" title={t("randomizer.dice")} onClick={() => { setSeed(randomSeed()); setDone(null); }} />
+            <Sk icon={copied ? "check" : "copy"} className="icon-only" title={t(copied ? "randomizer.copied" : "randomizer.copy")} disabled={!ok} onClick={copy} />
           </div>
           <small className={ok ? "" : "bad"}>{ok ? t("randomizer.seedHelp", { max: SEED_MAX }) : t("randomizer.badSeed", { max: SEED_MAX })}</small>
         </div>
         <h3>{t("randomizer.options")}</h3>
         {ie3 ? <div className="rando-opts">{OPTIONS_3DS.map(row3)}</div> : <>
         <div className="rando-opts">{OPTIONS.filter((o) => !isChaos(o)).map(row)}</div>
-        <details className="rando-chaos">
-          <summary><Icon name="bolt" /> {t("randomizer.chaos")}{OPTIONS.some((o) => isChaos(o) && opt[o]) && <Tag tone="warn" size="sm">{OPTIONS.filter((o) => isChaos(o) && opt[o]).length}</Tag>}</summary>
+        <More tone="warn" label={<>{t("randomizer.chaos")}{OPTIONS.some((o) => isChaos(o) && opt[o]) && <Tag tone="warn" size="sm">{OPTIONS.filter((o) => isChaos(o) && opt[o]).length}</Tag>}</>}>
           <div className="warn rando-chaos-warn"><Icon name="bolt" /> {t("randomizer.chaosWarn")}</div>
           <div className="rando-opts">{OPTIONS.filter(isChaos).map(row)}</div>
-        </details>
+        </More>
         </>}
       </div>
       <aside className="rando-side">
         {current && <div className="rando-current"><Icon name="check" /> {t("randomizer.current", { seed: current.randomizer })}</div>}
-        <Sk size="lg" className="rando-go" disabled={!ok || busy} onClick={generate}><span aria-hidden="true">🎲</span> {busy ? t("randomizer.generating") : t("randomizer.generate")}</Sk>
+        <Act compact icon="dice" label={t(busy ? "randomizer.generating" : "randomizer.generate")} busy={busy} disabled={!ok} onClick={generate} />
         <p className="rando-note"><Icon name="info" /> {t("randomizer.newGame")}</p>
         <p className="rando-note"><Icon name="mods" /> {t("randomizer.othersOff")}</p>
         {done && (

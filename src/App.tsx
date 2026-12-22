@@ -29,7 +29,7 @@ import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
 import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isComingSoon, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
 import { Search, type SearchItem } from "./components/Search";
-import { multiHiddenSettings, multiOnlySettings, searchableSettings, soloOnlySettings } from "./pages/Settings";
+import { multiOnlySettings, searchableSettings, soloOnlySettings } from "./pages/settings/sections";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./lib/backend";
 import { CLOUD_CHANGED, GAME_STARTED, accountStatus, type AccountStatus } from "./lib/cloud";
@@ -225,7 +225,6 @@ export default function App() {
   const [report, setReport] = useState<{ log?: LogFile | null; draft?: ReportDraft } | null>(startTool === "report" && toolParams.get("bug") !== "filled" ? {} : null);
   useEffect(() => { if (startTool === "report" && toolParams.get("bug") === "filled") void mockReportDraft().then((draft) => setReport({ draft })); }, []);
   const [logs, setLogs] = useState<{ start?: string } | null>(startTool === "logs" ? {} : null);
-  const openTool = (tool: "logs" | "report") => (tool === "logs" ? setLogs({}) : setReport({}));
   const [confirmDelete, setConfirmDelete] = useState<Save | null>(null);
   const [uninstalling, setUninstalling] = useState<Mod | null>(null);
   const [renaming, setRenaming] = useState<Save | null>(null);
@@ -590,12 +589,12 @@ export default function App() {
       ...pagesOf(mode).map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(pageLabel(id, mode)), icon, run: () => setPage(id),
         // The editor is found by what it changes too ("players", "growth"…), for IE3 as for the DS games.
         keywords: id === "editor" ? (ctr ? ["players", "name", "short", "position", "element", "curve", "techniques", "items", "curves"] : ["players", "techniques", "teams", "matches", "items", "shops"]).map((k) => t(`editor.${k}`)).join(" ") : undefined })),
-      ...searchableSettings.filter(([section]) => (solo ? !multiOnlySettings.includes(section) : !soloOnlySettings.includes(section) && !multiHiddenSettings.includes(section))).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
+      ...searchableSettings.filter(([section]) => (solo ? !multiOnlySettings.includes(section) : !soloOnlySettings.includes(section))).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
         hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
       ...(solo ? (saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
         run: () => { setSaveId(sv.id); setPage("saves"); } })) : []),
-      ...(solo ? mods.map((m): SearchItem => ({ id: `mod:${m.id}`, group: g("mods"), label: m.example ? t(m.name) : m.name,
-        hint: m.example ? t(m.description) : m.description, icon: "mods", run: () => setPage("mods") })) : []),
+      ...(solo ? mods.map((m): SearchItem => ({ id: `mod:${m.id}`, group: g("mods"), label: m.name,
+        hint: m.description, icon: "mods", run: () => setPage("mods") })) : []),
       ...langs.map((l): SearchItem => ({ id: `lang:${l.code}`, group: g("languages"), label: l.name, icon: "globe", run: () => setLanguage(l.code) })),
       // Each game's owned cartridges across all regions (plus unowned ones of its region in use),
       // searchable by BOTH original cartridge title and UI-translated edition name, region, or code.
@@ -660,7 +659,7 @@ export default function App() {
         onRandomized={(r) => { void reloadMods().catch(() => {}); setNote({ text: t("randomizer.done", { name: r.name }) }); }} />}
       {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} chosenSave={save} running={running} onNote={setNote} />)}
       {page === "settings" && <Settings key={`${mode}-${settingsAt?.n ?? 0}`} multi={!solo} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
-        onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
+        onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onLogs={() => setLogs({})} />}
       </main>
 
       <Footer hints={page === "home" && prepping ? hintsPrep

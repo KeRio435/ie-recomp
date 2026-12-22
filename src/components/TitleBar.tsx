@@ -7,7 +7,7 @@ import { Region, Tag } from "./ui";
 import { cartridgeSubtitle, cartridgeTitle, isPreview } from "../lib/cartridges";
 import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Game } from "../data/types";
-import { AccountBadge } from "./AccountCloud";
+import { AccountBadge } from "./account/AccountWindow";
 import { ModeSwitch } from "./Nav";
 import type { LauncherMode } from "../data/source";
 
@@ -31,7 +31,7 @@ function dragWindow(e: React.MouseEvent) {
 
 /** Top bar: name, game, search, update, Discord, music, language, window. */
 export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, music, onMenu, onUpdate, onMusic, onSearch, mode = "solo", onMode }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fullLangs = cartridgeLanguages(game.languages);
   const regionTitle = [t(`regions.${game.region}`, { defaultValue: game.region }), fullLangs].filter(Boolean).join(" · ");
   const title = cartridgeTitle(game, "short", t);
@@ -45,8 +45,8 @@ export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, musi
       <div className="brand">IE <span>RECOMP</span></div>
       {onMode && <ModeSwitch mode={mode} onMode={onMode} />}
       <button className={`sk gsel${menu === "game" ? " on" : ""}${!noGame && sub ? " has-sub" : ""}`} title={buttonTip} onClick={() => onMenu("game")}>
-        {noGame ? <><i className="thumb none"><Icon name="cart" /></i><small>{t("app.game").toUpperCase()}</small>{t("games.none")} <LineIcon name="down" /></>
-          : <><GameThumb game={game} className="thumb" /><small>{t("app.game").toUpperCase()}</small>
+        {noGame ? <><i className="thumb none"><Icon name="cart" /></i>{t("games.none")} <LineIcon name="down" /></>
+          : <><GameThumb game={game} className="thumb" />
             <span className="gsel-tx"><span className="gsel-main">{title}</span>{sub && <span className="gsel-sub">{sub}</span>}</span>
             <Region code={game.region} title={regionTitle} lang={cartridgeLanguagesCompact(game.languages)} />
             {preview && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
@@ -57,8 +57,8 @@ export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, musi
       <button className="sk icb discord" title={t("app.discord")} onClick={() => { openLink("discord").catch(() => {}); }}><Icon name="discord" /></button>
       <button className={`sk icb${music ? "" : " muted"}${menu === "music" ? " on" : ""}`} title={t("app.music")} aria-expanded={menu === "music"} onClick={onMusic}><Icon name="music" /></button>
       {mode === "solo" && <AccountBadge game={game} />}
-      <button className={`sk gsel${menu === "lang" ? " on" : ""}`} style={{ padding: "0 12px" }} onClick={() => onMenu("lang")}>
-        <Icon name="globe" /><small>{t("app.language").toUpperCase()}</small>{langName} <LineIcon name="down" />
+      <button className={`sk langsel${menu === "lang" ? " on" : ""}`} title={`${t("app.language")} · ${langName}`} onClick={() => onMenu("lang")}>
+        <Icon name="globe" />{i18n.language.toUpperCase()} <LineIcon name="down" />
       </button>
       <div className="wc">
         <button title={t("app.minimize")} onClick={win.minimize}><LineIcon name="min" /></button>

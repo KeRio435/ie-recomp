@@ -1,16 +1,22 @@
 /* ---------- settings ---------- */
-.settings { display: grid; grid-template-columns: 220px 1fr; gap: var(--s-6); }
-.side-menu { display: flex; flex-direction: column; gap: var(--s-1); padding-left: 8px; }
-.side-menu .sk { height: 38px; justify-content: flex-start; }
-.opts { padding: 14px 22px; display: flex; flex-direction: column; overflow-y: auto; }
-.opt { display: flex; align-items: center; gap: var(--s-5); padding: 7px 0; border-bottom: 1px solid var(--line); }
+.settings { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: var(--s-6); }
+.side-menu { display: flex; flex-direction: column; gap: var(--s-1); min-height: 0; overflow-y: auto; padding: 0 8px; }
+.side-menu .sk { height: 38px; flex-shrink: 0; justify-content: flex-start; }
+.opts { min-height: 0; padding: 14px 22px; display: flex; flex-direction: column; overflow-y: auto; }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: var(--s-6); flex-shrink: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .opt:last-child { border: 0; }
 .opt .tx { flex: 1; } .opt b { font-family: KS; font-weight: 400; font-size: var(--t-lg); display: block; } .opt small { font-size: var(--t-sm); color: var(--mute); }
 .seg { display: flex; gap: var(--s-1); }
 .slider { display: flex; align-items: center; gap: var(--s-4); width: 250px; } .slider .bar { flex: 1; } .slider em { font-family: KT; font-style: normal; font-size: var(--t-xl); width: 44px; text-align: right; }
 .usage-bar { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-2); width: 260px; }
 .usage-bar .bar { width: 100%; height: 10px; } .usage-bar em { font-family: KT; font-style: normal; font-size: var(--t-lg); color: var(--white); }
-.opt .tx { min-width: 0; } .opt small.path { display: block; font-family: var(--mono); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt .tx { min-width: 0; max-width: 720px; } .opt small.path { display: block; font-family: var(--mono); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.opt small + small { display: block; }
+
+/* A group of settings: its title keeps its distance from the group before it. */
+.opt-group { margin: 20px 0 2px; font-weight: 400; flex-shrink: 0; }
+.opt-group:first-child { margin-top: 0; }
 
 /* Settings: a slider drawn like the bars (an invisible range input on top), and the notes under a page. */
 .slider .range { flex: 1; position: relative; display: flex; align-items: center; height: 20px; }
@@ -18,7 +24,7 @@
 .slider .range input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .slider .range:focus-within .bar { outline: 1px solid var(--yellow); outline-offset: 3px; }
 .opt-note { font-size: var(--t-sm); color: var(--mute); margin: 10px 0 0; line-height: 1.45; }
-.slider .knob { position: absolute; top: 2px; width: 10px; height: 16px; margin-left: -5px; background: var(--white); border: 1px solid var(--yellow); border-radius: var(--r-1); transform: skewX(-18deg); pointer-events: none; box-shadow: 0 0 8px var(--line-yellow); }
+.slider .knob { position: absolute; top: 2px; width: 10px; height: 16px; margin-left: -5px; background: var(--white); border: 1px solid var(--yellow); border-radius: var(--r-1); transform: skewX(var(--skew)); pointer-events: none; box-shadow: 0 0 8px var(--line-yellow); }
 
 /* ---------- settings: credits ---------- */
 .credits .opt { align-items: flex-start; }

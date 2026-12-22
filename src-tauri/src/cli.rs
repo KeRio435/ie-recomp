@@ -663,9 +663,7 @@ fn play_with(paths: &Paths, sdk: Option<&Sdk>, game_version: Option<&'static Ver
             if let Err(e) = backups::backup_save(&dir, &paths.saves(), save) {
                 eprintln!("[backups] {e}");
             }
-            if conf.states {
-                let _ = backups::backup_states(&dir, &root.join("savestates"));
-            }
+            let _ = backups::backup_states(&dir, &root.join("savestates"));
             backups::recycle(&dir, &conf);
         }
         let chosen = match save {

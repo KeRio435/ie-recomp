@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
-import { Empty, Region, Sk, Tag, Toggle } from "../components/ui";
+import { PageTitle, Empty, Sk, Tag, Toggle } from "../components/ui";
 import { SaveEditor } from "../components/SaveEditor";
 import { FormationEditor } from "../components/FormationEditor";
 import { VirtualList } from "../components/VirtualList";
@@ -9,7 +9,7 @@ import { Icon, LineIcon } from "../icons/Icon";
 import { editorData, editorSave, gameName } from "../data/source";
 import type { EditorData, Formation, Game, Element, Item, Match, Objective, Player, Rule, Save, Shop, Team, Technique } from "../data/types";
 import { errorText } from "../lib/errors";
-import { cartridgeLanguages } from "../lib/format";
+
 import { OBJECTIVES, ROLE_COLORS, clock, countMatters, firstHalf, spotsOfPlaces, withKind } from "../lib/editorRules";
 import { filterByQuery, foldQuery, resolveSelectedItem } from "../lib/virtualList";
 
@@ -86,12 +86,6 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
 }) {
   const { t } = useTranslation();
   // The version whose tables are edited, with its region and language ("Tempête de Feu FR Français").
-  const which = (
-    <span className="ed-game">
-      {gameName(t, game)}{" "}
-      <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />
-    </span>
-  );
   const [data, setData] = useState<EditorData | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -235,17 +229,17 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
 
   if (game.editor === false) return (
     <>
-      <div className="ttl"><h1>{t("editor.title")}</h1><span>{which}</span></div>
+      <PageTitle title={t("editor.title")} />
       <div className="page"><Empty icon="lock" title={t("editor.regionTitle", { region: game.region })} text={t("editor.regionText", { game: gameName(t, game), region: game.region })} /></div>
     </>
   );
   if (error != null) return (
     <>
-      <div className="ttl"><h1>{t("editor.title")}</h1><span>{which}</span></div>
+      <PageTitle title={t("editor.title")} />
       <div className="page"><Empty icon="pen" title={t("editor.unavailable")} text={errorText(error, t)} /></div>
     </>
   );
-  if (!data) return <div className="ttl"><h1>{t("editor.title")}</h1><span>{t("editor.loading")}</span></div>;
+  if (!data) return <PageTitle title={t("editor.title")}>{t("editor.loading")}</PageTitle>;
 
   // Inazuma Eleven 1: a match plays two sequences, P<n> and a second one SR_<nnn> (0: none); no music player titles.
   const ie1 = data.game === "ie1";
@@ -323,7 +317,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
 
   return (
     <>
-      <div className="ttl ed-ttl"><h1>{t("editor.title")}</h1><span>{which}{changedCount > 0 && <> · {t("editor.changed", { count: changedCount })}</>}</span></div>
+      <PageTitle title={t("editor.title")} className="ed-ttl">{changedCount > 0 && t("editor.changed", { count: changedCount })}</PageTitle>
       <div className="tools">
         {(["players", "techniques", "teams", ...(allF.length ? ["formations"] : []), ...(data.matches ? ["matches"] : []), ...(data.items ? ["items", "shops"] : [])] as Tab[]).map((k) => (
           <Sk key={k} size="sm" on={tab === k} onClick={() => { setTab(k); setSel(null); }}>{t(`editor.${k}`)}</Sk>

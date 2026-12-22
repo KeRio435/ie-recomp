@@ -11,7 +11,8 @@
     "cancel": "Abbrechen",
     "ok": "OK",
     "open": "Öffnen",
-    "discord": "Discord-Server"
+    "discord": "Discord-Server",
+    "preview": "Browser-Vorschau · Beispieldaten"
   },
   "tabs": {
     "home": "Start",
@@ -114,7 +115,7 @@
       "ie3Versions": "Drei Editionen: Team Oger greift an!, Explosion und Kettenblitz",
       "ie3Ogre": "Team Oger greift an! enthält den Handlungsstrang rund um Team Oger sowie zusätzliche Inhalte nach der Geschichte.",
       "ie3BombSpark": "Explosion und Kettenblitz bieten jeweils eigene exklusive Charaktere, Mannschaften und Nebengeschichten.",
-      "ie3Lang": "Wähle die Konsolensprache unter Einstellungen › Sprache (Auto folgt der Launcher-Sprache)."
+      "ie3Lang": "Wähle die Konsolensprache unter Einstellungen › Launcher (Auto folgt der Launcher-Sprache)."
     },
     "ogre": "Team Oger greift an!",
     "bomb": "Explosion",
@@ -132,7 +133,6 @@
   },
   "languages": {
     "title": "Launcher-Sprache",
-    "complete": "Vollständig",
     "community": "Community · {{pct}} %",
     "note": "Der Spieltext behält die Sprache des Moduls; das Pausenmenü folgt dieser Auswahl."
   },
@@ -258,10 +258,8 @@
   "mods": {
     "title": "Mods",
     "folder": "Ordner öffnen",
-    "install": "Mod installieren",
     "drop": "Mod hier ablegen oder zum Installieren klicken",
     "cartridge": "Mods verändern dein Modul niemals: Sie werden beim Start angewendet.",
-    "update": "Aktualisieren",
     "stateOn": "Mod aktiviert",
     "stateOff": "Mod deaktiviert",
     "author": "Autor",
@@ -271,26 +269,6 @@
     "disabled": "Deaktiviert",
     "optionsInGame": "Die Optionen einer Mod, falls vorhanden, findest du im Pausenmenü des Spiels: Einstellungen › Mods.",
     "uninstall": "Deinstallieren",
-    "examples": {
-      "wide": {
-        "name": "Breitbild",
-        "desc": "Zeigt während der Spiele mehr vom Spielfeld",
-        "long": "Erweitert die Ansicht auf beiden Bildschirmen in Spielen und bei der Erkundung, ohne das Bild zu verzerren.",
-        "warning": "Einige Menübildschirme behalten ihre ursprüngliche Größe."
-      },
-      "fast": {
-        "name": "Schnelle Zwischensequenzen",
-        "desc": "Überspringt bereits gesehene Dialoge schneller",
-        "long": "Beschleunigt Dialoge und Szenen, die du bereits gesehen hast.",
-        "warning": ""
-      },
-      "hdfont": {
-        "name": "HD-Schriftart",
-        "desc": "Schärferer Spieltext bei hoher Auflösung",
-        "long": "Zeichnet den Text des Spiels in hoher Auflösung neu.",
-        "warning": ""
-      }
-    },
     "installed_one": "{{count}} installiert",
     "installed_other": "{{count}} installiert",
     "active_one": "{{count}} aktiv",
@@ -481,17 +459,12 @@
     "subtitle": "Launcher- und Spieleinstellungen",
     "sections": {
       "controls": "Steuerung",
-      "language": "Sprache",
-      "updates": "Updates",
-      "folders": "Ordner",
       "about": "Über",
-      "saves": "Spielstände",
+      "saves": "Spielstände und Dateien",
       "launcher": "Launcher",
-      "credits": "Mitwirkende",
       "display": "Anzeige",
       "advanced": "Erweitert",
       "android": "Android",
-      "account": "Konto",
       "online": "Online",
       "accessibility": "Barrierefreiheit",
       "play": "Im Spiel"
@@ -507,14 +480,11 @@
         "keyboard": "Tastatur"
       }
     },
-    "inGameNote": "Ton, Vorspulgeschwindigkeit, Zurückspulen und Erfolgsbenachrichtigungen werden im Pausenmenü des Spiels eingestellt (Esc während des Spiels). Anzeige und Steuerung lassen sich hier oder im Pausenmenü einstellen: Beide lesen und schreiben dieselben Spieleinstellungen, genau wie die Tastensymbole.",
+    "inGameNote": "Ton, Vorspulgeschwindigkeit und Zurückspulen werden im Pausenmenü des Spiels eingestellt (Esc).",
     "backups": {
-      "name": "Sicherungen",
-      "desc": "Eine Kopie des Spielstands vor jeder Sitzung, um mit einem Klick zurückzukehren."
-    },
-    "space": {
-      "name": "Speicherplatz für Sicherungen",
-      "desc": "Die ältesten werden zuerst entfernt; die letzten 3 jedes Spielstands bleiben immer erhalten.",
+      "name": "Platz für Sicherungen",
+      "desc": "Eine Kopie des Spielstands und der Schnellspeicherungen vor jeder Sitzung. Die ältesten werden zuerst entfernt; die letzten 3 jedes Spielstands bleiben immer erhalten.",
+      "group": "Sicherungen",
       "unlimited": "Unbegrenzt"
     },
     "used": {
@@ -523,23 +493,6 @@
       "backups_other": "{{count}} Sicherungen",
       "ofMax": "{{used}} / {{max}}",
       "total": "{{used}} belegt"
-    },
-    "states": {
-      "name": "Auch Schnellspeicherungen sichern",
-      "desc": "Jeweils rund 6 MB: Der Speicherplatz füllt sich schneller."
-    },
-    "backupsFolder": {
-      "name": "Sicherungsordner",
-      "desc": "Eine Sicherung wird auf der Seite Spielstände wiederhergestellt."
-    },
-    "data": {
-      "name": "Spielerdaten"
-    },
-    "shots": {
-      "name": "Bildschirmfotos"
-    },
-    "game": {
-      "name": "Modul und vorbereitetes Spiel"
     },
     "importInstall": {
       "name": "Alte Installation übernehmen",
@@ -562,24 +515,20 @@
       "managedHint": "Über Quiver Launcher oder RecompLauncher installiert: Updates kommen von dort und alle Daten liegen in dessen Ordner.",
       "portable": "Portable Version: Updates sind aus. Lade die neue Version von der Releases-Seite herunter.",
       "portableHint": "Diese Kopie ist nicht installiert, daher aktualisiert sie sich weder selbst noch sucht sie nach neuen Versionen.",
-      "releases": "Releases-Seite"
+      "releases": "Releases-Seite",
+      "group": "Updates"
     },
     "language": {
       "name": "Sprache",
-      "desc": "Für den Launcher und das Pausenmenü des Spiels",
       "note": "Der Spieltext bleibt in der Sprache deines Moduls; Übersetzungs-Mods können ihn ändern. Das Pausenmenü folgt dieser Auswahl (auf Englisch, solange das Spiel diese Sprache noch nicht hat)."
     },
     "gameText": {
       "name": "Spieltext",
-      "desc": "Dialoge, Menüs und Untertitel des Spiels",
       "cartridge": "Modul ({{region}})",
-      "note": "Eine Übersetzung ist eine Mod: Die Auswahl aktiviert sie und schaltet andere Übersetzungen aus. Wirkt beim nächsten Spielstart.",
-      "none": "Keine Übersetzung installiert: Eine Übersetzungs-Mod fügt ihre Sprache hier hinzu, sobald sie auf der Seite Mods installiert ist."
+      "note": "Eine Übersetzung ist eine Mod: Die Auswahl aktiviert sie und schaltet andere Übersetzungen aus. Wirkt beim nächsten Spielstart."
     },
     "about": {
-      "versions": "Versionen",
       "versionsValue": "Launcher {{launcher}} · Spiel {{kit}}",
-      "source": "Quellcode",
       "legal": "Inazuma Eleven ist eine Marke ihrer jeweiligen Rechteinhaber. IE Recomp ist ein Fanprojekt ohne Verbindung zu ihnen: Es enthält keinerlei Spieldaten, da das Spiel aus deinem eigenen Modul erstellt wird."
     },
     "binder": {
@@ -673,7 +622,7 @@
     },
     "checkUpdates": {
       "name": "Nach Updates suchen",
-      "desc": "Beim Start und alle 30 Minuten. Aus: nur auf Anfrage (Neuigkeiten, Einstellungen › Updates)."
+      "desc": "Beim Start und alle 30 Minuten. Aus: nur auf Anfrage."
     },
     "rebuild": {
       "name": "Spiel erneut vorbereiten",
@@ -682,10 +631,6 @@
       "title": "Das Spiel erneut vorbereiten?",
       "text": "Das Spiel wird wie beim ersten Mal neu vorbereitet, was einige Minuten dauert; die Startseite zeigt den Fortschritt. Deine Spielstände, Mods und Einstellungen bleiben unverändert.",
       "ok": "Vorbereiten"
-    },
-    "logs": {
-      "name": "Protokolle",
-      "desc": "Die Protokolle des Spiels und der Vorbereitung: Sende das neueste mit einem Fehlerbericht."
     },
     "licences": {
       "name": "Mitwirkende und Lizenzen",
@@ -705,10 +650,8 @@
       "hideAll": "Liste ausblenden"
     },
     "display": {
-      "screens": "Bildschirme",
-      "picture": "Bild",
-      "gpu": "Grafikkarte",
-      "note": "Gilt beim nächsten Spielstart. Während des Spiels ändert das Pausenmenü (Esc) sie sofort; beide nutzen dieselben Einstellungen."
+      "note": "Gilt beim nächsten Spielstart. Während des Spiels ändert das Pausenmenü (Esc) sie sofort; beide nutzen dieselben Einstellungen.",
+      "more": "Weitere Bildeinstellungen"
     },
     "off": "Aus",
     "mode": {
@@ -747,10 +690,6 @@
       "desc": "Legt bei Hybrid fest, auf welcher Fensterseite die beiden kleinen Bildschirme liegen.",
       "left": "Links",
       "right": "Rechts"
-    },
-    "windowScale": {
-      "name": "Fenstergröße",
-      "desc": "Fenstergröße als Vielfaches der DS-Bildschirme: ×2 entspricht der doppelten Größe."
     },
     "integerScale": {
       "name": "Ganzzahlige Skalierung",
@@ -854,14 +793,9 @@
       "desc": "Was das Spiel bei jedem Start protokolliert hat (die letzten 10 pro Spiel): ansehen, kopieren oder speichern.",
       "button": "Protokolle ansehen"
     },
-    "report": {
-      "name": "Fehlerbericht",
-      "desc": "Sendet eine Beschreibung, Bildschirmfotos und das neueste Protokoll an das Fehlerforum des Discord-Servers.",
-      "button": "Fehler melden"
-    },
     "uiScale": {
       "name": "Größe der Oberfläche",
-      "desc": "Macht den ganzen Launcher größer oder kleiner. Das Pausenmenü des Spiels hat eine eigene, unter Allgemein › Barrierefreiheit."
+      "desc": "100 % richtet sich bereits nach der Fenstergröße."
     },
     "reduceMotion": {
       "name": "Bewegung reduzieren",
@@ -903,7 +837,6 @@
     },
     "gameLanguage": {
       "name": "Konsolensprache",
-      "desc": "Die Sprache, die der 3DS an Inazuma Eleven 3 meldet (gilt beim nächsten Start)",
       "auto": "Auto",
       "note": "Auto folgt der Launcher-Sprache. Die europäischen Module enthalten Englisch, Französisch und Deutsch (AXGP, AXBP, AXSP) oder Englisch, Spanisch und Italienisch (AXGZ, AXBZ, AXSZ)."
     },
@@ -991,10 +924,6 @@
       }
     },
     "play": {
-      "match": "Spiel",
-      "photo": "Fotomodus",
-      "replay": "Torwiederholung",
-      "speedrun": "Speedrun",
       "difficulty": {
         "name": "Spielschwierigkeit",
         "desc": "Normal ist das Originalspiel. Bei Schwer und Experte presst das gegnerische Team, deckt, läuft sich frei, und seine Spieler sind stärker. Nie online.",
@@ -1008,39 +937,23 @@
         "name": "Spielstatistik",
         "desc": "Eine Karte mit der Spielstatistik nach dem Schlusspfiff; während eines Spiels zeigt sie auch das Pausenmenü."
       },
-      "photoSize": {
-        "name": "Fotogröße",
-        "desc": "Mal die 3D-Auflösung der Seite Anzeige (höchstens ×16)."
-      },
-      "replayOffer": {
-        "name": "Wiederholung nach jedem Tor anbieten",
-        "desc": "Ein Hinweis für 5 Sekunden: Drücke das Kürzel der Wiederholung, um sie zu sehen."
-      },
-      "replaySpeed": {
-        "name": "Tempo der Wiederholung",
-        "desc": "Zeitlupe ist stumm."
-      },
-      "replaySeconds": {
-        "name": "Beginn vor dem Tor",
-        "desc": "In Sekunden; die Wiederholung benötigt Zurückspulen (Seite Allgemein)."
-      },
-      "photoNote": "Fotos landen im Screenshot-Ordner, den die Galerie des Launchers zeigt.",
       "speedrunTimer": {
         "name": "Speedrun-Timer",
         "desc": "Spielzeit in einer Ecke des Bildschirms, mit Zwischenzeiten bei jedem Kapitel und jedem gewonnenen Spiel, und deine Bestzeit."
       },
-      "speedrunCorner": {
-        "name": "Ecke des Timers",
-        "desc": "Wo der Timer auf dem Bildschirm steht.",
-        "choices": {
-          "top_left": "Oben links",
-          "top_right": "Oben rechts",
-          "bottom_left": "Unten links",
-          "bottom_right": "Unten rechts"
-        }
-      },
       "speedrunNote": "Halte L + R + Select eine Sekunde lang gedrückt, um einen neuen Lauf zu starten. Zurückspulen, Vorspulen, Schnellspeicherungen und Cheats markieren den Lauf als unterstützt.",
-      "speedrunCombo": "Halte L + R + Select während des Spiels eine Sekunde lang gedrückt, um einen neuen Lauf zu starten."
+      "speedrunCombo": "Halte L + R + Select während des Spiels eine Sekunde lang gedrückt, um einen neuen Lauf zu starten.",
+      "pauseNote": "Fotomodus, Torwiederholungen und der Platz der Uhr werden im Pausenmenü des Spiels eingestellt (Esc)."
+    },
+    "folders": {
+      "group": "Dateien",
+      "name": "Ordner öffnen",
+      "desc": "Hier bewahrt der Launcher deine Dateien auf. Eine Sicherung wird auf der Seite Spielstände wiederhergestellt.",
+      "data": "Spielerdaten",
+      "shots": "Bildschirmfotos",
+      "game": "Vorbereitetes Spiel",
+      "backups": "Sicherungen",
+      "logs": "Protokolle"
     }
   },
   "logs": {
@@ -1103,7 +1016,7 @@
   },
   "empty": {
     "savesTitle": "Kein Spielstand",
-    "saves": "Noch kein Spielstand. Starte ein neues Spiel, importiere eine .sav-Datei oder übernimm eine alte Installation (Einstellungen › Ordner).",
+    "saves": "Noch kein Spielstand. Starte ein neues Spiel, importiere eine .sav-Datei oder übernimm eine alte Installation (Einstellungen › Spielstände und Dateien).",
     "shotsTitle": "Kein Bildschirmfoto",
     "shots": "Drücke im Spiel F12 für ein Bildschirmfoto: Es erscheint hier und im Ordner „screenshots“ des Spiels.",
     "modsTitle": "Keine Mod",
@@ -1124,7 +1037,7 @@
     "restoreTitle": "Diese Sicherung wiederherstellen?",
     "restoreText": "„{{name}}“ wird auf diese Sicherung zurückgesetzt. Der aktuelle Spielstand wird zuvor gesichert: Du kannst jederzeit zurückkehren.",
     "restored": "Sicherung wiederhergestellt",
-    "explanation": "Vor jeder Sitzung wird eine Sicherung erstellt (Einstellungen unter Einstellungen › Spielstände)."
+    "explanation": "Vor jeder Sitzung wird eine Sicherung erstellt (Einstellungen unter Einstellungen › Spielstände und Dateien)."
   },
   "prep": {
     "welcome": "Willkommen bei IE Recomp",
@@ -2200,7 +2113,7 @@
       "clubFull": "Dieser Club ist bereits voll (50 Mitglieder).",
       "clubNotFound": "Kein Club mit dieser Kennung gefunden.",
       "notInClub": "Du bist derzeit in keinem Club.",
-      "muted": "Dein Chat ist vorerst stummgeschaltet. Die Maßnahme und wie du Einspruch einlegst, findest du unter Einstellungen › Konto.",
+      "muted": "Dein Chat ist vorerst stummgeschaltet. Die Maßnahme und wie du Einspruch einlegst, findest du auf der Seite Konto.",
       "profanityBlocked": "Der Chatfilter hat diesen Text blockiert.",
       "linksNotAllowed": "Links und Einladungen in andere Apps sind nicht erlaubt.",
       "noCharacter": "Erstelle zuerst deine Online-Figur.",
@@ -2334,9 +2247,6 @@
     },
     "subtitles": {
       "online": "Inazuma Eleven · Europa",
-      "character": "Dein Spieler, dein Aussehen, dein Spielstand",
-      "friends": "Spieler, die du kennst",
-      "account": "Anmeldung, Profil, Geräte",
       "onlineIe2": "Inazuma Eleven 2 · Frankreich"
     },
     "loading": "Wird geladen…",

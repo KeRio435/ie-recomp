@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Empty, Region, Sk } from "../components/ui";
+import { PageTitle, Empty, Region, Sk } from "../components/ui";
 import { Confirm, useDialogFocus, type Note } from "../components/Dialogs";
 import { LineIcon } from "../icons/Icon";
 import { Art } from "../lib/art";
@@ -211,7 +211,7 @@ export function Gallery({ shots, onChanged, onNote }: { shots: Shot[]; onChanged
 
   return (
     <>
-      <div className="ttl"><h1>{t("gallery.title")}</h1><span>{t("gallery.count", { count: shots.length })}</span></div>
+      <PageTitle title={t("gallery.title")}>{t("gallery.count", { count: shots.length })}</PageTitle>
       <div className="tools">
         {shot && <Sk size="sm" icon="copy" onClick={copy}>{t("gallery.copy")}</Sk>}
         {shot && <Sk size="sm" icon="trash" onClick={() => setAsking(true)}>{t("gallery.delete")}</Sk>}

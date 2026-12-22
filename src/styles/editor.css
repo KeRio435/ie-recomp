@@ -4,7 +4,7 @@
 .ed-err { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-shrink: 0; }
 .ed-err .icb { width: 26px; height: 26px; flex: none; }
 .ed-search { display: flex; gap: var(--s-3); align-items: center; height: 38px; padding: 0 12px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-1); }
-.ed-rows { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; }
+.ed-rows { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
 .ed-rows-inner { display: flex; flex-direction: column; gap: var(--s-1); }
 .ed-row { grid-template-columns: 76px 1fr auto; height: 48px; min-height: 48px; flex-shrink: 0; }
 .ed-row > div { min-width: 0; overflow: hidden; }

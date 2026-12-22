@@ -4,13 +4,21 @@
 // `src/**/*.tsx` execute directly without extra test-runner dependencies.
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 
 const srcDir = import.meta.dirname;
+
+/** The text of source files, or of every file of a folder: a page split in several files is one page. */
+function sources(...paths) {
+  return paths.flatMap((p) => {
+    const full = join(srcDir, p);
+    return statSync(full).isDirectory() ? readdirSync(full).sort().map((f) => readFileSync(join(full, f), "utf8")) : [readFileSync(full, "utf8")];
+  }).join("\n");
+}
 const root = join(srcDir, "..");
 
 // Minimal browser/Tauri globals required when importing TSX modules in Node.
@@ -119,7 +127,7 @@ const gallery = await import("./pages/Gallery.tsx");
 const achievementsPage = await import("./pages/Achievements.tsx");
 const achievementsData = await import("./data/achievements.ts");
 const modsPage = await import("./pages/Mods.tsx");
-const settingsPage = await import("./pages/Settings.tsx");
+const settingsPage = await import("./pages/settings/sections.ts");
 const scaleLib = await import("./lib/scale.ts");
 const saveEditData = await import("./data/saveEdit.ts");
 
@@ -259,7 +267,7 @@ describe("Mods reorder shortcuts and conflict visibility", () => {
 // ---------- 4. Settings section navigation & DS/3DS controls ----------
 
 describe("Settings section jump focus, sidebar navigation, and compact diagrams", () => {
-  const ids = ["display", "controls", "saves", "language", "launcher", "updates", "folders", "advanced", "about", "credits"];
+  const ids = ["display", "controls", "saves", "launcher", "accessibility", "advanced", "credits"];
 
   test("nextSettingsSection handles ArrowDown, ArrowUp, wrap-around, Home, End, and empty lists", () => {
     assert.equal(settingsPage.nextSettingsSection(ids, "display", "ArrowDown"), "controls");
@@ -272,7 +280,7 @@ describe("Settings section jump focus, sidebar navigation, and compact diagrams"
   });
 
   test("Settings.tsx resets scroll on section switch, focuses options on Search jump, and wires PageUp/PageDown", () => {
-    const src = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const src = sources("pages/Settings.tsx", "pages/settings");
     assert.ok(src.includes("optsRef.current.scrollTop = 0"), "switching section must reset options scroll position");
     assert.ok(src.includes("if (!open) return;"), "Search section jump must move focus cleanly");
     assert.ok(src.includes('role="tablist" aria-orientation="vertical"'), "Settings sidebar must expose vertical tablist semantics");
@@ -576,6 +584,14 @@ describe("Settings › Accessibility (roadmap 2.3.e)", () => {
     assert.equal(a11y.zoomOf(undefined), 1);
     assert.equal(a11y.zoomOf(125), 1.25);
     assert.equal(a11y.zoomOf(400), 1, "a size not offered gives 100 %");
+    // The window gives the first size: 100 % up to 1280 × 720, 125 % at 1080p, never over 150 %.
+    assert.equal(a11y.windowZoom(1100, 680), 1);
+    assert.equal(a11y.windowZoom(1280, 720), 1);
+    assert.equal(a11y.windowZoom(1920, 1080), 1.25);
+    assert.equal(a11y.windowZoom(3440, 720), 1, "a wide but low window keeps its size");
+    assert.equal(a11y.windowZoom(3840, 2160), 1.5);
+    assert.equal(a11y.launcherZoom(90, 1920, 1080), 1.13);
+    assert.equal(a11y.launcherZoom(150, 1920, 1080), 1.75);
     assert.equal(a11y.motionReduced({ reduceMotion: true }), true);
     const rust = readFileSync(join(root, "src-tauri", "src", "settings.rs"), "utf8");
     assert.ok(rust.includes("pub const UI_SCALES: [u16; 5] = [90, 100, 110, 125, 150];"), "the Rust list must match lib/accessibility.ts");
@@ -585,7 +601,7 @@ describe("Settings › Accessibility (roadmap 2.3.e)", () => {
     const css = ["base", "tokens"].map((f) => readFileSync(join(srcDir, "styles", `${f}.css`), "utf8")).join("\n");
     assert.ok(css.includes("html.reduce-motion *") && css.includes("html.high-contrast {"), "the styles must cover both switches");
     assert.ok(css.includes(".sr-only {"), "base.css must hide screen-reader-only text");
-    const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    const settings = sources("pages/Settings.tsx", "pages/settings");
     assert.ok(settings.includes('["accessibility", "eye"]') && settings.includes("<AccessibilitySection"), "Settings must show the Accessibility section");
     assert.ok(settings.includes("<ToggleLabel.Provider value={name}>"), "a row's switch must be named after the row");
     const caps = readFileSync(join(root, "src-tauri", "capabilities", "default.json"), "utf8");

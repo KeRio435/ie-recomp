@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Empty, Region, Sk, Toggle } from "../components/ui";
+import { PageTitle, Empty, Sk, Toggle } from "../components/ui";
 import { VirtualList } from "../components/VirtualList";
 import { Icon, LineIcon } from "../icons/Icon";
-import { editor3dsData, editor3dsSave, gameName } from "../data/source";
+import { editor3dsData, editor3dsSave } from "../data/source";
 import type { Editor3dsData, Element, Game, Player3ds, Team3ds, Technique3ds, TechniqueKind3ds } from "../data/types";
 import { errorText } from "../lib/errors";
-import { cartridgeLanguages, languageName } from "../lib/format";
 import { filterByQuery, foldQuery, resolveSelectedItem } from "../lib/virtualList";
+import { languageName } from "../lib/format";
 import { sameValue } from "../lib/editor3ds";
 
 // The editor for Inazuma Eleven 3 (roadmap 4.3.b, 7.6): the 3DS cartridge's tables with the DS
@@ -101,12 +101,6 @@ export function Editor3ds({ game, onNote }: { game: Game; onNote: (n: { text: st
     return () => { alive = false; };
   }, [game.id, lang, clear]);
 
-  const which = (
-    <span className="ed-game">
-      {gameName(t, game)}{" "}
-      <Region code={game.region} title={t(`regions.${game.region}`, { defaultValue: game.region })} lang={cartridgeLanguages(game.languages)} />
-    </span>
-  );
   const gameP = useMemo(() => new Map(data?.game_players.map((p) => [p.id, p])), [data]);
   const gameT = useMemo(() => new Map(data?.game_techniques.map((x) => [x.id, x])), [data]);
   const gameM = useMemo(() => new Map(data?.game_teams.map((x) => [x.id, x])), [data]);
@@ -141,9 +135,9 @@ export function Editor3ds({ game, onNote }: { game: Game; onNote: (n: { text: st
     }
   }, [data, players, techniques, teams, curves, tab, query, t]);
 
-  const head = <div className="ttl"><h1>{t("editor.title")}</h1><span>{which}</span></div>;
+  const head = <PageTitle title={t("editor.title")} />;
   if (error != null) return <>{head}<div className="page"><Empty icon="pen" title={t("editor.unavailable")} text={errorText(error, t)} /></div></>;
-  if (!data) return <div className="ttl"><h1>{t("editor.title")}</h1><span>{t("editor.loading")}</span></div>;
+  if (!data) return <PageTitle title={t("editor.title")}>{t("editor.loading")}</PageTitle>;
 
   const kind = (k: string) => t(`editor.kinds.${k}`);
   const el = (e: Element) => (e ? t(`editor.elements.${e}`) : "—");
@@ -199,7 +193,7 @@ export function Editor3ds({ game, onNote }: { game: Game; onNote: (n: { text: st
 
   return (
     <>
-      <div className="ttl ed-ttl"><h1>{t("editor.title")}</h1><span>{which}{editable ? changedCount > 0 && <> · {t("editor.changed", { count: changedCount })}</> : <> · {t("editor.readOnly")}</>}</span></div>
+      <PageTitle title={t("editor.title")} className="ed-ttl">{editable ? changedCount > 0 && t("editor.changed", { count: changedCount }) : t("editor.readOnly")}</PageTitle>
       <div className="tools">
         {tabs.map((k) => (
           <Sk key={k} size="sm" on={tab === k} onClick={() => { setTab(k); setSel(null); }}>{t(`editor.${k}`)}</Sk>

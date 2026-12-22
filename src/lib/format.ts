@@ -88,3 +88,23 @@ export const cartridgeLanguagesCompact = (languages?: string[]) => {
 export const cssUrl = (src: string) =>
   `url("${src.replace(/[\r\n\0]/g, "").replace(/["\\]/g, "\\$&")}")`;
 
+/** "22 Dec, 14:03", in the launcher's language. */
+export function formatDate(isoOrMs: string | number | null | undefined, lang: string): string {
+  if (!isoOrMs) return "—";
+  const d = new Date(isoOrMs);
+  if (Number.isNaN(d.getTime())) return String(isoOrMs);
+  return new Intl.DateTimeFormat(lang, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+/** "2 h ago"; a dash when there is no date. */
+export function formatRelativeDate(iso: string | null | undefined, t: TFunction, lang: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return ago(t, iso, lang);
+}

@@ -3,11 +3,11 @@
 // the launcher holds no game art. Without a prepared cartridge, a neutral silhouette stands in.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sk } from "./ui";
+import { Sk } from "../ui";
 import {
   avatarCatalog, avatarPreview, avatarInRange, bgr555ToHex, hexToBgr555,
   type AvatarCatalog, type AvatarPreview, type OnlineAvatar,
-} from "../lib/cloud";
+} from "../../lib/cloud";
 
 type ColourKey = "hair" | "skin" | "kit1" | "kit2";
 const COLOUR_KEYS: ColourKey[] = ["hair", "skin", "kit1", "kit2"];

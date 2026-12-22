@@ -13,7 +13,6 @@
 @font-face { font-family: BR; src: url(../assets/fonts/BarlowSemiCondensed-Medium.ttf); }
 @font-face { font-family: BR; font-weight: 700; src: url(../assets/fonts/BarlowSemiCondensed-Bold.ttf); }
 
-
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--ink); font-family: BR, "Segoe UI", sans-serif; font-size: var(--t-md); overflow: hidden; }
@@ -54,7 +53,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shot, .shot-big, .bar.ach-bar .ach-bar-partial, .bar.ach-bar i, .ach, .conflict-jump { transition: none !important; }
+  .shot, .shot-big, .bar.ach-bar .ach-bar-partial, .bar.ach-bar i, .ach { transition: none !important; }
 }
 
 /* ---------- Settings › Accessibility (roadmap 2.3.e, lib/accessibility.ts) ---------- */

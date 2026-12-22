@@ -49,12 +49,7 @@ export interface Mod {
   description: string;
   version: string;
   enabled: boolean;
-  /** A newer version is published. Nothing fills it yet (no mod catalogue): the badge only
-   *  shows when it is true. */
-  hasUpdate?: boolean;
   author: string;
-  /** Example (mock.ts): name and description are translation keys, with a long text and a warning. */
-  example?: boolean;
   /** Comes with the game: always installed, can be turned off (Rust mods.rs). */
   builtin?: boolean;
   /** A translation of the game's text (type = translation in mod.ini): its language code. */
