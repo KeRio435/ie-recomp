@@ -107,7 +107,6 @@ import {
 import { useModalClose } from "../lib/nav";
 import { inTauri } from "../lib/backend";
 import { listen } from "@tauri-apps/api/event";
-import "../styles/cloud.css";
 
 function formatDate(isoOrMs: string | number | null | undefined, lang: string): string {
   if (!isoOrMs) return "—";

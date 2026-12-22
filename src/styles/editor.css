@@ -1,0 +1,82 @@
+/* Editor (roadmap 4.3.b): a long list with a search on top, a form on the right. */
+.ed { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.ed-list { min-height: 0; }
+.ed-err { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-shrink: 0; }
+.ed-err .icb { width: 26px; height: 26px; flex: none; }
+.ed-search { display: flex; gap: var(--s-3); align-items: center; height: 38px; padding: 0 12px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-1); }
+.ed-rows { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; }
+.ed-rows-inner { display: flex; flex-direction: column; gap: var(--s-1); }
+.ed-row { grid-template-columns: 76px 1fr auto; height: 48px; min-height: 48px; flex-shrink: 0; }
+.ed-row > div { min-width: 0; overflow: hidden; }
+.ed-row b { display: flex; align-items: center; gap: var(--s-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-row small { display: block; font-size: var(--t-sm); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-pos { font-family: KS; font-size: var(--t-sm); color: var(--yellow); }
+.ed-detail { overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-3); padding: 18px 22px; }
+.ed-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.ed-head h2 { font-family: KT; font-weight: 400; font-size: var(--t-2xl); margin: 0; }
+.ed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-4); }
+.ed-grid label, .ed-move label { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--t-sm); color: var(--mute); }
+.ed-grid label.ed-tog { flex-direction: row; align-items: center; gap: var(--s-4); }
+.ed input, .ed select { background: var(--field); color: var(--white); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 5px 8px; font: inherit; font-size: var(--t-md); user-select: text; }
+.ed-search input { border: 0; background: none; flex: 1; outline: 0; }
+.ed-find { display: flex; gap: var(--s-3); align-items: center; }
+.ed-find .ed-search { flex: 1; }
+.ed-lang { display: flex; align-items: center; gap: var(--s-3); font-size: var(--t-sm); color: var(--mute); white-space: nowrap; }
+.ed-lang select { height: 38px; }
+.ed input:focus, .ed select:focus { outline: 0; border-color: var(--cyan); }
+.ed-num { width: 70px; }
+.ed-table { border-collapse: collapse; font-size: var(--t-md); }
+.ed-table th { text-align: left; font-weight: 400; color: var(--mute); padding: 2px 10px 2px 0; }
+.ed-table td { padding: 2px 8px 2px 0; }
+.ed-xp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s-1); }
+.ed-xp-grid div { display: flex; justify-content: space-between; gap: var(--s-2); padding: 3px 8px; background: var(--lift); font-size: var(--t-sm); }
+.ed-xp-grid small { color: var(--mute); }
+.ed-src { display: flex; flex-direction: column; gap: 2px; }
+.ed-src code { font-size: var(--t-xs); color: var(--mute); }
+.ed-sub { font-family: KS; color: var(--yellow); font-size: var(--t-md); margin-top: 4px; }
+.ed-move { display: grid; grid-template-columns: 1fr auto; gap: var(--s-4); align-items: end; }
+.ed-move label { flex-direction: row; align-items: center; gap: var(--s-3); }
+.ed-note { font-size: var(--t-sm); color: var(--mute); }
+/* What the editor changes, at the top of the list where it is seen (the game, for every save), and the
+   way to the save editor for the techniques a player already knows (they live in each save). */
+.ed-scope { display: flex; gap: var(--s-3); align-items: flex-start; flex-shrink: 0; padding: 9px 12px; border: 1px solid var(--line-yellow); border-left: 3px solid var(--yellow); background: var(--tint-yellow); border-radius: var(--r-1); font-size: var(--t-sm); color: var(--soft); }
+.ed-scope > .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--yellow); }
+.ed-scope b { display: block; font-family: KS; font-weight: 400; color: var(--yellow); font-size: var(--t-md); margin-bottom: 2px; }
+.ed-scope span { display: block; color: var(--mute); line-height: 1.35; }
+.ed-known { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); padding: 9px 12px; border-left: 3px solid var(--cyan); background: var(--tint-cyan); border-radius: var(--r-1); font-size: var(--t-sm); color: var(--soft); line-height: 1.35; }
+.ed-known small { color: var(--mute); }
+.ed-pitch { width: 100%; max-width: 360px; aspect-ratio: 4096 / 2496; height: auto; flex-shrink: 0; background: var(--pitch); border-radius: var(--r-1); align-self: center; }
+.ed-pitch-line { fill: none; stroke: var(--line-hover); stroke-width: 18; }
+.ed-place { display: grid; grid-template-columns: 1fr 70px; gap: var(--s-3); }
+/* Match rule: an objective per side and the first half in minutes and seconds. */
+.ed-rule-head { margin-top: 6px; }
+.ed-obj { display: flex; flex-direction: column; gap: var(--s-2); padding: 8px 10px; background: var(--lift); border-radius: var(--r-1); }
+.ed-obj label { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--t-sm); color: var(--mute); }
+.ed-time { display: flex; align-items: center; gap: var(--s-2); color: var(--soft); }
+.ed-time .ed-num { width: 64px; }
+/* Formation editor: the whole field (own goal at the bottom), the points of one place as numbered buttons. */
+.fm { display: flex; flex-direction: column; gap: var(--s-3); }
+.fm-places { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.fm-places .sk { gap: var(--s-2); }
+.fm-dot { display: inline-block; width: 9px; height: 9px; border-radius: var(--round); }
+.fm-body { display: grid; grid-template-columns: minmax(260px, 440px) minmax(180px, 1fr); gap: var(--s-5); align-items: start; }
+.fm-field { position: relative; width: 100%; aspect-ratio: 1; background: var(--pitch); border-radius: var(--r-1); touch-action: none; user-select: none; }
+.fm-field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fm-path { fill: none; stroke: var(--line-hover); stroke-width: 14; stroke-dasharray: 40 30; }
+.fm-pt, .fm-other { position: absolute; transform: translate(-50%, -50%); padding: 0; border-radius: var(--round); cursor: grab; }
+.fm-pt { width: 20px; height: 20px; border: 2px solid var(--white); background: var(--field); color: var(--white); font-family: KS; font-size: var(--t-xs); line-height: 16px; text-align: center; z-index: 2; }
+.fm-pt.on { width: 24px; height: 24px; line-height: 20px; background: var(--white); color: var(--bg); z-index: 3; }
+.fm-pt.whole { border-style: dashed; }
+.fm-pt.held { outline: 3px solid var(--yellow); outline-offset: 2px; cursor: grabbing; }
+.fm-pt:focus-visible, .fm-other:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.fm-other { width: 14px; height: 14px; border: 2px solid var(--line); cursor: pointer; z-index: 1; }
+.fm-side { display: flex; flex-direction: column; gap: var(--s-3); align-items: flex-start; }
+.fm-side .ed-grid { width: 100%; }
+@media (max-width: 900px) { .fm-body { grid-template-columns: 1fr; } }
+.ed-place-head { font-size: var(--t-sm); color: var(--mute); }
+
+/* The editor's title shares its line with a long row of tabs: below 1500 px, its subtitle stays on
+   one line and is cut with an ellipsis before it reaches them. */
+@media (max-width: 1500px) {
+  .ttl.ed-ttl > span { max-width: max(160px, calc(100vw - 990px)); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

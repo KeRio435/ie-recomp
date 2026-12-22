@@ -9,7 +9,6 @@ import { errorText } from "../lib/errors";
 import { useModalClose, usePageKeys } from "../lib/nav";
 import { codeLabel, copyShot, deleteShot, gameName, gameOfCode, knownCodes, loadDeletedShots, openFolder, restoreShot, shotVersion } from "../data/source";
 import type { Shot } from "../data/types";
-import "../styles/comfort.css";
 
 /** Wraps screenshot navigation smoothly across the current filtered list. */
 export function nextShotIndex(current: number, step: 1 | -1, total: number): number {

@@ -53,7 +53,7 @@ function Pitch({ spots, title }: { spots: [number, number, number][]; title: str
       <line x1="40" y1="2048" x2="4056" y2="2048" className="ed-pitch-line" />
       <circle cx="2048" cy="2048" r="380" className="ed-pitch-line" />
       <rect x="1100" y="3560" width="1896" height="596" className="ed-pitch-line" />
-      {spots.map(([role, x, y], i) => <circle key={i} cx={x} cy={y} r="120" fill={ROLE_COLORS[role] ?? "#fff"} />)}
+      {spots.map(([role, x, y], i) => <circle key={i} cx={x} cy={y} r="120" fill={ROLE_COLORS[role] ?? ROLE_COLORS[0]} />)}
     </svg>
   );
 }

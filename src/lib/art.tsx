@@ -13,7 +13,9 @@ export { cssUrl };
 // protocol. In the browser (development), some can be put in public/art/ (ignored by Git).
 // Without an image, a neutral gradient shows.
 const tints: Record<string, [string, string]> = {
+  // style-ok: stand-ins for the cartridge's pictures, in the browser preview only
   a02: ["#1b2f6e", "#3a7bd5"], a04: ["#2b1d5e", "#7a4fd0"], a05: ["#0d3a6e", "#2fb0e0"], a12: ["#5a2a0e", "#e08a2a"],
+  // style-ok: the same
   a13: ["#123c54", "#3aa0b0"], a16: ["#3a2a12", "#c0903a"], a18: ["#14453a", "#4fc08a"], a25: ["#1c2a5a", "#e06a3a"],
 };
 
@@ -99,8 +101,8 @@ export function useArt(id: ArtId): CSSProperties {
     waiting.get(id)?.add(cb);
     return () => { mounted.delete(again); waiting.get(id)?.delete(cb); };
   }, [id]);
-  if (status.get(id) === "ok") return { backgroundImage: cssUrl(url(id)), backgroundColor: "#0a1430" };
-  const [a, b] = tints[id] ?? ["#14306e", "#2a7bd5"];
+  if (status.get(id) === "ok") return { backgroundImage: cssUrl(url(id)), backgroundColor: "var(--bg)" };
+  const [a, b] = tints[id] ?? tints.a02;
   return { backgroundImage: `linear-gradient(135deg, ${a}, ${b})` };
 }
 
@@ -123,7 +125,7 @@ export function Backdrop({ className, neutral = false }: { className: string;
   }, []);
   if (neutral) return <i className={`art art-neutral ${className}`} />;
   if (!background) return <Art id="a05" className={className} />;
-  return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(convertFileSrc(background)), backgroundColor: "#0a1430" }} />;
+  return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(convertFileSrc(background)), backgroundColor: "var(--bg)" }} />;
 }
 
 /** A version's thumbnail: its cartridge's icon (DS 32 × 32 pixel art or 3DS 48 × 48 SMDH), otherwise its illustration. */

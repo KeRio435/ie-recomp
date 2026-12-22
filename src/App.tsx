@@ -143,7 +143,7 @@ export default function App() {
   }, []);
   // No online server: the Solo side only.
   useEffect(() => { if (account && !account.configured && mode === "multi") { setModeState("solo"); setPage("home"); } }, [account, mode]);
-  // Switching sides plays a short transition (styles: cloud.css, « Solo / Multiplayer »).
+  // Switching sides plays a short transition (styles: account.css, « Solo / Multiplayer »).
   const [modeAnim, setModeAnim] = useState<LauncherMode | null>(null);
   const modeAnimTimer = useRef<number | null>(null);
   const setMode = useCallback((m: LauncherMode) => {

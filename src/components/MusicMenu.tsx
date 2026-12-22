@@ -8,7 +8,6 @@ import { Bar, Region } from "./ui";
 import { useDialogFocus } from "./Dialogs";
 import { musicSource } from "../data/source";
 import { music, useMusicState, type Track } from "../lib/music";
-import "../styles/comfort.css";
 
 /** A track's name (the same for every game: the main theme, the opening, the ending credits). */
 export function trackName(t: TFunction, track: Track): string {

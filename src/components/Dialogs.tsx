@@ -12,7 +12,6 @@ import { errorText } from "../lib/errors";
 import { ago, size } from "../lib/format";
 import { topLayer, useModalClose } from "../lib/nav";
 import { getUpdateStatus } from "../lib/updates";
-import "../styles/comfort.css";
 
 /** Focusable interactive controls inside a modal dialog or menu overlay. */
 export const MODAL_FOCUSABLE_SELECTOR = [

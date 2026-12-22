@@ -23,7 +23,6 @@ import { usePageKeys } from "../lib/nav";
 import { getUpdateStatus, getUpdateStatusForSettings, peekUpdateStatus } from "../lib/updates";
 import { launcherSettings, setLauncherSettings, type LauncherSettings, type OnPlay } from "../data/source";
 import { uiScales } from "../lib/accessibility";
-import "../styles/comfort.css";
 
 /** Resolves keyboard ArrowUp/ArrowDown/Home/End navigation across Settings sidebar sections. */
 export function nextSettingsSection(ids: readonly string[], current: string, key: string): string | null {

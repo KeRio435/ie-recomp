@@ -1,6 +1,6 @@
 // Settings › Accessibility (roadmap 2.3.e), applied to the whole launcher: the interface's size
 // (the webview's zoom, like Ctrl + in a browser, so the compact layouts follow), less motion
-// (class `reduce-motion`, as the system's « reduce motion » already does) and high contrast (class `high-contrast`). Styles: comfort.css.
+// (class `reduce-motion`, as the system's « reduce motion » already does) and high contrast (class `high-contrast`). Styles: base.css, tokens.css.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { launcherSettings, type LauncherSettings } from "../data/source";
 import { inTauri } from "./backend";

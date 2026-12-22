@@ -1,0 +1,91 @@
+/* ---------- home ---------- */
+.hero { position: absolute; left: 44px; top: 140px; z-index: 3; }
+.hero .label { font-family: KT; font-size: var(--t-xs); color: var(--yellow); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+.logo { font-family: KT; font-size: var(--t-hero); line-height: 1; letter-spacing: -1px; }
+.logo span { background: linear-gradient(90deg, var(--cyan), var(--cyan-soft)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 8px;
+  text-shadow: 0 0 30px var(--accent-glow); }
+.hero p { color: var(--soft); margin: 10px 0 18px; font-size: var(--t-lg); }
+.strip { position: absolute; left: 44px; right: 44px; bottom: 72px; display: flex; align-items: flex-end; gap: var(--s-5); z-index: 3; }
+.hsave { position: relative; display: flex; align-items: center; gap: var(--s-5); padding: 12px 18px 12px 12px; width: 560px; isolation: isolate; text-align: left; }
+.hsave::before { content: ""; position: absolute; inset: 0; background: var(--glass); border: 1px solid var(--line-2); border-radius: var(--r-1); backdrop-filter: blur(10px); z-index: -1; }
+.hsave::after { content: ""; position: absolute; left: 1px; top: 1px; width: 45%; height: 3px; border-top-left-radius: 3px; background: linear-gradient(90deg, var(--orange), var(--orange-2));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.hsave .hthumb { width: 120px; height: 78px; border-radius: var(--r-1); flex: none; }
+.hsave .in { flex: 1; }
+.hsave .lab { font-family: KS; color: var(--yellow); letter-spacing: 1px; font-size: var(--t-xs); margin-bottom: 3px; text-transform: uppercase; }
+.hsave b { font-family: KT; font-weight: 400; font-size: var(--t-xl); display: block; }
+.hsave small { color: var(--mute); font-size: var(--t-md); display: block; margin: 2px 0 7px; }
+.lv { font-family: KS; color: var(--mute); font-size: var(--t-xs); text-align: right; }
+.lv em { font-family: KT; font-style: normal; font-size: var(--t-3xl); color: var(--white); margin-left: 3px; }
+.side2 { display: flex; flex-direction: column; gap: var(--s-2); }
+.side2 .sk { height: 32px; font-size: var(--t-md); }
+
+/* ---------- first launch and game preparation (Preparation.tsx) ---------- */
+/* The first run and the preparation scroll inside the page (which ends above the help line):
+ * nothing runs under the footer. The side padding keeps the slanted frames from being clipped. */
+.prep { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); max-width: 852px; overflow-x: hidden; overflow-y: auto;
+  margin-left: -16px; padding: 0 16px 8px; scrollbar-width: thin; }
+.prep > * { flex-shrink: 0; }
+.prep-h { margin: 0; font-family: KT; font-weight: 400; font-size: var(--t-page); letter-spacing: -.6px; color: var(--white); text-shadow: 0 3px 0 var(--shade); }
+.prep-sub { margin: -6px 0 6px; font-family: KS; font-size: var(--t-lg); line-height: 1.5; color: var(--soft); max-width: 640px; }
+/* The drop area: the dotted frame of .empty-card, larger, clickable. */
+.prep-drop { position: relative; display: flex; align-items: center; gap: var(--s-6); width: 100%; min-height: 150px; padding: 24px 40px; isolation: isolate; cursor: pointer; }
+.prep-drop::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px dashed var(--line-2);
+  border-radius: var(--r-1); background: var(--glass); backdrop-filter: blur(10px); z-index: -1; transition: border-color var(--fast), background var(--fast); }
+.prep-drop:hover::before { border-color: var(--line-hover); }
+.prep-drop.over::before { border-color: var(--yellow); border-style: solid; background: linear-gradient(var(--tint-yellow), var(--tint-yellow)), var(--panel-2); }
+.prep-drop > .ic { width: 64px; height: 64px; color: var(--cyan); --i2: var(--bg); }
+.prep-drop.over > .ic { color: var(--yellow); }
+.prep-drop .tx { flex: 1; }
+.prep-drop b { display: block; font-family: KT; font-weight: 400; font-size: var(--t-3xl); color: var(--white); margin-bottom: 6px; }
+.prep-drop p { margin: 0; font-family: KS; font-size: var(--t-md); color: var(--mute); line-height: 1.45; }
+.prep-more { display: flex; align-items: center; gap: var(--s-5); margin-top: 4px; padding-left: 12px; }
+.prep-more p { margin: 0; font-family: KS; font-size: var(--t-md); color: var(--mute); }
+/* A message (error, missing kit): same frame, red line. */
+.prep-card { position: relative; display: flex; align-items: center; gap: var(--s-5); width: 100%; padding: 16px 28px; isolation: isolate; }
+.prep-card::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px solid var(--line-danger);
+  border-radius: var(--r-1); background: linear-gradient(var(--tint-danger), var(--tint-danger)), var(--panel-2); backdrop-filter: blur(10px); z-index: -1; }
+.prep-card > .ic { width: 30px; height: 30px; color: var(--danger); --i2: var(--bg); }
+.prep-card .tx { flex: 1; min-width: 0; }
+.prep-card b { display: block; font-family: KT; font-weight: 400; font-size: var(--t-xl); color: var(--white); margin-bottom: 4px; }
+.prep-card p { margin: 0; font-family: KS; font-size: var(--t-md); color: var(--danger-ink); line-height: 1.45; overflow-wrap: anywhere; }
+/* The build: one bar for the whole, then the four phases. */
+.prep-run { position: relative; width: 100%; padding: 22px 34px 18px; isolation: isolate; }
+.prep-run::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 1px solid var(--line-2);
+  border-radius: var(--r-1); background: var(--glass); backdrop-filter: blur(10px); z-index: -1; }
+.prep-total { display: flex; align-items: center; gap: var(--s-4); margin-bottom: 18px; }
+.prep-total .bar { flex: 1; height: 14px; }
+.prep-total em { width: 56px; text-align: right; font-family: KT; font-style: normal; font-size: var(--t-2xl); color: var(--white); }
+.prep-steps { list-style: none; margin: 0; padding: 0; display: flex; justify-content: space-between; gap: var(--s-5); }
+.prep-steps li { display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0; opacity: .5; }
+.prep-steps li.now, .prep-steps li.done { opacity: 1; }
+.prep-steps i { display: grid; place-items: center; flex: none; width: 30px; height: 26px; border-radius: var(--r-1); transform: skewX(var(--skew));
+  border: 1px solid var(--line-2); font-family: KT; font-style: normal; font-size: var(--t-xl); color: var(--soft); }
+.prep-steps i > * { transform: skewX(18deg); }
+.prep-steps li.now i { background: var(--yellow); border-color: var(--yellow); color: var(--bg); }
+.prep-steps li.done i { background: var(--line); border-color: var(--cyan); color: var(--cyan); }
+.prep-steps li.done i .ic { width: 14px; height: 14px; transform: none; }
+.prep-steps span { display: flex; flex-direction: column; min-width: 0; }
+.prep-steps b { font-family: KT; font-weight: 400; font-size: var(--t-xl); color: var(--white); line-height: 26px; }
+.prep-steps small { font-family: KS; font-size: var(--t-sm); color: var(--mute); white-space: nowrap; }
+.prep-ft { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+/* No save: New game, then the frame that explains (App.tsx, NoSave). */
+.nosave { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-6); }
+.nosave .empty-card { align-self: stretch; }
+
+/* ---------- regions, preview badge & cartridge titles ---------- */
+.prep-tags { display: flex; gap: var(--s-3); margin: -4px 0 2px; }
+.act.off { cursor: not-allowed; }
+.act.off::before { filter: grayscale(.85) brightness(.7); }
+.act.off .box, .act.off b { opacity: .55; }
+.gmenu { max-height: calc(100% - 70px); overflow-y: auto; }
+.prep-for { margin: -6px 0 14px; font-family: KS; font-size: var(--t-lg); color: var(--soft); }
+/* The language of a version's cartridge, after its region badge, in that language. */
+.rgl { display: inline-flex; align-items: baseline; gap: var(--s-1); white-space: nowrap; }
+.rgl .rl { font-family: KS; font-size: var(--t-sm); color: var(--mute); letter-spacing: .2px; }
+.gsel.on .rgl .rl { color: var(--white); }
+.mi:disabled { cursor: default; }
+.mi:disabled:hover::before { border-color: var(--line); }
+.ttl .ttl-game { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.sub-ed-inline { color: var(--mute); font-size: var(--t-md); }

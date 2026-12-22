@@ -2077,7 +2077,7 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
 
   test("GameThumb preserves DS pixelated icons and enables smooth 48x48 scaling for 3DS SMDH icons", () => {
     const artSrc = readFileSync(join(srcDir, "lib", "art.tsx"), "utf8");
-    const cssSrc = readFileSync(join(srcDir, "styles", "app.css"), "utf8");
+    const cssSrc = readFileSync(join(srcDir, "styles", "menus.css"), "utf8");
     assert.match(artSrc, /game\.platform === "3ds"\s*\?\s*"dsicon icon3ds"\s*:\s*"dsicon"/);
     assert.match(cssSrc, /\.dsicon img\s*\{[^}]*object-fit:\s*cover;[^}]*image-rendering:\s*pixelated;/);
     assert.match(cssSrc, /\.dsicon\.icon3ds img\s*\{[^}]*image-rendering:\s*auto;/);
@@ -3069,7 +3069,7 @@ describe("Tag component", () => {
     for (const f of files) assert.doesNotMatch(readFileSync(f, "utf8"), old, `${f} still uses an old tag class`);
     const ui = readFileSync(join(srcDir, "components", "ui.tsx"), "utf8");
     assert.match(ui, /export function Tag\(/);
-    const css = readFileSync(join(srcDir, "styles", "app.css"), "utf8");
+    const css = readFileSync(join(srcDir, "styles", "controls.css"), "utf8");
     const base = css.match(/\n\.tag \{([^}]*)\}/)?.[1] ?? "";
     for (const rule of ["flex: none", "white-space: nowrap", "overflow: visible", "max-width: none", "transform: skewX(var(--skew-icon))"]) {
       assert.ok(base.includes(rule), `.tag must keep "${rule}"`);

@@ -10,7 +10,6 @@ import { nativeBlocked, unmetDependencies } from "../lib/nativeMods";
 import { modalOpen, usePageKeys } from "../lib/nav";
 import { Randomizer } from "../components/Randomizer";
 import type { RandomizerResult } from "../data/source";
-import "../styles/comfort.css";
 
 /** Checks whether an enabled mod can move earlier (-1) or later (+1) in load order. */
 export function canMoveModInOrder(mods: Mod[], id: string, step: 1 | -1): boolean {

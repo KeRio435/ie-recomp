@@ -6,7 +6,6 @@ import type { Achievement, Game, Save } from "../data/types";
 import { gameName } from "../data/source";
 import { cartridgeLanguages, saveName } from "../lib/format";
 import { usePageKeys } from "../lib/nav";
-import "../styles/comfort.css";
 
 type Filter = "all" | "unlocked" | "inProgress" | "locked";
 const state = (a: Achievement) => (a.progress >= 1 ? "unlocked" : a.progress > 0 ? "progress" : "locked");

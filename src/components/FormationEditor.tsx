@@ -93,7 +93,7 @@ export function FormationEditor({ formation, original, name, usedBy, onChange, o
       <div className="fm-places" role="group" aria-label={t("editor.fmPlaces")}>
         {places.map((_, i) => (
           <Sk key={i} size="sm" on={i === p} onClick={() => { setPlace(i); setPoint(0); setHeld(false); }}>
-            <i className="fm-dot" style={{ background: ROLE_COLORS[formation.roles[i]] ?? "#fff" }} />{t("editor.fmPlace", { n: i + 1, role: role(i) })}
+            <i className="fm-dot" style={{ background: ROLE_COLORS[formation.roles[i]] ?? ROLE_COLORS[0] }} />{t("editor.fmPlace", { n: i + 1, role: role(i) })}
           </Sk>
         ))}
       </div>

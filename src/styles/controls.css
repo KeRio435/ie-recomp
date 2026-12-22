@@ -1,0 +1,175 @@
+/* ---------- basic slanted shape ----------
+   The chosen item's notch: a band stuck to the left edge (5 px on buttons, 7 px on rows), over the whole
+   height, followed by a dark 1 px line (like "Recent"). The content is only pushed by
+   2 to 3 px, so as not to leave too much empty space. */
+.sk { position: relative; display: inline-flex; align-items: center; gap: var(--s-3); padding: 0 18px; height: 36px; font-family: KS; font-size: var(--t-lg);
+  color: var(--soft); white-space: nowrap; isolation: isolate; }
+.sk::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew)); background: var(--glass);
+  border: 2px solid var(--line); border-radius: var(--r-1); z-index: -1; backdrop-filter: blur(8px); }
+.sk .ic { color: var(--accent-icon); --i2: var(--cutout); }
+.sk:hover::before { border-color: var(--line-hover); }
+.sk.on { color: var(--white); padding: 0 16px 0 20px; }
+.sk.sm.on { padding: 0 12px 0 16px; }
+.sk.icon-only.on { padding-left: 0; }
+.sk.on::before { border-width: 0; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 4px 0 var(--glint);
+  background: linear-gradient(90deg, var(--accent-notch) 0 5px, var(--accent-edge) 5px 6px, transparent 6px), linear-gradient(90deg, var(--accent-fill-1), var(--accent-fill-2)); }
+.sk.on::after { content: ""; position: absolute; inset: 0; z-index: 0; transform: skewX(var(--skew)); border: 2px solid var(--accent-line);
+  border-radius: var(--r-1); background: transparent; pointer-events: none; }
+.sk.on .ic { color: var(--white); --i2: var(--accent-fill-2); }
+.sk.sm { height: 30px; font-size: var(--t-md); padding: 0 14px; }
+.sk.lg { height: 46px; font-size: var(--t-lg); }
+.sk.red::before { background: var(--tint-danger); border-color: var(--line-danger); }
+.sk.red, .sk.red .ic { color: var(--danger-ink); }
+.sk.icon-only { padding: 0; width: 52px; justify-content: center; }
+
+/* ---------- main action (orange) ---------- */
+.act { position: relative; display: inline-flex; align-items: center; gap: var(--s-4); height: 52px; padding: 0 110px 0 10px; isolation: isolate; color: var(--white); }
+.act::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew)); border-radius: var(--r-1);
+  background: linear-gradient(90deg, var(--orange), var(--orange-2) 70%, var(--yellow)); border: 2px solid var(--orange-line);
+  box-shadow: inset 0 3px 0 var(--glint), 0 10px 30px var(--line-yellow); z-index: -1; }
+.act::after { content: ""; position: absolute; right: 16px; top: 6px; bottom: 6px; width: 70px; transform: skewX(var(--skew));
+  background: repeating-linear-gradient(90deg, var(--glint) 0 3px, transparent 3px 9px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000); mask-image: linear-gradient(90deg, transparent, #000); z-index: -1; }
+.act .box { width: 58px; height: 38px; border-radius: var(--r-1); transform: skewX(var(--skew)); background: var(--white); color: var(--orange);
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px var(--glint), inset 0 -3px 0 var(--orange-line); --i2: var(--white); }
+.act .box .ic { width: 24px; height: 24px; transform: skewX(6deg) translateX(1px); }
+.act b { font-family: KT; font-weight: 400; font-size: var(--t-3xl); letter-spacing: -.4px; text-shadow: 0 2px 0 var(--shade); }
+.act:hover::before { filter: brightness(1.06); }
+.act.busy { cursor: default; }
+.act.busy::before { filter: saturate(.55) brightness(.85); }
+.act.busy .box { opacity: .7; }
+.act.compact { height: 46px; padding-right: 26px; }
+.act.compact::after { display: none; }
+.act.compact b { font-size: var(--t-2xl); }
+.act.compact .box { width: 44px; height: 30px; }
+.act.compact .box .ic { width: 20px; height: 20px; }
+
+/* ---------- panel ---------- */
+.vp { position: relative; background: linear-gradient(180deg, var(--panel-1), var(--panel-2)); border-radius: var(--r-1); padding: 16px 18px; isolation: isolate; }
+.vp::before { content: ""; position: absolute; left: 0; top: 0; width: 62%; height: 3px; border-top-left-radius: 4px;
+  background: linear-gradient(90deg, var(--accent-1), var(--accent-2)); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.vp::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .06; border-radius: inherit; background-size: 30px 52px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='41.57' height='72' viewBox='0 0 41.57 72'%3E%3Cpath d='M20.78 0L41.57 12V36L20.78 48L0 36V12Z M20.78 48V72' fill='none' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E"); }
+.vt { font-family: KT; font-size: var(--t-md); color: var(--accent-title); letter-spacing: .4px; text-transform: uppercase; display: flex; align-items: center; gap: var(--s-3); margin-bottom: 12px; }
+.vt span { margin-left: auto; color: var(--soft); text-transform: none; letter-spacing: 0; font-family: KS; }
+
+/* ---------- bars ---------- */
+.chapters { display: flex; gap: var(--s-1); }
+.chapters i { flex: 1; height: 8px; transform: skewX(-25deg); background: var(--lift-2); }
+.chapters i.done { background: linear-gradient(90deg, var(--cyan), var(--cyan-soft)); }
+.bar { height: 8px; background: var(--lift-2); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--orange), var(--yellow)); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.row2 { display: flex; font-size: var(--t-sm); font-weight: 700; margin-bottom: 7px; color: var(--soft); }
+.row2 b { margin-left: auto; font-family: KT; font-weight: 400; color: var(--white); }
+
+/* ---------- slanted switch ---------- */
+.toggle { display: inline-block; flex: none; width: 48px; height: 24px; position: relative; transform: skewX(var(--skew));
+  background: var(--lift-2); border: 1px solid var(--line-2); border-radius: var(--r-1); }
+.toggle:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.toggle:disabled { cursor: default; }
+.toggle i { position: absolute; left: 3px; top: 3px; width: 18px; height: 16px; background: var(--faint); border-radius: var(--r-1); transition: left var(--fast); }
+.toggle.on { background: linear-gradient(90deg, var(--accent-fill-1), var(--accent-fill-2)); border-color: var(--accent-line); }
+.toggle.on i { left: 25px; background: var(--white); }
+.toggle.mini { width: 34px; height: 18px; }
+.toggle.mini i { width: 12px; height: 10px; top: 3px; }
+.toggle.mini.on i { left: 17px; }
+.sk.on .toggle.mini { background: var(--well); border-color: var(--line-hover); }
+
+/* ---------- list rows ---------- */
+.list { display: flex; flex-direction: column; gap: var(--s-2); padding: 0 8px; }
+.row { position: relative; display: grid; align-items: center; gap: var(--s-4); padding: 0 16px 0 18px; isolation: isolate; color: var(--soft); text-align: left; }
+.row::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); background: var(--glass);
+  border: 2px solid var(--line); border-radius: var(--r-1); z-index: -1; }
+.row:hover::before { border-color: var(--line-hover); }
+.row b { font-family: KT; font-weight: 400; font-size: var(--t-lg); color: var(--white); }
+.row .sub { font-size: var(--t-sm); opacity: .8; }
+.row.picked { color: var(--white); }
+.row.picked, .row.selected { padding-left: 21px; }
+.row.picked::before, .mi.on::before { border-width: 0; background: linear-gradient(90deg, var(--white) 0 7px, var(--orange-edge) 7px 8px, transparent 8px), linear-gradient(90deg, var(--orange), var(--orange-2)); }
+.row.picked::after, .mi.on::after { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px solid var(--orange-line); opacity: .7;
+  border-radius: var(--r-1); background: transparent; pointer-events: none; }
+.row.picked .chapters i { background: var(--glint); }
+.row.picked .chapters i.done { background: var(--white); }
+.row.selected::before { background: linear-gradient(90deg, var(--accent-notch) 0 7px, var(--accent-edge) 7px 8px, transparent 8px), var(--picked);
+  border-color: var(--accent-line); }
+.thumb-row { width: 48px; height: 38px; border-radius: var(--r-1); transform: skewX(var(--skew-row)); }
+.drop { position: relative; height: 56px; display: flex; align-items: center; gap: var(--s-4); padding-left: 22px; font-family: KS; color: var(--mute); font-size: var(--t-md); isolation: isolate; }
+.drop::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px dashed var(--line-2); border-radius: var(--r-1); z-index: -1; }
+.drop .ic { width: 18px; height: 18px; color: var(--cyan); --i2: var(--bg); }
+.drop:hover::before { border-color: var(--line-hover); }
+.drop.over { color: var(--white); }
+.drop.over::before { border-color: var(--yellow); border-style: solid; background: var(--tint-yellow); }
+.drop.over .ic { color: var(--yellow); }
+.page > .drop { margin-top: 14px; width: 100%; }
+.tip { margin-top: auto; font-size: var(--t-md); color: var(--mute); display: flex; gap: var(--s-3); align-items: center; padding-left: 8px; }
+.tip + .tip { margin-top: 0; }
+.tip .ic { color: var(--accent-icon); --i2: var(--bg); }
+.actions { display: flex; gap: var(--s-2); align-items: center; flex-wrap: nowrap; }
+
+/* ---------- nothing to show: dotted frame, like the drop area ---------- */
+.empty-card { position: relative; display: flex; align-items: center; gap: var(--s-5); min-height: 96px; padding: 18px 28px; isolation: isolate; }
+.empty-card::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); border: 2px dashed var(--line-2);
+  border-radius: var(--r-1); background: var(--glass); backdrop-filter: blur(10px); z-index: -1; }
+.empty-card > .ic { width: 34px; height: 34px; flex: none; color: var(--cyan); --i2: var(--bg); }
+.empty-card .tx { flex: 1; }
+.empty-card b { display: block; font-family: KT; font-weight: 400; font-size: var(--t-xl); color: var(--white); margin-bottom: 4px; }
+.empty-card p { margin: 0; font-family: KS; font-size: var(--t-md); color: var(--mute); line-height: 1.45; max-width: 640px; }
+
+/* The game could not start (temporary message: the messages are still to be designed, 2.3.e-5). */
+.play-error { margin-top: 12px; max-width: 460px; padding: 8px 12px; border-left: 3px solid var(--danger); background: var(--tint-danger); color: var(--danger-ink); font-size: var(--t-md); }
+
+/* Keyboard and controller navigation (lib/nav.ts): the focused control, in yellow, until the mouse is used. */
+.key-nav :focus { outline: 2px solid var(--yellow); outline-offset: 2px; }
+/* Slanted buttons get a slanted ring, like the pause menu's. */
+.key-nav .sk:focus { outline: 0; }
+.key-nav .sk:focus::after { content: ""; position: absolute; inset: -4px; transform: skewX(var(--skew)); border: 2px solid var(--yellow); border-radius: var(--r-2); pointer-events: none; }
+.key-nav .row:focus, .key-nav .mi:focus { outline: 0; }
+.key-nav .row:focus::after, .key-nav .mi:focus::after { content: ""; position: absolute; inset: -3px; transform: skewX(var(--skew-row)); border: 2px solid var(--yellow); border-radius: var(--r-2); pointer-events: none; }
+
+/* ---------- tags (components/ui.tsx Tag) ----------
+   Every small label of the launcher: a status (cloud, account, online), a mark (modified,
+   imported), a version's region or edition, Preview / Coming soon, a list row's badge, a count.
+   One shape for all: slanted like the buttons, with the same height, font and padding everywhere. A tag is always whole: it never wraps, never shrinks in a flex line and is
+   never cut (its slant reaches about 2 px past its box: 3 px of margin on each side keep it clear,
+   and a line of tags that may be too long cuts only the text after them, .chips-line .tx-cut).
+   The prefix keeps them apart from the page's own classes (.warn is the orange callout). */
+.tag { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; height: 18px; max-width: none;
+  margin: 0 4px 0 3px; padding: 0 7px; overflow: visible; white-space: nowrap; vertical-align: middle;
+  font-family: BR; font-style: normal; font-weight: 700; font-size: var(--t-xs); line-height: 16px; letter-spacing: .4px; text-transform: uppercase;
+  color: var(--cyan-soft); background: var(--tint-cyan); border: 1px solid var(--line-cyan); border-radius: var(--r-1);
+  transform: skewX(var(--skew-icon)); }
+.tag-ok { color: var(--ok-ink); background: var(--tint-ok); border-color: var(--line-ok); }
+.tag-warn, .tag-preview { color: var(--warn-ink); background: var(--tint-yellow); border-color: var(--line-yellow); }
+.tag-danger { color: var(--danger-ink); background: var(--tint-danger); border-color: var(--line-danger); }
+.tag-muted { color: var(--faint); background: var(--lift); border-color: var(--line); }
+.tag-info, .tag-soon { color: var(--soft); background: var(--tint-cyan); border-color: var(--line-hover); }
+/* A version's region (FR, EU, IT, JP) or edition (« Blizzard · ES »): its text as written. */
+.tag-region { color: var(--soft); background: var(--lift); border-color: var(--line-hover); letter-spacing: .5px; text-transform: none; }
+/* Filled: a list row's badge (Edited, Built in, Update) and a mod conflict. */
+.tag-solid { color: var(--on-bright); background: var(--yellow); border-color: var(--yellow); }
+.tag-conflict { color: var(--on-bright); background: var(--orange); border-color: var(--orange); }
+.tag-code { color: var(--ok-ink); background: var(--tint-ok); border-color: var(--line-ok); font-family: var(--mono); }
+/* A number (requests, live matches): centred, a little narrower, never cut. */
+.tag-count { min-width: 20px; padding: 0 5px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.tag-sm { height: 16px; padding: 0 5px; font-size: var(--t-xs); line-height: 14px; }
+.tag-lg { height: 22px; padding: 0 9px; font-size: var(--t-sm); line-height: 20px; }
+/* After a name in bold (a list row, a mod, a setting): a little room from the text. */
+b > .tag { margin-left: 8px; }
+.nm .tag { align-self: flex-start; margin: 4px 6px 0 3px; }
+/* On a chosen row (orange or blue fill), the outlined tags turn white to stay readable; the filled
+   ones keep their colour. */
+:is(.mi.on, .gsel.on, .fi-half.on, .row.picked) .tag:not(.tag-solid):not(.tag-conflict) {
+  color: var(--white); background: var(--well); border-color: var(--white); }
+
+/* ---------- Dialogs & MusicMenu focus polish ---------- */
+.modal:focus { outline: none; }
+.menu.music:focus { outline: none; }
+.sk:focus-visible { outline: 0; }
+.sk:focus-visible::after {
+  content: ""; position: absolute; inset: -4px; transform: skewX(var(--skew));
+  border: 2px solid var(--yellow); border-radius: var(--r-2); pointer-events: none;
+}
+.menu.music .qi .name:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; border-radius: var(--r-1); }
+.menu.music .seek:focus-within .bar { outline: 1px solid var(--yellow); outline-offset: 3px; }
+.logs-body button.brow:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+.drop.shot-drop:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }

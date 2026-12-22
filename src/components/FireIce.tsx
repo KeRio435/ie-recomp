@@ -57,6 +57,7 @@ function playParticles(canvas: HTMLCanvasElement, to: Side): () => void {
       const rgb = to === "ice" ? (m < 0.5 ? mix(FIRE, EMBER, m * 2) : mix(EMBER, ICE, m * 2 - 1)) : (m > 0.5 ? mix(EMBER, ICE, m * 2 - 1) : mix(FIRE, EMBER, m * 2));
       const alpha = Math.sin(q * Math.PI) * 0.95;
       ctx.globalAlpha = alpha;
+      // style-ok: a particle of fire or ice
       ctx.strokeStyle = ctx.fillStyle = `rgb(${rgb.join(",")})`;
       if (m < 0.55) {
         // An ember: a round spark with a soft glow.

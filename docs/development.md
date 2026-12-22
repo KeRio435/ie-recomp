@@ -242,7 +242,7 @@ npm run tauri build                                            # full applicatio
 
 | Folder / file | Contents |
 |---|---|
-| `src/styles/` | Stylesheets (`app.css` with design rules at the top, `comfort.css`, `save-edit.css`, `cloud.css`) |
+| `src/styles/` | Stylesheets, loaded in order by `index.css`. Every colour, text size, corner and duration comes from `tokens.css`; `npm test` fails on a value written elsewhere (`scripts/check-style.mjs`) |
 | `src/icons/` | Icons drawn for the project |
 | `src/components/` | Top bar, tabs, footer, menus, dialogs (`useDialogFocus`), `SaveEditor.tsx`, `VirtualList.tsx`, building blocks (`ui.tsx`) |
 | `src/pages/` | One page per tab (`Home`, `Saves`, `Mods`, `Achievements`, `Gallery`, `Editor`, `Settings`) |

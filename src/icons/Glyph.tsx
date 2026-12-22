@@ -1,3 +1,4 @@
+// style-ok-file: the buttons drawn as on each controller, in the controllers' own colours.
 // Controller button icons, drawn for the project (no manufacturer's image).
 // The buttons are named by their role, as on an Xbox controller: A confirm, B back,
 // X and Y the secondary actions; LR the shoulder buttons, UD the D-pad (up / down).

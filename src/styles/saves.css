@@ -1,0 +1,35 @@
+/* ---------- saves ---------- */
+.save-row { grid-template-columns: 52px minmax(0, 1fr) 72px 50px; gap: var(--s-4); height: 56px; }
+/* A name given by the player can be long: one line, cut with "…" (the full name is in the tooltip). */
+.save-row > div:nth-of-type(1) { min-width: 0; }
+.save-row .sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save-row .nm2 { display: flex; gap: var(--s-1); white-space: nowrap; min-width: 0; }
+.save-row .nm2 span { overflow: hidden; text-overflow: ellipsis; }
+.save-row .nm2 em { flex: none; font-style: inherit; color: var(--yellow); }
+.save-row.picked .nm2 em { color: var(--white); }
+.save-row .n { font-family: KT; text-align: right; } .save-row .n small { font-family: KS; font-size: var(--t-xs); opacity: .8; margin-right: 2px; }
+.save-row .chapters i { height: 6px; }
+.detail { display: flex; flex-direction: column; padding: 0; }
+.detail::before { display: none; }
+.detail .img { height: 170px; position: relative; border-radius: var(--r-1) var(--r-1) 0 0; }
+.detail .img::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(0deg, var(--panel-2), transparent 55%); }
+.detail .nm { position: absolute; left: 18px; bottom: 12px; z-index: 2; }
+.detail .nm b { font-family: KT; font-weight: 400; font-size: var(--t-3xl); display: block; line-height: 1.05; }
+.detail .nm span { font-family: KS; color: var(--yellow); font-size: var(--t-md); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-3); padding: 14px 18px 6px; }
+.stats div { position: relative; padding: 8px 10px; isolation: isolate; }
+.stats div::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); background: var(--lift); border-radius: var(--r-1); z-index: -1; }
+.stats small { display: block; font-size: var(--t-xs); color: var(--mute); } .stats b { font-family: KT; font-weight: 400; font-size: var(--t-2xl); }
+.detail .row2 { padding: 0 18px; margin-top: 8px; } .detail .chapters { margin: 0 18px; }
+.detail .actions { padding: 14px 18px 16px; margin-top: auto; }
+
+/* ---------- saves: deleted saves and quick saves ---------- */
+.list-tools { margin-top: auto; display: flex; flex-wrap: wrap; gap: var(--s-2); padding: 6px 0 0 8px; }
+.empty-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.bthumb { width: 64px; height: 40px; flex: none; border-radius: var(--r-1); border: 1px solid var(--line); background-size: cover; background-position: center; }
+.modal.confirm.states { width: 600px; }
+.modal.confirm.states .blist { max-height: 380px; }
+.bgroup { display: flex; flex-direction: column; gap: var(--s-2); }
+.bgroup + .bgroup { margin-top: 8px; }
+.bgroup-hd { display: flex; align-items: center; gap: var(--s-3); min-height: 30px; }
+.bgroup-hd h3 { margin: 4px 0; flex: 1; }

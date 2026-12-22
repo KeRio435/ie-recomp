@@ -318,7 +318,7 @@ describe("Dialogs, SaveEditor, and MusicMenu focus trap and compact layout guard
     const dialogsSrc = readFileSync(join(srcDir, "components", "Dialogs.tsx"), "utf8");
     const musicSrc = readFileSync(join(srcDir, "components", "MusicMenu.tsx"), "utf8");
     const saveEditSrc = readFileSync(join(srcDir, "components", "SaveEditor.tsx"), "utf8");
-    const comfortCss = readFileSync(join(srcDir, "styles", "comfort.css"), "utf8");
+    const comfortCss = ["compact", "base"].map((f) => readFileSync(join(srcDir, "styles", `${f}.css`), "utf8")).join("\n");
     const saveEditCss = readFileSync(join(srcDir, "styles", "save-edit.css"), "utf8");
 
     assert.ok(dialogsSrc.includes("export function useDialogFocus"), "Dialogs.tsx must export useDialogFocus");
@@ -334,10 +334,9 @@ describe("Dialogs, SaveEditor, and MusicMenu focus trap and compact layout guard
     assert.ok(saveEditSrc.includes("aria-invalid={!ok}"), "SaveEditor numeric inputs must set aria-invalid");
     assert.ok(saveEditSrc.includes('e.key.toLowerCase() === "s"'), "SaveEditor must support Ctrl+S / Cmd+S");
 
-    assert.ok(comfortCss.includes("@media (max-height: 660px)"), "comfort.css must cap modal height on compact viewports");
-    assert.ok(comfortCss.includes("@media (prefers-reduced-motion: reduce)"), "comfort.css must honor reduced motion");
+    assert.ok(comfortCss.includes("@media (max-height: 660px)"), "compact.css must cap modal height on compact viewports");
+    assert.ok(comfortCss.includes("@media (prefers-reduced-motion: reduce)"), "base.css must honor reduced motion");
     assert.ok(saveEditCss.includes("@media (max-height: 660px)"), "save-edit.css must keep SaveEditor above footer at 640px height");
-    assert.ok(!existsSync(join(root, "src", "styles", "comfort.css.bak")));
   });
 });
 
@@ -583,9 +582,9 @@ describe("Settings › Accessibility (roadmap 2.3.e)", () => {
   });
 
   test("styles, settings page, capability and landmarks", () => {
-    const css = readFileSync(join(srcDir, "styles", "comfort.css"), "utf8");
-    assert.ok(css.includes("html.reduce-motion *") && css.includes("html.high-contrast {"), "comfort.css must style both switches");
-    assert.ok(css.includes(".sr-only {"), "comfort.css must hide screen-reader-only text");
+    const css = ["base", "tokens"].map((f) => readFileSync(join(srcDir, "styles", `${f}.css`), "utf8")).join("\n");
+    assert.ok(css.includes("html.reduce-motion *") && css.includes("html.high-contrast {"), "the styles must cover both switches");
+    assert.ok(css.includes(".sr-only {"), "base.css must hide screen-reader-only text");
     const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
     assert.ok(settings.includes('["accessibility", "eye"]') && settings.includes("<AccessibilitySection"), "Settings must show the Accessibility section");
     assert.ok(settings.includes("<ToggleLabel.Provider value={name}>"), "a row's switch must be named after the row");

@@ -24,7 +24,7 @@ ICON = ROOT / "packaging" / "icon-512.png"
 FONT = ROOT / "src" / "assets" / "fonts" / "Kanit-BlackItalic.ttf"
 TITLE = "Inazuma Eleven Recomp"
 
-# The launcher's palette (src/styles/app.css: --bg, --orange, --red, --yellow, --cyan, --blue).
+# The launcher's palette (src/styles/tokens.css: --bg, --orange, --red, --yellow, --cyan, --blue).
 BG = (5, 11, 30)
 ORANGE = (255, 122, 20)
 RED = (160, 30, 40)

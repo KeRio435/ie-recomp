@@ -1,0 +1,155 @@
+/* The launcher's design tokens: the only place where a colour, a text size, a duration or a corner
+   is written as a value (scripts/check-style.mjs fails on any other). To add a look, reuse a token;
+   to change the look, change it here.
+   Reference: ie-recomp-projet/docs/design/launcher. */
+:root {
+  /* ---------- colour: base ---------- */
+  --bg: #050b1e;
+  --white: #fff;
+  --ink: #eaf1ff;          /* titles and values */
+  --soft: #cfe0ff;         /* buttons, running text */
+  --mute: #9fb4dc;         /* help sentences, secondary text */
+  --faint: #8299c4;        /* locked, disabled, placeholder */
+  --on-bright: #1a0d00;    /* text on yellow or orange */
+  --cutout: #0a1a42;       /* the second tone of the icons */
+
+  /* ---------- colour: brand ---------- */
+  --cyan: #3ad0ff;
+  --cyan-soft: #7fe3ff;
+  --blue: #2a6bff;
+  --orange: #ff7a14;       /* the main action and the chosen save, nothing else */
+  --orange-2: #ffae2e;
+  --orange-edge: #b84a00;
+  --orange-line: #ffe9a8;
+  --yellow: #ffd34d;       /* focus, section titles, notch */
+  --red: #a01e28;
+
+  /* ---------- colour: state ---------- */
+  --ok: #6ee6a0;
+  --ok-ink: #9ef0be;
+  --warn-ink: #ffdc94;
+  --danger: #ff6b6b;
+  --danger-ink: #ffd0d0;
+
+  /* ---------- colour: surfaces, from the back to the front ---------- */
+  --glass: rgba(6, 16, 44, .75);          /* a button, a row, a card */
+  --panel-1: rgba(10, 24, 62, .92);       /* a panel, top */
+  --panel-2: rgba(6, 14, 40, .95);        /* a panel, bottom */
+  --field: rgba(4, 12, 34, .85);          /* where something is typed or drawn */
+  --bar: rgba(3, 7, 20, .88);             /* title bar, help line */
+  --veil: rgba(2, 6, 18, .6);             /* over the page, under a window */
+  --lift: rgba(255, 255, 255, .05);
+  --lift-2: rgba(255, 255, 255, .1);
+  --well: rgba(0, 0, 0, .3);
+  --shade: rgba(0, 0, 0, .55);
+  --glint: rgba(255, 255, 255, .35);
+  --picked: rgba(20, 50, 120, .6);        /* the row chosen in a list */
+
+  /* ---------- colour: lines and tints ---------- */
+  --line: rgba(120, 190, 255, .16);
+  --line-2: rgba(120, 190, 255, .3);
+  --line-hover: rgba(159, 211, 255, .55);
+  --line-cyan: rgba(58, 208, 255, .5);
+  --line-yellow: rgba(255, 211, 77, .5);
+  --line-ok: rgba(110, 230, 160, .45);
+  --line-danger: rgba(255, 110, 120, .5);
+  --tint-cyan: rgba(58, 208, 255, .13);
+  --tint-yellow: rgba(255, 211, 77, .14);
+  --tint-ok: rgba(70, 210, 130, .16);
+  --tint-danger: rgba(200, 45, 60, .28);
+  --tint-violet: rgba(176, 132, 255, .22);
+  --violet-ink: #d8beff;
+
+  /* ---------- colour: one-off drawings (the pitch, the fire and ice of IE2) ---------- */
+  --pitch: #1d5a34;
+  --fire-1: #d94a00;
+  --ice-1: #1c64d8;
+  --ice-2: #2aa6f0;
+
+  /* ---------- the side shown: its accent, and nothing else, changes ---------- */
+  --solo-fill-1: #1f5fe8;
+  --solo-fill-2: #2a8bff;
+  --solo-edge: #0d3fae;
+  --solo-line: #6eadfb;
+  --solo-glow: rgba(42, 107, 255, .5);
+  --multi: #3ee08a;
+  --multi-2: #19a85c;
+  --multi-fill-1: #0c6e38;                /* dark enough for white text (5:1) */
+  --multi-fill-2: #15803d;
+  --multi-edge: #063d1f;
+  --multi-line: #5fe39a;
+  --multi-glow: rgba(62, 224, 138, .4);
+  --accent-1: var(--cyan);
+  --accent-2: var(--blue);
+  --accent-fill-1: var(--solo-fill-1);
+  --accent-fill-2: var(--solo-fill-2);
+  --accent-edge: var(--solo-edge);
+  --accent-line: var(--solo-line);
+  --accent-glow: var(--solo-glow);
+  --accent-notch: var(--yellow);
+  --accent-title: var(--yellow);
+  --accent-icon: #7fb7ff;
+
+  /* ---------- type: eight sizes ---------- */
+  --t-xs: 11px;       /* tags, units, keys */
+  --t-sm: 12px;       /* help sentences */
+  --t-md: 13px;       /* running text, small buttons */
+  --t-lg: 14px;       /* buttons, names in a list */
+  --t-xl: 16px;       /* names on a card */
+  --t-2xl: 20px;      /* window titles, figures */
+  --t-3xl: 26px;      /* the chosen save, the main action */
+  --t-page: 40px;     /* the page's title */
+  --t-hero: 56px;     /* the game's title */
+  --mono: ui-monospace, Consolas, "DejaVu Sans Mono", monospace;
+
+  /* ---------- space ---------- */
+  --s-1: 4px;
+  --s-2: 6px;
+  --s-3: 8px;
+  --s-4: 12px;
+  --s-5: 16px;
+  --s-6: 24px;
+
+  /* ---------- shape ---------- */
+  --r-1: 3px;         /* everything */
+  --r-2: 5px;         /* a ring around it */
+  --round: 50%;
+  --skew: -18deg;
+  --skew-row: -12deg;
+  --skew-icon: -12deg;
+
+  /* ---------- elevation ---------- */
+  --raised: 0 20px 50px var(--shade);
+
+  /* ---------- motion ---------- */
+  --fast: .15s;
+  --slow: .4s;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* The Multiplayer side: the same components, in the online green (owner's decision of 2026-12-21). */
+.mode-multi {
+  --accent-1: var(--multi-2);
+  --accent-2: var(--multi);
+  --accent-fill-1: var(--multi-fill-1);
+  --accent-fill-2: var(--multi-fill-2);
+  --accent-edge: var(--multi-edge);
+  --accent-line: var(--multi-line);
+  --accent-glow: var(--multi-glow);
+  --accent-notch: var(--white);
+  --accent-title: var(--multi);
+  --accent-icon: #8fe6a8;
+}
+
+/* Settings › Accessibility › High contrast. */
+html.high-contrast {
+  --mute: #dfe8f8;
+  --faint: #dfe8f8;
+  --ink: #fff;
+  --glass: rgba(2, 6, 18, .97);
+  --panel-1: rgba(2, 6, 18, .97);
+  --panel-2: rgba(2, 6, 18, .97);
+  --bar: rgba(2, 6, 18, .97);
+  --line: rgba(255, 255, 255, .4);
+  --line-2: rgba(255, 255, 255, .55);
+}

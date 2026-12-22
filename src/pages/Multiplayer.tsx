@@ -16,7 +16,6 @@ import { cartridgeTitle, type AddFor } from "../lib/cartridges";
 import { cartridgeLanguages } from "../lib/format";
 import type { Game } from "../data/types";
 import type { MultiPageId } from "../components/Nav";
-import "../styles/cloud.css";
 
 /** The cartridges the online server accepts (regions mixed). */
 export const ONLINE_CARTRIDGES = ONLINE_GAME_CARTRIDGES.ie1;

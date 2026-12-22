@@ -1,0 +1,19 @@
+/* The launcher's styles, in cascade order: the tokens, the shared components, the window's frame,
+   then a file per page, and the compact layouts last. */
+@import "./tokens.css";
+@import "./base.css";
+@import "./controls.css";
+@import "./shell.css";
+@import "./menus.css";
+@import "./home.css";
+@import "./saves.css";
+@import "./mods.css";
+@import "./achievements.css";
+@import "./gallery.css";
+@import "./editor.css";
+@import "./binder.css";
+@import "./settings.css";
+@import "./dialogs.css";
+@import "./account.css";
+@import "./save-edit.css";
+@import "./compact.css";

@@ -1,0 +1,77 @@
+/* ---------- controls binder (Settings > Controls) ----------
+   The console drawn for the project (assets/console/ds.svg) in the middle of the stage, a light
+   hotspot over each of its buttons and, on each side, a slanted label with the button's input,
+   joined to it by a thin line. Chosen: cyan; waiting for an input: yellow. */
+.binder { margin-top: 14px; }
+.binder-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-bottom: 10px; }
+.ds-stage { position: relative; width: 100%; max-width: 980px; aspect-ratio: 1000 / 660; margin: 0 auto 4px; user-select: none; }
+.ds-art { position: absolute; left: 20%; top: 0; width: 60%; height: 100%; pointer-events: none;
+  filter: drop-shadow(0 18px 28px var(--shade)); }
+.ds-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.ds-lines path { fill: none; stroke: var(--line-2); stroke-width: 1.2; vector-effect: non-scaling-stroke; transition: stroke var(--fast); }
+.ds-lines path.chosen { stroke: var(--cyan); stroke-width: 1.6; filter: drop-shadow(0 0 3px var(--line-cyan)); }
+.ds-lines path.waiting { stroke: var(--yellow); stroke-width: 1.6; filter: drop-shadow(0 0 3px var(--yellow)); }
+.ds-screen { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2);
+  padding: 10px 16px; text-align: center; pointer-events: none; }
+.ds-screen > * { pointer-events: auto; }
+.ds-screen b { font-family: KT; font-size: var(--t-xl); font-weight: 400; color: var(--white); text-transform: uppercase; letter-spacing: .4px;
+  text-shadow: 0 0 12px var(--line-cyan); }
+.ds-screen small { font-size: var(--t-sm); color: var(--mute); line-height: 1.35; max-width: 92%; }
+.ds-screen .notice { color: var(--yellow); }
+.ds-screen.waiting b { color: var(--yellow); text-shadow: 0 0 12px var(--line-yellow); }
+.ds-screen.waiting small { color: var(--white); animation: ds-blink 1.1s ease-in-out infinite; }
+@keyframes ds-blink { 50% { opacity: .45; } }
+.ds-hot { position: absolute; cursor: pointer; transition: box-shadow var(--fast), background var(--fast); }
+.ds-hot:hover, .ds-hot.hover { background: var(--line); box-shadow: 0 0 0 1.5px var(--line-cyan), 0 0 14px var(--line-cyan); }
+.ds-hot.chosen { background: var(--tint-cyan); box-shadow: 0 0 0 2px var(--cyan), 0 0 16px var(--line-cyan); }
+.ds-hot.waiting { background: var(--tint-yellow); box-shadow: 0 0 0 2px var(--yellow), 0 0 18px var(--yellow);
+  animation: ds-pulse 1.1s ease-in-out infinite; }
+@keyframes ds-pulse { 50% { box-shadow: 0 0 0 3px var(--yellow), 0 0 26px var(--yellow); } }
+.ds-label { position: absolute; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: space-between; gap: var(--s-4);
+  min-width: 124px; height: 34px;
+  padding: 0 14px 0 16px; border: 0; background: none; color: var(--white); cursor: pointer; z-index: 1; white-space: nowrap; }
+.ds-label.l { flex-direction: row-reverse; padding: 0 16px 0 14px; }
+.ds-label::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(var(--skew)); border-radius: var(--r-1);
+  background: linear-gradient(180deg, var(--panel-1), var(--panel-2)); border: 2px solid var(--line);
+  transition: border-color var(--fast), box-shadow var(--fast); }
+.ds-label:hover::before, .ds-label.hover::before { border-color: var(--accent-line); }
+.ds-label.chosen::before { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--line-cyan), 0 0 14px var(--accent-glow); }
+.ds-label.waiting::before { border-color: var(--yellow); background: linear-gradient(180deg, var(--tint-yellow), var(--tint-yellow));
+  box-shadow: 0 0 14px var(--line-yellow); }
+.ds-name { display: inline-flex; align-items: center; gap: var(--s-1); font-family: KT; font-size: var(--t-xs); color: var(--yellow); letter-spacing: .5px; text-transform: uppercase; }
+.ds-mark { width: 12px; height: 12px; flex: none; opacity: .88; }
+.ds-input { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; }
+.ds-input .glyph { width: 22px; height: 22px; }
+.ds-input .key { height: 22px; min-width: 26px; font-size: var(--t-md); }
+.ds-input em { font-style: normal; font-family: KT; color: var(--yellow); }
+.ds-input .none { font-style: normal; color: var(--mute); }
+.ds-stage.ctr .ds-label { height: 27px; min-width: 134px; padding: 0 12px 0 14px; gap: var(--s-3); }
+.ds-stage.ctr .ds-label.l { padding: 0 14px 0 12px; }
+.ds-stage.ctr .ds-input .glyph { width: 19px; height: 19px; }
+.ds-stage.ctr .ds-input .key { height: 19px; min-width: 22px; font-size: var(--t-sm); }
+.key-nav .ds-label:focus { outline: 0; }
+.key-nav .ds-label:focus::after { content: ""; position: absolute; inset: -4px; transform: skewX(var(--skew)); border: 2px solid var(--yellow);
+  border-radius: var(--r-2); pointer-events: none; }
+.binder-vt { margin: 18px 0 4px; }
+.bind-row .tx b { font-size: var(--t-lg); }
+.bind-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-3); }
+.bind-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 30px; padding: 0 12px;
+  isolation: isolate; color: var(--mute); font-family: KT; font-size: var(--t-xl); }
+.bind-chip::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(var(--skew)); background: var(--glass);
+  border: 1px solid var(--line-2); border-radius: var(--r-1); }
+.bind-chip:hover::before { border-color: var(--line-hover); }
+.bind-chip.add::before { background: var(--lift); border-color: var(--line); }
+.bind-chip.waiting::before { background: var(--tint-yellow); border-color: var(--yellow); }
+.bind-chip em { font-family: KS; font-style: normal; font-size: var(--t-md); color: var(--yellow); }
+.key-nav .bind-chip:focus { outline: 0; }
+.key-nav .bind-chip:focus::after { content: ""; position: absolute; inset: -4px; transform: skewX(var(--skew)); border: 2px solid var(--yellow); border-radius: var(--r-2); pointer-events: none; }
+
+/* ---------- Settings & 3DS / DS Controls Diagrams ---------- */
+.opts { scroll-padding-block: 18px; outline: none; }
+.opts:focus-visible { box-shadow: inset 0 0 0 1px var(--line-yellow); }
+.side-menu { scroll-padding-block: 12px; }
+.ds-label:focus-visible, .bind-chip:focus-visible { outline: 0; }
+.ds-label:focus-visible::after, .bind-chip:focus-visible::after {
+  content: ""; position: absolute; inset: -4px; transform: skewX(var(--skew));
+  border: 2px solid var(--yellow); border-radius: var(--r-2); pointer-events: none;
+}

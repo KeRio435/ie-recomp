@@ -1,0 +1,109 @@
+/* ---------- What's new window ---------- */
+.modal { position: absolute; left: 50%; top: 84px; width: 620px; transform: translateX(-50%); z-index: 50; padding: 0; }
+.modal .hd { display: flex; align-items: flex-end; gap: var(--s-4); padding: 22px 24px 14px; border-bottom: 1px solid var(--line); border-radius: var(--r-1) var(--r-1) 0 0;
+  background: linear-gradient(180deg, var(--line-2), var(--line)); backdrop-filter: blur(8px); box-shadow: 0 6px 14px -10px var(--shade); }
+.modal .bd { background: var(--well); }
+.modal .hd h2 { font-family: KT; font-weight: 400; font-size: var(--t-3xl); line-height: 1; margin: 0; }
+.modal .hd span { font-family: KS; color: var(--yellow); font-size: var(--t-md); margin-bottom: 3px; }
+.modal .hd .icb { margin-left: auto; align-self: flex-start; }
+.modal .bd { padding: 14px 24px 6px; }
+.modal h3 { font-family: KT; font-weight: 400; font-size: var(--t-md); color: var(--yellow); letter-spacing: .5px; margin: 10px 0 6px; text-transform: uppercase; }
+.modal ul { margin: 0; padding: 0; }
+.modal li { list-style: none; font-size: var(--t-lg); color: var(--soft); padding: 4px 0 4px 18px; position: relative; }
+.modal li::before { content: ""; position: absolute; left: 0; top: 10px; width: 9px; height: 3px; transform: skewX(-30deg); background: var(--cyan); }
+.modal .ft { display: flex; gap: var(--s-3); align-items: center; padding: 14px 24px 20px; }
+.modal .ft .push { margin-left: auto; }
+i.art { display: block; font-style: normal; }
+
+/* ---------- confirmation and message ---------- */
+.modal.confirm { width: 460px; top: 180px; }
+.modal.confirm .hd h2 { font-size: var(--t-3xl); }
+.modal.confirm p { margin: 4px 0 0; font-size: var(--t-lg); color: var(--soft); line-height: 1.5; }
+.modal.confirm .field + p { margin-top: 10px; font-size: var(--t-md); color: var(--mute); }
+/* Text field: same frame as the rows, a light outline while typing in it. */
+.field { display: block; width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-1);
+  background: var(--field); color: var(--white); font-family: KS; font-size: var(--t-xl); outline: none; }
+.field:focus { border-color: var(--cyan); box-shadow: inset 4px 0 0 var(--yellow); }
+.field::placeholder { color: var(--faint); }
+/* In the bottom bar, over the hints, long enough to read it: it hides no button. */
+.toast { position: absolute; left: 36px; bottom: 7px; z-index: 60; display: flex; align-items: center; gap: var(--s-3); max-width: 520px;
+  padding: 10px 16px; font-family: KS; font-size: var(--t-md); color: var(--white); isolation: isolate; }
+.toast::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); z-index: -1; border-radius: var(--r-1);
+  background: linear-gradient(90deg, var(--cyan) 0 5px, var(--accent-edge) 5px 6px, var(--panel-1) 6px); border: 1px solid var(--accent-line);
+  box-shadow: 0 10px 30px var(--shade); }
+.toast .ic { width: 18px; height: 18px; color: var(--cyan); --i2: var(--cutout); }
+.toast.error::before { background: linear-gradient(90deg, var(--danger) 0 5px, var(--red) 5px 6px, transparent 6px), linear-gradient(var(--tint-danger), var(--tint-danger)), var(--panel-2); border-color: var(--line-danger); }
+.toast.error .ic { color: var(--danger); }
+
+/* ---------- safety copies ---------- */
+.modal.confirm.backups { width: 520px; top: 120px; }
+.blist { display: flex; flex-direction: column; gap: var(--s-2); max-height: 300px; overflow-y: auto; padding: 2px 8px 2px 2px; }
+.brow { display: flex; align-items: center; gap: var(--s-4); padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-1); background: var(--veil); }
+.brow > .ic { width: 20px; height: 20px; color: var(--cyan); --i2: var(--bg); flex: none; }
+.brow .tx { flex: 1; } .brow b { font-family: KS; font-weight: 400; font-size: var(--t-lg); display: block; color: var(--white); } .brow small { font-size: var(--t-sm); color: var(--mute); }
+.modal.confirm .hint { margin-top: 12px; font-size: var(--t-sm); color: var(--mute); }
+
+/* ---------- updates (News.tsx): release notes, update in progress ---------- */
+.msg-err { margin: 10px 0 0; padding: 7px 12px; border-left: 3px solid var(--danger); background: var(--tint-danger); color: var(--danger-ink); font-size: var(--t-md); overflow-wrap: anywhere; }
+.news-modal .bd { max-height: 420px; overflow-y: auto; }
+.news-modal .bd > p { margin: 4px 0 10px; font-size: var(--t-lg); color: var(--soft); line-height: 1.5; }
+.upd-part + .upd-part { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.upd-part h3 { display: flex; align-items: center; gap: var(--s-3); font-size: var(--t-xl); color: var(--white); text-transform: none; letter-spacing: 0; }
+.upd-part h3 em { display: inline-flex; align-items: center; gap: var(--s-1); font-family: KS; font-style: normal; font-size: var(--t-md); color: var(--yellow); }
+.upd-part h3 em .ic { width: 12px; height: 12px; }
+.upd-part h4 { margin: 8px 0 2px; font-family: KT; font-weight: 400; font-size: var(--t-sm); color: var(--cyan); text-transform: uppercase; letter-spacing: .5px; }
+.upd-part p { margin: 2px 0; font-size: var(--t-md); color: var(--mute); }
+.upd-history-bar { display: flex; align-items: center; gap: var(--s-3); margin: 6px 0 4px; }
+.upd-history-bar select { margin-left: auto; background: var(--field); color: var(--white); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 5px 8px; font: inherit; font-size: var(--t-md); }
+.upd-ok { display: flex; align-items: center; gap: var(--s-4); padding: 6px 0 10px; }
+.upd-ok > .ic { width: 28px; height: 28px; color: var(--cyan); transform: none; }
+.upd-ok b { font-family: KT; font-weight: 400; font-size: var(--t-xl); color: var(--white); }
+.upd-ok p { margin: 2px 0 0; font-size: var(--t-md); color: var(--mute); }
+.upd-run { margin: 12px 0 6px; }
+.upd-run .prep-total { margin-bottom: 6px; }
+.upd-run small { font-family: KS; font-size: var(--t-md); color: var(--mute); }
+
+/* ---------- the game's logs and the bug report (Dialogs.tsx: Logs, BugReport) ---------- */
+.modal[hidden] { display: none; }
+.foot .report-bug { margin-left: auto; display: flex; align-items: center; gap: var(--s-2); color: var(--mute); font-family: KS; font-size: var(--t-md); opacity: .8; }
+.foot .report-bug .ic { width: 15px; height: 15px; color: var(--accent-icon); --i2: var(--cutout); }
+.foot .report-bug:hover { opacity: 1; color: var(--white); }
+.foot .report-bug + .news { margin-left: 8px; }
+.modal.confirm.logs { width: 900px; top: 56px; }
+.logs-body { display: grid; grid-template-columns: 250px 1fr; gap: var(--s-4); height: 390px; }
+.logs-body .blist { max-height: none; }
+button.brow { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.brow.on { border-color: var(--cyan); box-shadow: inset 4px 0 0 var(--yellow); background: var(--picked); }
+.log-view { margin: 0; min-width: 0; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-1); background: var(--bar);
+  font-family: var(--mono); font-size: var(--t-sm); line-height: 1.5; color: var(--soft); white-space: pre; outline: none; }
+.log-view:focus { border-color: var(--cyan); }
+.modal.confirm.report { width: 760px; top: 52px; }
+.modal.confirm.report .hd { padding-top: 18px; padding-bottom: 12px; }
+.modal.confirm.report .bd { max-height: calc(100vh - 230px); overflow-y: auto; }
+.modal.confirm.report .ft { padding-top: 10px; padding-bottom: 16px; }
+.rf { display: flex; flex-direction: column; gap: var(--s-1); margin-bottom: 9px; min-width: 0; }
+.rf > small { font-family: KS; font-size: var(--t-sm); color: var(--mute); }
+.rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s-4); }
+.rf-grid.four { grid-template-columns: 1.3fr 1fr .8fr 1.1fr; }
+.field.sm { height: 32px; font-size: var(--t-lg); }
+.field.area { height: 76px; padding: 8px 12px; resize: none; line-height: 1.45; font-size: var(--t-lg); }
+.shots-row { display: flex; gap: var(--s-3); align-items: stretch; }
+.shot-thumb { position: relative; width: 112px; height: 63px; flex: none; border: 1px solid var(--line-2); border-radius: var(--r-1); overflow: hidden; background: var(--bg); }
+.shot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot-thumb .x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: var(--r-1); background: var(--field); color: var(--white); font-size: var(--t-xl); line-height: 18px; cursor: pointer; }
+.shot-thumb .x:hover { background: var(--red); }
+.drop.shot-drop { flex: 1; height: 63px; cursor: pointer; font-size: var(--t-md); }
+.rf-log-row { display: flex; align-items: center; gap: var(--s-3); height: 32px; }
+.rf-log-row .log-name { flex: 1; min-width: 0; font-family: KS; font-size: var(--t-md); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.report-off { margin: 2px 0 8px; padding: 8px 12px; border-left: 3px solid var(--orange-2); background: var(--tint-yellow); }
+.modal.confirm .report-off p { margin: 0; font-size: var(--t-md); color: var(--warn-ink); }
+.report-notice { margin: 2px 0 8px; padding: 8px 12px; border-left: 3px solid var(--cyan); background: var(--picked); }
+.modal.confirm .report-notice p { margin: 0; font-size: var(--t-md); color: var(--soft); }
+
+/* The Android NDK licence (Settings › Android): its whole text, to scroll through. */
+.modal.licence .bd p { margin: 14px 24px 8px; }
+.licence-text { max-height: 46vh; overflow: auto; margin: 0 24px 16px; padding: 10px 12px; white-space: pre-wrap; font-size: var(--t-sm); line-height: 1.45; background: var(--well); border: 1px solid var(--line); }
+
+/* « Don't show this message again » under the other-version question (import and play). */
+.dont-ask { display: flex; align-items: center; gap: var(--s-3); margin-top: 12px; font-size: var(--t-md); color: var(--soft); cursor: pointer; user-select: none; }
+.dont-ask input { width: 16px; height: 16px; margin: 0; accent-color: var(--cyan); cursor: pointer; }

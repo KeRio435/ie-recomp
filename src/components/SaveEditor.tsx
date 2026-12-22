@@ -51,7 +51,6 @@ import {
   type TechniqueSlots,
 } from "../data/saveEdit";
 import type { Save } from "../data/types";
-import "../styles/save-edit.css";
 
 /** Tells App.tsx to read the saves again (the summary or marks may have changed). */
 export const SAVES_CHANGED = "ie-saves-changed";

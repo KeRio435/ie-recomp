@@ -175,7 +175,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
               <Sk size="sm" icon="bolt" onClick={onStates}>{t("saves.states.button", { count: states })}</Sk>
               {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("saves.deletedButton", { count: deleted })}</Sk>}
             </div>
-            <p className="note" style={{ fontSize: 12, color: "#9fb4dc", margin: "4px 6px 0", lineHeight: 1.45 }}>
+            <p className="opt-note">
               {t("saves.ie3FolderNote", { folder })}
             </p>
             <AccountCloud game={game} saves={save ? [save] : []} selected={save} running={running} />

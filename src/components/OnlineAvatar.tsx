@@ -14,10 +14,10 @@ const COLOUR_KEYS: ColourKey[] = ["hair", "skin", "kit1", "kit2"];
 
 /** Ready-made colours (#rrggbb, stored as BGR555). */
 const SWATCHES: Record<ColourKey, string[]> = {
-  hair: ["#202020", "#5a3a22", "#8a5a30", "#e8c860", "#d05828", "#3058c0", "#f070b0", "#f0f0f0", "#40a060", "#8040c0"],
-  skin: ["#fce0c8", "#f8c8a0", "#e0a070", "#b87848", "#8a5030", "#5a3420"],
-  kit1: ["#f8d800", "#2050c0", "#d02020", "#f0f0f0", "#202020", "#20a040", "#f08020", "#8040c0", "#40c0e0", "#e060a0"],
-  kit2: ["#f8d800", "#2050c0", "#d02020", "#f0f0f0", "#202020", "#20a040", "#f08020", "#8040c0", "#40c0e0", "#e060a0"],
+  hair: ["#202020", "#5a3a22", "#8a5a30", "#e8c860", "#d05828", "#3058c0", "#f070b0", "#f0f0f0", "#40a060", "#8040c0"], // style-ok: a character colour
+  skin: ["#fce0c8", "#f8c8a0", "#e0a070", "#b87848", "#8a5030", "#5a3420"], // style-ok: a character colour
+  kit1: ["#f8d800", "#2050c0", "#d02020", "#f0f0f0", "#202020", "#20a040", "#f08020", "#8040c0", "#40c0e0", "#e060a0"], // style-ok: a character colour
+  kit2: ["#f8d800", "#2050c0", "#d02020", "#f0f0f0", "#202020", "#20a040", "#f08020", "#8040c0", "#40c0e0", "#e060a0"], // style-ok: a character colour
 };
 
 /** How many thumbnails a grid shows before « Show more ». */
@@ -65,11 +65,11 @@ function useAvatarPreview(cartridge: string, avatar: OnlineAvatar | null, enable
 export function AvatarSilhouette({ size = 128 }: { size?: number }) {
   return (
     <svg className="avatar-silhouette" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <ellipse cx="16" cy="30" rx="8" ry="1.6" fill="rgba(0,0,0,.25)" />
-      <circle cx="16" cy="9" r="5.5" fill="#5d6f99" />
-      <path d="M8 26 V18 a8 6 0 0 1 16 0 V26 Z" fill="#4a5a82" />
-      <rect x="11" y="25" width="4" height="4.5" rx="1" fill="#3d4b6f" />
-      <rect x="17" y="25" width="4" height="4.5" rx="1" fill="#3d4b6f" />
+      <ellipse cx="16" cy="30" rx="8" ry="1.6" fill="var(--well)" />
+      <circle cx="16" cy="9" r="5.5" fill="var(--faint)" />
+      <path d="M8 26 V18 a8 6 0 0 1 16 0 V26 Z" fill="var(--faint)" opacity=".8" />
+      <rect x="11" y="25" width="4" height="4.5" rx="1" fill="var(--faint)" opacity=".6" />
+      <rect x="17" y="25" width="4" height="4.5" rx="1" fill="var(--faint)" opacity=".6" />
     </svg>
   );
 }
@@ -266,7 +266,7 @@ export function AvatarEditor({ cartridge, look, value, busy, onSave, onRemove, o
                         );
                       })}
                       <label className="avatar-swatch avatar-swatch-free" title={t("online.avatar.custom")}>
-                        <input type="color" aria-label={t("online.avatar.custom")} value={shownColour !== null ? bgr555ToHex(shownColour) : "#808080"}
+                        <input type="color" aria-label={t("online.avatar.custom")} value={shownColour !== null ? bgr555ToHex(shownColour) : SWATCHES.hair[0]}
                           onChange={(e) => setColour(k, hexToBgr555(e.target.value))} />
                       </label>
                     </div>
