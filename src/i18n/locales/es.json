@@ -133,8 +133,6 @@
   },
   "languages": {
     "title": "Idioma del lanzador",
-    "community": "Comunidad · {{pct}} %",
-    "communityBy": "Comunidad · {{authors}} · {{pct}} %",
     "note": "El texto del juego mantiene el idioma del cartucho; el menú de pausa sigue esta elección, en inglés para un idioma de la comunidad."
   },
   "home": {

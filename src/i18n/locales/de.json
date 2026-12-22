@@ -133,8 +133,6 @@
   },
   "languages": {
     "title": "Launcher-Sprache",
-    "community": "Community · {{pct}} %",
-    "communityBy": "Community · {{authors}} · {{pct}} %",
     "note": "Der Spieltext behält die Sprache des Moduls; das Pausenmenü folgt dieser Auswahl, bei einer Community-Sprache auf Englisch."
   },
   "home": {

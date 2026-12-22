@@ -101,8 +101,6 @@
   },
   "languages": {
     "title": "Język launchera",
-    "community": "Społeczność · {{pct}} %",
-    "communityBy": "Społeczność · {{authors}} · {{pct}} %",
     "note": "Tekst w grze zachowuje język z kartridża; menu pauzy dostosowuje się do tego wyboru (po angielsku w przypadku języka społeczności)."
   },
   "home": {

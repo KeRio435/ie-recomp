@@ -133,8 +133,6 @@
   },
   "languages": {
     "title": "Langue du launcher",
-    "community": "Communauté · {{pct}} %",
-    "communityBy": "Communauté · {{authors}} · {{pct}} %",
     "note": "Le texte du jeu garde la langue de la cartouche ; le menu pause suit ce choix, en anglais pour une langue de la communauté."
   },
   "home": {
