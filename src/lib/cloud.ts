@@ -239,11 +239,25 @@ export interface SyncAllResult {
   overview: CloudOverview;
 }
 
+/** What one game open online offers (`game_details` of the server status). */
+export interface OnlineGameDetails {
+  game: string;
+  cartridges: string[];
+  looks: number[];
+  /** Live PvP matches (ranked, challenges, spectating). */
+  pvp: boolean;
+  /** Made-to-measure avatars. */
+  avatar: boolean;
+  minProtocolVersion: number;
+}
+
 export interface OnlineServerStatus {
   enabled: boolean;
   protocolVersion: number;
   games: string[];
   cartridges: string[];
+  /** Per game; empty from older servers (IE1 only, with PvP and avatars). */
+  gameDetails?: OnlineGameDetails[];
   onlinePlayers: number;
   maxPlayers: number;
   queueLen: number;
@@ -705,6 +719,55 @@ export function cloudGroupForGame(game: Game): CloudGroup | null {
   if (fam === "ie2") return "ie2-eu";
   if (fam === "ie1") return "ie1-eu";
   return null;
+}
+
+/** The online games (`?game=` of the server, roadmap 5.8). */
+export type OnlineGame = "ie1" | "ie2";
+/** The cartridges of each online game: European IE1 (regions mixed), French IE2 (Feu and Glace,
+ *  one world). */
+export const ONLINE_GAME_CARTRIDGES: Record<OnlineGame, readonly string[]> = {
+  ie1: ["YEEF", "YEEP", "YEEI", "YEES"],
+  ie2: ["BEEF", "BEBF"],
+};
+
+/** The online game of a cartridge code; null when it does not play online. */
+export function onlineGameOf(code: string | null | undefined): OnlineGame | null {
+  const c = (code ?? "").toUpperCase();
+  if (ONLINE_GAME_CARTRIDGES.ie1.includes(c)) return "ie1";
+  if (ONLINE_GAME_CARTRIDGES.ie2.includes(c)) return "ie2";
+  return null;
+}
+
+/** The online games the server opens (IE1 only for servers that do not say). */
+export function onlineGamesOf(status: OnlineServerStatus | null | undefined): OnlineGame[] {
+  const listed = (status?.games ?? []).filter((g): g is OnlineGame => g === "ie1" || g === "ie2");
+  return listed.length ? listed : ["ie1"];
+}
+
+/** What `game` offers online; an older server's IE1 has PvP and avatars, other games neither. */
+export function onlineGameDetails(status: OnlineServerStatus | null | undefined, game: OnlineGame): OnlineGameDetails {
+  const found = status?.gameDetails?.find((d) => d.game === game);
+  if (found) return found;
+  return game === "ie1"
+    ? { game, cartridges: [...ONLINE_GAME_CARTRIDGES.ie1], looks: [...ONLINE_LOOKS], pvp: true, avatar: true, minProtocolVersion: 1 }
+    : { game, cartridges: [...ONLINE_GAME_CARTRIDGES.ie2], looks: [DEFAULT_LOOK], pvp: false, avatar: false, minProtocolVersion: 2 };
+}
+
+/** True when the launched cartridge is the other IE2 edition than the character's (Feu ↔ Glace):
+ *  one game and one world, so the launcher only warns (never blocks). */
+export function isOtherIe2Edition(gameId: string, characterCartridge: string): boolean {
+  return onlineGameOf(gameId) === "ie2" && onlineGameOf(characterCartridge) === "ie2"
+    && gameId.toUpperCase() !== characterCartridge.toUpperCase();
+}
+
+/** Chooses the online game of the Multiplayer side: the account calls that follow are about
+ *  this game's character. */
+export async function onlineSetGame(game: OnlineGame): Promise<void> {
+  if (!inTauri) {
+    preview.setPreviewGame(game);
+    return;
+  }
+  await invoke("online_set_game", { game });
 }
 
 /** Returns true if the game is a European IE1 cartridge supported by IE1 Online multiplayer. */
@@ -1287,7 +1350,7 @@ export function onlinePlayBlocker(
 ): "age" | "email" | "cartridge" | null {
   if (profile && !profile.ageDeclared) return "age";
   if (profile && !profile.emailVerified) return "email";
-  if (characterCartridge.toUpperCase() !== gameId.toUpperCase()) return "cartridge";
+  if (characterCartridge.toUpperCase() !== gameId.toUpperCase() && !isOtherIe2Edition(gameId, characterCartridge)) return "cartridge";
   return null;
 }
 

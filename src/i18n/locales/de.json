@@ -2048,7 +2048,15 @@
       "friendRequestsClosed": "Dieser Spieler nimmt keine Freundschaftsanfragen an.",
       "friendRequestsFriendsOfFriends": "Dieser Spieler nimmt nur Anfragen von Freunden seiner Freunde an.",
       "globalChatAge": "Der globale Chat öffnet ab 16.",
-      "badPreference": "Diese Auswahl ist nicht verfügbar."
+      "badPreference": "Diese Auswahl ist nicht verfügbar.",
+      "gameNotEnabled": "Dieses Spiel ist auf diesem Server noch nicht online freigegeben.",
+      "unsupportedGame": "Dieses Spiel kann nicht online gespielt werden.",
+      "wrongGame": "Dieser Spieler ist in einem anderen Spiel: Du kannst nur Spieler desselben Spiels treffen.",
+      "pvpUnavailable": "Online-Spiele sind für dieses Spiel noch nicht verfügbar.",
+      "ie2OnlineOnly": "Diese Online-Figur nimmt nur Spielstände von Inazuma Eleven 2 an.",
+      "ie1OnlineOnly": "Diese Online-Figur nimmt nur Spielstände von Inazuma Eleven an.",
+      "cartridgeMismatch": "Mit diesem Modul kann diese Online-Figur nicht gespielt werden (anderes Spiel oder andere Sprache).",
+      "avatarUnsupported": "Maßgeschneiderte Figuren sind für dieses Spiel noch nicht verfügbar."
     },
     "play": {
       "title": "Online spielen",
@@ -2130,6 +2138,11 @@
       "14": "Celia Hills",
       "15": "Silvia Woods",
       "30": "Jude Sharp"
+    },
+    "ie2": {
+      "editionTitle": "Andere Edition von Inazuma Eleven 2",
+      "editionText": "Deine Online-Figur wurde mit {{character}} erstellt. Du startest {{game}}. Beide Editionen teilen dieselbe Welt und denselben Online-Spielstand: Du kannst trotzdem spielen.",
+      "oneLook": "In Inazuma Eleven 2 sieht deine Figur wie der Kapitän deines Teams aus (vorerst nur ein Aussehen)."
     }
   },
   "multi": {
@@ -2157,7 +2170,8 @@
       "online": "Inazuma Eleven · Europa",
       "character": "Dein Spieler, dein Aussehen, dein Spielstand",
       "friends": "Spieler, die du kennst",
-      "account": "Anmeldung, Profil, Geräte"
+      "account": "Anmeldung, Profil, Geräte",
+      "onlineIe2": "Inazuma Eleven 2 · Frankreich"
     },
     "loading": "Wird geladen…",
     "unavailableTitle": "Mehrspieler nicht verfügbar",
@@ -2171,7 +2185,8 @@
       "desc": "Mehrspieler läuft mit einem europäischen Inazuma-Eleven-Modul (Französisch, Englisch, Italienisch oder Spanisch; online werden die Regionen gemischt):",
       "switch": "Du hast eines: wechsle dazu.",
       "none": "Du hast noch keines: füge dein eigenes Modul hinzu.",
-      "add": "Modul hinzufügen"
+      "add": "Modul hinzufügen",
+      "descIe2": "Inazuma Eleven 2 wird online mit den französischen Modulen Tempête de Feu oder Tempête de Glace gespielt: Beide teilen dieselbe Welt und denselben Online-Spielstand."
     },
     "server": {
       "title": "Server",
@@ -2229,6 +2244,11 @@
       "connecting": "Verbinden…",
       "playing": "Im Spiel",
       "queued": "Server voll: Du bist Nummer {{position}} von {{total}} in der Warteschlange. Das Spiel startet von selbst."
+    },
+    "games": {
+      "label": "Online-Spiel",
+      "ie1": "Inazuma Eleven",
+      "ie2": "Inazuma Eleven 2"
     }
   }
 }

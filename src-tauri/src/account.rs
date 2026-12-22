@@ -201,6 +201,29 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::BAD_REQUEST, Some("bad_club_tag")) => {
             api_err("online.errors.badClubTag", "Club tag must be 2 to 5 letters or digits")
         }
+        (StatusCode::BAD_REQUEST, Some("unsupported_cartridge")) if reason.as_deref() == Some("game_not_enabled") => {
+            api_err("online.errors.gameNotEnabled", "This game is not open online on this server yet")
+        }
+        (_, Some("game_not_enabled")) => {
+            api_err("online.errors.gameNotEnabled", "This game is not open online on this server yet")
+        }
+        (_, Some("unsupported_game")) => {
+            api_err("online.errors.unsupportedGame", "This game does not play online")
+        }
+        (_, Some("wrong_game")) => {
+            api_err("online.errors.wrongGame", "This player is in another game")
+        }
+        (_, Some("pvp_unavailable")) => {
+            api_err("online.errors.pvpUnavailable", "Online matches are not available for this game yet")
+        }
+        (_, Some("ie2_online_only")) => {
+            api_err("online.errors.ie2OnlineOnly", "This character takes Inazuma Eleven 2 saves only")
+        }
+        (_, Some("ie1_online_only")) => {
+            api_err("online.errors.ie1OnlineOnly", "This character takes Inazuma Eleven saves only")
+        }
+        (_, Some("cartridge_mismatch")) => cartridge_mismatch_err(),
+        (StatusCode::BAD_REQUEST, Some("avatar_unsupported")) => avatar_unsupported_err(),
         (StatusCode::BAD_REQUEST, Some("unsupported_cartridge")) => {
             api_err("online.errors.unsupportedCartridge", "Online mode supports European Inazuma Eleven cartridges (FR, EN, IT, ES)")
         }
@@ -1907,7 +1930,77 @@ pub fn totp_enable(data_dir: &Path, base_url: &str, code: &str) -> Result<Vec<St
         .unwrap_or_default())
 }
 
-// ---------- IE1 Online multiplayer endpoints (strictly separated from solo saves) ----------
+// ---------- Online multiplayer endpoints (strictly separated from solo saves) ----------
+
+/// The online games (`?game=` of the server, roadmap 5.8).
+pub const ONLINE_GAME_IE1: &str = "ie1";
+pub const ONLINE_GAME_IE2: &str = "ie2";
+/// The IE2 cartridges playable online (French Feu and Glace: one game, one world).
+pub const ONLINE_IE2_CARTRIDGES: &[&str] = &["BEEF", "BEBF"];
+/// The looks of an IE2 online character (server `ie_protocol::IE2_LOOKS`): the default only.
+pub const ONLINE_IE2_LOOKS: [u16; 1] = [ONLINE_DEFAULT_LOOK];
+
+/// The online game chosen on the Multiplayer side: account calls (`characters/me`, friends,
+/// clubs...) are about this game's character.
+static ONLINE_GAME: Mutex<&'static str> = Mutex::new(ONLINE_GAME_IE1);
+
+/// The online game of a cartridge code; `None` when the cartridge does not play online.
+pub fn online_game_of(cartridge: &str) -> Option<&'static str> {
+    let code = cartridge.trim().to_ascii_uppercase();
+    if ONLINE_IE1_CARTRIDGES.contains(&code.as_str()) {
+        Some(ONLINE_GAME_IE1)
+    } else if ONLINE_IE2_CARTRIDGES.contains(&code.as_str()) {
+        Some(ONLINE_GAME_IE2)
+    } else {
+        None
+    }
+}
+
+/// Reads an online game name (`ie1`, `ie2`).
+pub fn parse_online_game(game: &str) -> Result<&'static str, String> {
+    match game.trim().to_ascii_lowercase().as_str() {
+        "ie1" => Ok(ONLINE_GAME_IE1),
+        "ie2" => Ok(ONLINE_GAME_IE2),
+        _ => Err(api_err("online.errors.unsupportedGame", "This game does not play online")),
+    }
+}
+
+/// Chooses the game of the next account calls.
+pub fn set_online_game(game: &str) -> Result<&'static str, String> {
+    let g = parse_online_game(game)?;
+    *ONLINE_GAME.lock().unwrap_or_else(|e| e.into_inner()) = g;
+    Ok(g)
+}
+
+/// The game of account calls.
+pub fn online_game() -> &'static str {
+    *ONLINE_GAME.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The address of an account-level online route for `game`: `?game=` is added for IE2 only, so
+/// IE1 calls stay exactly what older servers know.
+pub fn online_url_in(base_url: &str, path: &str, game: &str) -> String {
+    let base = base_url.trim_end_matches('/');
+    if game == ONLINE_GAME_IE1 {
+        return format!("{base}{path}");
+    }
+    let sep = if path.contains('?') { '&' } else { '?' };
+    format!("{base}{path}{sep}game={game}")
+}
+
+/// [`online_url_in`] for the game chosen on the Multiplayer side.
+fn online_url(base_url: &str, path: &str) -> String {
+    online_url_in(base_url, path, online_game())
+}
+
+/// The looks a character of `game` may take, as the launcher knows them.
+pub fn online_looks_of(game: &str) -> &'static [u16] {
+    if game == ONLINE_GAME_IE2 {
+        &ONLINE_IE2_LOOKS
+    } else {
+        &ONLINE_IE1_LOOKS
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -1916,10 +2009,57 @@ pub struct OnlineServerStatus {
     pub protocol_version: u32,
     pub games: Vec<String>,
     pub cartridges: Vec<String>,
+    /// What each open game offers online (`game_details`); empty from older servers.
+    pub game_details: Vec<OnlineGameDetails>,
     pub online_players: usize,
     pub max_players: usize,
     pub queue_len: usize,
     pub reserved_slots: usize,
+}
+
+/// One game open online (`GET /v1/online/status`, `game_details`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineGameDetails {
+    pub game: String,
+    pub cartridges: Vec<String>,
+    pub looks: Vec<u16>,
+    /// Live PvP matches (ranked, challenges, spectating) exist for this game.
+    pub pvp: bool,
+    /// Made-to-measure avatars exist for this game.
+    pub avatar: bool,
+    pub min_protocol_version: u32,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireOnlineGameDetails {
+    #[serde(default)]
+    game: String,
+    #[serde(default)]
+    cartridges: Vec<String>,
+    #[serde(default)]
+    looks: Vec<u16>,
+    #[serde(default)]
+    pvp: bool,
+    /// Older servers do not say: only IE1 had avatars then.
+    #[serde(default)]
+    avatar: Option<bool>,
+    #[serde(default)]
+    min_protocol_version: u32,
+}
+
+impl From<WireOnlineGameDetails> for OnlineGameDetails {
+    fn from(w: WireOnlineGameDetails) -> Self {
+        let avatar = w.avatar.unwrap_or(w.game == ONLINE_GAME_IE1);
+        Self {
+            game: w.game,
+            cartridges: w.cartridges,
+            looks: w.looks,
+            pvp: w.pvp,
+            avatar,
+            min_protocol_version: w.min_protocol_version,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1932,6 +2072,8 @@ struct WireOnlineStatus {
     games: Vec<String>,
     #[serde(default)]
     cartridges: Vec<String>,
+    #[serde(default)]
+    game_details: Vec<WireOnlineGameDetails>,
     #[serde(default)]
     online_players: usize,
     #[serde(default)]
@@ -2329,6 +2471,7 @@ pub fn online_status_with_lang(base_url: &str, lang: &str) -> Result<OnlineServe
         protocol_version: w.protocol_version,
         games: w.games,
         cartridges: w.cartridges,
+        game_details: w.game_details.into_iter().map(Into::into).collect(),
         online_players: w.online_players,
         max_players: w.max_players,
         queue_len: w.queue_len,
@@ -2489,7 +2632,7 @@ pub fn online_my_matches_with_lang(
         return Err(api_err("account.errors.notSignedIn", "Sign in to your IE Recomp account first"));
     }
     let client = http_client_for_lang(lang)?;
-    let url = format!("{}/v1/online/matches/me", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/matches/me");
     let resp = client.get(&url).bearer_auth(token).send().map_err(|e| {
         api_err_with("account.errors.network", &[("detail", e.to_string())], &format!("Could not reach server: {e}"))
     })?;
@@ -2502,7 +2645,7 @@ pub fn online_my_matches_with_lang(
 /// Fetches the signed-in character's seasonal rating and recent match history (`GET /v1/online/matches/me`)
 /// with automatic session token refresh rotation and launcher `Accept-Language`.
 pub fn online_my_matches(data_dir: &Path, base_url: &str) -> Result<OnlineMyMatches, String> {
-    let url = format!("{}/v1/online/matches/me", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/matches/me");
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
     let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
     let body = String::from_utf8_lossy(&bytes);
@@ -2798,7 +2941,7 @@ struct WireOnlineMyCoopMilestones {
 
 /// Lists accepted friends and pending incoming/outgoing requests (`GET /v1/online/friends`).
 pub fn online_friends(data_dir: &Path, base_url: &str) -> Result<OnlineFriends, String> {
-    let url = format!("{}/v1/online/friends", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/friends");
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
     let body = String::from_utf8_lossy(&bytes);
     if !status.is_success() {
@@ -2868,7 +3011,7 @@ pub fn online_send_friend_request(
         return Err(api_err("online.errors.missingTarget", "Enter a player name first"));
     };
 
-    let url = format!("{}/v1/online/friends/requests", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/friends/requests");
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
     let body = String::from_utf8_lossy(&bytes);
     if status == StatusCode::NOT_FOUND {
@@ -2898,7 +3041,7 @@ pub fn online_accept_friend_request(
     if !valid_path_id(id) {
         return Err(api_err("online.errors.badId", "Invalid online identifier"));
     }
-    let url = format!("{}/v1/online/friends/{id}/accept", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, &format!("/v1/online/friends/{id}/accept"));
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
     let body = String::from_utf8_lossy(&bytes);
     if status == StatusCode::NOT_FOUND {
@@ -2923,7 +3066,7 @@ pub fn online_remove_friend(data_dir: &Path, base_url: &str, id: &str) -> Result
     if !valid_path_id(clean) {
         return Err(api_err("online.errors.badId", "Invalid online identifier"));
     }
-    let url = format!("{}/v1/online/friends/{clean}", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, &format!("/v1/online/friends/{clean}"));
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.delete(&url))?;
     if status == StatusCode::NOT_FOUND {
         return Err(api_err("online.errors.friendNotFound", "That friend or request no longer exists"));
@@ -2938,7 +3081,7 @@ pub fn online_remove_friend(data_dir: &Path, base_url: &str, id: &str) -> Result
 /// Fetches the signed-in character's current club and member roster (`GET /v1/online/clubs/me`);
 /// returns `Ok(None)` when the character is not in any club (`404` or `null`).
 pub fn online_my_club(data_dir: &Path, base_url: &str) -> Result<Option<OnlineClub>, String> {
-    let url = format!("{}/v1/online/clubs/me", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/clubs/me");
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
     if status == StatusCode::NOT_FOUND {
         return Ok(None);
@@ -2972,7 +3115,7 @@ pub fn online_create_club(
     if upper_tag.len() < 2 || upper_tag.len() > 5 || !upper_tag.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return Err(api_err("online.errors.badClubTag", "Club tag must be 2 to 5 letters or digits"));
     }
-    let url = format!("{}/v1/online/clubs", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/clubs");
     let payload = serde_json::json!({
         "name": trimmed_name,
         "tag": upper_tag,
@@ -2998,7 +3141,7 @@ pub fn online_join_club(
     if !valid_path_id(id) {
         return Err(api_err("online.errors.badId", "Invalid online identifier"));
     }
-    let url = format!("{}/v1/online/clubs/join/{id}", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, &format!("/v1/online/clubs/join/{id}"));
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
     let body = String::from_utf8_lossy(&bytes);
     if status == StatusCode::NOT_FOUND {
@@ -3020,7 +3163,7 @@ pub fn online_join_club(
 
 /// Leaves the current club (`POST /v1/online/clubs/leave`), transferring leadership or disbanding if empty.
 pub fn online_leave_club(data_dir: &Path, base_url: &str) -> Result<OnlineClubLeaveResult, String> {
-    let url = format!("{}/v1/online/clubs/leave", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/clubs/leave");
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
     let body = String::from_utf8_lossy(&bytes);
     if status == StatusCode::NOT_FOUND {
@@ -3041,7 +3184,7 @@ pub fn online_leave_club(data_dir: &Path, base_url: &str) -> Result<OnlineClubLe
 
 /// Fetches the recent 20 completed trade receipts for the signed-in character (`GET /v1/online/trades/me`).
 pub fn online_my_trades(data_dir: &Path, base_url: &str) -> Result<Vec<OnlineTradeReceipt>, String> {
-    let url = format!("{}/v1/online/trades/me", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/trades/me");
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
     let body = String::from_utf8_lossy(&bytes);
     if !status.is_success() {
@@ -3067,7 +3210,7 @@ pub fn online_my_trades(data_dir: &Path, base_url: &str) -> Result<Vec<OnlineTra
 /// Fetches the recent 20 co-op story milestones where the signed-in character participated
 /// (`GET /v1/online/coop/milestones/me`, roadmap 5.4).
 pub fn online_my_coop_milestones(data_dir: &Path, base_url: &str) -> Result<Vec<OnlineCoopMilestone>, String> {
-    let url = format!("{}/v1/online/coop/milestones/me", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/coop/milestones/me");
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
     let body = String::from_utf8_lossy(&bytes);
     if !status.is_success() {
@@ -3090,9 +3233,15 @@ pub fn online_my_coop_milestones(data_dir: &Path, base_url: &str) -> Result<Vec<
         .collect())
 }
 
-/// Fetches the signed-in player's IE1 online character (`GET /v1/online/characters/me`); `None` if not created yet.
+/// Fetches the signed-in player's online character of the chosen game (`GET /v1/online/characters/me`);
+/// `None` if not created yet.
 pub fn online_character_me(data_dir: &Path, base_url: &str) -> Result<Option<OnlineCharacter>, String> {
-    let url = format!("{}/v1/online/characters/me", base_url.trim_end_matches('/'));
+    online_character_me_in(data_dir, base_url, online_game())
+}
+
+/// [`online_character_me`] for one game (`?game=`).
+pub fn online_character_me_in(data_dir: &Path, base_url: &str, game: &str) -> Result<Option<OnlineCharacter>, String> {
+    let url = online_url_in(base_url, "/v1/online/characters/me", game);
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
     if status == StatusCode::NOT_FOUND {
         return Ok(None);
@@ -3124,7 +3273,9 @@ pub fn online_character_me(data_dir: &Path, base_url: &str) -> Result<Option<Onl
     }))
 }
 
-/// Creates a fresh IE1 online character (`POST /v1/online/characters`). Supports `YEEF`, `YEEP`, `YEEI`, `YEES` only.
+/// Creates a fresh online character (`POST /v1/online/characters`) for the cartridge's game:
+/// European IE1 (`YEEF`, `YEEP`, `YEEI`, `YEES`) or French IE2 (`BEEF`, `BEBF`) when the server
+/// opens it. IE2 characters have one look and no avatar.
 pub fn online_create_character(
     data_dir: &Path,
     base_url: &str,
@@ -3135,14 +3286,17 @@ pub fn online_create_character(
     avatar: Option<crate::avatar::Avatar>,
 ) -> Result<OnlineCharacter, String> {
     let code = cartridge.trim().to_ascii_uppercase();
-    if !matches!(code.as_str(), "YEEF" | "YEEP" | "YEEI" | "YEES") {
+    let Some(game) = online_game_of(&code) else {
         return Err(api_err(
             "online.errors.unsupportedCartridge",
             "Online mode supports European Inazuma Eleven cartridges (YEEF, YEEP, YEEI, YEES)",
         ));
-    }
-    if look.is_some_and(|l| !ONLINE_IE1_LOOKS.contains(&l)) {
+    };
+    if look.is_some_and(|l| !online_looks_of(game).contains(&l)) {
         return Err(bad_look_err());
+    }
+    if game == ONLINE_GAME_IE2 && avatar.is_some() {
+        return Err(avatar_unsupported_err());
     }
     let url = format!("{}/v1/online/characters", base_url.trim_end_matches('/'));
     let mut payload = serde_json::json!({
@@ -3189,10 +3343,10 @@ fn bad_look_err() -> String {
 /// Changes the character's look (`PATCH /v1/online/characters/me`); returns the look the server
 /// kept. Other players see it from the character's next connection.
 pub fn online_set_look(data_dir: &Path, base_url: &str, look: u16) -> Result<u16, String> {
-    if !ONLINE_IE1_LOOKS.contains(&look) {
+    if !online_looks_of(online_game()).contains(&look) {
         return Err(bad_look_err());
     }
-    let url = format!("{}/v1/online/characters/me", base_url.trim_end_matches('/'));
+    let url = online_url(base_url, "/v1/online/characters/me");
     let payload = serde_json::json!({ "look": look });
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.patch(&url).json(&payload))?;
     let body = String::from_utf8_lossy(&bytes);
@@ -3214,13 +3368,24 @@ fn bad_avatar_err() -> String {
     api_err("online.errors.badAvatar", "This avatar cannot be chosen")
 }
 
+fn avatar_unsupported_err() -> String {
+    api_err("online.errors.avatarUnsupported", "Made-to-measure characters are not available for this game yet")
+}
+
+fn cartridge_mismatch_err() -> String {
+    api_err("online.errors.cartridgeMismatch", "This cartridge cannot play this online character")
+}
+
 /// Changes the character's avatar (`PATCH /v1/online/characters/me`, `null` removes it); returns
 /// the avatar the server kept. Other players see it from the character's next connection.
 pub fn online_set_avatar(data_dir: &Path, base_url: &str, avatar: Option<crate::avatar::Avatar>) -> Result<Option<crate::avatar::Avatar>, String> {
     if avatar.is_some_and(|a| !a.in_range()) {
         return Err(bad_avatar_err());
     }
-    let url = format!("{}/v1/online/characters/me", base_url.trim_end_matches('/'));
+    if avatar.is_some() && online_game() == ONLINE_GAME_IE2 {
+        return Err(avatar_unsupported_err());
+    }
+    let url = online_url(base_url, "/v1/online/characters/me");
     let payload = serde_json::json!({ "avatar": avatar });
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.patch(&url).json(&payload))?;
     let body = String::from_utf8_lossy(&bytes);
@@ -3432,11 +3597,17 @@ pub enum TicketRefresh {
 /// Asks the server for a fresh one-time ticket for the running game, with the account's token
 /// (refreshed first when needed, through the same single-flight refresh as every request).
 pub fn online_ticket_refresh(data_dir: &Path, base_url: &str) -> TicketRefresh {
+    online_ticket_refresh_in(data_dir, base_url, online_game(), None)
+}
+
+/// [`online_ticket_refresh`] for one game and the cartridge being played (see [`ticket_body`]).
+pub fn online_ticket_refresh_in(data_dir: &Path, base_url: &str, game: &str, cartridge: Option<&str>) -> TicketRefresh {
     if load_session(data_dir, base_url).is_none() {
         return TicketRefresh::SignedOut;
     }
-    let url = format!("{}/v1/online/ticket", base_url.trim_end_matches('/'));
-    match authed_send(data_dir, base_url, |c| c.post(&url)) {
+    let url = online_url_in(base_url, "/v1/online/ticket", game);
+    let body = ticket_body(game, cartridge);
+    match authed_send(data_dir, base_url, |c| with_ticket_body(c.post(&url), &body)) {
         Ok((status, _, body)) => TicketRefresh::Server { status: status.as_u16(), body },
         // A refresh refused by the server clears the session: the device was revoked.
         Err(_) if load_session(data_dir, base_url).is_none() => TicketRefresh::SignedOut,
@@ -3484,10 +3655,30 @@ pub fn online_queue_leave(data_dir: &Path, base_url: &str) -> Result<(), String>
     Ok(())
 }
 
-/// Requests a one-time WebSocket ticket (`POST /v1/online/ticket`) for the future IE1 online runtime.
+/// The body of `POST /v1/online/ticket`: the cartridge being played, sent for IE2 only (Feu and
+/// Glace share one character; the session shows the cartridge played). IE1 sends none, as before.
+fn ticket_body(game: &str, cartridge: Option<&str>) -> Option<serde_json::Value> {
+    let code = cartridge?.trim().to_ascii_uppercase();
+    (game == ONLINE_GAME_IE2 && !code.is_empty()).then(|| serde_json::json!({ "cartridge": code }))
+}
+
+fn with_ticket_body(req: RequestBuilder, body: &Option<serde_json::Value>) -> RequestBuilder {
+    match body {
+        Some(b) => req.json(b),
+        None => req,
+    }
+}
+
+/// Requests a one-time WebSocket ticket (`POST /v1/online/ticket`) for the chosen game.
 pub fn online_request_ticket(data_dir: &Path, base_url: &str) -> Result<OnlineTicketResult, String> {
-    let url = format!("{}/v1/online/ticket", base_url.trim_end_matches('/'));
-    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url))?;
+    online_request_ticket_in(data_dir, base_url, online_game(), None)
+}
+
+/// [`online_request_ticket`] for one game and the cartridge being played (see [`ticket_body`]).
+pub fn online_request_ticket_in(data_dir: &Path, base_url: &str, game: &str, cartridge: Option<&str>) -> Result<OnlineTicketResult, String> {
+    let url = online_url_in(base_url, "/v1/online/ticket", game);
+    let body = ticket_body(game, cartridge);
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| with_ticket_body(c.post(&url), &body))?;
     let body = String::from_utf8_lossy(&bytes);
     if status != StatusCode::OK && status != StatusCode::ACCEPTED {
         let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
@@ -3521,7 +3712,12 @@ pub struct OnlineSaveCopy {
 
 /// Downloads the online save the server keeps for the character; `None` before the first one.
 pub fn online_save_download(data_dir: &Path, base_url: &str) -> Result<Option<OnlineSaveCopy>, String> {
-    let url = format!("{}/v1/online/saves/current", base_url.trim_end_matches('/'));
+    online_save_download_in(data_dir, base_url, online_game())
+}
+
+/// [`online_save_download`] for one game (`?game=`).
+pub fn online_save_download_in(data_dir: &Path, base_url: &str, game: &str) -> Result<Option<OnlineSaveCopy>, String> {
+    let url = online_url_in(base_url, "/v1/online/saves/current", game);
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.get(&url))?;
     if status == StatusCode::NOT_FOUND {
         return Ok(None);
@@ -3541,7 +3737,12 @@ pub fn online_save_download(data_dir: &Path, base_url: &str) -> Result<Option<On
 /// Sends the online save after a session (`PUT /v1/online/saves/current`); the server checks it
 /// (same cartridge, no solo import, progression limits) and returns its new version.
 pub fn online_save_upload(data_dir: &Path, base_url: &str, base_version: i32, data: &[u8]) -> Result<i32, String> {
-    let url = format!("{}/v1/online/saves/current", base_url.trim_end_matches('/'));
+    online_save_upload_in(data_dir, base_url, online_game(), base_version, data)
+}
+
+/// [`online_save_upload`] for one game (`?game=`).
+pub fn online_save_upload_in(data_dir: &Path, base_url: &str, game: &str, base_version: i32, data: &[u8]) -> Result<i32, String> {
+    let url = online_url_in(base_url, "/v1/online/saves/current", game);
     let sha = sha256_hex(data);
     let body = data.to_vec();
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| {
@@ -3556,6 +3757,12 @@ pub fn online_save_upload(data_dir: &Path, base_url: &str, base_version: i32, da
         let (code, _) = parse_server_error(&text);
         if status == StatusCode::CONFLICT && code.as_deref() == Some("version_mismatch") {
             return Err(api_err("online.errors.saveConflict", "The online save changed on the server meanwhile"));
+        }
+        match code.as_deref() {
+            Some("ie2_online_only") => return Err(api_err("online.errors.ie2OnlineOnly", "This character takes Inazuma Eleven 2 saves only")),
+            Some("ie1_online_only") => return Err(api_err("online.errors.ie1OnlineOnly", "This character takes Inazuma Eleven saves only")),
+            Some("cartridge_mismatch") => return Err(cartridge_mismatch_err()),
+            _ => {}
         }
         if status == StatusCode::UNPROCESSABLE_ENTITY || status == StatusCode::BAD_REQUEST {
             if let Some(code) = code.filter(|c| c != "missing_base_version") {
@@ -3679,6 +3886,47 @@ pub(crate) mod tests {
     use std::io::{BufRead, BufReader};
     use std::net::TcpStream;
     use std::sync::{Arc, Mutex as StdMutex};
+
+    #[test]
+    fn ie2_online_game_query_ticket_and_errors() {
+        // `?game=` only for IE2, so IE1 calls stay what older servers know.
+        assert_eq!(online_url_in("https://api.x/", "/v1/online/friends", "ie1"), "https://api.x/v1/online/friends");
+        assert_eq!(online_url_in("https://api.x", "/v1/online/friends", "ie2"), "https://api.x/v1/online/friends?game=ie2");
+        assert_eq!(online_url_in("https://api.x", "/v1/online/a?b=1", "ie2"), "https://api.x/v1/online/a?b=1&game=ie2");
+        assert_eq!(online_game_of("yeef"), Some(ONLINE_GAME_IE1));
+        assert_eq!(online_game_of("BEBF"), Some(ONLINE_GAME_IE2));
+        assert_eq!(online_game_of("BEEP"), None);
+        assert_eq!(online_game_of("YEEJ"), None);
+        assert!(parse_online_game("ie3").is_err());
+        assert_eq!(online_looks_of(ONLINE_GAME_IE2), &[ONLINE_DEFAULT_LOOK]);
+        // The ticket names the cartridge played for IE2 only (Feu and Glace share one character).
+        assert_eq!(ticket_body("ie2", Some("bebf")), Some(serde_json::json!({ "cartridge": "BEBF" })));
+        assert_eq!(ticket_body("ie1", Some("YEEF")), None);
+        assert_eq!(ticket_body("ie2", None), None);
+        let code = |status, body: &str| crate::error::code_of(&map_http_error(status, None, body));
+        for (status, body, want) in [
+            (StatusCode::FORBIDDEN, r#"{"error":"game_not_enabled","game":"ie2"}"#, "online.errors.gameNotEnabled"),
+            (StatusCode::BAD_REQUEST, r#"{"error":"unsupported_cartridge","reason":"game_not_enabled"}"#, "online.errors.gameNotEnabled"),
+            (StatusCode::BAD_REQUEST, r#"{"error":"unsupported_cartridge"}"#, "online.errors.unsupportedCartridge"),
+            (StatusCode::BAD_REQUEST, r#"{"error":"unsupported_game"}"#, "online.errors.unsupportedGame"),
+            (StatusCode::BAD_REQUEST, r#"{"error":"wrong_game"}"#, "online.errors.wrongGame"),
+            (StatusCode::BAD_REQUEST, r#"{"error":"pvp_unavailable"}"#, "online.errors.pvpUnavailable"),
+            (StatusCode::UNPROCESSABLE_ENTITY, r#"{"error":"ie2_online_only"}"#, "online.errors.ie2OnlineOnly"),
+            (StatusCode::BAD_REQUEST, r#"{"error":"cartridge_mismatch"}"#, "online.errors.cartridgeMismatch"),
+            (StatusCode::BAD_REQUEST, r#"{"error":"avatar_unsupported"}"#, "online.errors.avatarUnsupported"),
+        ] {
+            assert_eq!(code(status, body).as_deref(), Some(want), "{body}");
+        }
+        // Status: game details read, an older server's missing `avatar` read as IE1-only.
+        let w: WireOnlineStatus = serde_json::from_str(
+            r#"{"enabled":true,"games":["ie1","ie2"],"game_details":[{"game":"ie1","cartridges":["YEEF"],"looks":[1,2],"pvp":true,"min_protocol_version":1},{"game":"ie2","cartridges":["BEEF","BEBF"],"looks":[1],"pvp":false,"avatar":false,"min_protocol_version":2}]}"#,
+        )
+        .unwrap();
+        let details: Vec<OnlineGameDetails> = w.game_details.into_iter().map(Into::into).collect();
+        assert!(details[0].avatar && details[0].pvp);
+        assert!(!details[1].avatar && !details[1].pvp);
+        assert_eq!(details[1].cartridges, vec!["BEEF", "BEBF"]);
+    }
 
     #[test]
     fn chat_moderation_codes_map_to_translated_errors() {
@@ -4132,9 +4380,11 @@ pub(crate) mod tests {
         assert!(st.enabled && st.online_players == 12 && st.max_players == 100);
         assert_eq!(st.cartridges, vec!["YEEF", "YEEP", "YEEI", "YEES"]);
 
-        // Unsupported cartridges (JP IE1, IE2, 3DS) are rejected client-side before any HTTP call.
+        // Unsupported cartridges (JP IE1, IE2 other than French, 3DS) are rejected client-side
+        // before any HTTP call; IE2 looks other than the default too.
         assert!(online_create_character(&dir, &base_url, "YEEJ", "Endou", "Raimon", None, None).is_err());
-        assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon", None, None).is_err());
+        assert!(online_create_character(&dir, &base_url, "BEEP", "Mark", "Raimon", None, None).is_err());
+        assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon", Some(10), None).is_err());
         assert!(online_create_character(&dir, &base_url, "BEES", "Mark", "Raimon", None, None).is_err());
 
         assert!(online_character_me(&dir, &base_url).unwrap().is_none());

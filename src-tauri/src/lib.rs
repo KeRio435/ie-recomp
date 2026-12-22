@@ -563,9 +563,10 @@ fn online_save_final(
     auto: std::sync::Arc<std::sync::Mutex<online_autosave::Autosave>>,
     root: PathBuf,
     base: String,
+    game: &'static str,
 ) {
     use online_autosave::Final;
-    let mut upload = |b: i32, d: &[u8]| account::online_save_upload(&root, &base, b, d);
+    let mut upload = |b: i32, d: &[u8]| account::online_save_upload_in(&root, &base, game, b, d);
     let mut tries = 0;
     loop {
         let (result, progress) = {
@@ -600,7 +601,8 @@ fn online_save_final(
     ONLINE_SAVE_RETRYING.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// « Play online » (IE1, roadmap 5.2), one step for the player: checks the cartridge and the
+/// « Play online » (IE1 roadmap 5.2, IE2 roadmap 5.8: the game is the launched cartridge's, and an
+/// IE2 session also gets `NTR_ONLINE_IE2=1`), one step for the player: checks the cartridge and the
 /// character, fetches the server's online save, asks for the one-time session ticket (which also
 /// takes the place in the waiting queue: `queued` is returned with the position and the window
 /// asks again a few seconds later), starts the local tunnel to the server and starts the game
@@ -617,21 +619,24 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         let d = dirs();
         let root = d.data.clone();
         let v = game::version();
-        if v.is_3ds() || !account::ONLINE_IE1_CARTRIDGES.contains(&v.code) {
+        // The game played online is the launched cartridge's (IE1 or IE2, roadmap 5.8).
+        let Some(online_game) = account::online_game_of(v.code).filter(|_| !v.is_3ds()) else {
             return Err(account::api_err(
                 "online.errors.unsupportedCartridge",
                 "Online mode supports European Inazuma Eleven cartridges (YEEF, YEEP, YEEI, YEES)",
             ));
-        }
+        };
+        let ie2 = online_game == account::ONLINE_GAME_IE2;
         if OPS.game.running() {
             return Err(fail("game.alreadyRunning").into());
         }
         if ONLINE_SAVE_RETRYING.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(account::api_err("online.errors.savePending", "The last online save is still waiting for the server"));
         }
-        let character = account::online_character_me(&root, &base)?
+        let character = account::online_character_me_in(&root, &base, online_game)?
             .ok_or_else(|| account::api_err("online.errors.noCharacter", "Create your online character first"))?;
-        if !character.cartridge.eq_ignore_ascii_case(v.code) {
+        // Feu and Glace are one game: an IE2 character plays on either (the launcher warns first).
+        if !character.cartridge.eq_ignore_ascii_case(v.code) && !ie2 {
             return Err(account::api_err_with(
                 "online.errors.wrongCartridge",
                 &[("character", character.cartridge.clone()), ("current", v.code.to_string())],
@@ -648,7 +653,7 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         if let Some(dir) = save_path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| fail("fs.createFailed").with("path", dir.display()).detail(e))?;
         }
-        let base_version = match account::online_save_download(&root, &base)? {
+        let base_version = match account::online_save_download_in(&root, &base, online_game)? {
             Some(copy) => {
                 if std::fs::read(&save_path).ok().as_deref() != Some(copy.data.as_slice()) {
                     if save_path.is_file() {
@@ -667,7 +672,8 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         let signal = online_autosave::signal_path(&save_path);
         online_autosave::clear_files(&signal);
         // The ticket last: it is valid 60 s and spent by the game's first connection.
-        let first = account::online_request_ticket(&root, &base)?;
+        let cartridge_code = v.code.to_string();
+        let first = account::online_request_ticket_in(&root, &base, online_game, Some(&cartridge_code))?;
         if first.status != "admitted" {
             return Ok(OnlinePlayState {
                 status: "queued".into(),
@@ -687,8 +693,8 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         // The game's reconnection (engine docs/online/IE1-RECONNECT.md): after a drop it asks the
         // tunnel for a new ticket with this per-launch key; the launcher gets it with the account.
         let refresher = {
-            let (root, base) = (root.clone(), base.clone());
-            online_tunnel::TicketRefresher::new(move || account::online_ticket_refresh(&root, &base))
+            let (root, base, code) = (root.clone(), base.clone(), cartridge_code.clone());
+            online_tunnel::TicketRefresher::new(move || account::online_ticket_refresh_in(&root, &base, online_game, Some(&code)))
         };
         let ticket_key = refresher.key().to_string();
         let tunnel = online_tunnel::start(upstream, &ws_path, Some(refresher)).map_err(|e| account::api_err_with("online.errors.tunnelFailed", &[("detail", e.to_string())], "Could not open the local online connection"))?;
@@ -700,14 +706,14 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         let reserved = OPS.reserve_game().map_err(fail)?;
         let app_settings = settings::load(&d.data);
         let mut pending_ticket = Some(ticket);
-        let (env_root, env_base, env_save, env_signal, character_id) =
-            (root.clone(), base.clone(), save_path.clone(), signal.clone(), character.id.clone());
+        let (env_root, env_base, env_save, env_signal, character_id, env_code) =
+            (root.clone(), base.clone(), save_path.clone(), signal.clone(), character.id.clone(), cartridge_code.clone());
         let (mut spawn, exe_shown) = ds_spawner(&d, v, sdk.as_ref(), &app_settings, exe, move |cmd| {
             let ticket = match pending_ticket.take() {
                 Some(t) => t,
                 // A restart from the pause menu: the first ticket is spent, ask for another.
                 None => {
-                    let next = account::online_request_ticket(&env_root, &env_base).map_err(std::io::Error::other)?;
+                    let next = account::online_request_ticket_in(&env_root, &env_base, online_game, Some(&env_code)).map_err(std::io::Error::other)?;
                     next.ticket.filter(|_| next.status == "admitted").ok_or_else(|| std::io::Error::other("server full: waiting queue"))?
                 }
             };
@@ -719,6 +725,12 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
                 .env("NTR_ONLINE_TICKET_URL", &ticket_url)
                 .env("NTR_ONLINE_TICKET_KEY", &ticket_key)
                 .env_remove("NTR_ONLINE_RECONNECT_MATCH_ID");
+            // IE2 online (engine docs/online/IE2-HOOKS.md): the engine turns its IE2 hooks on.
+            if ie2 {
+                cmd.env("NTR_ONLINE_IE2", "1");
+            } else {
+                cmd.env_remove("NTR_ONLINE_IE2");
+            }
             for (name, value) in &prefs_env {
                 cmd.env(name, value);
             }
@@ -733,7 +745,7 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
         let watcher = {
             let (auto, stop, app, root, base) = (auto.clone(), stop.clone(), app.clone(), root.clone(), base.clone());
             std::thread::spawn(move || {
-                let mut upload = |b: i32, d: &[u8]| account::online_save_upload(&root, &base, b, d);
+                let mut upload = |b: i32, d: &[u8]| account::online_save_upload_in(&root, &base, online_game, b, d);
                 while !stop.load(std::sync::atomic::Ordering::SeqCst) {
                     let changed = {
                         let mut a = auto.lock().unwrap_or_else(|e| e.into_inner());
@@ -757,7 +769,7 @@ async fn online_play(app: tauri::AppHandle) -> Result<OnlinePlayState, String> {
             // The last save at once, only if it changed since the last one sent.
             let app = app.clone();
             ONLINE_SAVE_RETRYING.store(true, std::sync::atomic::Ordering::SeqCst);
-            std::thread::spawn(move || online_save_final(app, auto, root, base));
+            std::thread::spawn(move || online_save_final(app, auto, root, base, online_game));
         });
         finish_play(app, on_play, reserved, child, spawn, Some(on_exit));
         Ok(OnlinePlayState {
@@ -2405,6 +2417,13 @@ async fn cloud_sync_all(group: Option<String>) -> Result<cloud::SyncAllResult, S
     .map_err(|e| e.to_string())?
 }
 
+/// Chooses the online game of the Multiplayer side (`ie1`, `ie2`): the account calls that follow
+/// are about this game's character (`?game=`).
+#[tauri::command]
+fn online_set_game(game: String) -> Result<String, String> {
+    account::set_online_game(&game).map(str::to_string)
+}
+
 #[tauri::command]
 async fn online_status() -> Result<account::OnlineServerStatus, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -2796,7 +2815,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_set_look, online_set_avatar, avatar_catalog, avatar_preview, online_preferences, online_set_preferences, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_save_progress, online_submit_report])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_set_game, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_set_look, online_set_avatar, avatar_catalog, avatar_preview, online_preferences, online_set_preferences, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_save_progress, online_submit_report])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }

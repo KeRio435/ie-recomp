@@ -3127,7 +3127,7 @@ describe("Online character look", () => {
       assert.equal(typeof cat.online?.errors?.badLook, "string");
     }
     const hub = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
-    assert.match(hub, /onlineCreateCharacter\(game\.id, charName, teamName, newLook\)/);
+    assert.match(hub, /onlineCreateCharacter\(game\.id, charName, teamName, oneLook \? DEFAULT_LOOK : newLook\)/);
     assert.match(hub, /onlineSetLook\(lookDraft\)/);
     // Names only: no picture of a character in the launcher.
     const look = readFileSync(join(srcDir, "components", "OnlineLook.tsx"), "utf8");
@@ -3224,6 +3224,38 @@ describe("src/lib/editorRules.ts: match objectives and formation points", () => 
       const ed = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8")).editor;
       for (const k of ["goals", "lead", "hold", "steal", "other"]) assert.equal(typeof ed.objectives?.[k], "string", `${loc}: editor.objectives.${k}`);
       for (const k of ["formations", "fmKeys", "fmNote", "experimental", "ruleShared", "firstHalfNote"]) assert.equal(typeof ed[k], "string", `${loc}: editor.${k}`);
+    }
+  });
+});
+
+describe("IE2 online (roadmap 5.8)", () => {
+  test("the Multiplayer side offers IE1 / IE2 from the server, scopes account calls and launches IE2 online", () => {
+    const cloud = readFileSync(join(srcDir, "lib", "cloud.ts"), "utf8");
+    assert.match(cloud, /ie2: \["BEEF", "BEBF"\]/);
+    assert.match(cloud, /invoke\("online_set_game", \{ game \}\)/);
+    assert.match(cloud, /export function isOtherIe2Edition/);
+    const multi = readFileSync(join(srcDir, "pages", "Multiplayer.tsx"), "utf8");
+    // The choice only when the server opens more than one game; the hub waits for the game to be set.
+    assert.match(multi, /openGames\.length > 1 && .*<GamePick/);
+    assert.match(multi, /gameSet === onlineGame/);
+    const hub = readFileSync(join(srcDir, "components", "AccountCloud.tsx"), "utf8");
+    // No PvP, look picker or avatar editor where the server does not offer them.
+    assert.match(hub, /section === "matches" && pvp/);
+    assert.match(hub, /\{hasAvatar && \(/);
+    assert.match(hub, /oneLook \? \(/);
+    // Feu ↔ Glace warns with « Don't show this message again », never blocks.
+    assert.match(hub, /isOtherIe2Edition\(game\.id, character\.cartridge\)/);
+    assert.match(hub, /warnOtherVersion: false/);
+    const lib = readFileSync(join(srcDir, "..", "src-tauri", "src", "lib.rs"), "utf8");
+    assert.match(lib, /cmd\.env\("NTR_ONLINE_IE2", "1"\)/);
+    assert.match(lib, /online_request_ticket_in\(&root, &base, online_game, Some\(&cartridge_code\)\)/);
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      for (const k of ["gameNotEnabled", "unsupportedGame", "wrongGame", "pvpUnavailable", "ie2OnlineOnly", "ie1OnlineOnly", "cartridgeMismatch", "avatarUnsupported"]) {
+        assert.equal(typeof cat.online?.errors?.[k], "string", `${loc}: online.errors.${k}`);
+      }
+      for (const k of ["editionTitle", "editionText", "oneLook"]) assert.equal(typeof cat.online?.ie2?.[k], "string", `${loc}: online.ie2.${k}`);
+      for (const k of ["label", "ie1", "ie2"]) assert.equal(typeof cat.multi?.games?.[k], "string", `${loc}: multi.games.${k}`);
     }
   });
 });

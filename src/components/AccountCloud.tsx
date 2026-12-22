@@ -10,6 +10,7 @@ import { ago, playTime, size, versionText } from "../lib/format";
 import { CartLabel, LookPicker, useLookName } from "./OnlineLook";
 import { AvatarBadge, AvatarEditor } from "./OnlineAvatar";
 import type { Game, Save } from "../data/types";
+import { launcherSettings, setLauncherSettings } from "../data/source";
 import {
   CLOUD_CHANGED,
   GAME_STARTED,
@@ -48,6 +49,9 @@ import {
   onlineSetLook,
   onlineSetAvatar,
   type OnlineAvatar,
+  type OnlineGame,
+  type OnlineGameDetails,
+  isOtherIe2Edition,
   DEFAULT_LOOK,
   onlineCreateClub,
   onlineFriends,
@@ -921,11 +925,17 @@ export type OnlineSection = "play" | "profile" | "friends" | "club" | "matches";
 /** The Multiplayer side's content (IE1 Online): one mounted hub, the page shown by `section`. */
 export function OnlineHub({
   game,
+  onlineGame = "ie1",
+  details,
   status,
   section,
   onAccount,
 }: {
   game: Game;
+  /** The online game of the side (IE1 or IE2); the account calls are already set to it. */
+  onlineGame?: OnlineGame;
+  /** What this game offers online (looks, PvP, avatars); IE1's full set when absent. */
+  details?: OnlineGameDetails;
   status: AccountStatus;
   section: OnlineSection;
   /** Opens the Account page (age, e-mail). */
@@ -972,6 +982,18 @@ export function OnlineHub({
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const lookName = useLookName();
+  // IE2 has PvP, several looks and avatars only when the server says so (roadmap 5.8).
+  const pvp = details?.pvp ?? onlineGame === "ie1";
+  const hasAvatar = details?.avatar ?? onlineGame === "ie1";
+  const oneLook = (details?.looks.length ?? (onlineGame === "ie1" ? 2 : 1)) <= 1;
+  // Feu ↔ Glace: one game, one world; the launcher warns before playing (never blocks), unless
+  // the player ticked « Don't show this message again » (Settings › Advanced turns it back on).
+  const [editionAsk, setEditionAsk] = useState(false);
+  const [editionDontAsk, setEditionDontAsk] = useState(false);
+  const editionName = (code: string) => {
+    const v = versionText(t, code);
+    return [v.game, v.region].filter(Boolean).join(" — ") || code;
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1004,8 +1026,8 @@ export function OnlineHub({
     try {
       const [st, live, lb] = await Promise.all([
         onlineStatus(),
-        onlineLiveMatches().catch(() => null),
-        onlineLeaderboard().catch(() => null),
+        pvp ? onlineLiveMatches().catch(() => null) : Promise.resolve(null),
+        pvp ? onlineLeaderboard().catch(() => null) : Promise.resolve(null),
       ]);
       if (!mounted.current) return;
       setServer(st);
@@ -1017,7 +1039,7 @@ export function OnlineHub({
         setCharacter(ch);
         if (ch) {
           const [mine] = await Promise.all([
-            onlineMyMatches().catch(() => null),
+            pvp ? onlineMyMatches().catch(() => null) : Promise.resolve(null),
             loadSocialForCharacter(),
           ]);
           if (mounted.current) setMyMatches(mine);
@@ -1039,7 +1061,7 @@ export function OnlineHub({
     } catch (e) {
       if (mounted.current) setError(cloudErrorText(e, t));
     }
-  }, [status.configured, status.signedIn, loadSocialForCharacter, t]);
+  }, [status.configured, status.signedIn, loadSocialForCharacter, pvp, t]);
 
   useEffect(() => {
     void loadAll();
@@ -1253,12 +1275,12 @@ export function OnlineHub({
     setBusy(true);
     setError(null);
     try {
-      const created = await onlineCreateCharacter(game.id, charName, teamName, newLook);
+      const created = await onlineCreateCharacter(game.id, charName, teamName, oneLook ? DEFAULT_LOOK : newLook);
       if (!mounted.current) return;
       setCharacter(created);
       setCharName("");
       setTeamName("");
-      onlineMyMatches()
+      if (pvp) onlineMyMatches()
         .then((mine) => {
           if (mounted.current) setMyMatches(mine);
         })
@@ -1353,6 +1375,28 @@ export function OnlineHub({
     }
   };
 
+  // « Play online »: the other IE2 edition than the character's asks first (Feu ↔ Glace).
+  const startPlay = async () => {
+    if (character && isOtherIe2Edition(game.id, character.cartridge)) {
+      const warn = await launcherSettings().then((c) => c.warnOtherVersion !== false).catch(() => true);
+      if (!mounted.current) return;
+      if (warn) {
+        setEditionDontAsk(false);
+        setEditionAsk(true);
+        return;
+      }
+    }
+    void attemptPlay(true);
+  };
+
+  const playOtherEdition = () => {
+    setEditionAsk(false);
+    if (editionDontAsk) {
+      launcherSettings().then((c) => setLauncherSettings({ ...c, warnOtherVersion: false })).catch(() => {});
+    }
+    void attemptPlay(true);
+  };
+
   const cancelQueue = async () => {
     stopQueueTimer();
     setPlayPhase("idle");
@@ -1441,11 +1485,15 @@ export function OnlineHub({
           <input className="field sm" required maxLength={24} value={teamName} onChange={(e) => setTeamName(e.target.value)} />
         </label>
       </div>
-      <div className="mp-look">
-        <span className="cloud-field-label"><span>{t("online.look.title")}</span></span>
-        <LookPicker value={newLook} disabled={busy} onPick={setNewLook} />
-        <p className="cloud-muted">{t("online.look.hint")}</p>
-      </div>
+      {oneLook ? (
+        <p className="cloud-muted">{t("online.ie2.oneLook")}</p>
+      ) : (
+        <div className="mp-look">
+          <span className="cloud-field-label"><span>{t("online.look.title")}</span></span>
+          <LookPicker value={newLook} looks={details?.looks} disabled={busy} onPick={setNewLook} />
+          <p className="cloud-muted">{t("online.look.hint")}</p>
+        </div>
+      )}
       <div>
         <Sk size="lg" on icon="jersey" type="submit" disabled={busy || !charName.trim() || !teamName.trim()}>
           {t("online.createCharacterButton")}
@@ -1473,7 +1521,7 @@ export function OnlineHub({
               <b className="mp-hero-name">{character.name}</b>
               <div className="mp-hero-meta">
                 <span>{character.teamName}</span>
-                <Tag tone="info" title={t("online.look.title")}>{lookName(character.look)}</Tag>
+                {!oneLook && <Tag tone="info" title={t("online.look.title")}>{lookName(character.look)}</Tag>}
                 <CartLabel code={character.cartridge} />
               </div>
               {friends && (onlineFriendsCount > 0 || incomingCount > 0) && (
@@ -1492,7 +1540,7 @@ export function OnlineHub({
                   label={playPhase === "checking" ? t("multi.home.connecting") : playPhase === "playing" ? t("multi.home.playing") : playError ? t("online.play.retry") : t("online.play.button")}
                   busy={playPhase === "checking"}
                   disabled={blocker !== null || playPhase !== "idle" || server?.enabled === false}
-                  onClick={() => void attemptPlay(true)}
+                  onClick={() => void startPlay()}
                 />
               )}
             </div>
@@ -1510,6 +1558,20 @@ export function OnlineHub({
           </div>
           {blocker === "age" && <div className="cloud-bar-err">{t("online.play.needAge")} <Sk size="sm" icon="lock" onClick={onAccount}>{t("account.openAccount")}</Sk></div>}
           {blocker === "email" && <div className="cloud-bar-err">{t("online.play.needEmail")} <Sk size="sm" icon="lock" onClick={onAccount}>{t("account.openAccount")}</Sk></div>}
+          {editionAsk && (
+            <div className="cloud-bar-note mp-edition" role="alertdialog" aria-label={t("online.ie2.editionTitle")}>
+              <b>{t("online.ie2.editionTitle")}</b>
+              <p>{t("online.ie2.editionText", { character: editionName(character.cartridge), game: editionName(game.id) })}</p>
+              <label className="dont-ask">
+                <input type="checkbox" checked={editionDontAsk} onChange={(e) => setEditionDontAsk(e.target.checked)} />
+                <span>{t("saves.dontAskAgain")}</span>
+              </label>
+              <div className="mp-look-actions">
+                <Sk size="sm" on icon="bolt" onClick={playOtherEdition}>{t("saves.playAnyway")}</Sk>
+                <Sk size="sm" onClick={() => setEditionAsk(false)}>{t("app.cancel")}</Sk>
+              </div>
+            </div>
+          )}
           {blocker === "cartridge" && <div className="cloud-bar-err">{t("online.play.wrongGame", { character: versionText(t, character.cartridge).region, current: versionText(t, game.id).region })}</div>}
           {playPhase === "queued" && playQueue && (
             <div className="cloud-bar-note">
@@ -1536,6 +1598,10 @@ export function OnlineHub({
               </div>
               {character.createdAt && <small className="cloud-muted">{t("multi.profile.since")} {formatDate(character.createdAt, i18n.language)}</small>}
             </div>
+            {oneLook ? (
+              <p className="cloud-muted">{t("online.ie2.oneLook")}</p>
+            ) : (
+              <>
             <div className="mp-look">
               <div className="mp-look-head">
                 <span>{t("online.look.title")}</span>
@@ -1558,6 +1624,10 @@ export function OnlineHub({
               )}
               {lookNote && <div className="cloud-bar-note">{lookNote}</div>}
             </div>
+              </>
+            )}
+            {hasAvatar && (
+              <>
             <div className="mp-look mp-avatar">
               <div className="mp-look-head">
                 <span>{t("online.avatar.title")}</span>
@@ -1578,6 +1648,8 @@ export function OnlineHub({
                 </div>
               )}
             </div>
+              </>
+            )}
           </div>
 
           <div className="cloud-section mp-save">
@@ -1604,7 +1676,7 @@ export function OnlineHub({
             <p className="opt-note">{t("multi.save.rules")}</p>
           </div>
 
-          {myMatches && played > 0 && (
+          {pvp && myMatches && played > 0 && (
             <div className="cloud-section pvp-rating" role="region" aria-label={t("online.pvp.ratingTitle")}>
               <div className="pvp-head">
                 <h3>{t("online.pvp.ratingTitle")}</h3>
@@ -1931,7 +2003,7 @@ export function OnlineHub({
         </>
       )))}
 
-      {section === "matches" && (
+      {section === "matches" && pvp && (
         <>
           {pvpError && <div className="cloud-bar-err">{pvpError}</div>}
       {hasCharacter && myMatches && (

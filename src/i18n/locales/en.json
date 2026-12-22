@@ -2048,7 +2048,15 @@
       "friendRequestsClosed": "This player does not accept friend requests.",
       "friendRequestsFriendsOfFriends": "This player only accepts requests from friends of their friends.",
       "globalChatAge": "Global chat opens at 16.",
-      "badPreference": "This choice is not available."
+      "badPreference": "This choice is not available.",
+      "gameNotEnabled": "This game is not open online on this server yet.",
+      "unsupportedGame": "This game does not play online.",
+      "wrongGame": "This player is playing another game: you can only meet players of the same game.",
+      "pvpUnavailable": "Online matches are not available for this game yet.",
+      "ie2OnlineOnly": "This online character takes Inazuma Eleven 2 saves only.",
+      "ie1OnlineOnly": "This online character takes Inazuma Eleven saves only.",
+      "cartridgeMismatch": "This cartridge cannot play this online character (another game or another language).",
+      "avatarUnsupported": "Made-to-measure characters are not available for this game yet."
     },
     "play": {
       "title": "Play online",
@@ -2130,6 +2138,11 @@
       "14": "Celia Hills",
       "15": "Silvia Woods",
       "30": "Jude Sharp"
+    },
+    "ie2": {
+      "editionTitle": "Another edition of Inazuma Eleven 2",
+      "editionText": "Your online character was created with {{character}}. You are launching {{game}}. Both editions share the same world and the same online save, so you can play anyway.",
+      "oneLook": "In Inazuma Eleven 2, your character looks like your team captain (one look for now)."
     }
   },
   "multi": {
@@ -2157,7 +2170,8 @@
       "online": "Inazuma Eleven · Europe",
       "character": "Your player, your look, your save",
       "friends": "Players you know",
-      "account": "Sign-in, profile, devices"
+      "account": "Sign-in, profile, devices",
+      "onlineIe2": "Inazuma Eleven 2 · France"
     },
     "loading": "Loading…",
     "unavailableTitle": "Multiplayer unavailable",
@@ -2171,7 +2185,8 @@
       "desc": "Multiplayer plays with a European Inazuma Eleven cartridge (French, English, Italian or Spanish; regions are mixed online):",
       "switch": "You have one: switch to it.",
       "none": "You have none of them yet: add your own cartridge.",
-      "add": "Add a cartridge"
+      "add": "Add a cartridge",
+      "descIe2": "Inazuma Eleven 2 is played online with the French cartridges, Firestorm (Tempête de Feu) or Blizzard (Tempête de Glace): both share one world and one online save."
     },
     "server": {
       "title": "Server",
@@ -2229,6 +2244,11 @@
       "connecting": "Connecting…",
       "playing": "In game",
       "queued": "Server full: you're number {{position}} of {{total}} in the queue. The game starts by itself."
+    },
+    "games": {
+      "label": "Online game",
+      "ie1": "Inazuma Eleven",
+      "ie2": "Inazuma Eleven 2"
     }
   }
 }

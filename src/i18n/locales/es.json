@@ -2048,7 +2048,15 @@
       "friendRequestsClosed": "Este jugador no acepta solicitudes de amistad.",
       "friendRequestsFriendsOfFriends": "Este jugador solo acepta solicitudes de amigos de sus amigos.",
       "globalChatAge": "El chat global se abre a los 16 años.",
-      "badPreference": "Esta opción no está disponible."
+      "badPreference": "Esta opción no está disponible.",
+      "gameNotEnabled": "Este juego aún no está abierto en línea en este servidor.",
+      "unsupportedGame": "Este juego no se juega en línea.",
+      "wrongGame": "Este jugador está en otro juego: solo puedes encontrarte con jugadores del mismo juego.",
+      "pvpUnavailable": "Los partidos en línea aún no están disponibles para este juego.",
+      "ie2OnlineOnly": "Este personaje en línea solo acepta partidas guardadas de Inazuma Eleven 2.",
+      "ie1OnlineOnly": "Este personaje en línea solo acepta partidas guardadas de Inazuma Eleven.",
+      "cartridgeMismatch": "Este cartucho no puede jugar con este personaje en línea (otro juego u otro idioma).",
+      "avatarUnsupported": "El personaje a medida aún no está disponible para este juego."
     },
     "play": {
       "title": "Jugar en línea",
@@ -2130,6 +2138,11 @@
       "14": "Celia Hills",
       "15": "Silvia Woods",
       "30": "Jude Sharp"
+    },
+    "ie2": {
+      "editionTitle": "Otra edición de Inazuma Eleven 2",
+      "editionText": "Tu personaje en línea se creó con {{character}}. Estás iniciando {{game}}. Las dos ediciones comparten el mismo mundo y la misma partida en línea: puedes jugar de todos modos.",
+      "oneLook": "En Inazuma Eleven 2, tu personaje tiene el aspecto del capitán de tu equipo (un solo aspecto por ahora)."
     }
   },
   "multi": {
@@ -2157,7 +2170,8 @@
       "online": "Inazuma Eleven · Europa",
       "character": "Tu jugador, tu aspecto, tu partida",
       "friends": "Los jugadores que conoces",
-      "account": "Inicio de sesión, perfil, dispositivos"
+      "account": "Inicio de sesión, perfil, dispositivos",
+      "onlineIe2": "Inazuma Eleven 2 · Francia"
     },
     "loading": "Cargando…",
     "unavailableTitle": "Multijugador no disponible",
@@ -2171,7 +2185,8 @@
       "desc": "El multijugador se juega con un cartucho europeo de Inazuma Eleven (francés, inglés, italiano o español; en línea las regiones se mezclan):",
       "switch": "Tienes uno: cambia a él.",
       "none": "Todavía no tienes ninguno: añade tu propio cartucho.",
-      "add": "Añadir un cartucho"
+      "add": "Añadir un cartucho",
+      "descIe2": "Inazuma Eleven 2 se juega en línea con los cartuchos franceses Tempête de Feu o Tempête de Glace: ambos comparten el mismo mundo y la misma partida en línea."
     },
     "server": {
       "title": "Servidor",
@@ -2229,6 +2244,11 @@
       "connecting": "Conectando…",
       "playing": "En juego",
       "queued": "Servidor lleno: eres el número {{position}} de {{total}} en la cola. El juego se inicia solo."
+    },
+    "games": {
+      "label": "Juego en línea",
+      "ie1": "Inazuma Eleven",
+      "ie2": "Inazuma Eleven 2"
     }
   }
 }
