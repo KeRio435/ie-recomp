@@ -125,7 +125,11 @@ function useLargeArt(id: ArtId): LargeArt | null {
     let p = largeWaiting.get(key);
     if (!p) {
       p = invoke<LargeArt | null>("art_large", { id })
-        .then((l) => { if (of === gen) large.set(key, l); }).catch(() => {}).finally(() => largeWaiting.delete(key));
+        .then(async (l) => {
+          // Loaded before it takes the small one's place: no empty frame in between.
+          if (l) { const img = new Image(); img.src = convertFileSrc(l.path); await img.decode(); }
+          if (of === gen) large.set(key, l);
+        }).catch(() => {}).finally(() => largeWaiting.delete(key));
       largeWaiting.set(key, p);
     }
     void p.then(() => { if (alive) refresh((n) => n + 1); });
