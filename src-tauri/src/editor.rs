@@ -1183,7 +1183,7 @@ fn varint_read(p: &[u8], at: &mut usize) -> Option<u64> {
 
 /// What a BPS patch makes of `source` (to read the mod back; None if it is not for it).
 #[cfg(test)]
-fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
     if patch.len() < 16 || &patch[..4] != b"BPS1" || crc32fast::hash(&patch[..patch.len() - 4]).to_le_bytes() != patch[patch.len() - 4..] {
         return None;
     }
@@ -1232,7 +1232,7 @@ fn bps_apply(patch: &[u8], source: &[u8]) -> Option<Vec<u8>> {
 // ---------- the mod ----------
 
 /// `cartridge` is the copy of a cartridge (`cartridge/ie2firestorm.nds`): the versions share these tables.
-fn load_tables(cartridge: &Path) -> Result<Tables, String> {
+pub(crate) fn load_tables(cartridge: &Path) -> Result<Tables, String> {
     let file = std::fs::File::open(cartridge).map_err(|_| fail("editor.noCartridge"))?;
     let mut nds = NdsFile::from_reader(file).map_err(|_| fail("editor.notIe2"))?;
     Tables::from_nds(&mut nds).ok_or_else(|| String::from(fail("editor.notIe2")))

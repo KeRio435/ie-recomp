@@ -7,6 +7,8 @@ import { gameName, gameOfCode, openFolder } from "../data/source";
 import { cartridgeLanguages, cartridgeLanguagesCompact } from "../lib/format";
 import type { Mod } from "../data/types";
 import { modalOpen, usePageKeys } from "../lib/nav";
+import { Randomizer } from "../components/Randomizer";
+import type { RandomizerResult } from "../data/source";
 import "../styles/comfort.css";
 
 /** Checks whether an enabled mod can move earlier (-1) or later (+1) in load order. */
@@ -36,10 +38,16 @@ type Props = {
   onMove: (id: string, step: 1 | -1) => void;
   /** How many mods are uninstalled (kept aside), and opens their list. */
   deleted: number; onDeleted: () => void;
+  /** Mods › Randomizer is offered (Solo, an IE1 or IE2 cartridge the editor knows). */
+  randomizer?: boolean;
+  /** A randomizer mod was made and enabled; an error to show. */
+  onRandomized?: (r: RandomizerResult) => void; onError?: (e: unknown) => void;
 };
 
-export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, onDeleted }: Props) {
+export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, onDeleted, randomizer, onRandomized, onError }: Props) {
   const { t } = useTranslation();
+  const [view, setView] = useState<"mods" | "randomizer">("mods");
+  const rando = !!randomizer && view === "randomizer";
   const [sel, setSel] = useState(mods[0]?.id);
   // A mod (folder or .zip) dragged onto the window gets installed.
   const [over, setOver] = useState(false);
@@ -137,18 +145,28 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
   return (
     <>
       <div className="ttl">
-        <h1>{t("mods.title")}</h1>
-        <span>{t("mods.installed", { count: mods.length })} · {t("mods.active", { count: order.length })}</span>
-        {conflictCount > 0 && (
+        <h1>{t("mods.title")}{rando && <span className="crumb"> › {t("randomizer.title")}</span>}</h1>
+        {!rando && <span>{t("mods.installed", { count: mods.length })} · {t("mods.active", { count: order.length })}</span>}
+        {!rando && conflictCount > 0 && (
           <Tag tone="conflict" className="mod-conflict-pill" title={t("mods.conflictTitle")}>{t("mods.conflict")} · {conflictCount}</Tag>
         )}
       </div>
       <div className="tools">
-        {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("mods.deletedButton", { count: deleted })}</Sk>}
-        <Sk size="sm" icon="folder" onClick={() => openFolder("mods")}>{t("mods.folder")}</Sk>
-        <Sk size="sm" icon="import" onClick={() => onInstall()}>{t("mods.install")}</Sk>
+        {randomizer && (
+          <div className="seg mods-views" role="tablist">
+            <Sk size="sm" icon="mods" on={!rando} onClick={() => setView("mods")}>{t("randomizer.tabMods")}</Sk>
+            <Sk size="sm" on={rando} onClick={() => setView("randomizer")}><span aria-hidden="true">🎲</span> {t("randomizer.tab")}</Sk>
+          </div>
+        )}
+        {!rando && <>
+          {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("mods.deletedButton", { count: deleted })}</Sk>}
+          <Sk size="sm" icon="folder" onClick={() => openFolder("mods")}>{t("mods.folder")}</Sk>
+          <Sk size="sm" icon="import" onClick={() => onInstall()}>{t("mods.install")}</Sk>
+        </>}
       </div>
-      {!m ? (
+      {rando ? (
+        <Randomizer mods={mods} onGenerated={(r) => onRandomized?.(r)} onError={(e) => onError?.(e)} />
+      ) : !m ? (
         <div className="page mods-empty">
           <button type="button" className={`empty-card drop-empty${over ? " over" : ""}`} onClick={() => onInstall()}
             onDragOver={onDropZoneDragOver} onDragLeave={onDropZoneDragLeave} onDrop={onDropZoneDrop}>
@@ -195,6 +213,7 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                     {txt(x, x.name)}
                     {x.hasUpdate && <Tag tone="solid">{t("mods.update")}</Tag>}
                     {x.builtin && <Tag tone="solid">{t("mods.builtin")}</Tag>}
+                    {x.randomizer && <Tag tone="info" title={t("randomizer.title")}>🎲 {t("randomizer.seedTag", { seed: x.randomizer })}</Tag>}
                     {hasConflicts && <Tag tone="conflict" title={t("mods.conflictTitle")}>{t("mods.conflict")} · {filesInConflict}</Tag>}
                   </b>
                   <small>{txt(x, x.description)}</small>

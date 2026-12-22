@@ -38,6 +38,8 @@ export interface Save {
   marks?: SaveMarks;
   /** Unlocked achievement identifiers read from a 3DS edition's achievements.json and verified save. */
   unlockedAchievements?: string[];
+  /** The seed of the randomizer mod it was last played with (a badge). */
+  randomizer?: string;
 }
 
 export interface Mod {
@@ -61,6 +63,8 @@ export interface Mod {
   games?: string[];
   /** Enabled, and other enabled mods replace some of the same files (Rust mods.rs). */
   conflicts?: ModConflict[];
+  /** Made by the randomizer (Mods › Randomizer, Rust randomizer.rs): its seed. */
+  randomizer?: string;
 }
 
 /** Two enabled mods replace the same files: the game takes the one later in the load order. */

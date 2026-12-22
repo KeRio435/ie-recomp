@@ -27,6 +27,9 @@ pub struct ModInfo {
     pub games: Vec<String>,
     /// Enabled, and another enabled mod replaces some of the same files (`conflicts`).
     pub conflicts: Vec<Conflict>,
+    /// Made by the launcher's randomizer (its `randomizer.json`): the seed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub randomizer: Option<String>,
 }
 
 /// Two enabled mods replace the same files: the game takes the one later in the list
@@ -239,7 +242,8 @@ pub fn list_all_for(root: &Path, v: &crate::cartridge::Version) -> Vec<ModInfo> 
             let name = Some(get("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone());
             let language = if get("type") == "translation" { get("language") } else { String::new() };
             let games = codes(&get("game")).into_iter().map(String::from).collect();
-            Some(ModInfo { enabled: enabled.contains(&id), name, version: get("version"), author: get("author"), description: get("description"), id, builtin: false, language, games, conflicts: Vec::new() })
+            let randomizer = if zip { None } else { crate::randomizer::manifest_of(&e.path()).map(|m| m.seed) };
+            Some(ModInfo { enabled: enabled.contains(&id), name, version: get("version"), author: get("author"), description: get("description"), id, builtin: false, language, games, conflicts: Vec::new(), randomizer })
         })
         .collect();
     out.sort_by_key(|m| (enabled.iter().position(|e| *e == m.id).unwrap_or(usize::MAX), sort_key(&m.name)));

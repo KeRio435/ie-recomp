@@ -12,6 +12,7 @@ pub mod catalog;
 pub mod cli;
 pub mod cloud;
 pub mod editor;
+pub mod randomizer;
 pub mod editor_3ds;
 pub mod error;
 pub mod game;
@@ -95,7 +96,21 @@ fn set_game_settings(changes: std::collections::BTreeMap<String, String>) -> Res
 /// version shown ("Tempête de Glace") and the labels of its two buttons (server, get the game).
 #[tauri::command]
 fn discord_text(text: String, game: Option<String>, buttons: Option<[String; 2]>) {
-    discord::set_text(discord::Text { details: text, game: game.unwrap_or_default(), buttons: buttons.unwrap_or_default() });
+    let mut game = game.unwrap_or_default();
+    // The randomizer's seed beside the version played, so friends can play the same run.
+    if let Some(seed) = (!game.is_empty()).then(|| randomizer::enabled_seed(&root(), game::version())).flatten() {
+        game = discord_with_seed(&game, &seed);
+    }
+    discord::set_text(discord::Text { details: text, game, buttons: buttons.unwrap_or_default() });
+}
+
+/// "Inazuma Eleven 2 - Tempête de Feu · Randomizer hello" (Discord cuts a state at 128 bytes).
+fn discord_with_seed(game: &str, seed: &str) -> String {
+    let mut out = format!("{game} · Randomizer {seed}");
+    while out.len() > 128 {
+        out.pop();
+    }
+    out
 }
 
 #[tauri::command]
@@ -328,6 +343,12 @@ async fn play(app: tauri::AppHandle, save: Option<String>, force: Option<bool>) 
             Some(s) => game::choose_save(&root, s).map(|()| s.clone()),
             None => game::new_save(&root),
         };
+        // A save played with a randomizer mod keeps its seed (a badge in the saves).
+        if let (Ok(name), Some(seed)) = (&chosen, randomizer::enabled_seed(&root, v)) {
+            if let Err(e) = saves::write_randomizer(&d.saves().join(name), &seed) {
+                eprintln!("[randomizer] {e}");
+            }
+        }
         let (mut spawn, exe_shown) = ds_spawner(&d, v, sdk.as_ref(), &app_settings, exe, |_| Ok(()));
         let on_play = app_settings.launcher.on_play;
         let started = chosen.and_then(|name| spawn().map(|c| (c, name)).map_err(|e| fail("game.launchFailed").with("path", exe_shown.display()).detail(e).into()));
@@ -1307,6 +1328,33 @@ async fn editor_data() -> Result<editor::Data, String> {
     .await
 }
 
+/// Makes a randomizer mod (randomizer.rs) from the cartridge of the version played, installs it and turns it
+/// on (and the version's other randomizer mods off). IE1 and IE2 versions whose tables the editor knows.
+#[tauri::command]
+async fn randomizer_generate(seed: String, options: randomizer::Options) -> Result<randomizer::Generated, String> {
+    blocking(move || {
+        editor_checked()?;
+        if game::version().is_3ds() {
+            return Err(fail("editor.notIe2").into());
+        }
+        let tables = editor::load_tables(&cartridge_file(&dirs()))?;
+        randomizer::generate(&tables, &root(), game::version(), &seed, &options)
+    })
+    .await
+}
+
+/// The spoiler of a randomizer mod (what changed), read only when the player asks for it.
+#[tauri::command]
+async fn randomizer_spoiler(id: String) -> Result<String, String> {
+    blocking(move || {
+        if !id.starts_with(randomizer::ID_PREFIX) || id.contains(['/', '\\']) || id.contains("..") {
+            return Err(fail("randomizer.noSpoiler").into());
+        }
+        std::fs::read_to_string(randomizer::spoiler_path(&root(), &id)).map_err(|_| fail("randomizer.noSpoiler").into())
+    })
+    .await
+}
+
 /// The editor's Inazuma Eleven 3 page (editor_3ds.rs): the 3DS cartridge's players (with the editor
 /// mod's changes), techniques, items and experience curves. `lang`: the language the players'
 /// names are shown in (the interface's at first), when the cartridge has it.
@@ -1708,6 +1756,14 @@ fn status_of_mode(
 #[cfg(test)]
 mod status_tests {
     use super::*;
+
+    /// The randomizer's seed goes after the version in the launcher's Discord presence, within Discord's 128 bytes.
+    #[test]
+    fn discord_shows_the_randomizer_seed() {
+        assert_eq!(discord_with_seed("Inazuma Eleven 2 - Tempête de Feu", "hello"), "Inazuma Eleven 2 - Tempête de Feu · Randomizer hello");
+        let long = discord_with_seed(&"é".repeat(70), "seed");
+        assert!(long.len() <= 128 && long.starts_with('é'));
+    }
 
     /// The "Dev kit" badge (Settings › Updates and › About) shows in a portable copy (the
     /// AppImage, the tarball) and a catalog's copy too, without any request to GitHub.
@@ -2747,7 +2803,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_set_look, online_preferences, online_set_preferences, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_save_progress, online_submit_report])
+        .invoke_handler(tauri::generate_handler![version, list_saves, current_save, play, list_shots, delete_shot, list_deleted_shots, restore_shot, copy_shot, open_folder, open_link, list_mods, set_mod_enabled, move_mod, list_deleted_mods, restore_mod, import_save, duplicate_save, rename_save, export_save, delete_save, list_deleted_saves, restore_save, list_states, delete_state, install_mod, uninstall_mod, backup_settings, set_backup_settings, launcher_settings, set_launcher_settings, rebuild_game, list_backups, restore_backup, import_install, folders, readiness, kit3ds_status, prepare_status, prepare_game, cancel_prepare, update_status, update, game_settings, set_game_settings, art_dir, background, music_list, music_track, music_native, player_load, player_set, player_seek, player_status, discord_text, editor_data, randomizer_generate, randomizer_spoiler, editor_3ds_data, editor_3ds_save, editor_save, save_edit_read, save_edit_write, set_translation, versions, set_version, list_logs, read_log, export_log, copy_log, report_info, load_picture, send_report, save_report, android_status, android_licence, android_accept_licence, android_build, android_cancel, account_status, account_sign_in, account_logout, account_set_age, account_consents, account_accept_consent, account_sanctions, account_appeal_sanction, account_open_legal, account_devices, account_remove_device, account_delete, account_cancel_deletion, account_totp_setup, account_totp_enable, cloud_overview, cloud_push, cloud_pull, cloud_resolve_conflict, cloud_delete_remote, cloud_sync_all, online_status, online_live_matches, online_leaderboard, online_my_matches, online_friends, online_send_friend_request, online_accept_friend_request, online_remove_friend, online_my_club, online_create_club, online_join_club, online_leave_club, online_my_trades, online_my_coop_milestones, online_character_me, online_create_character, online_set_look, online_preferences, online_set_preferences, online_queue_join, online_queue_status, online_queue_leave, online_request_ticket, online_play, online_save_progress, online_submit_report])
         .run(tauri::generate_context!())
         .expect("could not start the launcher");
 }

@@ -11,6 +11,7 @@ import { Act, Empty, Sk } from "./components/ui";
 import { Home, Home3ds } from "./pages/Home";
 import { Saves, Saves3ds } from "./pages/Saves";
 import { Mods } from "./pages/Mods";
+import { randomizerFor } from "./lib/randomizer";
 import { Achievements } from "./pages/Achievements";
 import { Gallery } from "./pages/Gallery";
 import { Settings } from "./pages/Settings";
@@ -642,7 +643,9 @@ export default function App() {
         <NoSave running={running} error={playError} deleted={deletedSaves?.length ?? 0} onNew={play} onImport={saveActions.onImport} onDeleted={() => setFiles("deleted")} />}
       {page === "gallery" && <Gallery shots={shots} onNote={setNote} onChanged={() => loadShots().then(setShots).catch(fail)} />}
       {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
-        deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)} />}
+        deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)}
+        randomizer={solo && randomizerFor(game)} onError={fail}
+        onRandomized={(r) => { void reloadMods().catch(() => {}); setNote({ text: t("randomizer.done", { name: r.name }) }); }} />}
       {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} chosenSave={save} running={running} onNote={setNote} />)}
       {page === "settings" && <Settings key={`${mode}-${settingsAt?.n ?? 0}`} multi={!solo} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}

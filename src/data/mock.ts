@@ -9,7 +9,7 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString(
 export const saves: Save[] = [
   { id: "1", player: "Mark", team: "Raimon", chapter: 3, finished: false, level: 18, members: 16, playMinutes: 760, lastPlayed: hoursAgo(2), art: "a18" },
   { id: "2", player: "Mark", copy: 1, team: "Raimon", chapter: 2, finished: false, level: 11, members: 12, playMinutes: 425, lastPlayed: hoursAgo(26), art: "a02" },
-  { id: "3", player: "Mark", team: "Raimon", chapter: 1, finished: false, level: 1, members: 11, playMinutes: 12, lastPlayed: hoursAgo(24 * 38), art: "a13" },
+  { id: "3", player: "Mark", team: "Raimon", chapter: 1, finished: false, level: 1, members: 11, playMinutes: 12, lastPlayed: hoursAgo(24 * 38), art: "a13", randomizer: "hello" },
 ];
 
 /** Sample IE3 3DS save for browser dev preview (?game=ie3 / ?game=AXGP): mirrors real ina3O_save.dat fields. */
@@ -297,3 +297,11 @@ export const editor3ds: Editor3dsData = {
   sources: ["inazuma3_ogre/data_iz/logic/lvup_exp.dat", "en/inazuma3_ogre/data_iz/logic/unitbase.dat", "en/inazuma3_ogre/data_iz/logic/unitno.dat",
     "en/inazuma3_ogre/data_iz/logic/command.dat", "en/inazuma3_ogre/data_iz/logic/command.STR", "en/inazuma3_ogre/data_iz/logic/item.dat"],
 };
+
+/** An example spoiler of the randomizer (made-up names: never the game's). */
+export function randomizerSpoiler(seed: string): string {
+  return [`IE randomizer v1, BEEF, seed ${seed}, default options`, "[techniques]", "Player A: Technique 1 (lv 1), Technique 7 (lv 12), Technique 3 (lv 25)",
+    "Player B: Technique 9 (lv 1), Technique 2 (lv 18)", "[recruits]", "Player C (FW): kick 71, guard 40, speed 66 at 99", "[opponents]",
+    "Team D (12): Player E, Player F, Player G, Player H", "[formations]", "Team D (12): 3-5-2 (4)", "[kits]", "Team D (12): kit 41",
+    "[shops]", "Shop 1 (0): Item 4, Item 9, Item 2", "[recruit costs]", "transfer_prices: 114 lines", "search_prices: 226 lines", ""].join("\n");
+}

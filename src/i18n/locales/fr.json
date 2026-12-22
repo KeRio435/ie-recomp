@@ -251,7 +251,9 @@
     },
     "ie3FolderNote": "Les sauvegardes 3DS sont rangées dans {{folder}} et copiées par sécurité avant chaque partie.",
     "deleteText3ds": "« {{name}} » sera mise de côté dans le dossier {{folder}}, et le jeu commencera une nouvelle partie. Tu peux la remettre depuis cette page.",
-    "deletedHint3ds": "Chaque édition a une seule sauvegarde. Celles mises de côté (avec Supprimer ici, ou remplacées par une importation dans le jeu) sont gardées dans le dossier {{folder}}. Remets-en une et elle prend la place de la sauvegarde actuelle, qui est mise de côté à son tour : rien n'est perdu."
+    "deletedHint3ds": "Chaque édition a une seule sauvegarde. Celles mises de côté (avec Supprimer ici, ou remplacées par une importation dans le jeu) sont gardées dans le dossier {{folder}}. Remets-en une et elle prend la place de la sauvegarde actuelle, qui est mise de côté à son tour : rien n'est perdu.",
+    "randomizer": "Randomizer · {{seed}}",
+    "randomizerTitle": "Jouée avec le randomizer de cette graine"
   },
   "mods": {
     "title": "Mods",
@@ -1599,6 +1601,10 @@
       "badReportReason": "Écris un motif de signalement valide (1 à 500 caractères)",
       "badReportContext": "Contexte de signalement invalide",
       "cannotReportSelf": "Tu ne peux pas signaler ton propre compte"
+    },
+    "randomizer": {
+      "badSeed": "Une graine fait 1 à {{max}} caractères, sur une ligne",
+      "noSpoiler": "Ce randomizer n'a pas de spoiler sur ce PC (il a été fait ailleurs) : refais-le ici pour le voir"
     }
   },
   "search": {
@@ -2191,6 +2197,96 @@
       "connecting": "Connexion…",
       "playing": "En jeu",
       "queued": "Serveur plein : tu es {{position}} sur {{total}} dans la file. Le jeu se lance tout seul."
+    }
+  },
+  "randomizer": {
+    "tab": "Randomizer",
+    "tabMods": "Mods installés",
+    "title": "Randomizer",
+    "intro": "Une graine et quelques options mélangent le jeu : supertechniques, adversaires, tenues, boutiques… L'histoire reste faisable jusqu'au bout. Partage la graine : tes amis obtiennent le même jeu avec leur propre cartouche.",
+    "seed": "Graine",
+    "seedHelp": "N'importe quel texte, jusqu'à {{max}} caractères. La graine d'un ami donne le même jeu.",
+    "dice": "Nouvelle graine au hasard",
+    "copy": "Copier la graine",
+    "copied": "Graine copiée",
+    "badSeed": "1 à {{max}} caractères, sur une ligne",
+    "options": "Options",
+    "chaos": "Chaos",
+    "chaosWarn": "Les options chaos peuvent rendre le jeu bien plus dur, et certains matchs très déséquilibrés.",
+    "generate": "Générer et activer",
+    "generating": "Génération…",
+    "done": "« {{name}} » est installé et activé. Lance une nouvelle partie pour y jouer.",
+    "changed": "Changé : {{players}} joueurs, {{teams}} équipes, {{shops}} boutiques",
+    "othersOff": "Un seul randomizer est activé à la fois : deux changeraient les mêmes tables.",
+    "newGame": "Fait pour une nouvelle partie : une sauvegarde en cours garde ce qu'elle a déjà (équipe, techniques apprises).",
+    "spoiler": "Spoiler",
+    "spoilerShow": "Voir le spoiler",
+    "spoilerHide": "Masquer le spoiler",
+    "spoilerWarn": "Il dévoile tous les changements de cette graine. Il reste sur ce PC, jamais dans le mod.",
+    "current": "Activé : graine {{seed}}",
+    "seedTag": "Graine {{seed}}",
+    "unavailable": "Le randomizer a besoin d'une cartouche d'Inazuma Eleven ou d'Inazuma Eleven 2 dont l'éditeur connaît les tables.",
+    "opt": {
+      "techniques": {
+        "name": "Supertechniques",
+        "help": "Les joueurs apprennent d'autres supertechniques du même type et de la même force, au même niveau."
+      },
+      "same_element": {
+        "name": "Même élément",
+        "help": "Une technique est remplacée par une technique de son élément (air, bois, feu, terre)."
+      },
+      "raimon_techniques": {
+        "name": "Raimon aussi",
+        "help": "Les joueurs de Raimon ont aussi des techniques mélangées, sauf celles qu'ils savent au départ."
+      },
+      "opponents": {
+        "name": "Adversaires",
+        "help": "Les équipes adverses reçoivent d'autres joueurs du même poste et d'une force proche."
+      },
+      "keep_captains": {
+        "name": "Garder les capitaines",
+        "help": "Les capitaines adverses restent dans leur équipe : les dialogues avant le match les nomment."
+      },
+      "formations": {
+        "name": "Formations",
+        "help": "Les adversaires jouent une autre formation à 11 du jeu."
+      },
+      "kits": {
+        "name": "Tenues",
+        "help": "Les adversaires portent la tenue d'une autre équipe."
+      },
+      "shops": {
+        "name": "Boutiques",
+        "help": "Les objets changent de boutique, chacun à la place d'un objet du même genre ; les prix restent."
+      },
+      "recruits": {
+        "name": "Recrues",
+        "help": "Les joueurs recrutables échangent leurs statistiques avec un autre du même poste."
+      },
+      "recruit_costs": {
+        "name": "Coût des recrues",
+        "help": "Le coût des recrutements va de la moitié à une fois et demie celui du jeu."
+      },
+      "chaos_techniques": {
+        "name": "N'importe quelle technique",
+        "help": "N'importe quelle supertechnique partout (les gardiens gardent des arrêts)."
+      },
+      "chaos_opponents": {
+        "name": "Adversaires de toute force",
+        "help": "Des joueurs adverses de n'importe quelle force, du plus faible au plus fort."
+      },
+      "chaos_elements": {
+        "name": "Éléments au hasard",
+        "help": "Chaque joueur, sauf ceux de Raimon, reçoit un élément au hasard."
+      },
+      "chaos_levels": {
+        "name": "Niveau des matchs",
+        "help": "Le niveau de l'adversaire de chaque match va de 0,7 à 1,3 fois celui du jeu."
+      },
+      "chaos_kits": {
+        "name": "Tenue de Raimon",
+        "help": "Raimon porte aussi la tenue d'une autre équipe."
+      }
     }
   }
 }

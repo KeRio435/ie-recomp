@@ -243,6 +243,7 @@ const cartridges = await import("../src/lib/cartridges.ts");
 const search = await import("../src/lib/search.ts");
 const keys = await import("../src/lib/keys.ts");
 const editorRules = await import("../src/lib/editorRules.ts");
+const randomizerLib = await import("../src/lib/randomizer.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
 const notesCheck = await import("./check-version-notes.mjs");
@@ -3225,5 +3226,73 @@ describe("src/lib/editorRules.ts: match objectives and formation points", () => 
       for (const k of ["goals", "lead", "hold", "steal", "other"]) assert.equal(typeof ed.objectives?.[k], "string", `${loc}: editor.objectives.${k}`);
       for (const k of ["formations", "fmKeys", "fmNote", "experimental", "ruleShared", "firstHalfNote"]) assert.equal(typeof ed[k], "string", `${loc}: editor.${k}`);
     }
+  });
+});
+
+describe("src/lib/randomizer.ts and Mods › Randomizer (roadmap 4.3)", () => {
+  test("options: the tool's order and defaults, chaos folded, dependent options", () => {
+    const { OPTIONS, defaultOptions, isChaos, needs, changedOptions } = randomizerLib;
+    assert.equal(OPTIONS.length, 15);
+    const d = defaultOptions();
+    assert.deepEqual(OPTIONS.filter((o) => d[o]), ["techniques", "raimon_techniques", "opponents", "keep_captains", "formations", "kits", "shops", "recruits", "recruit_costs"]);
+    assert.deepEqual(OPTIONS.filter(isChaos), ["chaos_techniques", "chaos_opponents", "chaos_elements", "chaos_levels", "chaos_kits"]);
+    assert.equal(needs("same_element"), "techniques");
+    assert.equal(needs("keep_captains"), "opponents");
+    assert.equal(needs("shops"), null);
+    assert.deepEqual(changedOptions({ ...d, shops: false, chaos_levels: true }), ["shops", "chaos_levels"]);
+  });
+
+  test("seeds: 8 hexadecimal digits from the dice, 1 to 32 characters on one line", () => {
+    const { randomSeed, seedOk, SEED_MAX } = randomizerLib;
+    assert.equal(randomSeed(() => new Uint8Array([0, 15, 160, 255])), "000fa0ff");
+    assert.match(randomSeed(), /^[0-9a-f]{8}$/);
+    assert.ok(seedOk("hello") && seedOk("  Raimon 42 ") && seedOk("雷門") && seedOk("x".repeat(SEED_MAX)));
+    assert.ok(!seedOk("") && !seedOk("   ") && !seedOk("a\nb") && !seedOk("x".repeat(SEED_MAX + 1)));
+  });
+
+  test("only IE1 and IE2 cartridges the editor knows get the randomizer", () => {
+    const { randomizerFor } = randomizerLib;
+    assert.equal(randomizerFor({ id: "BEEF", game: "ie2", platform: "nds", editor: true }), true);
+    assert.equal(randomizerFor({ id: "YEEF", game: "ie1", platform: "nds", editor: true }), true);
+    assert.equal(randomizerFor({ id: "YEEJ", game: "ie1", platform: "nds", editor: false }), false);
+    assert.equal(randomizerFor({ id: "AXGP", game: "ie3", platform: "3ds", editor: true }), false);
+    assert.equal(randomizerFor(undefined), false);
+  });
+
+  test("generating and the spoiler go to the Rust commands with the seed and the options", async () => {
+    harness.resetInvoke(async (cmd, args) => {
+      if (cmd === "randomizer_generate") return { id: "randomizer-ie2fr-hello", name: `Randomizer ${args.seed}`, seed: args.seed, changed: { players: 3 } };
+      if (cmd === "randomizer_spoiler") return `IE randomizer v1, BEEF, seed ${args.id}`;
+      return null;
+    });
+    const opts = { ...randomizerLib.defaultOptions(), chaos_levels: true };
+    const r = await source.randomizerGenerate("hello", opts);
+    assert.equal(r.name, "Randomizer hello");
+    assert.deepEqual(harness.invokeCalls.at(-1), { cmd: "randomizer_generate", args: { seed: "hello", options: opts } });
+    assert.match(await source.randomizerSpoiler(r.id), /^IE randomizer v1/);
+    assert.deepEqual(harness.invokeCalls.at(-1), { cmd: "randomizer_spoiler", args: { id: "randomizer-ie2fr-hello" } });
+    harness.resetInvoke();
+  });
+
+  test("wiring: Solo only, the seed badge on mods and saves, the spoiler only on demand, 6 languages", () => {
+    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    assert.ok(app.includes("randomizer={solo && randomizerFor(game)}"), "Mods › Randomizer is a Solo page");
+    const mods = readFileSync(join(srcDir, "pages", "Mods.tsx"), "utf8");
+    assert.ok(mods.includes("<Randomizer ") && mods.includes("x.randomizer &&"), "the page and the seed tag in the list");
+    const saves = readFileSync(join(srcDir, "pages", "Saves.tsx"), "utf8");
+    assert.ok(saves.includes("x.randomizer &&"), "the badge on a save played with a randomizer");
+    const rando = readFileSync(join(srcDir, "components", "Randomizer.tsx"), "utf8");
+    assert.ok(rando.includes("<details className=\"rando-chaos\">"), "chaos is folded");
+    assert.ok(/spoiler !== null && <pre/.test(rando), "the spoiler is shown only once asked");
+    for (const loc of ["en", "fr", "it", "es", "de", "ja"]) {
+      const l = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
+      for (const o of randomizerLib.OPTIONS) {
+        assert.equal(typeof l.randomizer.opt[o]?.name, "string", `${loc}: randomizer.opt.${o}.name`);
+        assert.equal(typeof l.randomizer.opt[o]?.help, "string", `${loc}: randomizer.opt.${o}.help`);
+      }
+      assert.equal(typeof l.saves.randomizer, "string", `${loc}: saves.randomizer`);
+    }
+    const fr = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", "fr.json"), "utf8")).randomizer;
+    assert.ok(/Partage la graine/.test(fr.intro) && /Lance une nouvelle partie/.test(fr.done), "French says « tu »");
   });
 });
