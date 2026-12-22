@@ -183,8 +183,18 @@ export interface Match { id: number; number: number; opponent: number; level: nu
   /** Inazuma Eleven 1 only: the second sequence SR_<nnn> played with the music (0: none). Always 0 in IE2. */
   music_sr?: number }
 
-/** A rule a match can have: its gamerule.dat record number and the objective of the 4 against 4 rules. */
-export interface Rule { id: number; objective: string }
+/** What a side must do to win (gamerule.dat 0x00-0x03): kind 1 the most goals, 6 lead by `count` goals,
+ *  7 still standing when time runs out, 8 take the ball `count` times; count is 0 to 99. */
+export interface Objective { kind: number; count: number }
+
+/** A rule a match can have: its gamerule.dat record number and the objective's text of the 4 against 4 rules
+ *  (read-only), what each side must do (the player's side first), the length of the first half and the flags
+ *  (read-only). Older launchers' Rust sends only id and objective. */
+export interface Rule { id: number; objective: string; objectives?: [Objective, Objective]; first_half?: number; flags?: number }
+
+/** A formation of fmt.pkb (from 1): the role of each place (1 GK, 2 DF, 3 MF, 4 FW) and its 14 [x, y] points,
+ *  x across the field and y toward the team's own goal, 0 to 4 095 (a few points of the game are off the field). */
+export interface Formation { id: number; roles: number[]; places: [number, number][][] }
 
 /** An item: value is what a drink or food gives back (999: all) or the technique a manual teaches. */
 export interface Item { id: number; name: string; kind: string; value: number; price: number }
@@ -202,6 +212,8 @@ export interface EditorData {
   matches?: Match[]; game_matches?: Match[];
   /** The rules a match can have, and [n, title] of the music sequences P<n> that have a title. */
   rules?: Rule[]; music_titles?: [number, string][];
+  /** The game's rules and formations of those the mod changes, and every formation's points as the mod makes them. */
+  game_rules?: Rule[]; formation_places?: Formation[]; game_formations?: Formation[];
   /** [team number, team name] of every team: the opponents a match can have. */
   team_numbers?: [number, string][];
   items?: Item[]; game_items?: Item[]; shops?: Shop[]; game_shops?: Shop[];

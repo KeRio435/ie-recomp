@@ -242,6 +242,7 @@ const virtualList = await import("../src/lib/virtualList.ts");
 const cartridges = await import("../src/lib/cartridges.ts");
 const search = await import("../src/lib/search.ts");
 const keys = await import("../src/lib/keys.ts");
+const editorRules = await import("../src/lib/editorRules.ts");
 const logHygiene = await import("./check-log-hygiene.mjs");
 const i18nCheck = await import("./check-i18n.mjs");
 const notesCheck = await import("./check-version-notes.mjs");
@@ -3165,6 +3166,64 @@ describe("Solo and Multiplayer sides", () => {
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       for (const k of ["solo", "multi", "label", "hint"]) assert.equal(typeof cat.multi?.switch?.[k], "string", `${loc}.json missing multi.switch.${k}`);
+    }
+  });
+});
+
+// ---------- Editor: match rules and the formation editor (roadmap 4.3.b) ----------
+describe("src/lib/editorRules.ts: match objectives and formation points", () => {
+  test("objectives: friendly kinds, fixed or chosen counts, unknown kinds kept", () => {
+    const { OBJECTIVES, countMatters, withKind } = editorRules;
+    assert.deepEqual(Object.keys(OBJECTIVES).map(Number), [1, 6, 7, 8]);
+    assert.equal(countMatters(1), false); // the most goals: count 1
+    assert.equal(countMatters(7), false); // hold: count 0
+    assert.equal(countMatters(6), true);
+    assert.equal(countMatters(8), true);
+    assert.equal(countMatters(3), true, "an unknown kind shows its count");
+    assert.deepEqual(withKind({ kind: 8, count: 3 }, 7), { kind: 7, count: 0 });
+    assert.deepEqual(withKind({ kind: 7, count: 0 }, 8), { kind: 8, count: 1 });
+    assert.deepEqual(withKind({ kind: 8, count: 3 }, 6), { kind: 6, count: 3 });
+    assert.deepEqual(withKind({ kind: 6, count: 2 }, 1), { kind: 1, count: 1 });
+    assert.deepEqual(withKind({ kind: 6, count: -128 }, 8), { kind: 8, count: 1 });
+  });
+
+  test("first half: clock text and the game's range", () => {
+    assert.equal(editorRules.clock(900), "15:00");
+    assert.equal(editorRules.clock(1800), "30:00");
+    assert.equal(editorRules.clock(65), "1:05");
+    assert.equal(editorRules.firstHalf(10), 60);
+    assert.equal(editorRules.firstHalf(70000), 65535);
+    assert.equal(editorRules.firstHalf(600.4), 600);
+  });
+
+  test("formation points: one point or the whole place, kept in the field drawn", () => {
+    const { movePoints, clampPoint, VIEW, spotsOfPlaces } = editorRules;
+    const place = (x, y) => Array.from({ length: 14 }, (_, j) => [x + j, y + j]);
+    const places = [place(2048, 3985), place(400, 3000)];
+    const one = movePoints(places, 1, 2, 100, -50, false);
+    assert.deepEqual(one[0], places[0], "the other places stay");
+    assert.deepEqual(one[1][2], [502, 2952]);
+    assert.deepEqual(one[1][3], places[1][3], "the other points of the place stay");
+    const all = movePoints(places, 1, 0, -10, 10, true);
+    assert.ok(all[1].every(([x, y], j) => x === places[1][j][0] - 10 && y === places[1][j][1] + 10));
+    const far = movePoints(places, 0, 0, 99999, -99999, false);
+    assert.deepEqual(far[0][0], [VIEW.min + VIEW.size, VIEW.min]);
+    assert.ok(VIEW.min >= -1024 && VIEW.min + VIEW.size <= 5119, "inside what the game's tools accept");
+    assert.equal(clampPoint(12.6), 13);
+    assert.deepEqual(spotsOfPlaces([1, 2], [[[-40, 5000]], [[300, 2000]]]), [[1, 0, 4095], [2, 300, 2000]]);
+  });
+
+  test("Editor.tsx: rules, formations and the experimental opponent filter are wired", () => {
+    const src = readFileSync(join(srcDir, "pages", "Editor.tsx"), "utf8");
+    assert.ok(src.includes("<FormationEditor"), "the formations tab uses the formation editor");
+    assert.ok(src.includes("editorSave(ps, ts, tms, ms, is, ss, rs, fs)"), "rules and formations are saved");
+    assert.ok(/keepRecruited[\s\S]{0,200}editor\.experimental/.test(src), "the opponent filter is marked experimental");
+    const fe = readFileSync(join(srcDir, "components", "FormationEditor.tsx"), "utf8");
+    assert.ok(fe.includes("usePageKeys") && fe.includes("onKeyDown"), "points move with the keyboard and a controller");
+    for (const loc of ["en", "fr", "it", "es", "de", "ja"]) {
+      const ed = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8")).editor;
+      for (const k of ["goals", "lead", "hold", "steal", "other"]) assert.equal(typeof ed.objectives?.[k], "string", `${loc}: editor.objectives.${k}`);
+      for (const k of ["formations", "fmKeys", "fmNote", "experimental", "ruleShared", "firstHalfNote"]) assert.equal(typeof ed[k], "string", `${loc}: editor.${k}`);
     }
   });
 });

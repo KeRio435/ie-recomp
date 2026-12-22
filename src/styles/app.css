@@ -570,6 +570,31 @@ i.art { display: block; font-style: normal; }
 .ed-pitch { width: 100%; max-width: 360px; aspect-ratio: 4096 / 2496; height: auto; flex-shrink: 0; background: #1d5a34; border-radius: 6px; align-self: center; }
 .ed-pitch-line { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 18; }
 .ed-place { display: grid; grid-template-columns: 1fr 70px; gap: 10px; }
+/* Match rule: an objective per side and the first half in minutes and seconds. */
+.ed-rule-head { margin-top: 6px; }
+.ed-obj { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: rgba(255, 255, 255, .04); border-radius: 3px; }
+.ed-obj label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #9fb4dc; }
+.ed-time { display: flex; align-items: center; gap: 6px; color: #d8e4ff; }
+.ed-time .ed-num { width: 64px; }
+/* Formation editor: the whole field (own goal at the bottom), the points of one place as numbered buttons. */
+.fm { display: flex; flex-direction: column; gap: 10px; }
+.fm-places { display: flex; flex-wrap: wrap; gap: 5px; }
+.fm-places .sk { gap: 6px; }
+.fm-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.fm-body { display: grid; grid-template-columns: minmax(260px, 440px) minmax(180px, 1fr); gap: 16px; align-items: start; }
+.fm-field { position: relative; width: 100%; aspect-ratio: 1; background: #1d5a34; border-radius: 6px; touch-action: none; user-select: none; }
+.fm-field svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fm-path { fill: none; stroke: rgba(255, 255, 255, .5); stroke-width: 14; stroke-dasharray: 40 30; }
+.fm-pt, .fm-other { position: absolute; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; cursor: grab; }
+.fm-pt { width: 20px; height: 20px; border: 2px solid #fff; background: rgba(4, 12, 34, .88); color: #fff; font: 10px/16px KS, sans-serif; text-align: center; z-index: 2; }
+.fm-pt.on { width: 24px; height: 24px; line-height: 20px; background: #fff; color: #0a1630; z-index: 3; }
+.fm-pt.whole { border-style: dashed; }
+.fm-pt.held { outline: 3px solid var(--yellow); outline-offset: 2px; cursor: grabbing; }
+.fm-pt:focus-visible, .fm-other:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.fm-other { width: 14px; height: 14px; border: 2px solid rgba(4, 12, 34, .7); cursor: pointer; z-index: 1; }
+.fm-side { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.fm-side .ed-grid { width: 100%; }
+@media (max-width: 900px) { .fm-body { grid-template-columns: 1fr; } }
 .ed-place-head { font-size: 11.5px; color: #9fb4dc; }
 
 /* Scrollbars in the launcher's style, everywhere something scrolls (instead of the browser's white bar

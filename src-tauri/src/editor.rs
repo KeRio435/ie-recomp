@@ -24,8 +24,20 @@ const STAT: usize = 80;
 const COMMAND: usize = 28;
 const TEAM: usize = 320;
 const FORMATION: usize = 1568; // fmt.pkb
+/// fmt.pkb: the 11 places from 0x40, 136 bytes each: the role (byte 0), then 16 (x, y) points of two s32 from byte 8;
+/// the last two points are the same in every block, so only the first 14 are edited (tools/ie2_data.py).
+const FORMATION_PLACES: usize = 0x40;
+const FORMATION_PLACE: usize = 136;
+pub const FORMATION_POINTS: usize = 14;
+/// A point that changes stays in -1 024 to 5 119: the field is 0 to 4 095 and the game has a few points off it.
+const POINT_RANGE: std::ops::RangeInclusive<i32> = -1024..=5119;
 const MATCH: usize = 48; // games.dat
 const RULE: usize = 72; // gamerule.dat
+/// gamerule.dat 0x00-0x03: the kinds of objectives a side can be given (tools/ie2_data.py OBJECTIVES): 1 the most
+/// goals, 6 lead by <count> goals, 7 still standing when time runs out, 8 take the ball <count> times.
+pub const OBJECTIVE_KINDS: [u8; 4] = [1, 6, 7, 8];
+/// gamerule.dat 0x08: the first half, 60 to 65 535 (1 800 in the 11-a-side rules; the clock of the 4 against 4 ones).
+const MIN_FIRST_HALF: u16 = 60;
 /// games.dat 0x0A: the rule is `gamerule.dat` record 4 times the byte.
 const RULE_STEP: u16 = 4;
 /// games.dat 0x10: no "Raimon VS ..." screen before the kick-off.
@@ -239,12 +251,41 @@ fn keep_u32() -> u32 {
     u32::MAX
 }
 
-/// A match rule of `gamerule.dat` a match can have: its number and the objective of the 4 against 4 rules
-/// (0x20), empty for the others.
+/// A match rule of `gamerule.dat` a match can have: its number and the objective's text of the 4 against 4 rules
+/// (0x20, read-only: the game's text, changed by the translations), empty for the others.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Rule {
     pub id: u16,
+    #[serde(default)]
     pub objective: String,
+    /// What each side must do to win (0x00-0x03), the player's side first. None in an editor.json: the game's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objectives: Option<[Objective; 2]>,
+    /// The length of the first half (0x08): 1 800 in the 11-a-side rules; the time on the clock, in seconds,
+    /// in the 4 against 4 ones (900: "15:00"). None in an editor.json: the game's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_half: Option<u16>,
+    /// The flags the match code tests bit by bit (0x06), read-only: not understood one by one yet.
+    #[serde(default)]
+    pub flags: u16,
+}
+
+/// What a side must do to win: a kind of `OBJECTIVE_KINDS` and a count (signed byte; checked in the game).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct Objective {
+    pub kind: u8,
+    pub count: i8,
+}
+
+/// A formation of `fmt.pkb` (numbered from 1, as `team.pkb` 0x22): the role of each place (1 GK, 2 DF, 3 MF, 4 FW,
+/// read-only) and each place's 14 (x, y) points, x across the field and y toward the team's own goal, 0 to 4 095.
+/// Checked in the game: the game places the players with them during play (which point serves when is not known).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Formation {
+    pub id: u16,
+    #[serde(default)]
+    pub roles: Vec<u8>,
+    pub places: Vec<Vec<[i32; 2]>>,
 }
 
 /// An item of `item.dat`: its kind (0x21), what it does (0x22: how much a drink or food gives back,
@@ -299,10 +340,14 @@ pub struct Data {
     pub formations: Vec<String>,
     /// Data::formations' players: [role, x, y] (Tables::formation_spots).
     pub formation_spots: Vec<Vec<[u16; 3]>>,
+    /// Every formation's places and points as the mod makes them, and the game's own of those the mod changes.
+    pub formation_places: Vec<Formation>,
+    pub game_formations: Vec<Formation>,
     pub matches: Vec<Match>,
     pub game_matches: Vec<Match>,
-    /// The rules a match can have (Tables::rules).
+    /// The rules a match can have (Tables::rules) as the mod makes them, and the game's of those it changes.
     pub rules: Vec<Rule>,
+    pub game_rules: Vec<Rule>,
     /// [n, title] of the music sequences P<n> the game's music player names (`bgm_collection.bin`;
     /// empty for IE1, which has no music player).
     pub music_titles: Vec<(u16, String)>,
@@ -331,6 +376,10 @@ pub struct Edits {
     pub items: Vec<Item>,
     #[serde(default)]
     pub shops: Vec<Shop>,
+    #[serde(default)]
+    pub rules: Vec<Rule>,
+    #[serde(default)]
+    pub formations: Vec<Formation>,
 }
 
 fn u16_at(d: &[u8], at: usize) -> u16 {
@@ -400,12 +449,12 @@ pub struct Tables {
     pub strs: Vec<u8>,
     pub uids: Vec<u8>,
     pub team: Vec<u8>,
-    /// `data_iz/logic/fmt.pkb`, the formations (read only).
+    /// `data_iz/logic/fmt.pkb`, the formations (the points of their places are edited).
     pub fmt: Vec<u8>,
     /// `data_iz/logic/games.dat`, the matches.
     pub games: Vec<u8>,
-    /// `gamerule.dat` and `bgm_collection.bin` of `data_iz/logic/fr`: the match rules and the music
-    /// player's titles (read only).
+    /// `gamerule.dat` and `bgm_collection.bin` of `data_iz/logic/fr`: the match rules (objectives and first half
+    /// edited) and the music player's titles (read only).
     pub gamerule: Vec<u8>,
     pub bgm: Vec<u8>,
     /// `item.dat`, `shop.dat` and `shopname.dat` (read only) of `data_iz/logic/fr`.
@@ -586,15 +635,10 @@ impl Tables {
     /// The players of each formation: [role (1 GK, 2 DF, 3 MF, 4 FW), x, y] (0 to 4 095, the first of the
     /// 16 points of the player's block: y grows toward the team's own goal).
     pub fn formation_spots(&self) -> Vec<Vec<[u16; 3]>> {
-        self.fmt
-            .chunks_exact(FORMATION)
-            .map(|r| {
-                (0..11)
-                    .map(|i| &r[0x40 + i * 136..][..136])
-                    .filter(|b| b[0] != 0)
-                    .map(|b| [b[0] as u16, u16_at(b, 8).min(4095), u16_at(b, 12).min(4095)])
-                    .collect()
-            })
+        let on_field = |v: i32| v.clamp(0, 4095) as u16;
+        self.formation_list()
+            .iter()
+            .map(|f| f.roles.iter().zip(&f.places).map(|(&role, p)| [role as u16, on_field(p[0][0]), on_field(p[0][1])]).collect())
             .collect()
     }
 
@@ -708,8 +752,103 @@ impl Tables {
         (0..self.gamerule.len() / RULE)
             .step_by(RULE_STEP as usize)
             .filter(|&k| self.gamerule[k * RULE..][..RULE].iter().any(|&b| b != 0))
-            .map(|k| Rule { id: k as u16, objective: decode(&self.gamerule[k * RULE + 0x20..][..RULE - 0x20]) })
+            .map(|k| self.rule(k as u16))
             .collect()
+    }
+
+    /// Record `id` of `gamerule.dat` (in range: Tables::rules).
+    pub fn rule(&self, id: u16) -> Rule {
+        let r = &self.gamerule[id as usize * RULE..][..RULE];
+        let side = |t: usize| Objective { kind: r[2 * t], count: r[2 * t + 1] as i8 };
+        Rule { id, objective: decode(&r[0x20..]), objectives: Some([side(0), side(1)]), first_half: Some(u16_at(r, 8)), flags: u16_at(r, 6) }
+    }
+
+    /// Changes a rule's objectives and first half (as tools/ie2_data.py apply_rules): only a rule a match can have; a
+    /// kind of OBJECTIVE_KINDS and a count from 0 to 99, a first half from 60 to 65 535, or the game's own value.
+    /// The text and the flags are not changed.
+    pub fn set_rule(&mut self, rule: &Rule) -> Result<(), String> {
+        let id = rule.id as usize;
+        let bad = |what: &str, value: String| -> Result<(), String> { Err(fail("editor.badValue").with("what", what).with("value", value).into()) };
+        if !id.is_multiple_of(RULE_STEP as usize) || id >= self.gamerule.len() / RULE || self.gamerule[id * RULE..][..RULE].iter().all(|&b| b == 0) {
+            return bad("rule", rule.id.to_string());
+        }
+        let now = self.rule(rule.id);
+        if let Some(half) = rule.first_half {
+            if Some(half) != now.first_half && half < MIN_FIRST_HALF {
+                return bad("first_half", half.to_string());
+            }
+        }
+        if let (Some(new), Some(old)) = (rule.objectives, now.objectives) {
+            for (n, o) in new.iter().zip(old.iter()) {
+                if n.kind != o.kind && !OBJECTIVE_KINDS.contains(&n.kind) {
+                    return bad("objective", n.kind.to_string());
+                }
+                if n.count != o.count && !(0..=99).contains(&n.count) {
+                    return bad("count", n.count.to_string());
+                }
+            }
+        }
+        let r = &mut self.gamerule[id * RULE..][..RULE];
+        if let Some(half) = rule.first_half {
+            put16(r, 8, half);
+        }
+        if let Some(sides) = rule.objectives {
+            for (t, o) in sides.iter().enumerate() {
+                r[2 * t] = o.kind;
+                r[2 * t + 1] = o.count as u8;
+            }
+        }
+        Ok(())
+    }
+
+    /// Formation `id` of `fmt.pkb`, from 1: the places that have a role, each with its 14 points.
+    pub fn formation(&self, id: u16) -> Formation {
+        let r = &self.fmt[(id as usize - 1) * FORMATION..][..FORMATION];
+        let blocks = (0..11).map(|i| &r[FORMATION_PLACES + i * FORMATION_PLACE..][..FORMATION_PLACE]).filter(|b| b[0] != 0);
+        let point = |b: &[u8], j: usize| [u32_at(b, 8 + 8 * j) as i32, u32_at(b, 12 + 8 * j) as i32];
+        Formation {
+            id,
+            roles: blocks.clone().map(|b| b[0]).collect(),
+            places: blocks.map(|b| (0..FORMATION_POINTS).map(|j| point(b, j)).collect()).collect(),
+        }
+    }
+
+    /// Every formation of `fmt.pkb`.
+    pub fn formation_list(&self) -> Vec<Formation> {
+        (1..=(self.fmt.len() / FORMATION) as u16).map(|id| self.formation(id)).collect()
+    }
+
+    /// Changes the points of a formation's places (as tools/ie2_data.py apply_formations): the places in the order
+    /// of Formation::places (at most those the formation has), 14 points each; a point that changes stays in
+    /// POINT_RANGE. The roles and the name are not changed.
+    pub fn set_formation(&mut self, f: &Formation) -> Result<(), String> {
+        let count = self.fmt.len() / FORMATION;
+        let bad = |what: &str, value: String| -> Result<(), String> { Err(fail("editor.badValue").with("what", what).with("value", value).into()) };
+        if f.id == 0 || f.id as usize > count {
+            return bad("formation", f.id.to_string());
+        }
+        let now = self.formation(f.id);
+        if f.places.len() > now.places.len() {
+            return bad("places", f.places.len().to_string());
+        }
+        for (new, old) in f.places.iter().zip(&now.places) {
+            if new.len() != FORMATION_POINTS {
+                return bad("points", new.len().to_string());
+            }
+            if let Some(p) = new.iter().zip(old).find(|(n, o)| n != o && !(POINT_RANGE.contains(&n[0]) && POINT_RANGE.contains(&n[1]))) {
+                return bad("point", format!("{}, {}", p.0[0], p.0[1]));
+            }
+        }
+        let base = (f.id as usize - 1) * FORMATION + FORMATION_PLACES;
+        let used: Vec<usize> = (0..11).filter(|i| self.fmt[base + i * FORMATION_PLACE] != 0).collect();
+        for (points, i) in f.places.iter().zip(used) {
+            for (j, [x, y]) in points.iter().enumerate() {
+                let at = base + i * FORMATION_PLACE + 8 + 8 * j;
+                self.fmt[at..at + 4].copy_from_slice(&x.to_le_bytes());
+                self.fmt[at + 4..at + 8].copy_from_slice(&y.to_le_bytes());
+            }
+        }
+        Ok(())
     }
 
     /// [n, title] of the tracks "P<n>" of the music player (`bgm_collection.bin`) that have a title.
@@ -1129,6 +1268,12 @@ pub fn data_of(game: &Tables, edits: &Edits) -> Result<Data, String> {
     for sh in &edits.shops {
         now.set_shop(sh)?;
     }
+    for r in &edits.rules {
+        now.set_rule(r)?;
+    }
+    for f in &edits.formations {
+        now.set_formation(f)?;
+    }
     Ok(Data {
         players: now.players(),
         techniques: now.techniques(),
@@ -1137,10 +1282,13 @@ pub fn data_of(game: &Tables, edits: &Edits) -> Result<Data, String> {
         teams: now.teams(),
         game_teams: edits.teams.iter().map(|t| game.team(t.id)).collect(),
         formations: game.formations(),
-        formation_spots: game.formation_spots(),
+        formation_spots: now.formation_spots(),
+        formation_places: now.formation_list(),
+        game_formations: edits.formations.iter().map(|f| game.formation(f.id)).collect(),
         matches: now.matches(),
         game_matches: edits.matches.iter().map(|m| game.game_match(m.id)).collect(),
-        rules: game.rules(),
+        rules: now.rules(),
+        game_rules: edits.rules.iter().map(|r| game.rule(r.id)).collect(),
         music_titles: game.music_titles(),
         game: game.layout.game(),
         team_numbers: now.team_numbers(),
@@ -1183,6 +1331,12 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
     for sh in &edits.shops {
         now.set_shop(sh)?;
     }
+    for r in &edits.rules {
+        now.set_rule(r)?;
+    }
+    for f in &edits.formations {
+        now.set_formation(f)?;
+    }
     // Keep a record only if the tables changed it (a name typed again the same way does not).
     edits.players.retain(|p| {
         let uid = u16_at(&game.uids, p.id as usize * 2);
@@ -1194,11 +1348,16 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
     edits.matches.retain(|m| now.games[m.id as usize * MATCH..][..MATCH] != game.games[m.id as usize * MATCH..][..MATCH]);
     edits.items.retain(|i| now.item[i.id as usize * ITEM..][..ITEM] != game.item[i.id as usize * ITEM..][..ITEM]);
     edits.shops.retain(|x| now.shop[x.id as usize * SHOP..][..SHOP] != game.shop[x.id as usize * SHOP..][..SHOP]);
+    edits.rules.retain(|r| now.gamerule[r.id as usize * RULE..][..RULE] != game.gamerule[r.id as usize * RULE..][..RULE]);
+    edits.formations.retain(|f| {
+        let at = (f.id as usize - 1) * FORMATION;
+        now.fmt[at..at + FORMATION] != game.fmt[at..at + FORMATION]
+    });
     edits.techniques.retain(|t| now.command[t.id as usize * COMMAND..][..COMMAND] != game.command[t.id as usize * COMMAND..][..COMMAND]);
     let files = dir.join("files").join(game.logic_dir());
     std::fs::create_dir_all(&files).map_err(|e| String::from(fail("fs.createFailed").with("path", files.display()).detail(e)))?;
     let write = |path: &Path, bytes: &[u8]| std::fs::write(path, bytes).map_err(|e| String::from(fail("fs.writeFailed").with("path", path.display()).detail(e)));
-    for (name, before, after) in [("unitbase.dat", &game.unit, &now.unit), ("unitstat.dat", &game.stat, &now.stat), ("command.dat", &game.command, &now.command), ("team.pkb", &game.team, &now.team), ("item.dat", &game.item, &now.item), ("shop.dat", &game.shop, &now.shop), ("usearch.dat", &game.usearch, &now.usearch)] {
+    for (name, before, after) in [("unitbase.dat", &game.unit, &now.unit), ("unitstat.dat", &game.stat, &now.stat), ("command.dat", &game.command, &now.command), ("team.pkb", &game.team, &now.team), ("item.dat", &game.item, &now.item), ("shop.dat", &game.shop, &now.shop), ("usearch.dat", &game.usearch, &now.usearch), ("gamerule.dat", &game.gamerule, &now.gamerule)] {
         let path = files.join(format!("{name}.bps"));
         if before == after {
             let _ = std::fs::remove_file(&path);
@@ -1206,7 +1365,7 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
             write(&path, &bps(before, after))?;
         }
     }
-    for (folder, name, before, after) in [(game.games_dir(), "games.dat", &game.games, &now.games), (COMMON, "HeadhuntData.dat", &game.headhunt, &now.headhunt), (COMMON, "ScoutData.dat", &game.scout, &now.scout)] {
+    for (folder, name, before, after) in [(game.games_dir(), "games.dat", &game.games, &now.games), (COMMON, "HeadhuntData.dat", &game.headhunt, &now.headhunt), (COMMON, "ScoutData.dat", &game.scout, &now.scout), (COMMON, "fmt.pkb", &game.fmt, &now.fmt)] {
         let at = dir.join("files").join(folder);
         let path = at.join(format!("{name}.bps"));
         if before == after {
@@ -1216,10 +1375,10 @@ pub fn write_mod(game: &Tables, dir: &Path, mut edits: Edits) -> Result<usize, S
             write(&path, &bps(before, after))?;
         }
     }
-    let count = edits.players.len() + edits.techniques.len() + edits.teams.len() + edits.matches.len() + edits.items.len() + edits.shops.len();
+    let count = edits.players.len() + edits.techniques.len() + edits.teams.len() + edits.matches.len() + edits.items.len() + edits.shops.len() + edits.rules.len() + edits.formations.len();
     // IE2 French versions share their tables; each IE1 language cartridge has its own mod.
     let games = game.mod_games();
-    write(&dir.join("mod.ini"), format!("[mod]\nname = Editor\nversion = 1\nauthor = \ngame = {games}\ndescription = {count} players, special techniques, teams, matches, items and shops changed in the launcher's editor.\n").as_bytes())?;
+    write(&dir.join("mod.ini"), format!("[mod]\nname = Editor\nversion = 1\nauthor = \ngame = {games}\ndescription = {count} players, special techniques, teams, formations, matches, match rules, items and shops changed in the launcher's editor.\n").as_bytes())?;
     let json_path = dir.join("editor.json");
     let json = serde_json::to_vec_pretty(&edits).map_err(|e| String::from(fail("fs.writeFailed").with("path", json_path.display()).detail(e)))?;
     write(&json_path, &json)?;
@@ -1266,6 +1425,16 @@ pub(crate) mod tests {
         let mut fmt = vec![0u8; FORMATION * 2];
         fmt[5..15].copy_from_slice(&encoding_rs::SHIFT_JIS.encode("４－４－２").0);
         fmt[FORMATION + 5..FORMATION + 15].copy_from_slice(&encoding_rs::SHIFT_JIS.encode("３－５－２").0);
+        // Formation 1: a goalkeeper, a defender, an empty block, then a forward; points (100 * place + j, 2000 + j).
+        for (i, role) in [(0usize, 1u8), (1, 2), (3, 4)] {
+            let b = FORMATION_PLACES + i * FORMATION_PLACE;
+            fmt[b] = role;
+            for j in 0..16 {
+                let (x, y) = if j < FORMATION_POINTS { (100 * i as i32 + j as i32, 2000 + j as i32) } else { (-489, -40) };
+                fmt[b + 8 + 8 * j..b + 12 + 8 * j].copy_from_slice(&x.to_le_bytes());
+                fmt[b + 12 + 8 * j..b + 16 + 8 * j].copy_from_slice(&y.to_le_bytes());
+            }
+        }
         command[COMMAND + 0x0A] = 1; // with a partner
         let mut games = vec![0u8; MATCH * 2];
         put16(&mut games, MATCH, 70); // match 1 against team number 70
@@ -1278,6 +1447,9 @@ pub(crate) mod tests {
         let mut gamerule = vec![0u8; RULE * 9]; // rules 4 and 8; 0 is empty
         put16(&mut gamerule, 4 * RULE + 8, 1800);
         put16(&mut gamerule, 8 * RULE + 8, 600);
+        gamerule[4 * RULE..4 * RULE + 4].copy_from_slice(&[1, 1, 1, 1]); // the most goals, both sides
+        put16(&mut gamerule, 4 * RULE + 6, 0x23);
+        gamerule[8 * RULE..8 * RULE + 4].copy_from_slice(&[6, 1, 6, 1]); // lead by 1
         gamerule[8 * RULE + 0x20..8 * RULE + 0x24].copy_from_slice(b"Goal");
         let mut bgm = vec![0u8; TRACK * 3];
         bgm[..3].copy_from_slice(b"P11");
@@ -1392,7 +1564,12 @@ pub(crate) mod tests {
         let one = Match { id: 1, number: 37, opponent: 70, level: 0, field: 0, rule: 4, start_half: 1, vs_screen: Some(true), keep_recruited: Some(false), music: 11, music_sr: 0, script: 0x0100_0001 };
         assert_eq!(t.matches(), vec![one.clone()]);
         assert_eq!(t.team_numbers(), vec![(70, "Raimon".to_string())]);
-        assert_eq!(t.rules(), vec![Rule { id: 4, objective: String::new() }, Rule { id: 8, objective: "Goal".into() }]);
+        let goals = Objective { kind: 1, count: 1 };
+        let lead = Objective { kind: 6, count: 1 };
+        assert_eq!(t.rules(), vec![
+            Rule { id: 4, objective: String::new(), objectives: Some([goals, goals]), first_half: Some(1800), flags: 0x23 },
+            Rule { id: 8, objective: "Goal".into(), objectives: Some([lead, lead]), first_half: Some(600), flags: 0 },
+        ]);
         assert_eq!(t.music_titles(), vec![(11, "Fast".to_string())]);
         // An editor.json of an older launcher has no level, field, rule...: the cartridge's values stay.
         let before = t.game_match(1);
@@ -1616,6 +1793,120 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn match_rules() {
+        let mut t = tables();
+        let before = t.gamerule.clone();
+        // Read back as it is: nothing changes.
+        for r in t.rules() {
+            t.set_rule(&r).unwrap();
+        }
+        assert_eq!(t.gamerule, before);
+        // An editor.json without objectives or first half keeps the game's.
+        let old: Rule = serde_json::from_str(r#"{"id":8}"#).unwrap();
+        t.set_rule(&old).unwrap();
+        assert_eq!(t.gamerule, before);
+        // Hold against take the ball 3 times, a first half of 90 s; the text and the flags stay.
+        let hold = Objective { kind: 7, count: 0 };
+        let steal = Objective { kind: 8, count: 3 };
+        t.set_rule(&Rule { objectives: Some([hold, steal]), first_half: Some(90), ..t.rule(8) }).unwrap();
+        assert_eq!(&t.gamerule[8 * RULE..8 * RULE + 10], &[7, 0, 8, 3, 0, 0, 0, 0, 90, 0]);
+        assert_eq!((t.rule(8).objective.as_str(), t.rule(8).flags), ("Goal", 0));
+        assert_eq!(t.rule(8).objectives, Some([hold, steal]));
+        // Only a rule a match can have, a known kind, a count of 0 to 99, a first half of at least 60 s.
+        for bad in [0u16, 6, 12, 400] {
+            assert!(t.set_rule(&Rule { id: bad, ..t.rule(8) }).is_err(), "rule {bad}");
+        }
+        assert!(t.set_rule(&Rule { objectives: Some([Objective { kind: 5, count: 1 }, hold]), ..t.rule(8) }).is_err());
+        assert!(t.set_rule(&Rule { objectives: Some([Objective { kind: 8, count: 100 }, hold]), ..t.rule(8) }).is_err());
+        assert!(t.set_rule(&Rule { objectives: Some([Objective { kind: 8, count: -1 }, hold]), ..t.rule(8) }).is_err());
+        assert!(t.set_rule(&Rule { first_half: Some(59), ..t.rule(8) }).is_err());
+        // A value the game already has stays allowed (a kind or count out of the usual ones).
+        t.gamerule[4 * RULE + 1] = 0x80; // -128
+        t.set_rule(&t.rule(4)).unwrap();
+        assert_eq!(t.rule(4).objectives.unwrap()[0].count, -128);
+        // JSON round-trip of the record.
+        let json = serde_json::to_string(&t.rule(8)).unwrap();
+        assert_eq!(serde_json::from_str::<Rule>(&json).unwrap(), t.rule(8));
+    }
+
+    #[test]
+    fn formations_points() {
+        let mut t = tables();
+        let f = t.formation(1);
+        assert_eq!(f.roles, vec![1, 2, 4]);
+        assert_eq!(f.places.len(), 3);
+        assert_eq!((f.places[2][0], f.places[2][13]), ([300, 2000], [313, 2013]));
+        assert!(t.formation(2).places.is_empty());
+        assert_eq!(t.formation_spots()[0], vec![[1, 0, 2000], [2, 100, 2000], [4, 300, 2000]]);
+        let before = t.fmt.clone();
+        t.set_formation(&f).unwrap();
+        assert_eq!(t.fmt, before);
+        // The forward's points 1 300 nearer the other goal, one point off the field (allowed down to -1 024).
+        let mut moved = f.clone();
+        for p in moved.places[2].iter_mut() {
+            p[1] -= 1300;
+        }
+        moved.places[2][5] = [-1000, 5100];
+        t.set_formation(&moved).unwrap();
+        assert_eq!(t.formation(1), moved);
+        let b = FORMATION_PLACES + 3 * FORMATION_PLACE;
+        assert_eq!(i32::from_le_bytes(t.fmt[b + 8 + 8 * 5..b + 12 + 8 * 5].try_into().unwrap()), -1000);
+        // The last two points of the block and the role are left alone; the empty block too.
+        assert_eq!(&t.fmt[b + 8 + 8 * 14..b + 8 + 8 * 16], &before[b + 8 + 8 * 14..b + 8 + 8 * 16]);
+        assert_eq!(&t.fmt[FORMATION_PLACES + 2 * FORMATION_PLACE..][..FORMATION_PLACE], &before[FORMATION_PLACES + 2 * FORMATION_PLACE..][..FORMATION_PLACE]);
+        assert_eq!(t.formation_spots()[0][2], [4, 300, 700]);
+        // Fewer places: the others keep their points.
+        t.set_formation(&Formation { places: vec![f.places[0].clone()], ..f.clone() }).unwrap();
+        assert_eq!(t.formation(1).places[2], moved.places[2]);
+        // Out of range, a wrong number of points or places, no such formation.
+        let mut far = f.clone();
+        far.places[0][0] = [5120, 0];
+        assert!(t.set_formation(&far).is_err());
+        let mut short = f.clone();
+        short.places[0].pop();
+        assert!(t.set_formation(&short).is_err());
+        let mut more = f.clone();
+        more.places.push(f.places[0].clone());
+        assert!(t.set_formation(&more).is_err());
+        assert!(t.set_formation(&Formation { id: 0, ..f.clone() }).is_err());
+        assert!(t.set_formation(&Formation { id: 3, ..f.clone() }).is_err());
+    }
+
+    #[test]
+    fn rules_and_formations_mod() {
+        let game = tables();
+        let dir = std::env::temp_dir().join(format!("ie-editor-rules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let rule = Rule { first_half: Some(900), objectives: Some([Objective { kind: 8, count: 2 }, Objective { kind: 7, count: 0 }]), ..game.rule(4) };
+        let mut f = game.formation(1);
+        f.places[1][0] = [2048, 3000];
+        let untouched = game.formation(2); // the same as the game's: dropped
+        let n = write_mod(&game, &dir, Edits { rules: vec![rule.clone(), game.rule(8)], formations: vec![f.clone(), untouched], ..Default::default() }).unwrap();
+        assert_eq!(n, 2);
+        // gamerule.dat in the language folder, fmt.pkb in the common one; the patches rebuild the tables.
+        let gamerule = bps_apply(&std::fs::read(dir.join("files").join(LOGIC).join("gamerule.dat.bps")).unwrap(), &game.gamerule).unwrap();
+        assert_eq!((u16_at(&gamerule, 4 * RULE + 8), &gamerule[4 * RULE..4 * RULE + 4]), (900, &[8u8, 2, 7, 0][..]));
+        let fmt = bps_apply(&std::fs::read(dir.join("files").join(COMMON).join("fmt.pkb.bps")).unwrap(), &game.fmt).unwrap();
+        let b = FORMATION_PLACES + FORMATION_PLACE;
+        assert_eq!((u32_at(&fmt, b + 8), u32_at(&fmt, b + 12)), (2048, 3000));
+        // Read back: the editor shows the mod's values, and the game's for those it changes.
+        let edits = read_edits(&dir);
+        assert_eq!((edits.rules.len(), edits.formations.len()), (1, 1));
+        let d = data_of(&game, &edits).unwrap();
+        assert_eq!(d.rules.iter().find(|r| r.id == 4), Some(&rule));
+        assert_eq!(d.game_rules, vec![game.rule(4)]);
+        assert_eq!((d.formation_places[0].clone(), d.game_formations.clone()), (f.clone(), vec![game.formation(1)]));
+        assert_eq!(d.formation_spots[0][1], [2, 2048, 3000]);
+        // An editor.json of an older launcher has neither: nothing breaks.
+        let old: Edits = serde_json::from_str(r#"{"players":[]}"#).unwrap();
+        assert!(old.rules.is_empty() && old.formations.is_empty());
+        // Back to the game's values: the patches go.
+        assert_eq!(write_mod(&game, &dir, Edits { rules: vec![game.rule(4)], formations: vec![game.formation(1)], ..Default::default() }).unwrap(), 0);
+        assert!(!dir.join("files").join(LOGIC).join("gamerule.dat.bps").exists() && !dir.join("files").join(COMMON).join("fmt.pkb.bps").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn patches() {
         let a: Vec<u8> = (0..300u32).map(|i| (i * 7) as u8).collect();
         let mut b = a.clone();
@@ -1641,7 +1932,7 @@ pub(crate) mod tests {
         t.power = 99;
         let mut team = game.team(0);
         team.name = "Raimon B".into();
-        let n = write_mod(&game, &dir, Edits { players: vec![p.clone()], techniques: vec![t.clone()], teams: vec![team], matches: vec![], items: vec![], shops: vec![] }).unwrap();
+        let n = write_mod(&game, &dir, Edits { players: vec![p.clone()], techniques: vec![t.clone()], teams: vec![team], ..Default::default() }).unwrap();
         assert_eq!(n, 3);
         assert!(dir.join("files").join(LOGIC).join("team.pkb.bps").exists());
         let files = dir.join("files").join(LOGIC);
@@ -1653,7 +1944,7 @@ pub(crate) mod tests {
         assert_eq!(d.game_players[0].short, "Jean");
         // Back to the game's values: nothing left.
         assert_eq!(d.teams[0].name, "Raimon B");
-        assert_eq!(write_mod(&game, &dir, Edits { players: vec![same], techniques: vec![game.technique(1)], teams: vec![game.team(0)], matches: vec![], items: vec![], shops: vec![] }).unwrap(), 0);
+        assert_eq!(write_mod(&game, &dir, Edits { players: vec![same], techniques: vec![game.technique(1)], teams: vec![game.team(0)], ..Default::default() }).unwrap(), 0);
         assert!(!files.join("unitbase.dat.bps").exists() && !files.join("command.dat.bps").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1735,6 +2026,16 @@ pub(crate) mod tests {
             copy.set_match(&m).unwrap();
         }
         assert!(copy.games == t.games);
+        // The rules and the formations' points read back as they are (tools/ie2_data.py: rule 92 steal 1 against hold).
+        for r in t.rules() {
+            copy.set_rule(&r).unwrap();
+        }
+        for f in t.formation_list() {
+            copy.set_formation(&f).unwrap();
+        }
+        assert!(copy.gamerule == t.gamerule && copy.fmt == t.fmt);
+        assert_eq!(t.rule(92).objectives, Some([Objective { kind: 8, count: 1 }, Objective { kind: 7, count: 0 }]));
+        assert_eq!(t.formation(1).places.len(), 11);
         let water = t.item(1);
         assert_eq!((water.name.as_str(), water.kind.as_str(), water.value, water.price), ("Eau minérale", "drink", 25, 25));
         let mart = t.shop(3);
@@ -1759,7 +2060,7 @@ pub(crate) mod tests {
             let mut royal = t.team(1);
             royal.places[1] = [mark.uid, 99];
             let zeus = t.team_numbers().into_iter().find(|(_, n)| n == "Zeus").unwrap().0;
-            assert_eq!(write_mod(&t, Path::new(&dir), Edits { players: vec![m], techniques: vec![g], teams: vec![royal], matches: vec![Match { opponent: zeus, ..first }], items: vec![Item { price: 5, ..t.item(1) }], shops: vec![] }).unwrap(), 5);
+            assert_eq!(write_mod(&t, Path::new(&dir), Edits { players: vec![m], techniques: vec![g], teams: vec![royal], matches: vec![Match { opponent: zeus, ..first }], items: vec![Item { price: 5, ..t.item(1) }], ..Default::default() }).unwrap(), 5);
         }
     }
 

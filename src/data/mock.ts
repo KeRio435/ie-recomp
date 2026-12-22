@@ -1,7 +1,7 @@
 // Example data: in the browser (npm run dev), and for what the Rust side does not read yet
 // (roadmap 2.3.e-4).
 // The names and numbers follow a real case: 3 saves, the first one at chapter 3.
-import type { Editor3dsData, EditorData, Game, Mod, Player, Save, Shot } from "./types";
+import type { Editor3dsData, EditorData, Formation, Game, Mod, Player, Save, Shot } from "./types";
 import type { QuickSave } from "./source";
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -119,6 +119,18 @@ const player = (id: number, name: string, position: Player["position"], element:
   stats: Array.from({ length: 7 }, (_, i) => [12 + (i === lead ? 6 : 0), 60 + (i === lead ? 18 : 0), 2] as [number, number, number]),
   techniques: [[1, 1], [2, 12], [0, 0], [0, 0]], nickname: name.split(" ")[0], price: 20, transfer: [8, 90], search: [7, 28],
 });
+// Made-up formation points: each place's 14 points spread around its spot, as if following the ball up the field.
+const spots442: [number, number, number][] = [[1, 2048, 3985], [2, 448, 3090], [2, 1398, 3270], [2, 2603, 3270], [2, 3584, 3062], [3, 352, 2271], [3, 1270, 2534],
+  [3, 3680, 2271], [3, 2603, 2534], [4, 2027, 2007], [4, 1504, 2118]];
+const spots352: [number, number, number][] = [[1, 2048, 3985], [2, 900, 3200], [2, 2048, 3300], [2, 3196, 3200], [3, 300, 2500], [3, 1200, 2650], [3, 2048, 2450],
+  [3, 2896, 2650], [3, 3796, 2500], [4, 1500, 1900], [4, 2596, 1900]];
+const mockFormation = (id: number, spots: [number, number, number][]): Formation => ({
+  id, roles: spots.map(([r]) => r),
+  places: spots.map(([r, x, y]) => Array.from({ length: 14 }, (_, j) => {
+    const reach = r === 1 ? 0.15 : 1;
+    return [Math.round(x + reach * (j % 2 ? 1 : -1) * (j % 5) * 70), Math.round(y - reach * (j - 4) * 150)] as [number, number];
+  })),
+});
 export const editor: EditorData = {
   players: [player(1, "Léo Martin", "GK", "earth", 3), player(2, "Hugo Petit", "DF", "wood", 1), player(3, "Sam Leroy", "MF", "wind", 2),
     player(4, "Noé Garnier", "FW", "fire", 0)],
@@ -129,12 +141,16 @@ export const editor: EditorData = {
     { id: 9, name: "Thunder Peak", captain: 0, places: Array.from({ length: 32 }, () => [0, 0] as [number, number]), formation: 2, kit: 37, equipment: [151, 151, 201] }],
   game_players: [], game_techniques: [], game_teams: [],
   formations: ["4-4-2", "3-5-2", "4-5-1", "3-4-3"],
-  formation_spots: [[[1, 2048, 3985], [2, 448, 3090], [2, 1398, 3270], [2, 2603, 3270], [2, 3584, 3062], [3, 352, 2271], [3, 1270, 2534],
-    [3, 3680, 2271], [3, 2603, 2534], [4, 2027, 2007], [4, 1504, 2118]]],
+  formation_spots: [spots442, spots352],
+  formation_places: [mockFormation(1, spots442), mockFormation(2, spots352)],
+  game_formations: [],
   matches: [{ id: 35, number: 37, opponent: 70, level: 1, field: 0x49, rule: 104, start_half: 1, vs_screen: false, keep_recruited: false, music: 10, script: 0x1000023 },
     { id: 36, number: 38, opponent: 1, level: 2, field: 0x45, rule: 4, start_half: 1, vs_screen: true, keep_recruited: false, music: 11, script: 0x1000024 }],
   game_matches: [],
-  rules: [{ id: 4, objective: "" }, { id: 8, objective: "" }, { id: 104, objective: "Score first!" }],
+  rules: [{ id: 4, objective: "", objectives: [{ kind: 1, count: 1 }, { kind: 1, count: 1 }], first_half: 1800, flags: 0x23 },
+    { id: 8, objective: "", objectives: [{ kind: 1, count: 1 }, { kind: 1, count: 1 }], first_half: 1800, flags: 0x3F },
+    { id: 104, objective: "Score first!", objectives: [{ kind: 6, count: 1 }, { kind: 6, count: 1 }], first_half: 900, flags: 0x73A1 }],
+  game_rules: [],
   music_titles: [[10, "Team theme"], [11, "Match theme"]],
   team_numbers: [[1, "Blue Harbour"], [70, "???"]],
   items: [{ id: 1, name: "Mineral water", kind: "drink", value: 25, price: 25 }, { id: 2, name: "Sports drink", kind: "drink", value: 50, price: 70 },
@@ -153,7 +169,7 @@ export const editorIe1: EditorData = {
   matches: [{ id: 1, number: 1, opponent: 70, level: 20, field: 1, rule: 52, start_half: 2, vs_screen: false, keep_recruited: false, music: 1, music_sr: 1, script: 94000100 },
     { id: 2, number: 2, opponent: 1, level: 3, field: 1, rule: 48, start_half: 1, vs_screen: true, keep_recruited: false, music: 1, music_sr: 1, script: 94000200 },
     { id: 5, number: 5, opponent: 1, level: 18, field: 9, rule: 16, start_half: 1, vs_screen: true, keep_recruited: false, music: 4, music_sr: 0, script: 94000500 }],
-  rules: [{ id: 16, objective: "" }, { id: 48, objective: "" }, { id: 52, objective: "" }],
+  rules: [16, 48, 52].map((id) => ({ id, objective: "", objectives: [{ kind: 1, count: 1 }, { kind: 1, count: 1 }], first_half: 1800, flags: 0x23 })),
   music_titles: [],
 };
 

@@ -1354,11 +1354,13 @@ async fn editor_3ds_save(lang: String, players: Vec<editor_3ds::Player>) -> Resu
 
 /// Saves the edited players and techniques in the editor mod; returns how many it changes.
 #[tauri::command]
-async fn editor_save(players: Vec<editor::Player>, techniques: Vec<editor::Technique>, teams: Vec<editor::Team>, matches: Option<Vec<editor::Match>>, items: Option<Vec<editor::Item>>, shops: Option<Vec<editor::Shop>>) -> Result<usize, String> {
+#[allow(clippy::too_many_arguments)]
+async fn editor_save(players: Vec<editor::Player>, techniques: Vec<editor::Technique>, teams: Vec<editor::Team>, matches: Option<Vec<editor::Match>>, items: Option<Vec<editor::Item>>, shops: Option<Vec<editor::Shop>>, rules: Option<Vec<editor::Rule>>, formations: Option<Vec<editor::Formation>>) -> Result<usize, String> {
     blocking(move || {
         editor_checked()?;
         let (matches, items, shops) = (matches.unwrap_or_default(), items.unwrap_or_default(), shops.unwrap_or_default());
-        editor::save(&cartridge_file(&dirs()), &root(), editor::Edits { players, techniques, teams, matches, items, shops })
+        let (rules, formations) = (rules.unwrap_or_default(), formations.unwrap_or_default());
+        editor::save(&cartridge_file(&dirs()), &root(), editor::Edits { players, techniques, teams, matches, items, shops, rules, formations })
     })
     .await
 }
