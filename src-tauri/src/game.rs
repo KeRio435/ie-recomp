@@ -186,12 +186,17 @@ mod tests {
 
     const INI: &str = "[audio]\nvolume = 100\n\n[game]\n; The game's save\nsave = ie2firestorm.sav\nrewind = true\n\n[mods]\nenabled =\n";
 
+    /// The version is named in each call: the one « played » is shared with the tests running beside.
+    fn fire() -> &'static crate::cartridge::Version {
+        crate::cartridge::version_of("BEEF").unwrap()
+    }
+
     #[test]
     fn new_game() {
         let d = std::env::temp_dir().join(format!("ie-new-game-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm.sav");
-        assert_eq!(current_save(&d).as_deref(), Some("ie2firestorm.sav"));
+        assert_eq!(current_save_of(&d, fire()).as_deref(), Some("ie2firestorm.sav"));
         std::fs::create_dir_all(d.join("saves")).unwrap();
         // A game never saved: the file is reused.
         let mut blank = crate::saves::tests_save();
@@ -201,7 +206,7 @@ mod tests {
         // A real save: left alone.
         std::fs::write(d.join("saves/ie2firestorm.sav"), crate::saves::tests_save()).unwrap();
         assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm-1.sav");
-        assert_eq!(current_save(&d).as_deref(), Some("ie2firestorm-1.sav"));
+        assert_eq!(current_save_of(&d, fire()).as_deref(), Some("ie2firestorm-1.sav"));
         // A save with a damaged summary CRC must NOT be reused/overwritten.
         let mut bad = crate::saves::tests_save();
         bad[0x40] ^= 0xFF;
@@ -241,7 +246,7 @@ mod tests {
         }
         choose_save(&d, "mark-1.sav").unwrap();
         assert_eq!(new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap(), "ie2firestorm-2.sav");
-        assert_eq!(current_save(&d).as_deref(), Some("ie2firestorm-2.sav"));
+        assert_eq!(current_save_of(&d, fire()).as_deref(), Some("ie2firestorm-2.sav"));
         assert!(!d.join("saves/ie2firestorm-2.sav").exists(), "the game writes the file, not the launcher");
         for f in ["ie2firestorm.sav", "ie2firestorm-1.sav", "mark-1.sav"] {
             assert_eq!(std::fs::read(d.join("saves").join(f)).unwrap(), real);
@@ -304,7 +309,7 @@ mod tests {
         assert!(choose_save(&root, "../ie2firestorm.ini").is_err());
         assert!(choose_save(&root, "missing.sav").is_err());
         choose_save(&root, "mark-1.sav").unwrap();
-        assert_eq!(current_save(&root).as_deref(), Some("mark-1.sav"));
+        assert_eq!(current_save_of(&root, fire()).as_deref(), Some("mark-1.sav"));
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -318,7 +323,7 @@ mod tests {
         std::fs::create_dir_all(d.join("saves/ie2firestorm.sav")).unwrap();
         let err = new_save_of(&d, crate::cartridge::version_of("BEEF").unwrap()).unwrap_err();
         assert_eq!(crate::error::code_of(&err).as_deref(), Some("fs.readFailed"), "{err}");
-        assert!(current_save(&d).is_none());
+        assert!(current_save_of(&d, fire()).is_none());
 
         // 2. When `saves` itself is a regular file, probing slots fails with NotADirectory (not
         //    NotFound) and must fail fast instead of looping infinitely.

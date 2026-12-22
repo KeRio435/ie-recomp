@@ -2976,11 +2976,11 @@ describe("cartridge switching: Feu FR → Glace → Feu FR always lands on the v
   });
 
   test("(d) Ctrl K, the game menu, Home's region switch and keyboard/gamepad all go through the same picker", () => {
-    const appSrc = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    const appSrc = sources("App.tsx", "app");
     assert.ok(appSrc.includes("versionPicker({ load: loadGames, set: setGame, show: setGames })"));
     assert.ok(appSrc.includes("picker.choose(id)"), "pickGame chooses through the picker");
     assert.ok(!/if \(id === game\.id\) return/.test(appSrc), "no comparison with a possibly stale render");
-    assert.ok(appSrc.includes("run: () => (v.ready ? pickGame(v.id)"), "Ctrl K picks the exact version");
+    assert.ok(appSrc.includes("run: () => (v.ready ? c.pickGame(v.id)"), "Ctrl K picks the exact version");
     assert.ok(appSrc.includes("onPick={pickGame}"), "game menu picks the exact version");
     assert.ok(/const pickRegion = [^\n]*switchTo\(games, f, region\); if \(v\) pickGame\(v\.id\)/.test(appSrc));
     assert.equal((appSrc.match(/\bsetGame\(/g) ?? []).length, 0, "setGame is only called by the picker");
@@ -3104,7 +3104,7 @@ describe("Online player preferences", () => {
   });
 
   test("the game gets the preferences at launch", () => {
-    const lib = readFileSync(join(srcDir, "..", "src-tauri", "src", "lib.rs"), "utf8");
+    const lib = sources("../src-tauri/src/lib.rs", "../src-tauri/src/commands");
     assert.match(lib, /account::online_preferences\(&root, &base\)\.unwrap_or_default\(\)\.engine_env\(\)/);
     assert.match(lib, /for \(name, value\) in &prefs_env/);
   });
@@ -3153,7 +3153,7 @@ describe("Solo and Multiplayer sides", () => {
     for (const a of ["fast_forward", "rewind", "save_state", "load_state", "turbo"]) assert.ok(binder.includes(`"${a}"`), `offlineShortcuts must hide ${a}`);
     const settings = sources("pages/Settings.tsx", "pages/settings");
     assert.match(settings, /soloOnlySettings = \["saves", "android", "play", "about"\]/);
-    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    const app = sources("App.tsx", "app");
     assert.match(app, /setLauncherSettings\(\{ \.\.\.c, mode: m \}\)/);
     assert.match(app, /onMode=\{online \? setMode : undefined\}/);
     // The old « Online mode » button and modal are gone: the Multiplayer pages replace them.
@@ -3269,7 +3269,7 @@ describe("IE2 online (roadmap 5.8)", () => {
     // Feu ↔ Glace warns with « Don't show this message again », never blocks.
     assert.match(hub, /isOtherIe2Edition\(game\.id, character\.cartridge\)/);
     assert.match(hub, /warnOtherVersion: false/);
-    const lib = readFileSync(join(srcDir, "..", "src-tauri", "src", "lib.rs"), "utf8");
+    const lib = sources("../src-tauri/src/lib.rs", "../src-tauri/src/commands");
     assert.match(lib, /cmd\.env\("NTR_ONLINE_IE2", "1"\)/);
     assert.match(lib, /online_request_ticket_in\(&root, &base, online_game, Some\(&cartridge_code\)\)/);
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
@@ -3350,7 +3350,7 @@ describe("src/lib/randomizer.ts and Mods › Randomizer (roadmap 4.3)", () => {
   });
 
   test("wiring: Solo only, the seed badge on mods and saves, the spoiler only on demand, 6 languages", () => {
-    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    const app = sources("App.tsx", "app");
     assert.ok(app.includes("randomizer={solo && randomizerFor(game)}"), "Mods › Randomizer is a Solo page");
     const mods = readFileSync(join(srcDir, "pages", "Mods.tsx"), "utf8");
     assert.ok(mods.includes("<Randomizer ") && mods.includes("x.randomizer &&"), "the page and the seed tag in the list");
