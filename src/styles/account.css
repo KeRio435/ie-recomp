@@ -52,7 +52,7 @@
 .conflict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
 .conflict-card { padding: 12px; border-radius: var(--r-1); background: var(--glass); border: 1px solid var(--line-2);
   display: flex; flex-direction: column; gap: var(--s-2); }
-.conflict-card h4 { margin: 0; font-family: KS; font-weight: 400; font-size: var(--t-lg); color: var(--yellow); }
+.conflict-card h3 { margin: 0; font-family: KS; font-weight: 400; font-size: var(--t-lg); color: var(--yellow); }
 .conflict-card small { color: var(--mute); font-size: var(--t-sm); }
 .conflict-choices { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 .social-inline-form { display: flex; align-items: flex-end; gap: var(--s-3); flex-wrap: wrap; }

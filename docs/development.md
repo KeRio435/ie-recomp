@@ -215,7 +215,7 @@ To check the macOS code from Linux without a Mac: `rustup target add aarch64-app
 
 ## Android (roadmap 2.7.e, private)
 
-The Android app is private for now (the owner's choice, 2026-12-11): the page is hidden (`ANDROID_PAGE = false` in `src/pages/Settings.tsx`), and the player docs and release notes do not offer it. The code stays and is tested. When shown, Settings › Android makes the Android app of the version played, on the player's PC, from the game they prepared (`src-tauri/src/android.rs`, `apk.rs`; the engine's `docs/development/ANDROID.md`). Nothing of the game is downloaded:
+The Android app is private for now (the owner's choice, 2026-12-11): the page is hidden (`ANDROID_PAGE = false` in `src/pages/settings/sections.ts`), and the player docs and release notes do not offer it. The code stays and is tested. When shown, Settings › Android makes the Android app of the version played, on the player's PC, from the game they prepared (`src-tauri/src/android.rs`, `apk.rs`; the engine's `docs/development/ANDROID.md`). Nothing of the game is downloaded:
 
 1. **The kit's Android add-on**, `ie-recomp-kit-X.Y.Z-android.zip` of the same `game-vX.Y.Z` release (`Release::android_asset`, checked against `sha256sums.txt`), unpacked into `<local>/android/kit/`: `android/runtime.apk` (the app without the game), `android/sdl3/` (headers, `libSDL3.so`), `android/ndk.txt` (the pinned NDK: revision, folder, API level, then `<host>=<url> <size> <sha1>`), `android/ndk-license.txt`. `IE_RECOMP_ANDROID_KIT` names an unpacked add-on to use in place (development).
 2. **The NDK's licence**: the page shows its whole text; only the player's "I accept" writes `<local>/android/accepted` (the NDK revision and the SHA-256 of the text). Nothing of the NDK is downloaded before; a new text asks again.
@@ -244,17 +244,18 @@ npm run tauri build                                            # full applicatio
 |---|---|
 | `src/styles/` | Stylesheets, loaded in order by `index.css`. Every colour, text size, corner and duration comes from `tokens.css`; `npm test` fails on a value written elsewhere (`scripts/check-style.mjs`) |
 | `src/icons/` | Icons drawn for the project |
-| `src/components/` | Top bar, tabs, footer, menus, dialogs (`useDialogFocus`), `SaveEditor.tsx`, `VirtualList.tsx`, building blocks (`ui.tsx`) |
-| `src/pages/` | One page per tab (`Home`, `Saves`, `Mods`, `Achievements`, `Gallery`, `Editor`, `Settings`) |
+| `src/app/` | What `App.tsx` is made of: the saves, the mods, the search |
+| `src/components/` | Top bar, tabs, footer, menus, dialogs (`useDialogFocus`), `SaveEditor.tsx`, `VirtualList.tsx`, building blocks (`ui.tsx`); `account/` (account, cloud saves) and `online/` (Multiplayer side) |
+| `src/pages/` | One page per tab (`Home`, `Saves`, `Mods`, `Achievements`, `Gallery`, `Editor`, `Settings` with one file per section in `settings/`) |
 | `src/lib/` | Cartridge/title helpers (`cartridges.ts`), dual-name search (`search.ts`), display/renderer rules (`scale.ts`), formatting, errors, music playback, update cache, gamepad/modal navigation, virtual list math |
 | `src/i18n/` | Translations (`locales/{en,fr,it,ja,es,de}.json`) and release notes (`notes/{en,fr,it,ja,es,de}.md`) |
 | `src/data/` | Data types, Tauri IPC wrappers (`source.ts`, `saveEdit.ts`), license inventory (`licenses.json`), browser mocks |
 | `src/comfort.test.mjs` | Automated unit tests for comfort/UX helpers, 6-technique Save Editor state, and 3DS renderer fallback (run by `npm test`) |
-| `src-tauri/` | Rust backend: folders, streaming NDS reader (`nds.rs`), DS & 3DS cartridges/prep (`cartridge.rs`, `cartridge_3ds.rs`, `prepare.rs`, `prepare_3ds.rs`), saves & save editor (`saves.rs`, `save_edit.rs`), updates (`updates.rs`), catalog CLI (`cli.rs`, `catalog.rs`), bug reports (`report.rs`) |
+| `src-tauri/` | Rust backend: the commands the interface calls (`commands/`, by subject), folders, streaming NDS reader (`nds.rs`), DS & 3DS cartridges/prep (`cartridge.rs`, `cartridge_3ds.rs`, `prepare.rs`, `prepare_3ds.rs`), saves & save editor (`saves.rs`, `save_edit.rs`), updates (`updates.rs`), catalog CLI (`cli.rs`, `catalog.rs`), bug reports (`report.rs`) |
 | `recomplauncher.json`, `packaging/`, `scripts/catalog-package.sh` | Game catalog manifest, original catalog art, and portable archive scripts |
-| `scripts/check-i18n.mjs`, `scripts/check-version-notes.mjs`, `scripts/check-log-hygiene.mjs` | Automated i18n, release-notes parity, and log-hygiene checks |
+| `scripts/check-i18n.mjs`, `scripts/check-style.mjs`, `scripts/check-version-notes.mjs`, `scripts/check-log-hygiene.mjs` | Automated i18n, style, release-notes parity, and log-hygiene checks |
 | `scripts/test-frontend.mjs`, `scripts/virustotal_scan.py`, `scripts/tests/` | Zero-dependency Node 22 frontend test suite, Python VirusTotal CI scanner |
-| `scripts/licenses.mjs`, `THIRD_PARTY_NOTICES.md` | `npm run licenses`: rewrites `src/data/licenses.json` (Settings › Credits) from `cargo metadata` and `node_modules`; root third-party notices summary |
+| `scripts/licenses.mjs`, `THIRD_PARTY_NOTICES.md` | `npm run licenses`: rewrites `src/data/licenses.json` (Settings › About) from `cargo metadata` and `node_modules`; root third-party notices summary |
 | `CODE_SIGNING.md`, `docs/signing.md` | Public SignPath Foundation code signing policy and setup checklist |
 
 ## Translate the launcher

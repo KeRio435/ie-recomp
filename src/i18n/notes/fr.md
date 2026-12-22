@@ -26,6 +26,7 @@ Traduction de en.md : mêmes versions, mêmes entrées, mêmes titres de section
 - **Signaler un bug** : la fenêtre dit maintenant que les rapports sont publics dans le salon #bugs du Discord, et que ton nom d'utilisateur est masqué dans les journaux envoyés.
 
 ### Changé
+- **Des paramètres plus simples** : huit pages au lieu de treize, rien de demandé deux fois, et les réglages d’image rarement utilisés repliés. Les copies de sécurité comprennent maintenant toujours les sauvegardes rapides, dans la place que tu choisis. Le texte et les boutons grandissent avec la fenêtre.
 - **Titres des cartouches** : chaque jeu montre en grand le titre d'origine de sa cartouche, avec en petit dessous le nom de cette édition dans ta langue quand il est différent. L'étiquette région · langue est toujours exacte, Ctrl K trouve les deux noms, et changer de région ne fait jamais passer de Tempête de Feu à Tempête de Glace.
 - **Un écran large plus large** : les personnages en 3D sur les côtés de l'image ne disparaissent plus trop tôt, et les cartouches européennes d'Inazuma Eleven ont l'écran tactile élargi et le sac dans les bandes de côté.
 - **3D plus rapide en haute résolution** : dès la 3D ×2, la 3D est dessinée sur jusqu'à quatre cœurs du processeur ; environ 2,6 fois plus vite en ×4.

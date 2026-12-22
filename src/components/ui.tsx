@@ -42,6 +42,21 @@ export function Bar({ value }: { value: number }) {
   return <div className="bar"><i style={{ width: `${Math.round(value * 100)}%` }} /></div>;
 }
 
+/** A value to slide, drawn like the bars; what it says is written after it. */
+export function Slider({ value, min = 0, max, text, label, disabled, onChange }: {
+  value: number; min?: number; max: number; text: string; label?: string; disabled?: boolean; onChange: (v: number) => void;
+}) {
+  const rowLabel = useContext(ToggleLabel);
+  const at = (value - min) / (max - min);
+  return (
+    <>
+      <div className="range"><Bar value={at} /><b className="knob" style={{ left: `${100 * at}%` }} />
+        <input type="range" min={min} max={max} value={value} disabled={disabled} aria-label={label ?? rowLabel} aria-valuetext={text} onChange={(e) => onChange(+e.target.value)} /></div>
+      <em>{text}</em>
+    </>
+  );
+}
+
 /** The name of the setting a row's switch changes (Settings' Opt), for screen readers. */
 export const ToggleLabel = createContext<string | undefined>(undefined);
 

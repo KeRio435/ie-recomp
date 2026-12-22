@@ -26,6 +26,7 @@
 - **Fehler melden**: Das Fenster sagt jetzt, dass Berichte im Kanal #bugs auf Discord öffentlich sind und dass dein Benutzername in den gesendeten Protokollen verborgen wird.
 
 ### Geändert
+- **Einfachere Einstellungen**: acht Seiten statt dreizehn, nichts wird doppelt gefragt, und selten genutzte Bildeinstellungen sind eingeklappt. Sicherungen enthalten jetzt immer die Schnellspeicherungen, im von dir gewählten Speicherplatz. Text und Schaltflächen wachsen mit dem Fenster.
 - **Modultitel**: Jedes Spiel zeigt groß den Originaltitel seines Moduls und darunter klein den Namen dieser Edition in deiner Sprache, wenn er abweicht. Die Kennzeichnung Region · Sprache ist immer korrekt, Strg K findet beide Namen, und ein Regionswechsel macht nie aus Firestorm Blizzard.
 - **Breiteres Breitbild**: 3D-Figuren an den Bildrändern verschwinden nicht mehr zu früh, und die europäischen Module von Inazuma Eleven bekommen den breiten Touchscreen und die Tasche in den seitlichen Bereichen.
 - **Schnelleres 3D bei hoher Auflösung**: Ab 3D ×2 wird das 3D-Bild auf bis zu vier Prozessorkernen gezeichnet; bei ×4 etwa 2,6-mal schneller.

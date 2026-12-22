@@ -56,14 +56,14 @@ export function OnlineFriendsPage({ friends, onFriends }: { friends: OnlineFrien
           </label>
           <Sk size="sm" on type="submit" disabled={req.busy || !input.trim()}>{t("online.social.addFriendButton")}</Sk>
         </form>
-        {incoming.length > 0 && <h4>{t("online.social.incomingTitle", { count: incoming.length })}</h4>}
+        {incoming.length > 0 && <h3>{t("online.social.incomingTitle", { count: incoming.length })}</h3>}
         {incoming.length > 0 && <div className="items">{incoming.map((r) => (
           <Player key={r.id} name={r.name} cartridge={r.cartridge} since={r.createdAt}>
             <Sk size="sm" on icon="check" disabled={req.busy} onClick={() => void accept(r.id)}>{t("online.social.accept")}</Sk>
             <Sk size="sm" disabled={req.busy} onClick={() => void remove(r.id)}>{t("online.social.decline")}</Sk>
           </Player>
         ))}</div>}
-        {list.length > 0 && <h4>{t("online.social.acceptedTitle", { count: list.length })}</h4>}
+        {list.length > 0 && <h3>{t("online.social.acceptedTitle", { count: list.length })}</h3>}
         {list.length > 0 && <div className="items">{list.map((f) => (
           <Player key={f.id} name={f.name} cartridge={f.cartridge} online={f.online}>
             {confirmRemove === f.id ? <>
@@ -72,7 +72,7 @@ export function OnlineFriendsPage({ friends, onFriends }: { friends: OnlineFrien
             </> : <Sk size="sm" disabled={req.busy} onClick={() => setConfirmRemove(f.id)}>{t("online.social.removeFriend")}</Sk>}
           </Player>
         ))}</div>}
-        {outgoing.length > 0 && <h4>{t("online.social.outgoingTitle", { count: outgoing.length })}</h4>}
+        {outgoing.length > 0 && <h3>{t("online.social.outgoingTitle", { count: outgoing.length })}</h3>}
         {outgoing.length > 0 && <div className="items">{outgoing.map((r) => (
           <Player key={r.id} name={r.name} cartridge={r.cartridge} since={r.createdAt}>
             <Sk size="sm" disabled={req.busy} onClick={() => void remove(r.id)}>{t("online.social.cancelRequest")}</Sk>

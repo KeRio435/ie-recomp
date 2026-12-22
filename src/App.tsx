@@ -7,7 +7,6 @@ import { Nav, multiPages, pageLabel, pages, pagesOf, type MultiPageId, type Page
 import { Footer, type Hint } from "./components/Footer";
 import { GameMenu, LangMenu, SaveMenu } from "./components/Menus";
 import { News } from "./components/News";
-import { Act, Empty, Sk } from "./components/ui";
 import { Home, Home3ds } from "./pages/Home";
 import { Saves, Saves3ds } from "./pages/Saves";
 import { Mods } from "./pages/Mods";
@@ -20,26 +19,28 @@ import { Editor } from "./pages/Editor";
 import { Editor3ds } from "./pages/Editor3ds";
 import { useUpdates } from "./lib/updates";
 import { followAccessibility } from "./lib/accessibility";
-import { needsTrustPrompt, trustNative } from "./lib/nativeMods";
-import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
-import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, kit3dsStatus, type Kit3dsStatus, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, pickSaveFile, importSaveFrom, launcherSettings, setLauncherSettings, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
-import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
-import { DeletedMods, DeletedSaves, QuickSaves } from "./components/SaveFiles";
+import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation } from "./lib/nav";
+import { gameSettings, setGameSettings, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, kit3dsStatus, type Kit3dsStatus, gameName, type Readiness, launcherSettings, setLauncherSettings, rebuildGame, loadShots, play as startGame } from "./data/source";
+import { BugReport, Confirm, Logs, Toast, type Note, type ReportDraft } from "./components/Dialogs";
 import { Preparation } from "./components/Preparation";
 import { AddCartridge } from "./components/Cartridges";
-import { cartridgeSearchText, cartridgeSubtitle, cartridgeTitle, family, families, is3ds, isComingSoon, isPreview, ownedRegions, regionInUse, regionKey, rememberRegion, sideOf, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
-import { Search, type SearchItem } from "./components/Search";
-import { multiOnlySettings, searchableSettings, soloOnlySettings } from "./pages/settings/sections";
+import { cartridgeTitle, family, is3ds, isComingSoon, ownedRegions, rememberRegion, switchTo, versionPicker, type AddFor } from "./lib/cartridges";
+import { Search } from "./components/Search";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./lib/backend";
 import { CLOUD_CHANGED, GAME_STARTED, accountStatus, type AccountStatus } from "./lib/cloud";
 import { achievementsFor } from "./data/achievements";
-import type { Game, Mod, Save, Shot } from "./data/types";
+import type { Game, Save, Shot } from "./data/types";
 import { Backdrop, reloadArt } from "./lib/art";
-import { cartridgeLanguages, isOtherVersion, saveName, versionText } from "./lib/format";
-import { errorCode, errorParams, errorText } from "./lib/errors";
+import { cartridgeLanguages, isOtherVersion } from "./lib/format";
+import { errorCode, errorText } from "./lib/errors";
 import { usePreparation, type Prep } from "./lib/preparation";
 import i18nInstance, { gameLanguages, languages, setLanguage } from "./i18n";
+import { DontAsk } from "./app/DontAsk";
+import { NoSave } from "./app/NoSave";
+import { useMods } from "./app/useMods";
+import { useSaves, versionOf } from "./app/useSaves";
+import { useSearchItems } from "./app/useSearchItems";
 import { takeGameChoice } from "./lib/pad";
 import type { LauncherMode, LogFile } from "./data/source";
 import { mockReportDraft } from "./data/mock";
@@ -78,34 +79,6 @@ function fromHash(): { page: PageId; menu: Menu; news: boolean } {
   const [p, m] = location.hash.slice(1).split("/");
   const page = ([...pages, ...multiPages].some(([id]) => id === p) ? p : "home") as PageId;
   return { page, menu: (["save", "lang", "game"].includes(m) ? m : null) as Menu, news: m === "news" };
-}
-
-/** No save: start a game, or import one (or put back a deleted one). */
-/** « Don't show this message again » under the other-version question (import and play). */
-function DontAsk({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  const { t } = useTranslation();
-  return (
-    <label className="dont-ask">
-      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
-      <span>{t("saves.dontAskAgain")}</span>
-    </label>
-  );
-}
-
-function NoSave({ running, error, deleted, onNew, onImport, onDeleted }: { running: boolean; error: unknown; deleted: number; onNew: () => void; onImport: () => void; onDeleted: () => void }) {
-  const { t } = useTranslation();
-  usePageKeys({ a: onNew });
-  return (
-    <div className="page nosave">
-      <Act label={t(running ? "home.playing" : "home.newGame")} busy={running} onClick={onNew} />
-      {error != null && <div className="play-error">{errorText(error, t)}</div>}
-      <Empty icon="save" title={t("empty.savesTitle")} text={t("empty.saves")}
-        action={<div className="empty-actions">
-          <Sk size="sm" icon="import" onClick={onImport}>{t("saves.import")}</Sk>
-          {deleted > 0 && <Sk size="sm" icon="refresh" onClick={onDeleted}>{t("saves.deletedButton", { count: deleted })}</Sk>}
-        </div>} />
-    </div>
-  );
 }
 
 /** The pause menu of the version played speaks the launcher's language (Settings › Language),
@@ -159,8 +132,6 @@ export default function App() {
   }, []);
   const [menu, setMenu] = useState<Menu>(init.menu);
   const [news, setNews] = useState(init.news);
-  const [saves, setSaves] = useState<Save[] | null>(null);
-  const [saveId, setSaveId] = useState("");
   // The versions of the game (Tempête de Feu, Tempête de Glace) and the one played (cartridge.rs).
   const [games, setGames] = useState<Game[]>([]);
   // Choosing a version shows it at once; a slow read of the versions started before a later
@@ -169,34 +140,17 @@ export default function App() {
   const reloadGames = useCallback(() => picker.reload().catch((e) => console.error("Could not read the versions", e)), [picker]);
   useEffect(() => { void reloadGames(); }, [reloadGames]);
   const music = useMusicState().playing;
-  // The mods, read again each time the page opens (one may have been dropped into the folder).
-  const [mods, setMods] = useState<Mod[]>([]);
   const langs = useMemo(languages, []);
   const [search, setSearch] = useState(false);
   // A settings page asked from outside (search): Settings opens on it.
   const [settingsAt, setSettingsAt] = useState<{ section: string; n: number } | null>(null);
 
   useEffect(syncGameLanguage, []);
-  // The saves in the game folder (Rust side): the one in the version's settings file if listed,
-  // otherwise the most recent of the version's own cartridge, otherwise the most recent.
-  const firstSave = (list: Save[], cur: string | null | undefined) => {
-    if (cur && list.some((s) => s.id === cur)) return cur;
-    const id = currentGame()?.id;
-    return (list.find((s) => !id || !isOtherVersion(s, id)) ?? list[0])?.id ?? "";
-  };
-  useEffect(() => {
-    // The save from ie2firestorm.ini (the game's) if it is in the list, otherwise the most recent.
-    Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
-      setSaves(list);
-      setSaveId((id) => id || firstSave(list, cur));
-    })
-      .catch((e) => { console.error("Could not read the saves", e); setSaves([]); });
-  }, []);
-  const save = saves?.find((s) => s.id === saveId) ?? saves?.[0];
   const game = games.find((g) => g.current) ?? games[0] ?? defaultGame;
   const ctr = is3ds(game);
-  // Where an IE3 edition keeps the saves set aside (saves.rs `remove_3ds`, the 3DS engine's own place).
-  const setAside3ds = `saves/${game.stem ?? "ie3"}/save-backups/`;
+  const [note, setNote] = useState<Note | null>(null);
+  const mods = useMods({ shown: page === "mods", gameId: game.id, setNote });
+  const { saves, save, actions: saveActions, ...saved } = useSaves({ page: page === "saves" || page === "home" ? page : null, game, setNote });
   // No cartridge given yet (the first run): the game picker and the home page stay neutral
   // instead of showing the version picked by default.
   const noGame = !games.some((g) => g.ready);
@@ -204,109 +158,12 @@ export default function App() {
   // The screenshots, read again each time the Gallery opens (the game may have taken some).
   const [shots, setShots] = useState<Shot[]>([]);
   useEffect(() => { if (page === "gallery") loadShots().then(setShots).catch((e) => console.error("Could not read the screenshots", e)); }, [page]);
-  useEffect(() => { if (page === "mods") loadMods().then(setMods).catch((e) => console.error("Could not read the mods", e)); }, [page]);
-  // A native mod (code) asks first, the first time each build of it is turned on (lib/nativeMods.ts).
-  const [trustAsk, setTrustAsk] = useState<Mod | null>(null);
-  const [trustDont, setTrustDont] = useState(false);
-  const toggleMod = (id: string, on: boolean) => {
-    const target = mods.find((m) => m.id === id);
-    if (needsTrustPrompt(target, on)) { setTrustDont(false); setTrustAsk(target ?? null); return; }
-    applyModToggle(id, on);
-  };
-  const applyModToggle = (id: string, on: boolean) => {
-    setMods((list) => list.map((m) => (m.id === id ? { ...m, enabled: on } : m)));
-    // Read again: an enabled mod goes last in the load order, and the conflicts change.
-    setModEnabled(id, on).catch(fail).finally(() => { loadMods().then(setMods).catch(() => {}); });
-  };
-  // Managing saves: each action reads the list again, picks the new save, and says what happened.
-  const [note, setNote] = useState<Note | null>(null);
   // The game's logs and the bug report (Settings › Advanced, the footer): the logs window opened
   // from the report joins the log chosen to it.
   const [report, setReport] = useState<{ log?: LogFile | null; draft?: ReportDraft } | null>(startTool === "report" && toolParams.get("bug") !== "filled" ? {} : null);
   useEffect(() => { if (startTool === "report" && toolParams.get("bug") === "filled") void mockReportDraft().then((draft) => setReport({ draft })); }, []);
   const [logs, setLogs] = useState<{ start?: string } | null>(startTool === "logs" ? {} : null);
-  const [confirmDelete, setConfirmDelete] = useState<Save | null>(null);
-  const [uninstalling, setUninstalling] = useState<Mod | null>(null);
-  const [renaming, setRenaming] = useState<Save | null>(null);
-  const [backups, setBackups] = useState<{ save: Save; list: Backup[] | null } | null>(null);
-  const [restoring, setRestoring] = useState<Backup | null>(null);
   const fail = (e: unknown) => setNote({ text: errorText(e, t), error: true });
-  // The deleted saves and the quick saves, read when the Saves page opens and after each change.
-  const [files, setFiles] = useState<"deleted" | "states" | null>(null);
-  const [deletedSaves, setDeletedSaves] = useState<Save[] | null>(null);
-  const [states, setStates] = useState<QuickSave[] | null>(null);
-  const reloadFiles = useCallback(() => {
-    loadDeletedSaves().then(setDeletedSaves).catch((e) => { console.error("Could not read the deleted saves", e); setDeletedSaves([]); });
-    loadStates().then(setStates).catch((e) => { console.error("Could not read the quick saves", e); setStates([]); });
-  }, []);
-  useEffect(() => { if (page === "saves" || page === "home") reloadFiles(); }, [page, reloadFiles]);
-  const reload = (pick?: string) => loadSaves().then((list) => { setSaves(list); if (pick) setSaveId(pick); });
-  // The save editor (components/SaveEditor.tsx) changed a save: its summary is read again.
-  useEffect(() => {
-    const f = () => { loadSaves().then(setSaves).catch(fail); };
-    window.addEventListener("ie-saves-changed", f);
-    return () => window.removeEventListener("ie-saves-changed", f);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // A save of another version (Ventisca Eterna while Tempête de Feu is played) asks first, on import
-  // as on play, unless the player ticked « Don't show this message again » (Settings › Advanced
-  // turns it back on). The Rust side checks the same setting.
-  const [warnOther, setWarnOther] = useState(true);
-  const [dontAsk, setDontAsk] = useState(false);
-  useEffect(() => {
-    launcherSettings().then((c) => setWarnOther(c.warnOtherVersion !== false)).catch(() => {});
-    const f = (e: Event) => setWarnOther((e as CustomEvent<{ warnOtherVersion?: boolean }>).detail?.warnOtherVersion !== false);
-    window.addEventListener("launcher-settings", f);
-    return () => window.removeEventListener("launcher-settings", f);
-  }, []);
-  const stopAsking = () => { setWarnOther(false); launcherSettings().then((c) => setLauncherSettings({ ...c, warnOtherVersion: false })).catch(fail); };
-  const [otherImport, setOtherImport] = useState<{ path: string; code: string } | null>(null);
-  const importFrom = (path: string, force = false) => {
-    importSaveFrom(path, force || !warnOther)
-      .then((id) => reload(id).then(() => setNote({ text: t("saves.imported") })))
-      .catch((e) => { if (errorCode(e) === "saves.otherVersion") { setDontAsk(false); setOtherImport({ path, code: errorParams(e).code ?? "" }); } else fail(e); });
-  };
-  const saveActions = {
-    onImport: () => { setMenu(null); pickSaveFile().then((path) => { if (path) importFrom(path); }).catch(fail); },
-    onDuplicate: (id: string) => duplicateSave(id).then((nid) => reload(nid).then(() => setNote({ text: t("saves.duplicated") }))).catch(fail),
-    onRename: (id: string) => setRenaming(saves?.find((s) => s.id === id) ?? null),
-    onBackups: (id: string) => {
-      const save = saves?.find((s) => s.id === id);
-      if (!save) return;
-      setBackups({ save, list: null });
-      listBackups(id).then((list) => setBackups({ save, list })).catch((e) => { setBackups(null); fail(e); });
-    },
-    onExport: (id: string) => exportSave(id, saves?.find((x) => x.id === id)?.code).then((done) => { if (done) setNote({ text: t("saves.exported") }); }).catch(fail),
-    onDelete: (id: string) => setConfirmDelete(saves?.find((s) => s.id === id) ?? null),
-  };
-  const reloadMods = () => loadMods().then(setMods);
-  // The uninstalled mods (mods/.deleted/), read when the Mods page opens and after each change.
-  const [deletedMods, setDeletedMods] = useState<Mod[] | null>(null);
-  const [modBin, setModBin] = useState(false);
-  const reloadDeletedMods = () => loadDeletedMods().then(setDeletedMods).catch(() => setDeletedMods([]));
-  useEffect(() => { if (page === "mods") void reloadDeletedMods(); }, [page, game.id]);
-  const onMoveMod = (id: string, step: 1 | -1) => moveMod(id, step).then(reloadMods).catch(fail);
-  const onRestoreMod = (m: Mod) => restoreMod(m.id).then(reloadMods).then(() => { setNote({ text: t("mods.restored", { name: m.name }) }); return reloadDeletedMods(); }).catch(fail);
-  const onInstallMod = useCallback((path?: string) => {
-    installMod(path).then((r) => {
-      if (!r) return;
-      return loadMods().then(setMods).then(() => setNote({ text: t(r.replaced ? "mods.replacedDone" : "mods.installDone", { name: r.name }) }));
-    }).catch((e) => setNote({ text: errorText(e, t), error: true }));
-  }, [t]);
-  const doUninstall = (m: Mod) => {
-    setUninstalling(null);
-    uninstallMod(m.id).then(reloadMods).then(() => { setNote({ text: t("mods.uninstalled", { name: m.name }) }); return reloadDeletedMods(); }).catch(fail);
-  };
-  const doDelete = (s: Save) => {
-    setConfirmDelete(null);
-    deleteSave(s.id).then(() => reload().then(() => { setSaveId(""); setNote({ text: t("saves.deleted") }); reloadFiles(); })).catch(fail);
-  };
-  const doRestore = (s: Save) => {
-    restoreSave(s.id).then((id) => reload(id)).then(() => { setNote({ text: t("saves.restored", { name: saveName(t, s) }) }); reloadFiles(); }).catch(fail);
-  };
-  const doDeleteStates = (ids: string[]) => {
-    ids.reduce((p, id) => p.then(() => deleteState(id)), Promise.resolve())
-      .then(() => setNote({ text: t("saves.states.deleted", { count: ids.length }) })).catch(fail).finally(reloadFiles);
-  };
   // Is the game ready? Otherwise the home page shows the first launch or the preparation.
   const [ready, setReady] = useState<Readiness | null>(null);
   // The version's full title, in its region's language ("Inazuma Eleven 2: Firestorm"), and its region.
@@ -317,21 +174,15 @@ export default function App() {
   // "?add=ie2") opens it (screenshots).
   const [addFor, setAddFor] = useState<AddFor | null>(() => { const a = new URLSearchParams(location.search).get("add"); return a === null ? null : { family: a || undefined }; });
   // Another version: its saves, mods, pictures and state (the preparation may have chosen it too).
-  const savesRead = useRef(0);
+  const readSaves = saved.readVersion, reloadMods = mods.reload;
   const versionChanged = useCallback(() => {
     void reloadGames();
     syncGameLanguage();
     reloadArt();
     void musicPlayer.load();
-    // Only the latest read: the saves of the version chosen before never replace the new one's.
-    const mine = ++savesRead.current;
-    Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
-      if (mine !== savesRead.current) return;
-      setSaves(list);
-      setSaveId(firstSave(list, cur));
-    }).catch(() => {});
-    loadMods().then(setMods).catch(() => {});
-  }, [reloadGames]);
+    readSaves();
+    void reloadMods().catch(() => {});
+  }, [reloadGames, readSaves, reloadMods]);
   // Ready, unless the cartridge was another game's than the kit's (noGameKit): the Rust side says.
   const onReady = (p: Prep) => {
     versionChanged();
@@ -427,7 +278,7 @@ export default function App() {
   const onImportInstall = () => importInstall().then((r) => {
     if (!r) return;
     setNote({ text: t("settings.importInstall.done", { saves: r.saves, mods: r.mods, shots: r.shots }) });
-    return reload();
+    return saved.reload();
   }).catch(fail);
 
   const [running, setRunning] = useState(false);
@@ -447,19 +298,21 @@ export default function App() {
   // A save made by another cartridge (another region, the other half of IE2) is never started
   // silently: it asks first, and « Play anyway » forces it (the Rust side checks it too).
   const [otherSave, setOtherSave] = useState<Save | null>(null);
+  const [dontAsk, setDontAsk] = useState(false);
   const start = (id?: string, force = false) => {
     if (prepping) { setPage("home"); return; }
     if (running) return;
     // A 3DS edition plays its one save: the one another edition made asks first too.
     const chosen = ctr ? (save && !save.empty ? save : undefined) : id ? saves?.find((x) => x.id === id) : undefined;
-    if (!force && warnOther && chosen && isOtherVersion(chosen, game.id)) { setDontAsk(false); setOtherSave(chosen); return; }
+    if (!force && saved.warnOther && chosen && isOtherVersion(chosen, game.id)) { setDontAsk(false); setOtherSave(chosen); return; }
     setPlayError(null);
     startGame(id, force).then((used) => { if (!id) newGameFile.current = used; setRunning(inTauri); })
       .catch((e) => { if (chosen && errorCode(e) === "saves.otherVersion") { setDontAsk(false); setOtherSave(chosen); } else setPlayError(e ?? "?"); });
   };
-  const versionOf = (code: string) => { const v = versionText(t, code); return `${[v.game, v.region].filter(Boolean).join(" — ")} (${code})`; };
+  const importSave = () => { setMenu(null); saveActions.onImport(); };
   const play = () => start(ctr ? undefined : save?.id);
   const newGame = () => { setConfirmNew(false); setMenu(null); setPage("home"); start(); };
+  const afterGame = saved.readAfterGame;
   // Game closed: the button comes back, and the saves are read again (the game just wrote).
   useEffect(() => {
     if (!inTauri) return;
@@ -469,16 +322,12 @@ export default function App() {
     void listen("game-exited", () => {
       if (!alive) return;
       setRunning(false);
-      Promise.all([loadSaves(), currentSave()]).then(([list, cur]) => {
-        if (!alive) return;
-        setSaves(list);
-        const fresh = newGameFile.current;
-        newGameFile.current = null;
-        setSaveId((id) => (fresh && list.some((s) => s.id === fresh) ? fresh : list.some((s) => s.id === id) ? id : firstSave(list, cur)));
-      }).catch(() => {});
+      const fresh = newGameFile.current;
+      newGameFile.current = null;
+      afterGame(fresh);
     }).then((f) => { if (alive) off = f; else f(); }).catch(() => {});
     return () => { alive = false; off?.(); };
-  }, []);
+  }, [afterGame]);
 
   // The button icons are also the game's setting: its pause menu may have changed them. Read at
   // startup and when the game closes.
@@ -514,16 +363,18 @@ export default function App() {
   // (LB / RB) change tab when no dialog or menu is open (lib/nav.ts); Ctrl K searches.
   const logsOpen = useRef(false);
   logsOpen.current = !!logs;
-  const restoringOpen = useRef(false);
-  restoringOpen.current = !!restoring;
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const modsRef = useRef(mods);
+  modsRef.current = mods;
   // Something drawn over the page (a menu, a dialog, the search): Back closes it first.
   const overlayOpen = useRef(false);
-  overlayOpen.current = !!(report || addFor || search || menu || news || confirmDelete || uninstalling || trustAsk || renaming || backups || confirmNew || files || modBin);
+  overlayOpen.current = !!(report || addFor || search || menu || news || confirmNew || saved.open || mods.open);
   const back = useCallback(() => {
     if (logsOpen.current) { setLogs(null); return; }
-    if (restoringOpen.current) { setRestoring(null); return; }
+    if (savedRef.current.open) { savedRef.current.close(); return; }
     if (overlayOpen.current) {
-      setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmDelete(null); setUninstalling(null); setTrustAsk(null); setRenaming(null); setBackups(null); setConfirmNew(false); setFiles(null); setModBin(false);
+      setReport(null); setAddFor(null); setSearch(false); setMenu(null); setNews(false); setConfirmNew(false); modsRef.current.close();
       return;
     }
     // Nothing open: Back leaves a text field, then a settings panel for its list of sections,
@@ -564,65 +415,12 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [back, tab, toggleMode]);
 
-  /** The Solo side's own actions (saves, mods, screenshots): never shown on the Multiplayer side. */
-  const soloSearch = (): SearchItem[] => {
-    const g = (k: string) => t(`search.groups.${k}`);
-    return [
-      ...(!ctr && saves?.length ? [{ id: "action:newGame", group: g("actions"), label: t("home.newFile"), icon: "ball", run: () => setConfirmNew(true) } as SearchItem] : []),
-      { id: "action:importSave", group: g("actions"), label: t("search.importSave"), icon: "import", run: saveActions.onImport },
-      { id: "action:installMod", group: g("actions"), label: t("search.installMod"), icon: "mods", run: () => { setPage("mods"); onInstallMod(); } },
-      { id: "action:shots", group: g("actions"), label: t("search.openShots"), icon: "image", run: () => void openFolder("shots") },
-      { id: "action:data", group: g("actions"), label: t("search.openData"), icon: "folder", run: () => void openFolder("data") },
-    ];
-  };
-  // What the search can reach: actions, pages, settings, saves, mods, languages.
-  const searchItems = useMemo((): SearchItem[] => {
-    const g = (k: string) => t(`search.groups.${k}`);
-    const goSettings = (section: string) => { setPage("settings"); setSettingsAt((a) => ({ section, n: (a?.n ?? 0) + 1 })); };
-    const solo = mode === "solo";
-    return [
-      solo ? { id: "action:play", group: g("actions"), label: t("search.play"), icon: "ball", run: () => { setPage("home"); play(); } } as SearchItem
-        : { id: "action:playOnline", group: g("actions"), label: t("multi.play.search"), icon: "bolt", run: () => setPage("online") } as SearchItem,
-      ...(online ? [{ id: "action:mode", group: g("actions"), label: t(solo ? "multi.switch.toMulti" : "multi.switch.toSolo"), icon: "globe", run: () => setMode(solo ? "multi" : "solo") } as SearchItem] : []),
-      ...(solo ? soloSearch() : []),
-      { id: "action:updates", group: g("actions"), label: t("search.updates"), icon: "refresh", run: () => setNews(true) },
-      ...pagesOf(mode).map(([id, icon]): SearchItem => ({ id: `page:${id}`, group: g("pages"), label: t(pageLabel(id, mode)), icon, run: () => setPage(id),
-        // The editor is found by what it changes too ("players", "growth"…), for IE3 as for the DS games.
-        keywords: id === "editor" ? (ctr ? ["players", "name", "short", "position", "element", "curve", "techniques", "items", "curves"] : ["players", "techniques", "teams", "matches", "items", "shops"]).map((k) => t(`editor.${k}`)).join(" ") : undefined })),
-      ...searchableSettings.filter(([section]) => (solo ? !multiOnlySettings.includes(section) : !soloOnlySettings.includes(section))).map(([section, k, icon]): SearchItem => ({ id: `setting:${k}`, group: g("settings"), label: t(`settings.${k}.name`),
-        hint: [t(`settings.sections.${section}`), t(`settings.${k}.desc`, { defaultValue: "" })].filter(Boolean).join(" · "), icon, run: () => goSettings(section) })),
-      ...(solo ? (saves ?? []).filter((sv) => !sv.empty).map((sv): SearchItem => ({ id: `save:${sv.id}`, group: g("saves"), label: saveName(t, sv), hint: sv.id, icon: "save",
-        run: () => { setSaveId(sv.id); setPage("saves"); } })) : []),
-      ...(solo ? mods.map((m): SearchItem => ({ id: `mod:${m.id}`, group: g("mods"), label: m.name,
-        hint: m.description, icon: "mods", run: () => setPage("mods") })) : []),
-      ...langs.map((l): SearchItem => ({ id: `lang:${l.code}`, group: g("languages"), label: l.name, icon: "globe", run: () => setLanguage(l.code) })),
-      // Each game's owned cartridges across all regions (plus unowned ones of its region in use),
-      // searchable by BOTH original cartridge title and UI-translated edition name, region, or code.
-      ...families(games).flatMap((f): SearchItem[] => {
-        const region = regionInUse(games, f);
-        const shown = games.filter((v) => family(v) === f && v.supported !== false && (v.ready || regionKey(v) === region));
-        return shown.map((v): SearchItem => ({
-          id: `game:${v.id}`,
-          group: g("games"),
-          label: versionLabel(v),
-          hint: [
-            cartridgeSubtitle(t, v),
-            cartridgeTitle(v, "full", t),
-            t(`regions.${v.region}`, { defaultValue: v.region }),
-            v.id,
-            isPreview(v) ? t("games.preview") : "",
-            t(v.ready ? "games.ready" : "games.toAdd"),
-          ].filter(Boolean).join(" · "),
-          keywords: cartridgeSearchText(t, v, cartridgeLanguages(v.languages)),
-          icon: "cart",
-          run: () => (v.ready ? pickGame(v.id) : addCartridge({ family: f, side: sideOf(v), from: v.id })),
-        }));
-      }),
-      // One way to add a cartridge, the dialog of the game menu (any game, any region).
-      { id: "action:addCartridge", group: g("games"), label: t("cartridges.title"), icon: "import", run: () => addCartridge({}) },
-    ];
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, saves, mods, langs, ready, running, games, mode, online]);
+  const searchItems = useSearchItems({
+    mode, online, game, games, saves, mods: mods.mods, langs, canStart: `${ready}${running}`,
+    go: (p) => setPage(p), goSettings: (section) => { setPage("settings"); setSettingsAt((a) => ({ section, n: (a?.n ?? 0) + 1 })); },
+    play: () => play(), newGame: () => setConfirmNew(true), importSave, installMod: () => mods.install(), openNews: () => setNews(true),
+    setMode, pickSave: saved.pick, pickGame, addCartridge,
+  });
 
   const solo = mode === "solo";
   const home = solo && page === "home";
@@ -640,23 +438,23 @@ export default function App() {
       {!solo && <Multiplayer page={page as MultiPageId} game={game} games={games} status={account} onPage={setPage}
         onPick={pickOnline} onAdd={addCartridge} onRefresh={refreshAccount} />}
       {!solo ? null : ctr ? (<>
-        {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups} />}
-        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={saveActions.onImport} onBackups={saveActions.onBackups}
-          onExport={saveActions.onExport} states={states?.length ?? 0} onStates={() => setFiles("states")}
-          onDelete={saveActions.onDelete} deleted={deletedSaves?.length ?? 0} onDeleted={() => setFiles("deleted")} />}
+        {home && !prepping && <Home3ds game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} running={running} error={playError} onPlay={play} onImport={importSave} onBackups={saveActions.onBackups} />}
+        {page === "saves" && <Saves3ds game={game} save={save} running={running} onPlay={play} onImport={importSave} onBackups={saveActions.onBackups}
+          onExport={saveActions.onExport} states={saved.states} onStates={() => saved.openFiles("states")}
+          onDelete={saveActions.onDelete} deleted={saved.deleted} onDeleted={() => saved.openFiles("deleted")} />}
         {page === "achievements" && <Achievements game={game} list={achievementsFor(save, game.game)} menuOpen={false} />}
       </>) : save ? (<>
-        {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={saveActions.onImport} />}
-        {page === "saves" && <Saves game={game} saves={saves!} current={save.id} running={running} onPick={setSaveId} onPlay={play} onNew={() => setConfirmNew(true)} actions={saveActions}
-          deleted={deletedSaves?.length ?? 0} states={states?.length ?? 0} onFiles={setFiles} />}
+        {home && !prepping && <Home game={game} regions={ownedRegions(games, family(game))} onRegion={(r) => pickRegion(family(game), r)} save={save} count={saves!.length} running={running} error={playError} menuOpen={menu === "save"} onChange={() => toggleMenu("save")} onPlay={play} onNew={() => setConfirmNew(true)} onImport={importSave} />}
+        {page === "saves" && <Saves game={game} saves={saves!} current={save.id} running={running} onPick={saved.pick} onPlay={play} onNew={() => setConfirmNew(true)} actions={{ ...saveActions, onImport: importSave }}
+          deleted={saved.deleted} states={saved.states} onFiles={saved.openFiles} />}
         {page === "achievements" && <Achievements game={game} list={achievementsFor(save, game.game)} save={save} menuOpen={menu === "save"} onSave={() => toggleMenu("save")} />}
       </>) : saves && !(home && prepping) && ["home", "saves", "achievements"].includes(page) &&
-        <NoSave running={running} error={playError} deleted={deletedSaves?.length ?? 0} onNew={play} onImport={saveActions.onImport} onDeleted={() => setFiles("deleted")} />}
+        <NoSave running={running} error={playError} deleted={saved.deleted} onNew={play} onImport={importSave} onDeleted={() => saved.openFiles("deleted")} />}
       {page === "gallery" && <Gallery shots={shots} onNote={setNote} onChanged={() => loadShots().then(setShots).catch(fail)} />}
-      {page === "mods" && <Mods mods={mods} onToggle={toggleMod} onInstall={onInstallMod} onUninstall={setUninstalling} onMove={onMoveMod}
-        deleted={deletedMods?.length ?? 0} onDeleted={() => setModBin(true)}
+      {page === "mods" && <Mods mods={mods.mods} onToggle={mods.toggle} onInstall={mods.install} onUninstall={mods.uninstall} onMove={mods.move}
+        deleted={mods.deleted} onDeleted={mods.openDeleted}
         randomizer={solo && randomizerFor(game)} ie3={isIe3(game)} onError={fail}
-        onRandomized={(r) => { void reloadMods().catch(() => {}); setNote({ text: t("randomizer.done", { name: r.name }) }); }} />}
+        onRandomized={(r) => { void mods.reload().catch(() => {}); setNote({ text: t("randomizer.done", { name: r.name }) }); }} />}
       {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} chosenSave={save} running={running} onNote={setNote} />)}
       {page === "settings" && <Settings key={`${mode}-${settingsAt?.n ?? 0}`} multi={!solo} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onLogs={() => setLogs({})} />}
@@ -665,12 +463,12 @@ export default function App() {
       <Footer hints={page === "home" && prepping ? hintsPrep
         : ctr && page === "saves" ? hints3dsSaves
         : page === "saves" && saves?.length === 0 ? hints3dsSaves
-          : (page === "gallery" && shots.length === 0) || (page === "mods" && mods.length === 0) ? hintsEmpty
+          : (page === "gallery" && shots.length === 0) || (page === "mods" && mods.mods.length === 0) ? hintsEmpty
             : hints[page]} update={upd.available ?? undefined} onNews={() => setNews(true)} onReport={() => setReport({})} />
 
       {(menu || news) && <div className="veil" onClick={() => { setMenu(null); setNews(false); }} />}
       {search && <><div className="veil" onClick={() => setSearch(false)} /><Search items={searchItems} onClose={() => setSearch(false)} /></>}
-      {menu === "save" && saves && save && <SaveMenu saves={saves} current={save.id} game={game.id} at={page === "achievements" ? { right: 44, top: 176 } : undefined} onPick={(id) => { setSaveId(id); setMenu(null); }} onManage={() => { setPage("saves"); setMenu(null); }} onImport={saveActions.onImport} />}
+      {menu === "save" && saves && save && <SaveMenu saves={saves} current={save.id} game={game.id} at={page === "achievements" ? { right: 44, top: 176 } : undefined} onPick={(id) => { saved.pick(id); setMenu(null); }} onManage={() => { setPage("saves"); setMenu(null); }} onImport={importSave} />}
       {menu === "lang" && <LangMenu langs={langs} current={i18n.language} onPick={(c) => { setLanguage(c); setMenu(null); }} />}
       {menu === "music" && <MusicMenu />}
       {menu === "game" && <GameMenu games={games} current={noGame ? "" : game.id} onPick={pickGame} onAdd={addCartridge} />}
@@ -678,25 +476,11 @@ export default function App() {
         <div className="veil" onClick={() => setAddFor(null)} />
         <AddCartridge games={games} asked={addFor} onChoose={chooseCartridge} onClose={() => setAddFor(null)} />
       </>}
-      {confirmDelete && <>
-        <div className="veil" onClick={() => setConfirmDelete(null)} />
-        <Confirm danger title={t("saves.deleteTitle")} ok={t("saves.delete")} onOk={() => doDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)}
-          text={ctr ? t("saves.deleteText3ds", { name: saveName(t, confirmDelete), folder: setAside3ds })
-            : t("saves.deleteText", { name: saveName(t, confirmDelete) })} />
-      </>}
       {otherSave && <>
         <div className="veil" onClick={() => setOtherSave(null)} />
         <Confirm safe title={t("saves.otherVersionTitle")} ok={t("saves.playAnyway")}
-          onOk={() => { const id = otherSave.id; setOtherSave(null); if (dontAsk) stopAsking(); start(ctr ? undefined : id, true); }} onCancel={() => setOtherSave(null)}
-          text={t(ctr ? "saves.otherVersionText3ds" : "saves.otherVersionText", { save: versionOf(otherSave.code ?? ""), game: versionOf(game.id) })}>
-          <DontAsk on={dontAsk} onChange={setDontAsk} />
-        </Confirm>
-      </>}
-      {otherImport && <>
-        <div className="veil" onClick={() => setOtherImport(null)} />
-        <Confirm safe title={t("saves.otherImportTitle")} ok={t("saves.importAnyway")}
-          onOk={() => { const { path } = otherImport; setOtherImport(null); if (dontAsk) stopAsking(); importFrom(path, true); }} onCancel={() => setOtherImport(null)}
-          text={t("saves.otherImportText", { save: versionOf(otherImport.code), game: versionOf(game.id) })}>
+          onOk={() => { const id = otherSave.id; setOtherSave(null); if (dontAsk) saved.stopAsking(); start(ctr ? undefined : id, true); }} onCancel={() => setOtherSave(null)}
+          text={t(ctr ? "saves.otherVersionText3ds" : "saves.otherVersionText", { save: versionOf(t, otherSave.code ?? ""), game: versionOf(t, game.id) })}>
           <DontAsk on={dontAsk} onChange={setDontAsk} />
         </Confirm>
       </>}
@@ -705,49 +489,8 @@ export default function App() {
         <Confirm title={t("home.newFileTitle")} ok={t("home.newFileOk")} onOk={newGame} onCancel={() => setConfirmNew(false)}
           text={t("home.newFileText", { count: saves?.length ?? 0 })} />
       </>}
-      {files === "deleted" && <>
-        <div className="veil" onClick={() => setFiles(null)} />
-        <DeletedSaves list={deletedSaves} onRestore={doRestore} onClose={() => setFiles(null)} folder3ds={ctr ? setAside3ds : undefined} />
-      </>}
-      {files === "states" && <>
-        <div className="veil" onClick={() => setFiles(null)} />
-        <QuickSaves list={states} ctr={ctr} onDelete={doDeleteStates} onClose={() => setFiles(null)} />
-      </>}
-      {modBin && <>
-        <div className="veil" onClick={() => setModBin(false)} />
-        <DeletedMods list={deletedMods} onRestore={onRestoreMod} onClose={() => setModBin(false)} />
-      </>}
-      {trustAsk?.native && <>
-        <div className="veil" onClick={() => setTrustAsk(null)} />
-        <Confirm safe title={t("mods.native.trustTitle", { name: trustAsk.name })} ok={t("mods.native.trustOk")}
-          onOk={() => { const m = trustAsk; setTrustAsk(null); if (trustDont && m.native) trustNative(m.native.hash); applyModToggle(m.id, true); }}
-          onCancel={() => setTrustAsk(null)} text={t("mods.native.trustText")}>
-          <p className="native-trust-hooks">{t("mods.native.trustHooks", { count: trustAsk.native.hooks.reduce((n, h) => n + h.targets.length, 0) })}</p>
-          <DontAsk on={trustDont} onChange={setTrustDont} />
-        </Confirm>
-      </>}
-      {uninstalling && <>
-        <div className="veil" onClick={() => setUninstalling(null)} />
-        <Confirm danger title={t("mods.uninstallTitle")} ok={t("mods.uninstall")} onOk={() => doUninstall(uninstalling)} onCancel={() => setUninstalling(null)}
-          text={t("mods.uninstallText", { name: uninstalling.name })} />
-      </>}
-      {renaming && <>
-        <div className="veil" onClick={() => setRenaming(null)} />
-        <Prompt title={t("saves.renameTitle")} text={t("saves.renameText")} value={renaming.name ?? ""}
-          placeholder={saveName(t, { ...renaming, name: undefined, copy: undefined })} onCancel={() => setRenaming(null)}
-          onOk={(v) => { const id = renaming.id; setRenaming(null); renameSave(id, v).then(() => reload(id)).then(() => setNote({ text: t("saves.renamed") })).catch(fail); }} />
-      </>}
-      {backups && !restoring && <>
-        <div className="veil" onClick={() => setBackups(null)} />
-        <Backups title={t("backups.titleOf", { name: saveName(t, backups.save) })} list={backups.list} onRestore={setRestoring} onClose={() => setBackups(null)} />
-      </>}
-      {restoring && <>
-        <div className="veil" onClick={() => setRestoring(null)} />
-        <Confirm title={t("backups.restoreTitle")} ok={t("backups.restore")} onCancel={() => setRestoring(null)}
-          text={t("backups.restoreText", { name: backups ? saveName(t, backups.save) : "" })}
-          onOk={() => { const b = restoring; setRestoring(null); setBackups(null);
-            restoreBackup(b.id).then((id) => reload(id)).then(() => setNote({ text: t("backups.restored") })).catch(fail); }} />
-      </>}
+      {saved.dialogs}
+      {mods.dialogs}
       {report && <>
         {!logs && <div className="veil" onClick={() => setReport(null)} />}
         <BugReport hidden={!!logs} game={game} games={games} log={report.log} draft={report.draft} onNote={setNote} onClose={() => setReport(null)} onLogs={(start) => setLogs({ start })} />

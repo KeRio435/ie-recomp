@@ -80,7 +80,7 @@ export function Randomizer({ mods, ie3 = false, onGenerated, onError }: Props) {
           </div>
           <small className={ok ? "" : "bad"}>{ok ? t("randomizer.seedHelp", { max: SEED_MAX }) : t("randomizer.badSeed", { max: SEED_MAX })}</small>
         </div>
-        <h3>{t("randomizer.options")}</h3>
+        <h2>{t("randomizer.options")}</h2>
         {ie3 ? <div className="rando-opts">{OPTIONS_3DS.map(row3)}</div> : <>
         <div className="rando-opts">{OPTIONS.filter((o) => !isChaos(o)).map(row)}</div>
         <More tone="warn" label={<>{t("randomizer.chaos")}{OPTIONS.some((o) => isChaos(o) && opt[o]) && <Tag tone="warn" size="sm">{OPTIONS.filter((o) => isChaos(o) && opt[o]).length}</Tag>}</>}>

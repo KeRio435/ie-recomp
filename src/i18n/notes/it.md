@@ -26,6 +26,7 @@ Traduzione di en.md: stesse versioni, stesse voci, stessi titoli di sezione (tra
 - **Segnalare un bug**: la finestra ora dice che le segnalazioni sono pubbliche nel canale #bugs del Discord e che il tuo nome utente è nascosto nei log inviati.
 
 ### Modifiche
+- **Impostazioni più semplici**: otto pagine invece di tredici, niente chiesto due volte, e le impostazioni dell’immagine usate di rado ripiegate. Le copie di sicurezza comprendono ora sempre i salvataggi rapidi, nello spazio che scegli. Testo e pulsanti crescono con la finestra.
 - **Titoli delle cartucce**: ogni gioco mostra in grande il titolo originale della sua cartuccia, con sotto, in piccolo, il nome di quell'edizione nella tua lingua quando è diverso. L'etichetta regione · lingua è sempre esatta, Ctrl K trova entrambi i nomi, e cambiare regione non passa mai da Firestorm a Blizzard.
 - **Uno schermo panoramico più ampio**: i personaggi in 3D ai lati dell'immagine non spariscono più troppo presto, e le cartucce europee di Inazuma Eleven hanno lo schermo tattile allargato e la borsa nelle bande laterali.
 - **3D più veloce ad alta risoluzione**: dal 3D ×2, il 3D è disegnato su un massimo di quattro core del processore; circa 2,6 volte più veloce a ×4.

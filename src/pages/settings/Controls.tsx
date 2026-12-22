@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Binder } from "../../components/Binder";
-import { Toggle } from "../../components/ui";
+import { Slider, Toggle } from "../../components/ui";
 import type { GameSettings } from "../../data/source";
 import { getPadChoice, padChoices, setPadChoice } from "../../lib/pad";
 import { Group, Opt, Pick, Seg } from "./rows";
@@ -17,8 +17,8 @@ export function StylusSection({ g, save }: { g: GameSettings; save: (c: GameSett
     <>
       <Group>{t("settings.stylus.title")}</Group>
       <Opt k="stylus.stick"><Pick values={sticks} labels={sticks.map((s) => t(`settings.stylus.stick.choices.${s}`))} value={g["gamepad.cursor_stick"]} onChange={(v) => save({ "gamepad.cursor_stick": v })} /></Opt>
-      <Opt k="stylus.speed" dim={off}><Pick values={["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]} labels={["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]} disabled={off}
-        value={g["gamepad.cursor_speed"]} onChange={(v) => save({ "gamepad.cursor_speed": v })} /></Opt>
+      <Opt k="stylus.speed" dim={off}><div className="slider"><Slider value={Number(g["gamepad.cursor_speed"]) || 4} min={1} max={10} text={g["gamepad.cursor_speed"] ?? "4"} disabled={off}
+        onChange={(v) => save({ "gamepad.cursor_speed": String(v) })} /></div></Opt>
       <Opt k="stylus.acceleration" dim={off}><Toggle on={g["gamepad.cursor_acceleration"] === "true" && !off} onChange={off ? undefined : (v) => save({ "gamepad.cursor_acceleration": String(v) })} /></Opt>
     </>
   );

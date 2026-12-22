@@ -24,7 +24,7 @@ function Side({ title, summary, at, marks }: { title: string; summary: ConflictS
   const { t, i18n } = useTranslation();
   return (
     <div className="conflict-card">
-      <h4>{title}</h4>
+      <h3>{title}</h3>
       <SummaryLines summary={summary} />
       <small>{t("cloud.conflictModifiedAt", { date: formatDate(at, i18n.language) })}</small>
       <div>{marks.modified && <Tag tone="warn">{t("cloud.markModified")}</Tag>}{marks.imported && <Tag tone="warn">{t("cloud.markImported")}</Tag>}</div>

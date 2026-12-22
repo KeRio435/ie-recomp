@@ -374,7 +374,7 @@ export function Binder({ settings, onChange, is3ds = false, online = false }: { 
           return (
             <button key={a} className={`ds-label ${p.side}${waiting ? " waiting" : ""}${activeChosen === a ? " chosen" : ""}${hover === a ? " hover" : ""}`}
               style={p.side === "l" ? { right: pct(W - 184, W), top: pct(p.row, H) } : { left: pct(816, W), top: pct(p.row, H) }}
-              title={is3ds ? name(a) : undefined} aria-label={name(a)} onClick={() => start(a, items(bindings[a]).length ? 0 : -1)} onFocus={() => setChosen(a)}
+              title={name(a)} onClick={() => start(a, items(bindings[a]).length ? 0 : -1)} onFocus={() => setChosen(a)}
               onMouseEnter={() => setHover(a)} onMouseLeave={() => setHover(null)}>
               <span className="ds-name">{stageName(a)}</span>
               <span className="ds-input">{waiting ? <em>…</em> : input ? <Input input={input} device={device} style={style} /> : <i className="none">—</i>}</span>

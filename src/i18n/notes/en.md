@@ -28,6 +28,7 @@ Translations: one file per language next to this one (fr.md…), same versions a
 - **Reporting a bug**: the window now says that reports are public in the #bugs channel on Discord, and that your user name is hidden in the logs sent.
 
 ### Changed
+- **Simpler settings**: eight pages instead of thirteen, nothing asked twice, and the rarely used picture settings folded away. Backups now always include quick saves, within the space you choose. Text and buttons grow with the window.
 - **Cartridge titles**: each game shows its cartridge's original title in large type, with the name of that edition in your language in small type below when it differs. The region · language label is always exact, Ctrl K finds both names, and changing region never swaps Firestorm and Blizzard.
 - **Wider widescreen**: 3D characters at the sides of the picture no longer disappear too early, and the European Inazuma Eleven cartridges get the wide touch screen and the bag in the side bands.
 - **Faster 3D at a high resolution**: from 3D ×2, the 3D is drawn on up to four processor cores; about 2.6 times faster at ×4.

@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { LineIcon } from "../icons/Icon";
-import { Bar, Region } from "./ui";
+import { Slider, Bar, Region } from "./ui";
 import { useDialogFocus } from "./Dialogs";
 import { musicSource } from "../data/source";
 import { music, useMusicState, type Track } from "../lib/music";
@@ -78,9 +78,7 @@ export function MusicMenu() {
           <button type="button" className={`sk icb${m.loop !== "none" ? " on" : ""}`} title={loopLabel} aria-label={loopLabel} aria-pressed={m.loop !== "none"} onClick={() => music.cycleLoop()}><LineIcon name={loopIcon} /></button>
           <div className="slider vol" title={t("music.volume")}>
             <LineIcon name="volume" />
-            <div className="range"><Bar value={m.volume} /><b className="knob" style={{ left: `${100 * m.volume}%` }} />
-              <input type="range" min={0} max={100} value={volPct} aria-label={t("music.volume")} aria-valuetext={`${volPct} %`} onChange={(e) => music.setVolume(+e.target.value / 100)} /></div>
-            <em>{volPct} %</em>
+            <Slider value={volPct} max={100} text={`${volPct} %`} label={t("music.volume")} onChange={(v) => music.setVolume(v / 100)} />
           </div>
         </div>
         <label className="qhead qi" title={queued === tracks.length ? t("music.none") : t("music.all")}>

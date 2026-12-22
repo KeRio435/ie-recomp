@@ -32,7 +32,7 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
   const others = saves.filter((s) => isOtherVersion(s, game));
   const list = [...saves.filter((s) => !isOtherVersion(s, game)), ...others];
   return (
-    <div className="menu" style={{ ...(at ?? { left: 620, bottom: 150 }), width: 400 }}>
+    <div className="menu" role="region" aria-label={t("home.changeTitle")} style={{ ...(at ?? { left: 620, bottom: 150 }), width: 400 }}>
       <div className="vt">{t("home.changeTitle")}<span>{t("home.count", { count: saves.length })}</span></div>
       {list.map((s) => (
         <Fragment key={s.id}>
@@ -54,7 +54,7 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
 export function LangMenu({ langs, current, onPick }: { langs: Language[]; current: string; onPick: (c: string) => void }) {
   const { t } = useTranslation();
   return (
-    <div className="menu" style={{ right: 96, top: 50, width: 330 }}>
+    <div className="menu" role="region" aria-label={t("languages.title")} style={{ right: 96, top: 50, width: 330 }}>
       <div className="vt">{t("languages.title")}</div>
       {langs.map((l) => (
         <button key={l.code} className={`mi${l.code === current ? " on" : ""}`} onClick={() => onPick(l.code)}>
@@ -106,7 +106,7 @@ export function GameMenu({ games, current, onPick, onAdd }: { games: Game[]; cur
   };
 
   return (
-    <div className="menu gmenu" style={{ left: 150, top: 50, width: 560 }}>
+    <div className="menu gmenu" role="region" aria-label={t("games.choose")} style={{ left: 150, top: 50, width: 560 }}>
       <div className="vt">{t("games.choose")}</div>
       {families(games).map((f) => {
         const regions = ownedRegions(games, f);

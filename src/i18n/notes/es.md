@@ -26,6 +26,7 @@ Traducción de en.md: mismas versiones, mismas entradas y mismos títulos de sec
 - **Informar de un error**: la ventana indica ahora que los informes son públicos en el canal #bugs de Discord y que tu nombre de usuario se oculta en los registros enviados.
 
 ### Cambiado
+- **Ajustes más sencillos**: ocho páginas en lugar de trece, nada se pide dos veces y los ajustes de imagen poco usados quedan plegados. Las copias de seguridad incluyen ahora siempre los guardados rápidos, dentro del espacio que elijas. El texto y los botones crecen con la ventana.
 - **Títulos de los cartuchos**: cada juego muestra en grande el título original de su cartucho y, debajo y en pequeño, el nombre de esa edición en tu idioma cuando es distinto. La etiqueta región · idioma siempre es exacta, Ctrl K encuentra los dos nombres y cambiar de región nunca pasa de Firestorm a Blizzard.
 - **Una pantalla panorámica más amplia**: los personajes en 3D de los lados de la imagen ya no desaparecen demasiado pronto, y los cartuchos europeos de Inazuma Eleven tienen la pantalla táctil ampliada y la bolsa en las bandas laterales.
 - **3D más rápido a alta resolución**: desde 3D ×2, el 3D se dibuja en hasta cuatro núcleos del procesador; unas 2,6 veces más rápido en ×4.

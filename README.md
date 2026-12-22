@@ -214,7 +214,7 @@ Every release on the [releases page](https://github.com/NassCT/ie-recomp/release
 | `IE-Recomp-Launcher-<version>-SHA256.txt` | The checksums of the files above | |
 | `IE-Recomp-Launcher-<version>-VIRUSTOTAL.txt` | SHA-256 hashes and VirusTotal report permalinks (when VirusTotal CI is enabled) | |
 
-**Portable copies never update themselves** and do not even look for new versions (Settings › Updates says so, with a button to the releases page). A copy counts as portable when its file name contains `-Portable`, when a file named `portable` (or `portable.txt`) sits beside it, when it is one of the archives above (`recomplauncher.json` or `sdk/` beside it), or, on Windows, when it was not installed by the installer (no `uninstall.exe` beside it). The installer's automatic check can be turned off in Settings › Launcher.
+**Portable copies never update themselves** and do not even look for new versions (Settings › Launcher says so, with a button to the releases page). A copy counts as portable when its file name contains `-Portable`, when a file named `portable` (or `portable.txt`) sits beside it, when it is one of the archives above (`recomplauncher.json` or `sdk/` beside it), or, on Windows, when it was not installed by the installer (no `uninstall.exe` beside it). The installer's automatic check can be turned off in Settings › Launcher.
 
 Without a game kit yet, the launcher downloads it first (a few MB); the archives already have it. On Linux the launcher builds the game with the system's C++ compiler, `c++` (g++ on most systems; the `CXX` variable chooses another one): [On Linux](docs/player-guide.md#on-linux) says how to install it.
 
@@ -222,7 +222,7 @@ Without a game kit yet, the launcher downloads it first (a few MB); the archives
 
 ### Game catalogs
 
-**[Quiver Launcher](https://quiverlauncher.com)** and **[RecompLauncher](https://recomplauncher.com)** install recompilations and keep them up to date (IE Recomp is [on RecompLauncher](https://recomplauncher.com/game/ie-recomp) and on Quiver Launcher). They install the portable archive, read `recomplauncher.json`, ask for your cartridge, build the game once and start it. Installed this way, IE Recomp never updates itself and keeps everything in the catalog's data folder; Settings › Updates says which catalog manages it.
+**[Quiver Launcher](https://quiverlauncher.com)** and **[RecompLauncher](https://recomplauncher.com)** install recompilations and keep them up to date (IE Recomp is [on RecompLauncher](https://recomplauncher.com/game/ie-recomp) and on Quiver Launcher). They install the portable archive, read `recomplauncher.json`, ask for your cartridge, build the game once and start it. Installed this way, IE Recomp never updates itself and keeps everything in the catalog's data folder; Settings › Launcher says which catalog manages it.
 
 <details>
 <summary><b>The command line the catalogs use</b></summary>
@@ -281,7 +281,7 @@ The DS game (and, in the next release, European 3DS *Inazuma Eleven 3*) is **sta
 
 ## Languages
 
-The launcher, the game's pause menu, the documentation and the website are available in **6 full languages**: **English**, **French**, **Italian**, **Japanese**, **Spanish** and **German**. The launcher starts in English by default, and Settings › Language changes it (and the game's pause menu). The game's own text stays in your cartridge's language; translation mods change it. Corrections from native speakers are welcome, and anyone can [add a language](docs/adding-a-language.md) without programming.
+The launcher, the game's pause menu, the documentation and the website are available in **6 full languages**: **English**, **French**, **Italian**, **Japanese**, **Spanish** and **German**. The launcher starts in English by default, and Settings › Launcher changes it (and the game's pause menu). The game's own text stays in your cartridge's language; translation mods change it. Corrections from native speakers are welcome, and anyone can [add a language](docs/adding-a-language.md) without programming.
 
 ## Building from source
 
@@ -321,7 +321,7 @@ Your data is kept apart from the launcher, so a reinstall loses none of it.
 | screenshots | `Pictures\IE Recomp` | `~/Pictures/IE Recomp` | `~/Pictures/IE Recomp` |
 | the copied cartridge, the kit, the prepared game | `%LOCALAPPDATA%\IE Recomp` | `~/.local/share/ie-recomp` | `~/Library/Application Support/IE Recomp` |
 
-Settings › Folders opens each of them. Installed by Quiver Launcher or RecompLauncher, everything is in that catalog's data folder for the game (`recompdata`), and its kit is the one in the archive.
+Settings › Saves and files opens each of them. Installed by Quiver Launcher or RecompLauncher, everything is in that catalog's data folder for the game (`recompdata`), and its kit is the one in the archive.
 
 To uninstall (installer): Windows Settings, Apps, "Inazuma Eleven Recomp", Uninstall. A portable copy: delete its file. Your saves, settings and screenshots stay.
 

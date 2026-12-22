@@ -606,7 +606,7 @@ describe("Settings › Accessibility (roadmap 2.3.e)", () => {
     assert.ok(settings.includes("<ToggleLabel.Provider value={name}>"), "a row's switch must be named after the row");
     const caps = readFileSync(join(root, "src-tauri", "capabilities", "default.json"), "utf8");
     assert.ok(caps.includes("core:webview:allow-set-webview-zoom"), "the interface size needs the webview zoom permission");
-    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    const app = sources("App.tsx", "app");
     assert.ok(app.includes('<main className="main"') && app.includes("useEffect(followAccessibility, [])"), "App must have a main landmark and follow the settings");
   });
 });
