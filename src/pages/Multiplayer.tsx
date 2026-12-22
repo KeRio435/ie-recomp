@@ -31,7 +31,7 @@ function Eligible({ online, games, onPick, onAdd }: { online: OnlineGame; games:
   const owned = games.filter((g) => g.ready && isOnlineGame(g, online));
   return (
     <div className="cloud-section mp-eligible">
-      <h3>{t("multi.eligible.title")}</h3>
+      <h3 aria-level={2}>{t("multi.eligible.title")}</h3>
       <p>{t(online === "ie2" ? "multi.eligible.descIe2" : "multi.eligible.desc")}</p>
       <div className="mp-carts">
         {ONLINE_GAME_CARTRIDGES[online].map((code) => <CartLabel key={code} code={code} />)}

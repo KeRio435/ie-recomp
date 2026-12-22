@@ -3,6 +3,7 @@
 // transition before the switch: the glow slides across while embers rise and turn into falling
 // snowflakes (to Blizzard), or flakes melt into rising embers (to Fire Storm). With
 // prefers-reduced-motion, the switch happens at once, without the transition.
+import { motionReduced } from "../lib/accessibility";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons/Icon";
@@ -16,7 +17,7 @@ type Side = "fire" | "ice";
 /** How long the transition lasts before the game is switched, in ms. */
 export const SWITCH_MS = 650;
 
-const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reducedMotion = () => motionReduced();
 
 const FIRE: [number, number, number] = [255, 122, 20];
 const EMBER: [number, number, number] = [255, 201, 77];

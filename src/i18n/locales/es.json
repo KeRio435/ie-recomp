@@ -442,7 +442,8 @@
       "advanced": "Avanzado",
       "android": "Android",
       "account": "Cuenta",
-      "online": "En línea"
+      "online": "En línea",
+      "accessibility": "Accesibilidad"
     },
     "buttonIcons": {
       "name": "Iconos de botones",
@@ -803,6 +804,19 @@
       "desc": "Envía una descripción, capturas de pantalla y el último registro al foro de errores del servidor de Discord.",
       "button": "Informar de un error"
     },
+    "uiScale": {
+      "name": "Tamaño de la interfaz",
+      "desc": "Agranda o reduce todo el launcher. El menú de pausa del juego tiene el suyo, en General › Accesibilidad."
+    },
+    "reduceMotion": {
+      "name": "Reducir animaciones",
+      "desc": "Sin animaciones ni transiciones. Siempre activo cuando tu sistema pide menos movimiento."
+    },
+    "highContrast": {
+      "name": "Alto contraste",
+      "desc": "Paneles opacos, texto más claro y contornos más gruesos alrededor de lo elegido."
+    },
+    "accessibilityNote": "El juego tiene más en su menú de pausa (General › Accesibilidad): filtros de color para el daltonismo, destellos suavizados, una pulsación en vez de mantener una tecla.",
     "advancedNote": "Los registros nunca contienen tus partidas guardadas ni tu cartucho: solo lo que el juego imprime al ejecutarse.",
     "android": {
       "name": "Módulo de juego para Android",

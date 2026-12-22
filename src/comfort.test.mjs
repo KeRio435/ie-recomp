@@ -569,3 +569,29 @@ describe("SaveEditor 6-technique state, diff, filtering, and serialization", () 
   });
 });
 
+
+describe("Settings › Accessibility (roadmap 2.3.e)", () => {
+  test("sizes, zoom and the switches' classes", async () => {
+    const a11y = await import(pathToFileURL(join(srcDir, "lib", "accessibility.ts")).href);
+    assert.deepEqual(a11y.uiScales, [90, 100, 110, 125, 150]);
+    assert.equal(a11y.zoomOf(undefined), 1);
+    assert.equal(a11y.zoomOf(125), 1.25);
+    assert.equal(a11y.zoomOf(400), 1, "a size not offered gives 100 %");
+    assert.equal(a11y.motionReduced({ reduceMotion: true }), true);
+    const rust = readFileSync(join(root, "src-tauri", "src", "settings.rs"), "utf8");
+    assert.ok(rust.includes("pub const UI_SCALES: [u16; 5] = [90, 100, 110, 125, 150];"), "the Rust list must match lib/accessibility.ts");
+  });
+
+  test("styles, settings page, capability and landmarks", () => {
+    const css = readFileSync(join(srcDir, "styles", "comfort.css"), "utf8");
+    assert.ok(css.includes("html.reduce-motion *") && css.includes("html.high-contrast {"), "comfort.css must style both switches");
+    assert.ok(css.includes(".sr-only {"), "comfort.css must hide screen-reader-only text");
+    const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+    assert.ok(settings.includes('["accessibility", "eye"]') && settings.includes("<AccessibilitySection"), "Settings must show the Accessibility section");
+    assert.ok(settings.includes("<ToggleLabel.Provider value={name}>"), "a row's switch must be named after the row");
+    const caps = readFileSync(join(root, "src-tauri", "capabilities", "default.json"), "utf8");
+    assert.ok(caps.includes("core:webview:allow-set-webview-zoom"), "the interface size needs the webview zoom permission");
+    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    assert.ok(app.includes('<main className="main"') && app.includes("useEffect(followAccessibility, [])"), "App must have a main landmark and follow the settings");
+  });
+});

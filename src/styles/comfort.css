@@ -280,3 +280,38 @@
 @media (prefers-reduced-motion: reduce) {
   .shot, .shot-big, .bar.ach-bar .ach-bar-partial, .bar.ach-bar i, .ach, .conflict-jump { transition: none !important; }
 }
+
+/* ---------- Settings › Accessibility (roadmap 2.3.e, lib/accessibility.ts) ---------- */
+/* The page's landmark (App.tsx) and the mods' listbox wrapper add no box of their own. */
+.main, .list-options { display: contents; }
+
+/* Less motion: the switch does what the system's « reduce motion » does, everywhere. */
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+  transition-duration: .001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/* High contrast: brighter secondary text, opaque panels, stronger lines, thicker focus. */
+html.high-contrast {
+  --mute: #dfe8f8;
+  --glass: rgba(2, 6, 18, 0.97);
+  --ink: #ffffff;
+}
+html.high-contrast .backdrop, html.high-contrast .speed { opacity: .35; }
+html.high-contrast .vp, html.high-contrast .menu, html.high-contrast .modal, html.high-contrast .opt,
+html.high-contrast .row, html.high-contrast .foot, html.high-contrast .tbar {
+  background-color: rgba(2, 6, 18, 0.97) !important;
+  border-color: rgba(255, 255, 255, .55) !important;
+}
+html.high-contrast small, html.high-contrast .opt small, html.high-contrast em { color: var(--mute); }
+html.high-contrast .sk { text-shadow: none; }
+html.high-contrast .key-nav .sk:focus::after, html.high-contrast .key-nav .row:focus::after,
+html.high-contrast .key-nav .mi:focus::after { border-width: 3px; }
+html.high-contrast :focus-visible { outline-width: 3px !important; }
+
+/* Text for screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

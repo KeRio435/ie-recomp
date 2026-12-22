@@ -41,7 +41,7 @@ export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, musi
     ? t("games.none")
     : [cartridgeTitle(game, "full", t), sub, regionTitle, preview ? t("games.preview") : ""].filter(Boolean).join(" · ");
   return (
-    <div className="tbar" onMouseDown={dragWindow}>
+    <header className="tbar" onMouseDown={dragWindow}>
       <div className="brand">IE <span>RECOMP</span></div>
       {onMode && <ModeSwitch mode={mode} onMode={onMode} />}
       <button className={`sk gsel${menu === "game" ? " on" : ""}${!noGame && sub ? " has-sub" : ""}`} title={buttonTip} onClick={() => onMenu("game")}>
@@ -65,6 +65,6 @@ export function TitleBar({ game, noGame = false, langName, menu, hasUpdate, musi
         <button title={t("app.maximize")} onClick={win.toggleMaximize}><LineIcon name="max" /></button>
         <button className="close" title={t("app.close")} onClick={win.close}><LineIcon name="x" /></button>
       </div>
-    </div>
+    </header>
   );
 }

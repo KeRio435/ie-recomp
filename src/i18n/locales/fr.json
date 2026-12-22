@@ -442,7 +442,8 @@
       "advanced": "Avancé",
       "android": "Android",
       "account": "Compte",
-      "online": "En ligne"
+      "online": "En ligne",
+      "accessibility": "Accessibilité"
     },
     "buttonIcons": {
       "name": "Icônes des boutons",
@@ -803,6 +804,19 @@
       "desc": "Envoie une description, des captures et le dernier journal au forum des bugs du serveur Discord.",
       "button": "Signaler un bug"
     },
+    "uiScale": {
+      "name": "Taille de l’interface",
+      "desc": "Agrandit ou réduit tout le launcher. Le menu pause du jeu a la sienne, dans Général › Accessibilité."
+    },
+    "reduceMotion": {
+      "name": "Réduire les animations",
+      "desc": "Ni animations ni transitions. Toujours actif quand ton système demande moins de mouvement."
+    },
+    "highContrast": {
+      "name": "Contraste élevé",
+      "desc": "Panneaux opaques, texte plus clair et contours plus épais autour de ce qui est choisi."
+    },
+    "accessibilityNote": "Le jeu en a plus dans son menu pause (Général › Accessibilité) : filtres de couleurs pour le daltonisme, éclairs adoucis, un appui au lieu d’une touche maintenue.",
     "advancedNote": "Les journaux ne contiennent jamais tes sauvegardes ni ta cartouche : seulement ce que le jeu affiche pendant qu’il tourne.",
     "android": {
       "name": "Module de jeu Android",

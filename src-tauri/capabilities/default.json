@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Rights of the main window: minimise, maximise and close buttons, dragging, Open and Save as dialogs.",
+  "description": "Rights of the main window: minimise, maximise and close buttons, dragging, Open and Save as dialogs, the interface size of Settings › Accessibility (webview zoom).",
   "windows": [
     "main"
   ],
@@ -11,6 +11,7 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
+    "core:webview:allow-set-webview-zoom",
     "dialog:allow-open",
     "dialog:allow-save"
   ]

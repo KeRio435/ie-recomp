@@ -442,7 +442,8 @@
       "advanced": "Avanzate",
       "android": "Android",
       "account": "Account",
-      "online": "Online"
+      "online": "Online",
+      "accessibility": "Accessibilità"
     },
     "buttonIcons": {
       "name": "Icone dei pulsanti",
@@ -803,6 +804,19 @@
       "desc": "Invia una descrizione, degli screenshot e l'ultimo registro al forum dei bug del server Discord.",
       "button": "Segnala un bug"
     },
+    "uiScale": {
+      "name": "Dimensione dell’interfaccia",
+      "desc": "Ingrandisce o rimpicciolisce tutto il launcher. Il menu di pausa del gioco ha la sua, in Generale › Accessibilità."
+    },
+    "reduceMotion": {
+      "name": "Riduci le animazioni",
+      "desc": "Niente animazioni né transizioni. Sempre attivo quando il sistema chiede meno movimento."
+    },
+    "highContrast": {
+      "name": "Alto contrasto",
+      "desc": "Pannelli opachi, testo più chiaro e contorni più spessi intorno a ciò che è scelto."
+    },
+    "accessibilityNote": "Il gioco ne ha di più nel menu di pausa (Generale › Accessibilità): filtri colore per il daltonismo, lampi attenuati, una pressione invece di un tasto tenuto premuto.",
     "advancedNote": "I registri non contengono mai i tuoi salvataggi né la tua cartuccia: solo ciò che il gioco stampa mentre gira.",
     "android": {
       "name": "Modulo di gioco Android",

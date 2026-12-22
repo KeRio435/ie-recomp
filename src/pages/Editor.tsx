@@ -37,8 +37,11 @@ function same(a: unknown, b: unknown): boolean {
   return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(ob, k) && same(oa[k], ob[k]));
 }
 
-function Num({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
-  return <input className="ed-num" type="number" min={0} max={max} value={value}
+/** The stat tables' columns (level 1, level 99, growth curve). */
+const cols = ["editor.level1", "editor.level99", "editor.curve"];
+
+function Num({ value, max, onChange, label }: { value: number; max: number; onChange: (v: number) => void; label?: string }) {
+  return <input className="ed-num" type="number" min={0} max={max} value={value} aria-label={label}
     onChange={(e) => onChange(Math.max(0, Math.min(max, Math.round(Number(e.target.value) || 0))))} />;
 }
 
@@ -437,25 +440,25 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
               <label className="ed-tog">{t("editor.female")}<Toggle on={v.female} onChange={(on) => editP((n) => { n.female = on; })} /></label>
             </div>
             <table className="ed-table">
-              <thead><tr><th /><th>{t("editor.level1")}</th><th>{t("editor.level99")}</th><th>{t("editor.curve")}</th></tr></thead>
+              <thead><tr><td /><th>{t("editor.level1")}</th><th>{t("editor.level99")}</th><th>{t("editor.curve")}</th></tr></thead>
               <tbody>
                 {(["fp", "tp"] as const).map((k) => (
-                  <tr key={k}><th>{t(`editor.${k}`)}</th>{[0, 1, 2].map((i) => <td key={i}><Num value={v[k][i]} max={i === 2 ? 5 : 999} onChange={(n) => editP((m) => { m[k][i] = n; })} /></td>)}</tr>
+                  <tr key={k}><th>{t(`editor.${k}`)}</th>{[0, 1, 2].map((i) => <td key={i}><Num label={`${t(`editor.${k}`)} · ${t(cols[i])}`} value={v[k][i]} max={i === 2 ? 5 : 999} onChange={(n) => editP((m) => { m[k][i] = n; })} /></td>)}</tr>
                 ))}
                 {stats.map((k, s) => (
-                  <tr key={k}><th>{t(`editor.stats.${k}`)}</th>{[0, 1, 2].map((i) => <td key={i}><Num value={v.stats[s][i]} max={i === 2 ? 5 : 255} onChange={(n) => editP((m) => { m.stats[s][i] = n; })} /></td>)}</tr>
+                  <tr key={k}><th>{t(`editor.stats.${k}`)}</th>{[0, 1, 2].map((i) => <td key={i}><Num label={`${t(`editor.stats.${k}`)} · ${t(cols[i])}`} value={v.stats[s][i]} max={i === 2 ? 5 : 255} onChange={(n) => editP((m) => { m.stats[s][i] = n; })} /></td>)}</tr>
                 ))}
               </tbody>
             </table>
             {(v.transfer || v.search) && <>
               <div className="ed-sub">{t("editor.recruit")}</div>
               <table className="ed-table">
-                <thead><tr><th /><th>{t("editor.recruitLevel")}</th><th>{t("editor.recruitCost")}</th></tr></thead>
+                <thead><tr><td /><th>{t("editor.recruitLevel")}</th><th>{t("editor.recruitCost")}</th></tr></thead>
                 <tbody>
                   {(["transfer", "search"] as const).map((k) => { const x = v[k]; return x && (
                     <tr key={k}><th>{t(k === "search" ? "editor.searchPlace" : "editor.transfer")}</th>
-                      <td><Num value={x[0]} max={99} onChange={(n) => editP((m) => { m[k]![0] = Math.max(1, n); })} /></td>
-                      <td><Num value={x[1]} max={65535} onChange={(n) => editP((m) => { m[k]![1] = n; })} /></td></tr>); })}
+                      <td><Num label={`${t(k === "search" ? "editor.searchPlace" : "editor.transfer")} · ${t("editor.recruitLevel")}`} value={x[0]} max={99} onChange={(n) => editP((m) => { m[k]![0] = Math.max(1, n); })} /></td>
+                      <td><Num label={`${t(k === "search" ? "editor.searchPlace" : "editor.transfer")} · ${t("editor.recruitCost")}`} value={x[1]} max={65535} onChange={(n) => editP((m) => { m[k]![1] = n; })} /></td></tr>); })}
                 </tbody>
               </table>
               <div className="ed-note">{t("editor.recruitNote", { count: data.players.filter((o) => o.price === v.price).length })}</div>
@@ -469,7 +472,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
             </div>
             {v.techniques.map(([id, level], i) => (
               <div key={i} className="ed-move">
-                <select value={id} onChange={(e) => editP((m) => { m.techniques[i][0] = Number(e.target.value); if (!m.techniques[i][0]) m.techniques[i][1] = 0; else if (!m.techniques[i][1]) m.techniques[i][1] = 1; })}>
+                <select aria-label={`${t("editor.moves")} ${i + 1}`} value={id} onChange={(e) => editP((m) => { m.techniques[i][0] = Number(e.target.value); if (!m.techniques[i][0]) m.techniques[i][1] = 0; else if (!m.techniques[i][1]) m.techniques[i][1] = 1; })}>
                   <option value={0}>—</option>
                   {!techName.has(id) && id > 0 && <option value={id}>#{id}</option>}
                   {data.techniques.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -542,7 +545,7 @@ export function Editor({ game, chosenSave, running = false, onNote }: {
             <div className="ed-sub">{t("editor.sells")}</div>
             {v.items.map((id, i) => (
               <div key={i} className="ed-move">
-                <select value={id} onChange={(e) => editS((m) => { m.items[i] = Number(e.target.value); })}>
+                <select aria-label={`${t("editor.sells")} ${i + 1}`} value={id} onChange={(e) => editS((m) => { m.items[i] = Number(e.target.value); })}>
                   {!itemName.has(id) && <option value={id}>#{id}</option>}
                   {allI.map((o) => <option key={o.id} value={o.id}>{o.name} · {item(o).price}</option>)}
                 </select>

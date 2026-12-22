@@ -426,7 +426,7 @@ export function AccountPanel({
         <>
           {pendingDocs.length > 0 && (
             <div className="cloud-section cloud-legal-banner" role="region" aria-label={t("account.legal.title")}>
-              <h3>{t("account.legal.title")}</h3>
+              <h3 aria-level={2}>{t("account.legal.title")}</h3>
               <p>{t("account.legal.desc")}</p>
               <div className="cloud-legal-list">
                 {pendingDocs.map((doc) => (

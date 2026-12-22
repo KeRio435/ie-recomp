@@ -83,11 +83,30 @@ pub struct Launcher {
     pub warn_other_version: bool,
     /// The side shown: Solo or Multiplayer (the title bar's switch).
     pub mode: Mode,
+    /// Settings › Accessibility: size of the whole interface in percent (90 to 150).
+    pub ui_scale: u16,
+    /// Settings › Accessibility: no animations nor transitions, even when the system does not
+    /// ask for it (the system's « reduce motion » is always followed).
+    pub reduce_motion: bool,
+    /// Settings › Accessibility: opaque panels, brighter secondary text, thicker outlines.
+    pub high_contrast: bool,
 }
+
+/// The interface sizes offered (Settings › Accessibility), in percent.
+pub const UI_SCALES: [u16; 5] = [90, 100, 110, 125, 150];
 
 impl Default for Launcher {
     fn default() -> Self {
-        Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo }
+        Launcher {
+            on_play: OnPlay::Stay,
+            check_updates: true,
+            diagnostic: false,
+            warn_other_version: true,
+            mode: Mode::Solo,
+            ui_scale: 100,
+            reduce_motion: false,
+            high_contrast: false,
+        }
     }
 }
 
@@ -105,6 +124,10 @@ pub fn load(data: &Path) -> Settings {
 /// Once: a player still on the old 100 MB default moves to 250 MB with the quick saves; any
 /// other choice stays, and so does a later choice of 100 MB.
 fn migrate(s: &mut Settings) {
+    // A size from an edited file that is not offered goes back to 100 %.
+    if !UI_SCALES.contains(&s.launcher.ui_scale) {
+        s.launcher.ui_scale = 100;
+    }
     if s.backups_250 {
         return;
     }
@@ -158,9 +181,9 @@ mod tests {
         std::fs::write(file(&d), "{\"backups\":{\"enabled\":false},\"unknown\":1}").unwrap();
         assert_eq!(load(&d).backups, backups::Settings { enabled: false, ..backups::Settings::default() });
         // The launcher's behaviour: on by default, kept, an unknown value gives the default.
-        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo });
+        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Stay, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo, ..Launcher::default() });
         std::fs::write(file(&d), "{\"launcher\":{\"onPlay\":\"minimize\"}}").unwrap();
-        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Minimize, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo });
+        assert_eq!(load(&d).launcher, Launcher { on_play: OnPlay::Minimize, check_updates: true, diagnostic: false, warn_other_version: true, mode: Mode::Solo, ..Launcher::default() });
         std::fs::write(file(&d), "{\"launcher\":{\"diagnostic\":true}}").unwrap();
         assert!(load(&d).launcher.diagnostic);
         std::fs::write(file(&d), "{\"launcher\":{\"checkUpdates\":false}}").unwrap();
@@ -170,6 +193,13 @@ mod tests {
         assert_eq!(load(&d).launcher.mode, Mode::Multi);
         std::fs::write(file(&d), "{\"launcher\":{\"mode\":\"other\"}}").unwrap();
         assert_eq!(load(&d).launcher.mode, Mode::Solo);
+        // Accessibility: off and 100 % by default, kept, a size not offered goes back to 100 %.
+        assert_eq!((Launcher::default().ui_scale, Launcher::default().reduce_motion, Launcher::default().high_contrast), (100, false, false));
+        std::fs::write(file(&d), "{\"launcher\":{\"uiScale\":125,\"reduceMotion\":true,\"highContrast\":true}}").unwrap();
+        let l = load(&d).launcher;
+        assert_eq!((l.ui_scale, l.reduce_motion, l.high_contrast), (125, true, true));
+        std::fs::write(file(&d), "{\"launcher\":{\"uiScale\":400}}").unwrap();
+        assert_eq!(load(&d).launcher.ui_scale, 100);
         std::fs::write(file(&d), "not json").unwrap();
         assert_eq!(load(&d), Settings::default());
         std::fs::remove_dir_all(&d).unwrap();

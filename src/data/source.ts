@@ -374,10 +374,16 @@ export type OnPlay = "stay" | "minimize" | "close";
  *  `warnOtherVersion`: ask before importing or playing a save made with another version. */
 /** The launcher's two sides (the title bar's switch): Solo, or Multiplayer (IE1 online). */
 export type LauncherMode = "solo" | "multi";
-export interface LauncherSettings { onPlay: OnPlay; checkUpdates: boolean; diagnostic: boolean; warnOtherVersion: boolean; mode?: LauncherMode }
+export interface LauncherSettings {
+  onPlay: OnPlay; checkUpdates: boolean; diagnostic: boolean; warnOtherVersion: boolean; mode?: LauncherMode;
+  /** Settings › Accessibility (lib/accessibility.ts): the interface's size in percent, no
+   *  animations, high contrast. Missing in older files: 100, off, off. */
+  uiScale?: number; reduceMotion?: boolean; highContrast?: boolean;
+}
 // In the browser, "?mode=multi" opens the Multiplayer side (screenshots).
 const launcherParams = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
-const mockLauncher: LauncherSettings = { onPlay: "stay", checkUpdates: true, diagnostic: launcherParams.has("diag"), warnOtherVersion: true, mode: launcherParams.get("mode") === "multi" ? "multi" : "solo" };
+const mockLauncher: LauncherSettings = { onPlay: "stay", checkUpdates: true, diagnostic: launcherParams.has("diag"), warnOtherVersion: true, mode: launcherParams.get("mode") === "multi" ? "multi" : "solo",
+  uiScale: Number(launcherParams.get("scale") ?? 100), reduceMotion: launcherParams.has("still"), highContrast: launcherParams.has("contrast") };
 
 export async function launcherSettings(): Promise<LauncherSettings> {
   return inTauri ? invoke<LauncherSettings>("launcher_settings") : { ...mockLauncher };

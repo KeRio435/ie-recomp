@@ -161,7 +161,7 @@ export function Achievements({ game, list, save, menuOpen, onSave }: { game?: Ga
         </div>
         <div ref={filtersRef} className="filters" role="tablist" aria-label={t("hints.filter")} onKeyDown={onFiltersKeyDown}>
           {filters.map((f) => (
-            <Sk key={f} size="sm" on={filter === f} onClick={() => setFilter(f)}>
+            <Sk key={f} role="tab" size="sm" on={filter === f} onClick={() => setFilter(f)}>
               {t(`achievements.${f}`)} <em>{counts[f]}</em>
             </Sk>
           ))}

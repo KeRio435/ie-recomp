@@ -154,8 +154,8 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
       <div className="tools">
         {randomizer && (
           <div className="seg mods-views" role="tablist">
-            <Sk size="sm" icon="mods" on={!rando} onClick={() => setView("mods")}>{t("randomizer.tabMods")}</Sk>
-            <Sk size="sm" on={rando} onClick={() => setView("randomizer")}><span aria-hidden="true">🎲</span> {t("randomizer.tab")}</Sk>
+            <Sk role="tab" size="sm" icon="mods" on={!rando} onClick={() => setView("mods")}>{t("randomizer.tabMods")}</Sk>
+            <Sk role="tab" size="sm" on={rando} onClick={() => setView("randomizer")}><span aria-hidden="true">🎲</span> {t("randomizer.tab")}</Sk>
           </div>
         )}
         {!rando && <>
@@ -176,7 +176,8 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
         </div>
       ) : (
       <div className="page split mods-page">
-        <div className="list" role="listbox" aria-label={t("mods.title")}>
+        <div className="list">
+          <div className="list-options" role="listbox" aria-label={t("mods.title")}>
           {mods.map((x) => {
             const filesInConflict = totalConflictFiles(x);
             const hasConflicts = filesInConflict > 0;
@@ -219,10 +220,11 @@ export function Mods({ mods, onToggle, onInstall, onUninstall, onMove, deleted, 
                   <small>{txt(x, x.description)}</small>
                 </div>
                 <span className="ver">{x.version && `v${x.version}`}</span>
-                <Toggle on={x.enabled} onChange={(v) => onToggle(x.id, v)} />
+                <Toggle inert on={x.enabled} onChange={(v) => onToggle(x.id, v)} />
               </div>
             );
           })}
+          </div>
           <button type="button" className={`drop${over ? " over" : ""}`} onClick={() => onInstall()}
             onDragOver={onDropZoneDragOver} onDragLeave={onDropZoneDragLeave} onDrop={onDropZoneDrop}>
             <Icon name="import" /> {t("mods.drop")}

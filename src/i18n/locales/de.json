@@ -442,7 +442,8 @@
       "advanced": "Erweitert",
       "android": "Android",
       "account": "Konto",
-      "online": "Online"
+      "online": "Online",
+      "accessibility": "Barrierefreiheit"
     },
     "buttonIcons": {
       "name": "Tastensymbole",
@@ -803,6 +804,19 @@
       "desc": "Sendet eine Beschreibung, Bildschirmfotos und das neueste Protokoll an das Fehlerforum des Discord-Servers.",
       "button": "Fehler melden"
     },
+    "uiScale": {
+      "name": "Größe der Oberfläche",
+      "desc": "Macht den ganzen Launcher größer oder kleiner. Das Pausenmenü des Spiels hat eine eigene, unter Allgemein › Barrierefreiheit."
+    },
+    "reduceMotion": {
+      "name": "Bewegung reduzieren",
+      "desc": "Keine Animationen und Übergänge. Immer an, wenn dein System weniger Bewegung verlangt."
+    },
+    "highContrast": {
+      "name": "Hoher Kontrast",
+      "desc": "Undurchsichtige Flächen, hellerer Text und dickere Umrisse um das Gewählte."
+    },
+    "accessibilityNote": "Das Spiel bietet mehr in seinem Pausenmenü (Allgemein › Barrierefreiheit): Farbfilter bei Farbenblindheit, gedämpfte Blitze, Drücken statt Halten.",
     "advancedNote": "Protokolle enthalten niemals deine Spielstände oder dein Modul: nur das, was das Spiel während des Laufs ausgibt.",
     "android": {
       "name": "Android-Spielmodul",

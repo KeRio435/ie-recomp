@@ -224,28 +224,28 @@ export function Gallery({ shots, onChanged, onNote }: { shots: Shot[]; onChanged
       ) : (<>
         {versions.length > 1 && (
           <div ref={filtersRef} className="gallery-filters" role="tablist" aria-label={t("hints.filter")} onKeyDown={onFiltersKeyDown}>
-            <Sk size="sm" on={filter === "all"} onClick={() => setFilter("all")}>{t("gallery.all")} <em>{shots.length}</em></Sk>
-            {versions.map((v) => <Sk key={v} size="sm" on={filter === v} onClick={() => setFilter(v)}>{versionChip(v)} <em>{shots.filter((s) => versionOf(s) === v).length}</em></Sk>)}
+            <Sk role="tab" size="sm" on={filter === "all"} onClick={() => setFilter("all")}>{t("gallery.all")} <em>{shots.length}</em></Sk>
+            {versions.map((v) => <Sk key={v} role="tab" size="sm" on={filter === v} onClick={() => setFilter(v)}>{versionChip(v)} <em>{shots.filter((s) => versionOf(s) === v).length}</em></Sk>)}
           </div>
         )}
         <div ref={gridRef} className={`page gallery${versions.length > 1 ? " filtered" : ""}`}>
           {shown.map((s) => {
             const v = versionOf(s);
             const g = gameOfCode(v);
-            const shotLabel = `${versionName(v)} · ${time(s.taken)}`;
+            const chip = filter === "all" && versions.length > 1 && g ? `${gameName(t, g)} · ${g.region}` : "";
             return (
               <Picture key={s.id} shot={s} elemRef={(el) => registerShotEl(s.id, el)}
                 className={`shot${s.id === shot?.id ? " on" : ""}`} role="button" tabIndex={0}
-                aria-label={shotLabel} aria-pressed={s.id === shot?.id}
+                aria-pressed={s.id === shot?.id}
                 onClick={() => setSel(s.id)} onFocus={() => setSel(s.id)}
                 onDoubleClick={() => { setSel(s.id); setLarge(true); }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); setSel(s.id); setLarge(true); }
                 }}>
-                {filter === "all" && versions.length > 1 && g && (
-                  <em className="shot-ver">{gameName(t, g)} · {g.region}</em>
-                )}
+                {chip && <em className="shot-ver">{chip}</em>}
                 <span>{time(s.taken)}</span>
+                {/* Its name is the text shown on it (WCAG 2.5.3, label in name), then the version. */}
+                {!chip && <span className="sr-only"> · {versionName(v)}</span>}
               </Picture>
             );
           })}

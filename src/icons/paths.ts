@@ -9,6 +9,7 @@ export const filled = {
   "phone": "<path fill=\"currentColor\" d=\"M6 1h12v22H6z\"/><path fill=\"var(--i2)\" d=\"M8 3.5h8V18H8z\"/><path fill=\"var(--i2)\" d=\"M10.5 19.5h3v1.5h-3z\"/>",
   "monitor": "<path fill=\"currentColor\" d=\"M2 3h20v14H2z\"/><path fill=\"var(--i2)\" d=\"M4 5h16v10H4z\"/><path fill=\"currentColor\" d=\"M10 17h4v3h3v2H7v-2h3z\"/>",
   "pad": "<path fill=\"currentColor\" d=\"M7 6h10a5.5 5.5 0 0 1 5.2 7.3l-1.3 3.6a2.8 2.8 0 0 1-4.8.8L14.6 16H9.4l-1.5 1.7a2.8 2.8 0 0 1-4.8-.8l-1.3-3.6A5.5 5.5 0 0 1 7 6z\"/><path fill=\"var(--i2)\" d=\"M6.7 9h1.8v1.8h1.8v1.8H8.5v1.8H6.7v-1.8H4.9v-1.8h1.8z\"/><circle fill=\"var(--i2)\" cx=\"16\" cy=\"10.2\" r=\"1.2\"/><circle fill=\"var(--i2)\" cx=\"18.2\" cy=\"12.6\" r=\"1.2\"/>",
+  "eye": "<path fill=\"currentColor\" d=\"M12 4.5c5 0 8.8 3.3 10.5 7.5-1.7 4.2-5.5 7.5-10.5 7.5S3.2 16.2 1.5 12C3.2 7.8 7 4.5 12 4.5z\"/><circle fill=\"var(--i2)\" cx=\"12\" cy=\"12\" r=\"4.6\"/><circle fill=\"currentColor\" cx=\"12\" cy=\"12\" r=\"2\"/>",
   "info": "<circle fill=\"currentColor\" cx=\"12\" cy=\"12\" r=\"10\"/><path fill=\"var(--i2)\" d=\"M10.6 10h2.8v8h-2.8zM10.6 5.6h2.8v2.8h-2.8z\"/>",
   "news": "<path fill=\"currentColor\" d=\"M4 2h12l4 4v16H4z\"/><path fill=\"var(--i2)\" d=\"M7 9h10v2H7zM7 13h10v2H7zM7 17h6v2H7z\"/>",
   "speaker": "<path fill=\"currentColor\" d=\"M3 8.5h4.5L13 4v16l-5.5-4.5H3z\"/><path fill=\"currentColor\" d=\"M15.5 8.2a5 5 0 0 1 0 7.6l-1.6-1.7a2.6 2.6 0 0 0 0-4.2zM18.3 5.3a9 9 0 0 1 0 13.4l-1.7-1.7a6.6 6.6 0 0 0 0-10z\"/>",

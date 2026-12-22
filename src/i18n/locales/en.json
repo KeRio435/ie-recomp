@@ -442,7 +442,8 @@
       "advanced": "Advanced",
       "android": "Android",
       "account": "Account",
-      "online": "Online"
+      "online": "Online",
+      "accessibility": "Accessibility"
     },
     "buttonIcons": {
       "name": "Button icons",
@@ -803,6 +804,19 @@
       "desc": "Sends a description, screenshots and the latest log to the bug forum of the Discord server.",
       "button": "Report a bug"
     },
+    "uiScale": {
+      "name": "Interface size",
+      "desc": "Makes the whole launcher larger or smaller. The game’s pause menu has its own, in General › Accessibility."
+    },
+    "reduceMotion": {
+      "name": "Reduce motion",
+      "desc": "No animations or transitions. Always on when your system asks for less motion."
+    },
+    "highContrast": {
+      "name": "High contrast",
+      "desc": "Opaque panels, brighter text and thicker outlines around what is chosen."
+    },
+    "accessibilityNote": "The game has more in its pause menu (General › Accessibility): colour filters for colour blindness, softer flashes, a press instead of a held key.",
     "advancedNote": "The logs never hold your saves or your cartridge: only what the game prints while it runs.",
     "android": {
       "name": "Android game module",

@@ -19,6 +19,7 @@ import { Multiplayer } from "./pages/Multiplayer";
 import { Editor } from "./pages/Editor";
 import { Editor3ds } from "./pages/Editor3ds";
 import { useUpdates } from "./lib/updates";
+import { followAccessibility } from "./lib/accessibility";
 import { blockingDialogOpen, modalOpen, navigationPaused, pageSide, useNavigation, usePageKeys } from "./lib/nav";
 import { gameSettings, setGameSettings, currentSave, discordText, loadGames, setGame, pickCartridge, currentGame, importInstall, readiness, kit3dsStatus, type Kit3dsStatus, gameName, type Readiness, deleteSave, duplicateSave, exportSave, renameSave, listBackups, restoreBackup, type Backup, pickSaveFile, importSaveFrom, launcherSettings, setLauncherSettings, loadDeletedSaves, restoreSave, rebuildGame, loadStates, deleteState, type QuickSave, installMod, uninstallMod, loadMods, moveMod, loadDeletedMods, restoreMod, loadSaves, loadShots, openFolder, play as startGame, setModEnabled } from "./data/source";
 import { Backups, BugReport, Confirm, Logs, Prompt, Toast, type Note, type ReportDraft } from "./components/Dialogs";
@@ -118,6 +119,7 @@ export default function App() {
   const { t, i18n } = useTranslation();
   const init = useMemo(fromHash, []);
   const [page, setPage] = useState<PageId>(init.page);
+  useEffect(followAccessibility, []);
   // The side shown (Solo or Multiplayer), the last one used (launcher settings). The switch is
   // there only when the launcher has an online server (the account is configured).
   const [mode, setModeState] = useState<LauncherMode>("solo");
@@ -625,6 +627,7 @@ export default function App() {
         mode={mode} onMode={online ? setMode : undefined} />
       <Nav page={page} mode={mode} onPage={(p) => { setPage(p); setMenu(null); }} />
 
+      <main className="main" aria-label={t(pageLabel(page, mode))}>
       {prepping && <Preparation visible={home} state={ready!} game={game} asks={games.some((g) => g.ready && g.id !== game.id)} cartridges={games} prep={prep} returning={!!saves?.length} onImportInstall={onImportInstall} kit={kitSetup} kit3ds={kit3dsSetup} />}
       {!solo && <Multiplayer page={page as MultiPageId} game={game} games={games} status={account} onPage={setPage}
         onPick={pickOnline} onAdd={addCartridge} onRefresh={refreshAccount} />}
@@ -649,6 +652,7 @@ export default function App() {
       {page === "editor" && (ctr ? <Editor3ds game={game} onNote={setNote} /> : <Editor game={game} chosenSave={save} running={running} onNote={setNote} />)}
       {page === "settings" && <Settings key={`${mode}-${settingsAt?.n ?? 0}`} multi={!solo} game={game} open={settingsAt?.section} onNote={setNote} onNews={() => setNews(true)}
         onRebuild={() => rebuildGame().then(() => { setPage("home"); onRefresh(); })} onTool={openTool} />}
+      </main>
 
       <Footer hints={page === "home" && prepping ? hintsPrep
         : ctr && page === "saves" ? hints3dsSaves

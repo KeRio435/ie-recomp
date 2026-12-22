@@ -1,16 +1,20 @@
 // Basic style building blocks: slanted shapes, orange action, bars, switch.
 import type { ReactNode } from "react";
+import { createContext, useContext } from "react";
 import { Icon, PlayIcon, type FilledName } from "../icons/Icon";
 
 type SkProps = {
   children?: ReactNode; icon?: FilledName; on?: boolean; size?: "sm" | "lg"; red?: boolean;
   className?: string; title?: string; type?: "button" | "submit"; onClick?: () => void; disabled?: boolean;
+  /** "tab" inside a role="tablist": the chosen one is aria-selected instead of aria-pressed. */
+  role?: "tab";
 };
 /** Slanted button or tab. `on` = chosen item (inner yellow notch). */
-export function Sk({ children, icon, on, size, red, className = "", title, type = "button", onClick, disabled }: SkProps) {
+export function Sk({ children, icon, on, size, red, className = "", title, type = "button", onClick, disabled, role }: SkProps) {
   const cls = ["sk", on && "on", size, red && "red", className].filter(Boolean).join(" ");
+  const state = role === "tab" ? { role, "aria-selected": !!on } : { "aria-pressed": on };
   return (
-    <button type={type} className={cls} title={title} aria-pressed={on} disabled={disabled} onClick={onClick}>
+    <button type={type} className={cls} title={title} {...state} disabled={disabled} onClick={onClick}>
       {icon && <Icon name={icon} />}{children}
     </button>
   );
@@ -38,16 +42,31 @@ export function Bar({ value }: { value: number }) {
   return <div className="bar"><i style={{ width: `${Math.round(value * 100)}%` }} /></div>;
 }
 
-export function Toggle({ on, mini, onChange }: { on: boolean; mini?: boolean; onChange?: (v: boolean) => void }) {
+/** The name of the setting a row's switch changes (Settings' Opt), for screen readers. */
+export const ToggleLabel = createContext<string | undefined>(undefined);
+
+export function Toggle({ on, mini, onChange, label, inert }: {
+  on: boolean; mini?: boolean; onChange?: (v: boolean) => void;
+  /** Its name for screen readers (else the row's, ToggleLabel). */
+  label?: string;
+  /** Inside a row that already toggles with Space (a list option): a plain shape clicked with the
+   *  mouse only, not a second control inside the row (WCAG 4.1.2, nested interactive). */
+  inert?: boolean;
+}) {
+  const rowLabel = useContext(ToggleLabel);
   const cls = `toggle${on ? " on" : ""}${mini ? " mini" : ""}`;
   if (mini && !onChange) {
     return <span aria-hidden="true" className={cls}><i /></span>;
+  }
+  if (inert) {
+    return <span aria-hidden="true" className={cls} onClick={(e) => { e.stopPropagation(); onChange?.(!on); }}><i /></span>;
   }
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={label ?? rowLabel}
       disabled={!onChange}
       className={cls}
       onClick={(e) => { e.stopPropagation(); onChange?.(!on); }}

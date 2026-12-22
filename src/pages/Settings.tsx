@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "../lib/backend";
 import { useTranslation } from "react-i18next";
-import { Bar, Sk, Tag, Toggle } from "../components/ui";
+import { Bar, Sk, Tag, Toggle, ToggleLabel } from "../components/ui";
 import type { FilledName } from "../icons/Icon";
 import { getPadChoice, padChoices, setPadChoice, takeGameChoice } from "../lib/pad";
 import { Binder } from "../components/Binder";
@@ -22,6 +22,7 @@ import { is3ds } from "../lib/cartridges";
 import { usePageKeys } from "../lib/nav";
 import { getUpdateStatus, getUpdateStatusForSettings, peekUpdateStatus } from "../lib/updates";
 import { launcherSettings, setLauncherSettings, type LauncherSettings, type OnPlay } from "../data/source";
+import { uiScales } from "../lib/accessibility";
 import "../styles/comfort.css";
 
 /** Resolves keyboard ArrowUp/ArrowDown/Home/End navigation across Settings sidebar sections. */
@@ -45,7 +46,7 @@ export function nextSettingsSection(ids: readonly string[], current: string, key
 const ANDROID_PAGE = false;
 
 const sections: [string, FilledName][] = ([
-  ["online", "jersey"], ["display", "monitor"], ["controls", "pad"], ["saves", "save"], ["language", "globe"], ["launcher", "sliders"], ["updates", "refresh"], ["folders", "folder"], ["android", "phone"], ["advanced", "bolt"], ["about", "info"], ["credits", "medal"],
+  ["online", "jersey"], ["display", "monitor"], ["controls", "pad"], ["saves", "save"], ["language", "globe"], ["launcher", "sliders"], ["accessibility", "eye"], ["updates", "refresh"], ["folders", "folder"], ["android", "phone"], ["advanced", "bolt"], ["about", "info"], ["credits", "medal"],
 ] as [string, FilledName][]).filter(([id]) => ANDROID_PAGE || id !== "android");
 
 /** A setting: its name, one plain sentence (`desc` replaces settings.<k>.desc), its control. */
@@ -68,7 +69,13 @@ function ScopeTag({ scope }: { scope: "all" | "game" }) {
 
 function Opt({ k, desc, dim, wide, scope, children }: { k: string; desc?: string; dim?: boolean; wide?: boolean; scope?: "all" | "game"; children: ReactNode }) {
   const { t } = useTranslation();
-  return <div className={`opt${dim ? " dim" : ""}${wide ? " wide" : ""}`}><div className="tx"><b>{t(`settings.${k}.name`)}{scope && <ScopeTag scope={scope} />}</b><small>{desc ?? t(`settings.${k}.desc`)}</small></div>{children}</div>;
+  const name = t(`settings.${k}.name`);
+  return (
+    <div className={`opt${dim ? " dim" : ""}${wide ? " wide" : ""}`} role="group" aria-label={name}>
+      <div className="tx"><b>{name}{scope && <ScopeTag scope={scope} />}</b><small>{desc ?? t(`settings.${k}.desc`)}</small></div>
+      <ToggleLabel.Provider value={name}>{children}</ToggleLabel.Provider>
+    </div>
+  );
 }
 function Seg({ items, value, onChange, disabled }: { items: ReactNode[]; value: number; onChange: (i: number) => void; disabled?: boolean }) {
   return <div className="seg">{items.map((label, i) => <Sk key={i} size="sm" on={i === value} disabled={disabled} onClick={() => onChange(i)}>{label}</Sk>)}</div>;
@@ -218,6 +225,27 @@ function LauncherSection({ onNote, onRebuild }: { onNote: (n: Note) => void; onR
         <Confirm title={t("settings.rebuild.title")} text={t("settings.rebuild.text")} ok={t("settings.rebuild.ok")} onCancel={() => setAsking(false)}
           onOk={() => { setAsking(false); onRebuild().catch(fail); }} />
       </>}
+    </>
+  );
+}
+
+/** Accessibility (roadmap 2.3.e): the interface's size, less motion, high contrast. Applied at
+ *  once to the whole launcher (lib/accessibility.ts); the game has its own in its pause menu. */
+function AccessibilitySection({ onNote }: { onNote: (n: Note) => void }) {
+  const { t } = useTranslation();
+  const [conf, setConf] = useState<LauncherSettings | null>(null);
+  const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
+  useEffect(() => { launcherSettings().then(setConf).catch(fail); }, [fail]);
+  if (!conf) return null;
+  const change = (c: LauncherSettings) => { setConf(c); setLauncherSettings(c).catch(fail); };
+  const scale = conf.uiScale ?? 100;
+  return (
+    <>
+      <Opt k="uiScale"><Seg items={uiScales.map((s) => `${s} %`)} value={uiScales.indexOf(scale)}
+        onChange={(i) => change({ ...conf, uiScale: uiScales[i] })} /></Opt>
+      <Opt k="reduceMotion"><Toggle on={!!conf.reduceMotion} onChange={(v) => change({ ...conf, reduceMotion: v })} /></Opt>
+      <Opt k="highContrast"><Toggle on={!!conf.highContrast} onChange={(v) => change({ ...conf, highContrast: v })} /></Opt>
+      <p className="opt-note">{t("settings.accessibilityNote")}</p>
     </>
   );
 }
@@ -419,6 +447,7 @@ export const searchableSettings: [string, string, FilledName][] = [
   ...["onPlay", "checkUpdates", "rebuild"].map((k): [string, string, FilledName] => ["launcher", k, "sliders"]),
   ...["data", "shots", "game", "logs", "importInstall"].map((k): [string, string, FilledName] => ["folders", k, "folder"]),
   ...(ANDROID_PAGE ? [["android", "android", "phone"] as [string, string, FilledName]] : []),
+  ...["uiScale", "reduceMotion", "highContrast"].map((k): [string, string, FilledName] => ["accessibility", k, "eye"]),
   ...["warnOtherVersion", "diagnostic", "gameLogs", "report"].map((k): [string, string, FilledName] => ["advanced", k, "bolt"]),
   ["credits", "licences", "medal"],
 ];
@@ -568,6 +597,7 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
   else if (activeSection === "advanced") body = <AdvancedSection onNote={onNote} onTool={onTool} multi={multi} />;
   else if (activeSection === "android") body = <AndroidSection onNote={onNote} />;
   else if (activeSection === "launcher") body = <LauncherSection onNote={onNote} onRebuild={onRebuild} />;
+  else if (activeSection === "accessibility") body = <AccessibilitySection onNote={onNote} />;
   else if (activeSection === "credits") body = <Credits />;
   else if (activeSection === "language") body = (
     <>
@@ -615,7 +645,7 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
       <GameScope.Provider value={family}>
       <div className="page settings" onKeyDown={onSettingsKeyDown}>
         <div ref={sideMenuRef} className="side-menu" role="tablist" aria-orientation="vertical" aria-label={t("settings.title")} onKeyDown={onSideKeyDown}>
-          {visibleSections.map(([id, icon]) => <Sk key={id} icon={icon} on={activeSection === id} onClick={() => setSection(id)}>{t(`settings.sections.${id}`)}</Sk>)}
+          {visibleSections.map(([id, icon]) => <Sk key={id} role="tab" icon={icon} on={activeSection === id} onClick={() => setSection(id)}>{t(`settings.sections.${id}`)}</Sk>)}
         </div>
         <div ref={optsRef} className="vp opts" role="region" aria-label={t(`settings.sections.${activeSection}`)} tabIndex={-1}>
           <div className="vt">{t(`settings.sections.${activeSection}`)}</div>
