@@ -238,6 +238,7 @@ pub(super) fn write_downloaded_save_and_sidecars(
     }
     let target = saves_dir.join(local_id);
     atomic_write(&target, sav_bytes)?;
+    crate::saves::sav_replaced(&target);
     write_sidecar_blobs(data_dir, base_url, &target, head)?;
     // Permanent marks are monotonic: never clear existing local marks when pulling remote.
     if !remote_marks.is_empty() {

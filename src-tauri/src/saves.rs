@@ -906,6 +906,34 @@ fn achievements_of(path: &Path) -> std::path::PathBuf {
     path.with_extension("achievements.json")
 }
 
+/// The engine's own save (`<name>.iesave`, DS engine `docs/modding/SAVE-FILES.md`) and the note of a
+/// save being written (`<name>.iesave.part`), both beside the `.sav`. The `.sav` stays the file the
+/// launcher reads and writes: when the two differ, the game takes the `.sav`, by its contents.
+fn engine_files_of(path: &Path) -> [std::path::PathBuf; 2] {
+    [path.with_extension("iesave"), path.with_extension("iesave.part")]
+}
+
+/// To call after replacing a `.sav` in place (editor, copy put back, download): the note of an
+/// earlier, unfinished save no longer applies.
+pub fn sav_replaced(path: &Path) {
+    let _ = std::fs::remove_file(path.with_extension("iesave.part"));
+}
+
+/// To call before a save takes a free name: what an earlier save of that name left beside it (its
+/// `.sav` was removed by hand, or by a launcher that did not know these files) must not be taken for
+/// the new save's. It is kept in the engine's history folder.
+fn clear_engine_files(path: &Path) {
+    sav_replaced(path);
+    let ours = path.with_extension("iesave");
+    let (true, Some(dir), Some(name)) = (ours.is_file(), path.parent(), path.file_name()) else { return };
+    let history = dir.join("history").join(name);
+    let _ = std::fs::create_dir_all(&history);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    if let Some(to) = (0..1000).map(|n| history.join(format!("kept-{}.iesave", now + n))).find(|f| !f.exists()) {
+        let _ = std::fs::rename(&ours, to);
+    }
+}
+
 /// A plain file name in `saves/` (no empty string, leading dot, path separators, or `..` segments).
 pub fn valid_name(id: &str) -> bool {
     !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\']) && !id.contains("..")
@@ -933,6 +961,7 @@ fn copy_in(dir: &Path, from: &Path, base: &str) -> Result<String, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let name = free_name(dir, base);
     let to = dir.join(&name);
+    clear_engine_files(&to);
     std::fs::copy(from, &to).map_err(|e| fail("saves.copyFailed").detail(e))?;
     copy_sidecars(from, &to);
     Ok(name)
@@ -943,6 +972,7 @@ fn write_in(dir: &Path, from: &Path, bytes: &[u8], base: &str) -> Result<String,
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let name = free_name(dir, base);
     let to = dir.join(&name);
+    clear_engine_files(&to);
     std::fs::write(&to, bytes).map_err(|e| fail("saves.copyFailed").detail(e))?;
     copy_sidecars(from, &to);
     Ok(name)
@@ -1288,7 +1318,7 @@ pub fn restore_3ds(dir: &Path, v: &crate::cartridge::Version, name: &str) -> Res
     Ok(v.stem.to_string())
 }
 
-/// Sets the save (and its achievements) aside in saves/deleted/.
+/// Sets the save (with its achievements and the engine's own file) aside in saves/deleted/.
 pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
     let from = checked(dir, id)?;
     let bin = dir.join("deleted");
@@ -1297,10 +1327,14 @@ pub fn remove(dir: &Path, id: &str) -> Result<(), String> {
     let name = (0..).map(|n| if n == 0 { format!("{stem}.sav") } else { format!("{stem}.{n}.sav") }).find(|f| !bin.join(f).exists()).unwrap();
     let to = bin.join(&name);
     std::fs::rename(&from, &to).map_err(|e| fail("saves.deleteFailed").with("id", id).detail(e))?;
+    let [ours, note] = engine_files_of(&from);
+    let [ours_to, note_to] = engine_files_of(&to);
     for (side, dest) in [
         (achievements_of(&from), achievements_of(&to)),
         (label_of(&from), label_of(&to)),
         (marks_of(&from), marks_of(&to)),
+        (ours, ours_to),
+        (note, note_to),
     ] {
         if side.is_file() {
             let _ = std::fs::rename(&side, &dest);
@@ -1335,8 +1369,17 @@ pub fn restore(dir: &Path, id: &str) -> Result<String, String> {
     let first = format!("{}.sav", original_stem(&stem));
     let name = if dir.join(&first).exists() { free_name(dir, base_of(original_stem(&stem))) } else { first };
     let to = dir.join(&name);
+    clear_engine_files(&to);
     std::fs::rename(&from, &to).map_err(|e| fail("saves.restoreFailed").with("id", id).detail(e))?;
-    for (side, back) in [(achievements_of(&from), achievements_of(&to)), (label_of(&from), label_of(&to)), (marks_of(&from), marks_of(&to))] {
+    let [ours, note] = engine_files_of(&from);
+    let [ours_back, note_back] = engine_files_of(&to);
+    for (side, back) in [
+        (achievements_of(&from), achievements_of(&to)),
+        (label_of(&from), label_of(&to)),
+        (marks_of(&from), marks_of(&to)),
+        (ours, ours_back),
+        (note, note_back),
+    ] {
         if side.is_file() && !back.exists() {
             let _ = std::fs::rename(&side, &back);
         }
@@ -1468,6 +1511,44 @@ mod tests {
         assert_eq!(base_of("mark-12"), "mark");
         assert_eq!(base_of("ma-rk"), "ma-rk");
         assert_eq!(base_of("blizzard"), "blizzard");
+    }
+
+    /// The engine's own file follows its `.sav` to `deleted/` and back; a leftover of an earlier save
+    /// of the same name is never beside a new one, and is kept.
+    #[test]
+    fn the_engines_file_follows_its_save() {
+        let root = std::env::temp_dir().join(format!("ie-engine-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("saves");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("mark-1.sav"), save(Some(4), true)).unwrap();
+        std::fs::write(dir.join("mark-1.iesave"), b"ours").unwrap();
+        std::fs::write(dir.join("mark-1.iesave.part"), b"note").unwrap();
+
+        // A copy is a .sav alone: the engine makes its own file from it.
+        assert_eq!(duplicate(&dir, "mark-1.sav").unwrap(), "mark-2.sav");
+        assert!(!dir.join("mark-2.iesave").exists() && !dir.join("mark-2.iesave.part").exists());
+        assert_eq!(std::fs::read(dir.join("mark-1.iesave")).unwrap(), b"ours");
+
+        remove(&dir, "mark-1.sav").unwrap();
+        assert!(!dir.join("mark-1.iesave").exists() && !dir.join("mark-1.iesave.part").exists());
+        assert_eq!(std::fs::read(dir.join("deleted/mark-1.iesave")).unwrap(), b"ours");
+        assert_eq!(restore(&dir, "mark-1.sav").unwrap(), "mark-1.sav");
+        assert_eq!(std::fs::read(dir.join("mark-1.iesave")).unwrap(), b"ours");
+        assert_eq!(std::fs::read(dir.join("mark-1.iesave.part")).unwrap(), b"note");
+        assert!(!dir.join("deleted/mark-1.iesave").exists());
+
+        // The .sav removed by hand, then a save imported under the same name.
+        std::fs::remove_file(dir.join("mark-1.sav")).unwrap();
+        let from = root.join("mark.sav");
+        std::fs::write(&from, save(Some(5), true)).unwrap();
+        let name = copy_in(&dir, &from, "mark").unwrap();
+        assert_eq!(name, "mark-1.sav");
+        assert!(!dir.join("mark-1.iesave").exists() && !dir.join("mark-1.iesave.part").exists());
+        let kept: Vec<_> = std::fs::read_dir(dir.join("history/mark-1.sav")).unwrap().flatten().collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(std::fs::read(kept[0].path()).unwrap(), b"ours");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// A deleted save comes back with its name and achievements, never over another save.

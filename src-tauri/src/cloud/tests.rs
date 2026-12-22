@@ -935,3 +935,5 @@ fn ie3_3ds_sync_all_across_devices_and_editions() {
     let _ = std::fs::remove_dir_all(&pc1);
     let _ = std::fs::remove_dir_all(&pc2);
 }
+
+mod real_game;

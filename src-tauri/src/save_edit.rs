@@ -17,7 +17,10 @@
 //!
 //! Per-game confirmed layout differences:
 //!   IE2 (`INAZUMA2_`):
-//!     0x12A8 103 player records of 0x70 (+0x00 XP u32, +0x04 uid u16, +0x4A level u8)
+//!     0x13F8 100 player records of 0x70 (+0x00 XP u32, +0x04 uid u16, +0x4A level u8), up to the
+//!            team record; read in the game's code (`Team_Save`)
+//!     0x12A8 3 records of the same shape, NOT in the team: story players who are away, that the
+//!            game copies back when they return. Not shown and never written here
 //!     0x3FF8 active lineup: 16 uids (team record 0x3FB8 + 0x40)
 //!   European IE1 (`INAZUMA_11_EU`, `YEEF`/`YEEP`/`YEEI`/`YEES`; `YEEJ` is refused):
 //!     0x18/0x48 0x19150A04, 0x1C 0x40, 0x24 1, 0x4C 0x7DC4 (body end 0x7E04)
@@ -85,8 +88,11 @@ const P_UID: usize = 0x04;
 const P_TECHS: usize = 0x38;
 const P_TECH_SLOTS: usize = 6;
 const P_LEVEL: usize = 0x4A;
-const IE2_PLAYERS: usize = 0x12A8;
-const IE2_PLAYER_SLOTS: usize = 103;
+const IE2_PLAYERS: usize = 0x13F8;
+const IE2_PLAYER_SLOTS: usize = 100;
+/// The size of an IE2 save's data (u32 at 0x4C) on the eight European cartridges: with another one,
+/// the offsets below are not known to be right.
+const IE2_DATA_SIZE: u32 = 0x7F0C;
 const IE2_LINEUP: usize = 0x3FF8;
 const IE1_PLAYERS: usize = 0x124C;
 const IE1_PLAYER_SLOTS: usize = 100;
@@ -782,6 +788,32 @@ fn record_for(d: &[u8], g: GameKind, uid: u16) -> Option<usize> {
     (0..g.player_slots()).map(|k| base + k * stride).find(|&o| u16_at(d, o + P_UID) == uid)
 }
 
+/// True when the player list is where it should be: every player of the team's lineup is in it, and
+/// nobody is in it twice. Without that, no player is changed.
+fn players_confirmed(d: &[u8], g: GameKind) -> bool {
+    if g == GameKind::Ie3 {
+        return true; // not checked on enough IE3 saves to refuse one
+    }
+    if g == GameKind::Ie2 && u32_at(d, DATA_SIZE) != IE2_DATA_SIZE {
+        return false;
+    }
+    let (base, stride) = (g.players_offset(), g.player_stride());
+    let mut uids: Vec<u16> = (0..g.player_slots()).map(|k| u16_at(d, base + k * stride + P_UID)).filter(|&u| u != 0).collect();
+    let count = uids.len();
+    uids.sort_unstable();
+    uids.dedup();
+    uids.len() == count && lineup_for(d, g).iter().all(|&u| u == 0 || uids.binary_search(&u).is_ok())
+}
+
+/// The record of a player who may be changed: in a confirmed list, with a level a player can have.
+fn record_to_write(d: &[u8], g: GameKind, uid: u16) -> Result<usize, String> {
+    let o = record_for(d, g, uid).filter(|_| uid != 0 && players_confirmed(d, g)).ok_or_else(|| bad("player", uid))?;
+    if g != GameKind::Ie3 && !(1..=LEVEL_MAX).contains(&d[o + P_LEVEL]) {
+        return Err(bad("player", uid));
+    }
+    Ok(o)
+}
+
 fn summary_of(d: &[u8], g: GameKind) -> SaveSummaryView {
     if g == GameKind::Ie3 {
         return SaveSummaryView {
@@ -907,6 +939,7 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
     let list = lineup_for(d, g);
     let base = g.players_offset();
     let stride = g.player_stride();
+    let confirmed = players_confirmed(d, g);
     let players = (0..g.player_slots())
         .map(|k| base + k * stride)
         .filter(|&o| u16_at(d, o + P_UID) != 0)
@@ -930,7 +963,7 @@ pub fn view(d: &[u8], game: Option<&Game>) -> Result<View, String> {
                 level: d[o + P_LEVEL],
                 xp: u32_at(d, o),
                 place,
-                editable: has_curve,
+                editable: has_curve && confirmed && (g == GameKind::Ie3 || (1..=LEVEL_MAX).contains(&d[o + P_LEVEL])),
                 techniques,
                 move_evolution_uses,
                 ie3_stats,
@@ -1100,7 +1133,7 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
         if !(1..=LEVEL_MAX).contains(&level) {
             return Err(bad("level", level));
         }
-        let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+        let o = record_to_write(&out, g, uid)?;
         if out[o + P_LEVEL] == level {
             continue; // the same level: the experience gained in it stays
         }
@@ -1111,7 +1144,7 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
     }
     for &(uid, xp) in &e.xps {
         let gm = game.ok_or_else(|| String::from(fail("editor.noCartridge")))?;
-        let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+        let o = record_to_write(&out, g, uid)?;
         let max_xp = gm.curve(uid).and_then(|c| c.last().copied()).ok_or_else(|| bad("player", uid))?;
         if xp > max_xp {
             return Err(bad("xp", xp));
@@ -1123,7 +1156,7 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
     }
     for &(uid, techs) in &e.techniques {
         let gm = game.ok_or_else(|| String::from(fail("editor.noCartridge")))?;
-        let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+        let o = record_to_write(&out, g, uid)?;
         for &tid in &techs {
             if tid != 0 && !gm.valid_techniques.contains(&tid) {
                 return Err(bad("technique", tid));
@@ -1136,7 +1169,7 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
     }
     if g == GameKind::Ie3 {
         for &(uid, uses) in &e.move_evolution_uses {
-            let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+            let o = record_to_write(&out, g, uid)?;
             out[o + IE3_P_EVO..o + IE3_P_EVO + P_TECH_SLOTS].copy_from_slice(&uses);
         }
         for &(uid, stats) in &e.ie3_stats {
@@ -1146,7 +1179,7 @@ pub fn apply(d: &mut [u8], e: &Edit, game: Option<&Game>) -> Result<(), String> 
             if stats.tp_bonus > IE3_FP_TP_BONUS_MAX {
                 return Err(bad("tpBonus", stats.tp_bonus));
             }
-            let o = record_for(&out, g, uid).ok_or_else(|| bad("player", uid))?;
+            let o = record_to_write(&out, g, uid)?;
             put16(&mut out, o + IE3_P_FP_BONUS, stats.fp_bonus);
             put16(&mut out, o + IE3_P_TP_BONUS, stats.tp_bonus);
             out[o + IE3_P_KICK] = stats.kick;
@@ -1262,6 +1295,7 @@ pub fn write(saves: &Path, backups: &Path, id: &str, cartridge: &Path, e: &Edit)
         let _ = std::fs::remove_file(&tmp);
         return Err(fail("fs.writeFailed").with("path", id).detail(err).into());
     }
+    crate::saves::sav_replaced(&path);
     mark_modified(&path)?;
     Ok(copy)
 }
@@ -2691,6 +2725,68 @@ mod tests {
             // The old techniques back: the original file, byte for byte.
             apply(&mut d, &Edit { techniques: vec![(7, [1, 3, 0, 0, 0, 0])], ..Default::default() }, Some(&g)).unwrap();
             assert_eq!(d, orig, "{tag}: byte-for-byte revert");
+        }
+    }
+
+    /// The IE2 player list starts at 0x13F8. The three records before it (0x12A8) are story players
+    /// away from the team: with the same uid as a player who came back, the editor used to change
+    /// them instead of him.
+    #[test]
+    fn ie2_players_away_are_not_the_team() {
+        let g = game();
+        let mut d = save();
+        const AWAY: usize = 0x12A8;
+        assert_eq!((AWAY + 3 * PLAYER, IE2_PLAYERS + IE2_PLAYER_SLOTS * PLAYER), (IE2_PLAYERS, 0x3FB8));
+        // uid 7 is in the team (level 2) and has an old record there (level 25); uid 9 is only there.
+        for (k, uid, level) in [(0usize, 7u16, 25u8), (2, 9, 30)] {
+            let o = AWAY + k * PLAYER;
+            d[o + P_UID..o + P_UID + 2].copy_from_slice(&uid.to_le_bytes());
+            d[o + P_LEVEL] = level;
+        }
+        // The last record of the list counts.
+        let last = IE2_PLAYERS + (IE2_PLAYER_SLOTS - 1) * PLAYER;
+        d[last + P_UID..last + P_UID + 2].copy_from_slice(&9u16.to_le_bytes());
+        d[last + P_LEVEL] = 4;
+        fix_crcs(&mut d);
+        let orig = d.clone();
+        let v = view(&d, Some(&g)).unwrap();
+        assert_eq!(v.players.iter().map(|p| (p.uid, p.level)).collect::<Vec<_>>(), [(1, 3), (7, 2), (9, 4)]);
+
+        apply(&mut d, &Edit { levels: vec![(7, 10), (9, 5)], techniques: vec![(7, [0; 6])], ..Default::default() }, Some(&g)).unwrap();
+        assert_eq!(d[AWAY..IE2_PLAYERS], orig[AWAY..IE2_PLAYERS], "the players away are left alone");
+        assert_eq!((d[IE2_PLAYERS + PLAYER + P_LEVEL], d[last + P_LEVEL]), (10, 5));
+        assert_eq!(d[S_LEVEL], 7, "the team's level: (3 + 10) / 2, rounded up");
+        assert!(crcs_ok(&d));
+    }
+
+    /// A list that does not hold together is shown, never changed.
+    #[test]
+    fn ie2_players_are_not_written_in_a_list_that_is_not_confirmed() {
+        let g = game();
+        let second = IE2_PLAYERS + PLAYER;
+        let twice = |d: &mut [u8]| {
+            let o = IE2_PLAYERS + 5 * PLAYER;
+            d[o + P_UID] = 7;
+            d[o + P_LEVEL] = 2;
+        };
+        let lineup = |d: &mut [u8]| d[IE2_LINEUP + 4] = 9; // in the lineup, not in the list
+        let level = |d: &mut [u8]| d[second + P_LEVEL] = 0;
+        let size = |d: &mut [u8]| put32(d, DATA_SIZE, IE2_DATA_SIZE - 0x10); // another layout
+        for (what, change) in [("twice", &twice as &dyn Fn(&mut [u8])), ("lineup", &lineup), ("level", &level), ("size", &size)] {
+            let mut d = save();
+            change(&mut d);
+            fix_crcs(&mut d);
+            let before = d.clone();
+            let v = view(&d, Some(&g)).unwrap();
+            assert!(v.players.iter().filter(|p| p.uid == 7).all(|p| !p.editable), "{what}");
+            for e in [
+                Edit { levels: vec![(7, 10)], ..Default::default() },
+                Edit { xps: vec![(7, 100)], ..Default::default() },
+                Edit { techniques: vec![(7, [0; 6])], ..Default::default() },
+            ] {
+                assert!(apply(&mut d, &e, Some(&g)).is_err(), "{what}");
+                assert_eq!(d, before, "{what}: nothing changes");
+            }
         }
     }
 
