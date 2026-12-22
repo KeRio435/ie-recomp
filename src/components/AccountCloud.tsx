@@ -104,7 +104,7 @@ import "../styles/cloud.css";
 
 function formatDate(isoOrMs: string | number | null | undefined, lang: string): string {
   if (!isoOrMs) return "—";
-  const d = typeof isoOrMs === "number" ? new Date(isoOrMs) : new Date(isoOrMs);
+  const d = new Date(isoOrMs);
   if (Number.isNaN(d.getTime())) return String(isoOrMs);
   return new Intl.DateTimeFormat(lang, {
     day: "numeric",
