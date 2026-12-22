@@ -299,7 +299,7 @@ export function Editor3ds({ game, onNote }: { game: Game; onNote: (n: { text: st
                 <label>{t("editor.element")}<select value={tech.element} disabled={!data.techniques_editable} onChange={(e) => editT((m) => { m.element = e.target.value as Element; })}>
                   {!tech.element && <option value="">—</option>}
                   {elements.map((o) => <option key={o} value={o}>{el(o)}</option>)}</select></label>
-                <label>{t("editor.power")}<Num value={tech.power} max={65535} disabled={!data.techniques_editable} onChange={(n) => editT((m) => { m.power = n; })} /></label>
+                <label>{t("editor.power")}<Num value={tech.power} max={255} disabled={!data.techniques_editable} onChange={(n) => editT((m) => { m.power = n; })} /></label>
                 <label>{t("editor.tp")}<Num value={tech.tp} max={65535} disabled={!data.techniques_editable} onChange={(n) => editT((m) => { m.tp = n; })} /></label>
               </div>
               {tech.partners > 0 && <div className="kv"><span>{t("editor.together")}</span><b>{t("editor.members", { count: tech.partners + 1 })}</b></div>}

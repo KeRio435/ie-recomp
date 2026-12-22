@@ -13,6 +13,13 @@
 //! - teams: name in one language; in every language the formation, kits, captain and the 36
 //!   places (player and shirt number).
 //!
+//! Checked in the game (2026-12-22, chapter 2 save, match against Big Waves): stats, the techniques
+//! a player learns (a level-1 technique is learnt at once), a technique's TP and a team's players
+//! show as changed. Names do not all show: the game draws the special techniques' names in its
+//! menus and the teams' names on the match screens (« VS », scoreboard) from pictures
+//! (`a_data_replace/command_technique`, `vs_school_name`, `score_school`), so a new name only shows
+//! where the game writes the text itself.
+//!
 //! The 3DS engine's mods replace a file of the archive with `include/<its archive path>` (its
 //! `docs/MODS.md`, "Level-5 archives"), so the editor writes whole tables:
 //! `mods/editor-<stem>/include/<lang>/<tree>/data_iz/logic/<table>`, plus `editor.json` (the
@@ -35,7 +42,8 @@
 //!
 //! `unitstat.dat` (72 bytes a player, same order): every byte hidden as `rotl2(value) ^ 0xAD`, the
 //! fields at scattered offsets (`STAT_PAIRS`, `STAT_CURVES`, `STAT_TECHS`). `command.dat` (36
-//! bytes): type 0x00, TP 0x04, power 0x06, element 0x08, partners 0x0A, name index 0x18 (×32 in
+//! bytes): type 0x00, TP 0x04, power 0x06 (one byte: 0x07 is another field, not zero on 40 techniques,
+//! 34 to 38 on the five « … Plus » skills, one each), element 0x08, partners 0x0A, name index 0x18 (×32 in
 //! `command.STR`). `team.pkb` (352 bytes): name 0x00 (32), number 0x20, formation 0x22, kits
 //! 0x26, captain 0x2E, 36 places of 8 bytes from 0x40 (uid, shirt, place number, 2 unknown, 0).
 
@@ -167,6 +175,7 @@ pub struct Technique {
     pub element: String,
     #[serde(default)]
     pub tp: u16,
+    /// One byte (0 to 255): `command.dat` 0x06.
     #[serde(default)]
     pub power: u16,
     /// 0: alone; 1 or 2: the partners it needs (Dragon Tornado: 1). Read only.
@@ -418,7 +427,7 @@ pub fn technique_of(rec: &[u8], id: u16, strs: &[u8]) -> Option<Technique> {
         kind: kind.to_string(),
         element: ELEMENTS.get(rec[CMD_ELEMENT] as usize).copied().unwrap_or_default().to_string(),
         tp: u16_at(rec, CMD_TP),
-        power: u16_at(rec, CMD_POWER),
+        power: rec[CMD_POWER] as u16,
         partners: rec[CMD_PARTNERS],
     })
 }
@@ -553,11 +562,12 @@ fn apply_technique(rec: &mut [u8], want: &TechCommon) -> Result<(), String> {
     if let Some(e) = element {
         rec[CMD_ELEMENT] = e;
     }
-    for (at, v) in [(CMD_TP, want.tp), (CMD_POWER, want.power)] {
-        if u16_at(rec, at) != v {
-            put16(rec, at, v);
-        }
+    let power = u8::try_from(want.power).map_err(|_| bad("power", want.power))?;
+    if u16_at(rec, CMD_TP) != want.tp {
+        put16(rec, CMD_TP, want.tp);
     }
+    // Power is the byte at 0x06; 0x07 is another field, kept.
+    rec[CMD_POWER] = power;
     Ok(())
 }
 
@@ -1352,6 +1362,7 @@ mod tests {
             put16(r, IE3_COMMAND_NAME_IDX_OFFSET, id as u16 % 7 + 1);
             r[0x1C] = 0x99;
         }
+        cmd[IE3_COMMAND_RECORD + CMD_POWER + 1] = 0x22; // another field, as « Keeper Plus » has: not power
         let mut cmd_fr = cmd.clone();
         for id in [1usize, 2, 258] {
             put16(&mut cmd_fr[id * IE3_COMMAND_RECORD..], IE3_COMMAND_NAME_IDX_OFFSET, id as u16 % 7 + 3);
@@ -1449,13 +1460,16 @@ mod tests {
         // A technique: power and element in every language; the name in French only (its own record).
         let mut t = techniques_of(&u.commands[1].1, &u.strs[1].1);
         assert_eq!(t[0].name, "Main Celeste");
-        t[0].power = 300;
+        assert_eq!(t[0].power, 11, "power is one byte: 0x07 is another field");
+        t[0].power = 256;
+        assert!(u.edits_from_all(&Edits::default(), "fr", "fr", &[], Some(&t), None).is_err(), "power is one byte");
+        t[0].power = 200;
         t[0].element = "wood".into();
         t[0].name = "Main Céleste".into();
         let e = u.edits_from_all(&Edits::default(), "fr", "fr", &[], Some(&t), None).unwrap();
         assert_eq!(e.technique_names.keys().collect::<Vec<_>>(), ["fr"]);
         for lang in ["en", "fr"] {
-            assert_eq!(diff(&e, "command.dat", lang), [IE3_COMMAND_RECORD + CMD_POWER, IE3_COMMAND_RECORD + CMD_POWER + 1, IE3_COMMAND_RECORD + CMD_ELEMENT]);
+            assert_eq!(diff(&e, "command.dat", lang), [IE3_COMMAND_RECORD + CMD_POWER, IE3_COMMAND_RECORD + CMD_ELEMENT]);
         }
         assert!(diff(&e, "command.STR", "en").is_empty());
         assert!(diff(&e, "command.STR", "fr").iter().all(|&i| (4 * 32..5 * 32).contains(&i)));

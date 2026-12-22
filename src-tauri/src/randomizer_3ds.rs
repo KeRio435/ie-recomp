@@ -12,6 +12,11 @@
 //! same learning level; elements are drawn again; FP, TP and the seven stats move by −20 % to +25 %
 //! (level 1 and level 99 together); techniques' power by −15 % to +20 %.
 //!
+//! One difference, checked against the cartridge: power is the byte at `command.dat` 0x06 (at most
+//! 150 in the game); 0x07 is another field, not zero on 40 techniques (34 to 38 on the five « … Plus »
+//! skills, one each), kept here. The tool of 2026-12-22 still reads both bytes as one number, so its
+//! mod differs on those 40 techniques until it is fixed the same way.
+//!
 //! The mod holds whole tables of the player's cartridge (`include/<lang>/<tree>/data_iz/logic/…`,
 //! as the editor's): it is for their computer, not for sharing. The spoiler (what changed) goes to
 //! `randomizer/<mod id>.spoiler.txt`, out of the mod, read only when the player asks.
@@ -96,7 +101,8 @@ struct PlayerEdit {
 struct TechEdit {
     id: u16,
     element: Option<u8>,
-    power: Option<u16>,
+    /// `command.dat` 0x06, one byte (0x07 is another field, kept).
+    power: Option<u8>,
 }
 
 /// The changes of a seed, and the spoiler's lines.
@@ -201,9 +207,9 @@ pub fn randomize(units: &Units, seed: &str, opt: &Options) -> Result<Run, String
             if opt.elements && (1..=4).contains(&rec[CMD_ELEMENT]) {
                 e.element = Some(1 + r.below(ELEMENTS.len()) as u8);
             }
-            let power = u16_at(rec, CMD_POWER);
+            let power = rec[CMD_POWER];
             if opt.power && power != 0 {
-                e.power = Some(py_round(power as f64 * r.uniform(0.85, 1.2)).clamp(1, 0xFFFF) as u16);
+                e.power = Some(py_round(power as f64 * r.uniform(0.85, 1.2)).clamp(1, 0xFF) as u8);
             }
             if e.element.is_some() || e.power.is_some() {
                 let mut line = tech_name(*id);
@@ -258,7 +264,7 @@ pub fn apply<'a>(units: &'a Units, run: &Run) -> Vec<Edited<'a>> {
                     rec[CMD_ELEMENT] = el;
                 }
                 if let Some(p) = e.power {
-                    rec[CMD_POWER..CMD_POWER + 2].copy_from_slice(&p.to_le_bytes());
+                    rec[CMD_POWER] = p;
                 }
             }
             out.push(Edited { file: "command.dat", lang: lang.clone(), game: cmd, now: c });
@@ -482,6 +488,28 @@ mod tests {
         assert_eq!(m.seed, "42");
         assert_eq!(Options { power: false, ..ALL }.summary("x"), "seed x, no power");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Power is the byte at 0x06: the byte after it (another field, « Keeper Plus » has 0x22) stays,
+    /// and a power stays within a byte.
+    #[test]
+    fn power_is_one_byte() {
+        let mut u = synthetic_units();
+        let ids: Vec<usize> = (0..64).filter(|&i| u.commands[0].1[i * IE3_COMMAND_RECORD + CMD_POWER] != 0).collect();
+        for (_, cmd) in u.commands.iter_mut() {
+            for &i in &ids {
+                cmd[i * IE3_COMMAND_RECORD + CMD_POWER] = 250;
+                cmd[i * IE3_COMMAND_RECORD + CMD_POWER + 1] = 0x22;
+            }
+        }
+        let run = randomize(&u, "42", &Options { elements: false, techniques: false, stats: false, power: true }).unwrap();
+        assert!(!run.techniques.is_empty());
+        for e in apply(&u, &run).into_iter().filter(|e| e.file == "command.dat") {
+            assert_ne!(e.game, e.now.as_slice());
+            for &i in &ids {
+                assert_eq!(e.now[i * IE3_COMMAND_RECORD + CMD_POWER + 1], 0x22, "technique {i}");
+            }
+        }
     }
 
     /// Writes the synthetic tables for the Python tool (local check, see `same_tables_as_the_python_tool`):
