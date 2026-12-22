@@ -213,10 +213,12 @@
 
 /* ---------- Solo / Multiplayer (owner's decision of 2026-12-21) ----------
    Same design system on both sides: the blue slanted tabs and buttons, the orange main action.
-   The Multiplayer side differs by its accent only, an « electric » cyan to violet (--mp, --mp2),
-   in place of Solo's yellow notch; the accent bars move to the other end of the window. Switching
+   The Multiplayer side differs by its colour, the online green the owner chose (--mp, --mp2 for
+   the accents; --mp-fill, --mp-fill2 for filled tabs, dark enough for white text: 5:1 or more,
+   WCAG AA), with a white notch in place of Solo's yellow one; the accent bars move to the other
+   end of the window. Switching
    sides slides the switch's pill and the bars and brings the new pages in from that direction. */
-.app { --mp: #5fe3ff; --mp2: #8a6bff; --mode-ease: cubic-bezier(.2, .8, .2, 1); }
+.app { --mp: #3ee08a; --mp2: #19a85c; --mp-fill: #0c6e38; --mp-fill2: #15803d; --mp-line: #5fe39a; --mode-ease: cubic-bezier(.2, .8, .2, 1); }
 .mode-switch { position: relative; display: inline-flex; gap: 2px; flex-shrink: 0; margin-left: -8px; }
 .tbar .mode-switch .sk { position: relative; z-index: 1; height: 28px; padding: 0 10px 0 14px; font-size: 11px; text-transform: uppercase; letter-spacing: .3px;
   transition: color .3s; }
@@ -229,9 +231,10 @@
   background: linear-gradient(90deg, var(--yellow) 0 5px, #0d3fae 5px 6px, transparent 6px), linear-gradient(90deg, #1f5fe8, #2a8bff);
   box-shadow: 0 4px 14px rgba(42, 107, 255, .45); transition: border-color .42s, box-shadow .42s; }
 .mode-pill::after { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew)); border-radius: 3px; opacity: 0;
-  background: linear-gradient(90deg, var(--mp) 0 5px, #241a7a 5px 6px, transparent 6px), linear-gradient(90deg, #4b3fe6, #2a8bff);
+  border: 1.5px solid var(--mp-line);
+  background: linear-gradient(90deg, #fff 0 5px, #063d1f 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp-fill), var(--mp-fill2));
   transition: opacity .42s; }
-.mode-switch.is-multi .mode-pill::before { border-color: #cfe9ff; box-shadow: 0 4px 16px rgba(138, 107, 255, .5); }
+.mode-switch.is-multi .mode-pill::before { box-shadow: 0 4px 16px rgba(62, 224, 138, .45); }
 .mode-switch.is-multi .mode-pill::after { opacity: 1; }
 
 /* The accent bars: Solo's sit at the left of the title bar and the right of the footer; on the
@@ -241,10 +244,14 @@
 .mode-multi .tbar::after { left: calc(100% - 340px); background: linear-gradient(90deg, var(--mp2), var(--mp)); clip-path: polygon(4px 0, 100% 0, 100% 100%, 0 100%); }
 .mode-multi .foot::after { right: calc(100% - 300px); background: linear-gradient(90deg, var(--mp), var(--mp2)); clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 
-/* Chosen tab and side menu item: the blue of the launcher with the online notch. */
+/* Chosen tab and side menu item: green fill, white notch, green outline. The glow is the fill's
+   own shadow, never a filter on the tab (WebKitGTK clips a filtered tab's slanted sides). */
 .mode-multi .nav .sk.on::before, .mode-multi .side-menu .sk.on::before {
-  background: linear-gradient(90deg, var(--mp) 0 5px, #241a7a 5px 6px, transparent 6px), linear-gradient(90deg, #4b3fe6, #2a8bff); }
-.mode-multi .nav .sk.on { filter: drop-shadow(0 6px 16px rgba(110, 96, 255, .5)); }
+  background: linear-gradient(90deg, #fff 0 5px, #063d1f 5px 6px, transparent 6px), linear-gradient(90deg, var(--mp-fill), var(--mp-fill2)); }
+.mode-multi .nav .sk.on::after, .mode-multi .side-menu .sk.on::after { border-color: var(--mp-line); }
+.mode-multi .nav .sk.on::before { box-shadow: inset 0 4px 0 rgba(255, 255, 255, .3), 0 6px 16px rgba(62, 224, 138, .4); }
+.mode-multi .nav .sk.on .ic, .mode-multi .side-menu .sk.on .ic { --i2: var(--mp-fill2); }
+.mode-multi .nav .sk:not(.on) .ic { color: #8fe6a8; }
 .mode-multi .vt { color: var(--mp); }
 
 /* The new side comes in from where the switch's pill went. */
@@ -264,7 +271,7 @@
 .mp-page[hidden] { display: none; }
 .mp-hub, .mp-signin { display: flex; flex-direction: column; gap: 12px; max-width: 980px; }
 .mp-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 24px; flex-wrap: wrap;
-  background: linear-gradient(110deg, rgba(75, 63, 230, .22), rgba(42, 139, 255, .10) 55%, rgba(6, 16, 44, .6)); }
+  background: linear-gradient(110deg, rgba(25, 168, 92, .22), rgba(42, 139, 255, .08) 55%, rgba(6, 16, 44, .6)); }
 .mp-hero-who { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mp-hero-name { font-family: KT; font-size: 30px; line-height: 1.1; color: #fff; overflow-wrap: anywhere; }
 .mp-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: KS; font-size: 14px; color: #9fb4dc; }
