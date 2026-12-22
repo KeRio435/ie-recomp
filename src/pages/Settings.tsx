@@ -46,7 +46,7 @@ export function nextSettingsSection(ids: readonly string[], current: string, key
 const ANDROID_PAGE = false;
 
 const sections: [string, FilledName][] = ([
-  ["online", "jersey"], ["display", "monitor"], ["controls", "pad"], ["saves", "save"], ["language", "globe"], ["launcher", "sliders"], ["accessibility", "eye"], ["updates", "refresh"], ["folders", "folder"], ["android", "phone"], ["advanced", "bolt"], ["about", "info"], ["credits", "medal"],
+  ["online", "jersey"], ["display", "monitor"], ["controls", "pad"], ["play", "ball"], ["saves", "save"], ["language", "globe"], ["launcher", "sliders"], ["accessibility", "eye"], ["updates", "refresh"], ["folders", "folder"], ["android", "phone"], ["advanced", "bolt"], ["about", "info"], ["credits", "medal"],
 ] as [string, FilledName][]).filter(([id]) => ANDROID_PAGE || id !== "android");
 
 /** A setting: its name, one plain sentence (`desc` replaces settings.<k>.desc), its control. */
@@ -231,7 +231,7 @@ function LauncherSection({ onNote, onRebuild }: { onNote: (n: Note) => void; onR
 
 /** Accessibility (roadmap 2.3.e): the interface's size, less motion, high contrast. Applied at
  *  once to the whole launcher (lib/accessibility.ts); the game has its own in its pause menu. */
-function AccessibilitySection({ onNote }: { onNote: (n: Note) => void }) {
+function AccessibilitySection({ onNote, g, save, multi }: { onNote: (n: Note) => void; g: GameSettings | null; save: (c: GameSettings) => void; multi: boolean }) {
   const { t } = useTranslation();
   const [conf, setConf] = useState<LauncherSettings | null>(null);
   const fail = useCallback((e: unknown) => onNote({ text: errorText(e, t), error: true }), [onNote, t]);
@@ -241,11 +241,85 @@ function AccessibilitySection({ onNote }: { onNote: (n: Note) => void }) {
   const scale = conf.uiScale ?? 100;
   return (
     <>
+      {g?.["has.accessibility"] === "true" && <div className="vt binder-vt">{t("settings.sections.launcher")}</div>}
       <Opt k="uiScale"><Seg items={uiScales.map((s) => `${s} %`)} value={uiScales.indexOf(scale)}
         onChange={(i) => change({ ...conf, uiScale: uiScales[i] })} /></Opt>
       <Opt k="reduceMotion"><Toggle on={!!conf.reduceMotion} onChange={(v) => change({ ...conf, reduceMotion: v })} /></Opt>
       <Opt k="highContrast"><Toggle on={!!conf.highContrast} onChange={(v) => change({ ...conf, highContrast: v })} /></Opt>
-      <p className="opt-note">{t("settings.accessibilityNote")}</p>
+      {g && <GameAccessibility g={g} save={save} multi={multi} />}
+      <p className="opt-note">{t(g?.["has.accessibility"] === "true" ? "settings.gameA11y.note" : "settings.accessibilityNote")}</p>
+    </>
+  );
+}
+
+/** The game's accessibility (the pause menu's General page, [accessibility] of every game's
+ *  settings file: a player's preference, common to every game). Shown on both sides; « Press
+ *  instead of hold » only in Solo, as in the pause menu (fast forward and Auto-A are off online).
+ *  On IE3, only once its engine writes the section (`has.accessibility`). */
+export function GameAccessibility({ g, save, multi = false }: { g: GameSettings; save: (c: GameSettings) => void; multi?: boolean }) {
+  const { t } = useTranslation();
+  if (g["has.accessibility"] !== "true") return null;
+  const set = (id: string) => (v: string) => save({ [id]: v });
+  const toggle = (id: string) => <Toggle on={g[id] === "true"} onChange={(v) => save({ [id]: String(v) })} />;
+  const filters = ["off", "protanopia", "deuteranopia", "tritanopia"];
+  const strengths = ["25", "50", "75", "100"];
+  const sizes = ["75", "100", "125", "150", "175", "200"];
+  return (
+    <>
+      <div className="vt binder-vt">{t("settings.gameA11y.title")}</div>
+      <Opt k="gameA11y.colorFilter"><Pick values={filters} labels={filters.map((f) => (f === "off" ? t("settings.off") : t(`settings.gameA11y.colorFilter.choices.${f}`)))}
+        value={g["accessibility.color_filter"]} onChange={set("accessibility.color_filter")} /></Opt>
+      {g["accessibility.color_filter"] !== "off" && <Opt k="gameA11y.colorStrength"><Pick values={strengths} labels={strengths.map((v) => `${v} %`)}
+        value={g["accessibility.color_strength"]} onChange={set("accessibility.color_strength")} /></Opt>}
+      <Opt k="gameA11y.menuSize"><Pick values={sizes} labels={sizes.map((v) => `${v} %`)} value={g["accessibility.ui_scale"]} onChange={set("accessibility.ui_scale")} /></Opt>
+      <Opt k="gameA11y.highContrast">{toggle("accessibility.high_contrast")}</Opt>
+      <Opt k="gameA11y.reduceFlashes">{toggle("accessibility.reduce_flashes")}</Opt>
+      {!multi && <Opt k="gameA11y.holdToggles">{toggle("accessibility.hold_toggles")}</Opt>}
+    </>
+  );
+}
+
+/** Whether the game has any of the In game page's features (the 3DS engine gets them one by one). */
+export function hasPlayFeatures(g: GameSettings | null): boolean {
+  return !!g && ["photo", "speedrun", "match_stats", "match_difficulty"].some((f) => g[`has.${f}`] === "true");
+}
+
+/** Settings › In game (Solo only): the pause menu's Photo page (photo mode and goal replays), its
+ *  Speedrun page and the match statistics, and the match difficulty of IE2's General page. Per
+ *  game (every version of the game); nothing here applies online. */
+function PlaySection({ g, save, game }: { g: GameSettings; save: (c: GameSettings) => void; game?: Game }) {
+  const { t } = useTranslation();
+  const set = (id: string) => (v: string) => save({ [id]: v });
+  const toggle = (id: string) => <Toggle on={g[id] === "true"} onChange={(v) => save({ [id]: String(v) })} />;
+  const has = (f: string) => g[`has.${f}`] === "true";
+  // The rivals' orders need the match addresses of IE2 (the engine's match_ai.cpp).
+  const difficulty = has("match_difficulty") && !is3ds(game) && (game?.game ?? "ie2") === "ie2";
+  const levels = ["normal", "hard", "expert"];
+  const corners = ["top_left", "top_right", "bottom_left", "bottom_right"];
+  return (
+    <>
+      {(difficulty || has("match_stats")) && <div className="vt binder-vt">{t("settings.play.match")}</div>}
+      {difficulty && <Opt k="play.difficulty"><Pick values={levels} labels={levels.map((l) => t(`settings.play.difficulty.choices.${l}`))}
+        value={g["game.match_difficulty"]} onChange={set("game.match_difficulty")} /></Opt>}
+      {has("match_stats") && <Opt k="play.matchStats">{toggle("ui.match_stats")}</Opt>}
+      {has("photo") && <>
+        <div className="vt binder-vt">{t("settings.play.photo")}</div>
+        <Opt k="play.photoSize"><Pick values={["1", "2", "3", "4"]} labels={["×1", "×2", "×3", "×4"]} value={g["photo.size"]} onChange={set("photo.size")} /></Opt>
+        <div className="vt binder-vt">{t("settings.play.replay")}</div>
+        <Opt k="play.replayOffer">{toggle("photo.replay_offer")}</Opt>
+        <Opt k="play.replaySpeed"><Pick values={["100", "50", "25"]} labels={["100 %", "50 %", "25 %"]}
+          value={g["photo.replay_speed"]} onChange={set("photo.replay_speed")} /></Opt>
+        <Opt k="play.replaySeconds"><Pick values={["6", "10", "15"]} labels={["6 s", "10 s", "15 s"]}
+          value={g["photo.replay_seconds"]} onChange={set("photo.replay_seconds")} /></Opt>
+        <p className="opt-note">{t("settings.play.photoNote")}</p>
+      </>}
+      {has("speedrun") && <>
+        <div className="vt binder-vt">{t("settings.play.speedrun")}</div>
+        <Opt k="play.speedrunTimer">{toggle("ui.speedrun_timer")}</Opt>
+        {g["ui.speedrun_timer"] === "true" && <Opt k="play.speedrunCorner"><Pick values={corners} labels={corners.map((c) => t(`settings.play.speedrunCorner.choices.${c}`))}
+          value={g["ui.speedrun_corner"]} onChange={set("ui.speedrun_corner")} /></Opt>}
+        <p className="opt-note">{t("settings.play.speedrunNote")}</p>
+      </>}
     </>
   );
 }
@@ -428,7 +502,7 @@ export function OnlinePrefsSection({ onNote }: { onNote: (n: Note) => void }) {
 
 /** The Settings pages of the Solo side only: the Multiplayer side has no solo saves, folders or
  *  Android export, and its account is a page of its own. */
-export const soloOnlySettings = ["saves", "folders", "android", "account"];
+export const soloOnlySettings = ["saves", "folders", "android", "account", "play"];
 /** Pages of the Multiplayer side only. */
 export const multiOnlySettings = ["online"];
 /** Launcher-wide pages kept on the Solo side only: the Multiplayer side shows what applies to the game played online. */
@@ -448,6 +522,8 @@ export const searchableSettings: [string, string, FilledName][] = [
   ...["data", "shots", "game", "logs", "importInstall"].map((k): [string, string, FilledName] => ["folders", k, "folder"]),
   ...(ANDROID_PAGE ? [["android", "android", "phone"] as [string, string, FilledName]] : []),
   ...["uiScale", "reduceMotion", "highContrast"].map((k): [string, string, FilledName] => ["accessibility", k, "eye"]),
+  ...["colorFilter", "menuSize", "reduceFlashes", "holdToggles"].map((k): [string, string, FilledName] => ["accessibility", `gameA11y.${k}`, "eye"]),
+  ...["difficulty", "matchStats", "photoSize", "replayOffer", "replaySpeed", "replaySeconds", "speedrunTimer"].map((k): [string, string, FilledName] => ["play", `play.${k}`, "ball"]),
   ...["warnOtherVersion", "diagnostic", "gameLogs", "report"].map((k): [string, string, FilledName] => ["advanced", k, "bolt"]),
   ["credits", "licences", "medal"],
 ];
@@ -528,7 +604,7 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
   const visibleSections: [string, FilledName][] = multi
     ? sections.filter(([id]) => !soloOnlySettings.includes(id) && !multiHiddenSettings.includes(id))
     : (() => {
-        const solo = sections.filter(([id]) => !multiOnlySettings.includes(id));
+        const solo = sections.filter(([id]) => !multiOnlySettings.includes(id) && (id !== "play" || hasPlayFeatures(g)));
         if (!accountSt?.configured) return solo;
         const at = solo.findIndex(([id]) => id === "advanced");
         return [...solo.slice(0, at), ["account", "lock"] as [string, FilledName], ...solo.slice(at)];
@@ -597,7 +673,8 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
   else if (activeSection === "advanced") body = <AdvancedSection onNote={onNote} onTool={onTool} multi={multi} />;
   else if (activeSection === "android") body = <AndroidSection onNote={onNote} />;
   else if (activeSection === "launcher") body = <LauncherSection onNote={onNote} onRebuild={onRebuild} />;
-  else if (activeSection === "accessibility") body = <AccessibilitySection onNote={onNote} />;
+  else if (activeSection === "accessibility") body = <AccessibilitySection onNote={onNote} g={g} save={save} multi={multi} />;
+  else if (activeSection === "play") body = g && <PlaySection g={g} save={save} game={game} />;
   else if (activeSection === "credits") body = <Credits />;
   else if (activeSection === "language") body = (
     <>
@@ -626,6 +703,7 @@ export function Settings({ game, open, multi = false, onNote, onNews, onRebuild,
         onChange={(i) => { setPad(padChoices[i]); setPadChoice(padChoices[i]); }} /></Opt>
       <p className="opt-note">{t("settings.inGameNote")}</p>
       {g && <Binder settings={g} onChange={save} is3ds={ctr} online={multi} />}
+      {!multi && g?.["has.speedrun"] === "true" && <p className="opt-note">{t("settings.play.speedrunCombo")}</p>}
       {!ctr && g && <StylusSection g={g} save={save} />}
     </>
   );

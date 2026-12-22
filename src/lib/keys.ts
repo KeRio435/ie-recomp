@@ -14,7 +14,7 @@ export const dsButtons = ["UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y", "L"
 export const buttons3ds = ["ZL", "ZR", "CIRCLE_UP", "CIRCLE_DOWN", "CIRCLE_LEFT", "CIRCLE_RIGHT"] as const;
 export const shortcuts = [
   "menu", "fast_forward", "fast_forward_toggle", "turbo", "turbo_toggle", "rewind", "save_state", "load_state",
-  "state_slot_prev", "state_slot_next", "screenshot", "fullscreen", "pause", "swap_screens", "debug_dump",
+  "state_slot_prev", "state_slot_next", "screenshot", "fullscreen", "pause", "swap_screens", "photo_mode", "goal_replay", "debug_dump",
 ] as const;
 /** Shortcuts supported by the 3DS engine (ie_config.cpp). */
 export const shortcuts3ds = ["menu", "fast_forward", "fast_forward_toggle", "fullscreen", "screenshot", "swap_screens"] as const;
@@ -34,7 +34,7 @@ export const defaults: Record<Device, Record<Action, string>> = {
     CIRCLE_UP: "W", CIRCLE_DOWN: "S", CIRCLE_LEFT: "A", CIRCLE_RIGHT: "D",
     menu: "Escape", fast_forward: "Tab", fast_forward_toggle: "F2", turbo: "F", turbo_toggle: "F3", screenshot: "F12", debug_dump: "F8", fullscreen: "F11",
     save_state: "F5", load_state: "F9", state_slot_prev: "F6", state_slot_next: "F7", rewind: "R", pause: "P", swap_screens: "F4",
-    touch: "", touch_tap: "",
+    photo_mode: "F10", goal_replay: "G", touch: "", touch_tap: "",
   },
   gamepad: {
     A: "east", B: "south", X: "north", Y: "west", L: "leftshoulder", R: "rightshoulder", ZL: "lefttrigger", ZR: "righttrigger", START: "start", SELECT: "back",
@@ -42,7 +42,7 @@ export const defaults: Record<Device, Record<Action, string>> = {
     CIRCLE_UP: "", CIRCLE_DOWN: "", CIRCLE_LEFT: "", CIRCLE_RIGHT: "",
     menu: "guide", fast_forward: "righttrigger", fast_forward_toggle: "", turbo: "", turbo_toggle: "", screenshot: "", debug_dump: "",
     fullscreen: "", save_state: "", load_state: "", state_slot_prev: "", state_slot_next: "", rewind: "lefttrigger", pause: "", swap_screens: "",
-    touch: "leftstick", touch_tap: "rightstick",
+    photo_mode: "", goal_replay: "", touch: "leftstick", touch_tap: "rightstick",
   },
 };
 

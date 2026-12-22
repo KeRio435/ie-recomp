@@ -443,7 +443,8 @@
       "android": "Android",
       "account": "Compte",
       "online": "En ligne",
-      "accessibility": "Accessibilité"
+      "accessibility": "Accessibilité",
+      "play": "En jeu"
     },
     "buttonIcons": {
       "name": "Icônes des boutons",
@@ -589,7 +590,9 @@
         "CIRCLE_UP": "Stick circulaire Haut",
         "CIRCLE_DOWN": "Stick circulaire Bas",
         "CIRCLE_LEFT": "Stick circulaire Gauche",
-        "CIRCLE_RIGHT": "Stick circulaire Droite"
+        "CIRCLE_RIGHT": "Stick circulaire Droite",
+        "photo_mode": "Mode photo",
+        "goal_replay": "Revoir le dernier but"
       },
       "dpad": "Croix",
       "help": {
@@ -603,7 +606,9 @@
         "pause": "Fige le jeu sans ouvrir le menu.",
         "debug_dump": "Écrit un rapport de l’état du jeu, à joindre à un signalement de bug.",
         "touch": "Pose le stylet au curseur de la manette ; déplacer le curseur pendant ce temps fait glisser.",
-        "touch_tap": "Une touche brève au curseur de la manette."
+        "touch_tap": "Une touche brève au curseur de la manette.",
+        "photo_mode": "Fige le jeu : déplace la caméra autour de la scène 3D et enregistre l'image.",
+        "goal_replay": "En match, rejoue le dernier but au ralenti, puis revient au match."
       },
       "controls3ds": "Nintendo 3DS"
     },
@@ -901,6 +906,91 @@
       },
       "note": "Enregistré sur ton compte. La confidentialité s’applique tout de suite ; le jeu prend le reste à son prochain lancement.",
       "unavailable": "Connecte-toi et crée ton personnage en ligne pour changer ces réglages."
+    },
+    "gameA11y": {
+      "title": "Dans le jeu",
+      "note": "Les réglages du jeu ci-dessus sont les mêmes que dans son menu pause (Général › Accessibilité) et valent pour tous les jeux.",
+      "colorFilter": {
+        "name": "Filtre de couleurs",
+        "desc": "Recolore l'image pour que les couleurs que cette vision des couleurs confond se distinguent mieux.",
+        "choices": {
+          "protanopia": "Protanopie",
+          "deuteranopia": "Deutéranopie",
+          "tritanopia": "Tritanopie"
+        }
+      },
+      "colorStrength": {
+        "name": "Intensité du filtre",
+        "desc": "À quel point les couleurs sont déplacées."
+      },
+      "menuSize": {
+        "name": "Taille du menu",
+        "desc": "Taille du menu pause du jeu et de ses notifications ; plus grand que la normale, le menu prend toute la fenêtre."
+      },
+      "highContrast": {
+        "name": "Contraste élevé",
+        "desc": "Le menu pause du jeu sur un cadre noir uni, avec un texte plus clair et un contour plus épais."
+      },
+      "reduceFlashes": {
+        "name": "Réduire les éclairs",
+        "desc": "Adoucit les éclairs blancs de tout l'écran (supertechniques) : la luminosité monte peu à peu."
+      },
+      "holdToggles": {
+        "name": "Appuyer au lieu de maintenir",
+        "desc": "Les touches d'accélération et de A automatique s'activent et se coupent d'un appui : plus besoin de les maintenir."
+      }
+    },
+    "play": {
+      "match": "Match",
+      "photo": "Mode photo",
+      "replay": "Ralenti des buts",
+      "speedrun": "Speedrun",
+      "difficulty": {
+        "name": "Difficulté des matchs",
+        "desc": "Normal, c'est le jeu d'origine. En Difficile et en Expert, l'équipe adverse presse, marque et fait des appels, et ses joueurs sont plus forts. Jamais en ligne.",
+        "choices": {
+          "normal": "Normal",
+          "hard": "Difficile",
+          "expert": "Expert"
+        }
+      },
+      "matchStats": {
+        "name": "Statistiques du match",
+        "desc": "Une carte avec les statistiques du match après le coup de sifflet final ; le menu pause les montre aussi pendant un match."
+      },
+      "photoSize": {
+        "name": "Taille de la photo",
+        "desc": "Fois la résolution 3D de la page Affichage (×16 au plus)."
+      },
+      "replayOffer": {
+        "name": "Proposer le ralenti après chaque but",
+        "desc": "Un avis pendant 5 secondes : appuie sur le raccourci du ralenti pour le voir."
+      },
+      "replaySpeed": {
+        "name": "Vitesse du ralenti",
+        "desc": "Le ralenti est sans son."
+      },
+      "replaySeconds": {
+        "name": "Début avant le but",
+        "desc": "En secondes ; le ralenti demande le retour en arrière (page Général)."
+      },
+      "photoNote": "Les photos vont dans le dossier des captures, affiché dans la galerie du launcher.",
+      "speedrunTimer": {
+        "name": "Chrono de speedrun",
+        "desc": "Le temps de jeu dans un coin de l'écran, avec un temps intermédiaire à chaque chapitre et à chaque match gagné, et ton record personnel."
+      },
+      "speedrunCorner": {
+        "name": "Coin du chrono",
+        "desc": "L'endroit de l'écran où se place le chrono.",
+        "choices": {
+          "top_left": "En haut à gauche",
+          "top_right": "En haut à droite",
+          "bottom_left": "En bas à gauche",
+          "bottom_right": "En bas à droite"
+        }
+      },
+      "speedrunNote": "Maintiens L + R + Select une seconde pour lancer une nouvelle run. Le retour en arrière, l'accélération, les sauvegardes rapides et les triches marquent la run comme assistée.",
+      "speedrunCombo": "Maintiens L + R + Select une seconde pendant le jeu pour lancer une nouvelle run."
     }
   },
   "logs": {

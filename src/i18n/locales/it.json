@@ -443,7 +443,8 @@
       "android": "Android",
       "account": "Account",
       "online": "Online",
-      "accessibility": "Accessibilità"
+      "accessibility": "Accessibilità",
+      "play": "In gioco"
     },
     "buttonIcons": {
       "name": "Icone dei pulsanti",
@@ -589,7 +590,9 @@
         "CIRCLE_UP": "Pad scorrevole Su",
         "CIRCLE_DOWN": "Pad scorrevole Giù",
         "CIRCLE_LEFT": "Pad scorrevole Sinistra",
-        "CIRCLE_RIGHT": "Pad scorrevole Destra"
+        "CIRCLE_RIGHT": "Pad scorrevole Destra",
+        "photo_mode": "Modalità foto",
+        "goal_replay": "Rivedi l'ultimo gol"
       },
       "dpad": "Croce direzionale",
       "help": {
@@ -603,7 +606,9 @@
         "pause": "Ferma il gioco senza aprire il menu.",
         "debug_dump": "Scrive un rapporto sullo stato del gioco, da allegare a una segnalazione di bug.",
         "touch": "Appoggia lo stilo sul cursore del controller; muovendo il cursore intanto si trascina.",
-        "touch_tap": "Un tocco breve sul cursore del controller."
+        "touch_tap": "Un tocco breve sul cursore del controller.",
+        "photo_mode": "Ferma il gioco: muovi la telecamera intorno alla scena 3D e salva l'immagine.",
+        "goal_replay": "In partita, rigioca l'ultimo gol al rallentatore, poi torna alla partita."
       },
       "controls3ds": "Nintendo 3DS"
     },
@@ -901,6 +906,91 @@
       },
       "note": "Salvato sul tuo account. La privacy vale subito; il gioco usa il resto al prossimo avvio.",
       "unavailable": "Accedi e crea il tuo personaggio online per cambiare queste impostazioni."
+    },
+    "gameA11y": {
+      "title": "Nel gioco",
+      "note": "Le impostazioni del gioco qui sopra sono le stesse del suo menu di pausa (Generale › Accessibilità) e valgono per tutti i giochi.",
+      "colorFilter": {
+        "name": "Filtro colori",
+        "desc": "Ricolora l'immagine perché i colori che questa visione dei colori confonde si distinguano meglio.",
+        "choices": {
+          "protanopia": "Protanopia",
+          "deuteranopia": "Deuteranopia",
+          "tritanopia": "Tritanopia"
+        }
+      },
+      "colorStrength": {
+        "name": "Intensità del filtro",
+        "desc": "Quanto vengono spostati i colori."
+      },
+      "menuSize": {
+        "name": "Dimensione del menu",
+        "desc": "Dimensione del menu di pausa del gioco e delle sue notifiche; più grande del normale, il menu occupa tutta la finestra."
+      },
+      "highContrast": {
+        "name": "Alto contrasto",
+        "desc": "Il menu di pausa del gioco su una cornice nera piena, con testo più chiaro e contorno più spesso."
+      },
+      "reduceFlashes": {
+        "name": "Riduci i lampi",
+        "desc": "Attenua i lampi bianchi su tutto lo schermo (supertecniche): la luminosità sale poco alla volta."
+      },
+      "holdToggles": {
+        "name": "Premi invece di tenere premuto",
+        "desc": "I tasti di avanzamento rapido e Auto-A si attivano e disattivano con una pressione: nessun tasto da tenere premuto."
+      }
+    },
+    "play": {
+      "match": "Partita",
+      "photo": "Modalità foto",
+      "replay": "Replay dei gol",
+      "speedrun": "Speedrun",
+      "difficulty": {
+        "name": "Difficoltà delle partite",
+        "desc": "Normale è il gioco originale. In Difficile ed Esperto la squadra avversaria pressa, marca e fa inserimenti, e i suoi giocatori sono più forti. Mai online.",
+        "choices": {
+          "normal": "Normale",
+          "hard": "Difficile",
+          "expert": "Esperto"
+        }
+      },
+      "matchStats": {
+        "name": "Statistiche della partita",
+        "desc": "Una scheda con le statistiche della partita dopo il fischio finale; il menu di pausa le mostra anche durante una partita."
+      },
+      "photoSize": {
+        "name": "Dimensione della foto",
+        "desc": "Volte la risoluzione 3D della pagina Schermo (al massimo ×16)."
+      },
+      "replayOffer": {
+        "name": "Proponi il replay dopo ogni gol",
+        "desc": "Un avviso per 5 secondi: premi la scorciatoia del replay per vederlo."
+      },
+      "replaySpeed": {
+        "name": "Velocità del replay",
+        "desc": "Il rallentatore è senza audio."
+      },
+      "replaySeconds": {
+        "name": "Inizio prima del gol",
+        "desc": "In secondi; il replay richiede il riavvolgimento (pagina Generale)."
+      },
+      "photoNote": "Le foto vanno nella cartella degli screenshot, mostrata nella galleria del launcher.",
+      "speedrunTimer": {
+        "name": "Timer speedrun",
+        "desc": "Il tempo di gioco in un angolo dello schermo, con i tempi intermedi a ogni capitolo e a ogni partita vinta, e il tuo record personale."
+      },
+      "speedrunCorner": {
+        "name": "Angolo del timer",
+        "desc": "Dove si trova il timer sullo schermo.",
+        "choices": {
+          "top_left": "In alto a sinistra",
+          "top_right": "In alto a destra",
+          "bottom_left": "In basso a sinistra",
+          "bottom_right": "In basso a destra"
+        }
+      },
+      "speedrunNote": "Tieni premuti L + R + Select per un secondo per iniziare una nuova run. Riavvolgimento, avanzamento rapido, salvataggi rapidi e trucchi segnano la run come assistita.",
+      "speedrunCombo": "Tieni premuti L + R + Select per un secondo durante il gioco per iniziare una nuova run."
     }
   },
   "logs": {

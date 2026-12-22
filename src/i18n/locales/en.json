@@ -443,7 +443,8 @@
       "android": "Android",
       "account": "Account",
       "online": "Online",
-      "accessibility": "Accessibility"
+      "accessibility": "Accessibility",
+      "play": "In game"
     },
     "buttonIcons": {
       "name": "Button icons",
@@ -589,7 +590,9 @@
         "CIRCLE_UP": "Circle Pad Up",
         "CIRCLE_DOWN": "Circle Pad Down",
         "CIRCLE_LEFT": "Circle Pad Left",
-        "CIRCLE_RIGHT": "Circle Pad Right"
+        "CIRCLE_RIGHT": "Circle Pad Right",
+        "photo_mode": "Photo mode",
+        "goal_replay": "Watch the last goal again"
       },
       "dpad": "D-pad",
       "help": {
@@ -603,7 +606,9 @@
         "pause": "Freezes the game without opening the menu.",
         "debug_dump": "Writes a report of the game's state, to join to a bug report.",
         "touch": "Holds the stylus down at the controller's cursor; moving the cursor meanwhile drags it.",
-        "touch_tap": "A short touch at the controller's cursor."
+        "touch_tap": "A short touch at the controller's cursor.",
+        "photo_mode": "Stops the game: move the camera around the 3D scene and save the picture.",
+        "goal_replay": "In a match, plays the last goal again in slow motion, then goes back to the match."
       },
       "controls3ds": "Nintendo 3DS"
     },
@@ -901,6 +906,91 @@
       },
       "note": "Saved on your account. Privacy applies at once; the game uses the rest at its next launch.",
       "unavailable": "Sign in and create your online character to change these settings."
+    },
+    "gameA11y": {
+      "title": "In the game",
+      "note": "The game's settings above are the same as in its pause menu (General › Accessibility) and are shared by every game.",
+      "colorFilter": {
+        "name": "Colour filter",
+        "desc": "Recolours the picture so that the colours this colour vision mixes up are easier to tell apart.",
+        "choices": {
+          "protanopia": "Protanopia",
+          "deuteranopia": "Deuteranopia",
+          "tritanopia": "Tritanopia"
+        }
+      },
+      "colorStrength": {
+        "name": "Filter strength",
+        "desc": "How much the colours are moved."
+      },
+      "menuSize": {
+        "name": "Menu size",
+        "desc": "Size of the game's pause menu and of its notices; larger than normal, the menu takes the whole window."
+      },
+      "highContrast": {
+        "name": "High contrast",
+        "desc": "The game's pause menu on a plain black frame, with brighter text and a thicker outline."
+      },
+      "reduceFlashes": {
+        "name": "Reduce flashes",
+        "desc": "Softens the white flashes of the whole screen (super techniques): the brightness rises a little at a time."
+      },
+      "holdToggles": {
+        "name": "Press instead of hold",
+        "desc": "The fast-forward and Auto-A keys switch on and off with a press: no key to keep held."
+      }
+    },
+    "play": {
+      "match": "Match",
+      "photo": "Photo mode",
+      "replay": "Goal replay",
+      "speedrun": "Speedrun",
+      "difficulty": {
+        "name": "Match difficulty",
+        "desc": "Normal is the original game. Hard and Expert: the rival team presses, marks and makes runs, and its players are stronger. Never online.",
+        "choices": {
+          "normal": "Normal",
+          "hard": "Hard",
+          "expert": "Expert"
+        }
+      },
+      "matchStats": {
+        "name": "Match statistics",
+        "desc": "A card with the match's statistics after the final whistle; the pause menu shows them too during a match."
+      },
+      "photoSize": {
+        "name": "Photo size",
+        "desc": "Times the 3D resolution of the Display page (at most ×16)."
+      },
+      "replayOffer": {
+        "name": "Offer the replay after each goal",
+        "desc": "A notice for 5 seconds: press the replay shortcut to watch it."
+      },
+      "replaySpeed": {
+        "name": "Replay speed",
+        "desc": "Slow motion is silent."
+      },
+      "replaySeconds": {
+        "name": "Start before the goal",
+        "desc": "Seconds; the replay needs rewind (General page)."
+      },
+      "photoNote": "Photos go to the screenshots folder, shown in the launcher's gallery.",
+      "speedrunTimer": {
+        "name": "Speedrun timer",
+        "desc": "In-game time in a corner of the screen, with splits at each chapter and each match won, and your personal best."
+      },
+      "speedrunCorner": {
+        "name": "Timer corner",
+        "desc": "Where the timer sits on the screen.",
+        "choices": {
+          "top_left": "Top left",
+          "top_right": "Top right",
+          "bottom_left": "Bottom left",
+          "bottom_right": "Bottom right"
+        }
+      },
+      "speedrunNote": "Hold L + R + Select for one second to start a new run. Rewind, fast forward, savestates and cheats mark the run as assisted.",
+      "speedrunCombo": "Hold L + R + Select for one second during play to start a new run."
     }
   },
   "logs": {

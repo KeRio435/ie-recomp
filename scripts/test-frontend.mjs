@@ -3158,7 +3158,7 @@ describe("Solo and Multiplayer sides", () => {
     const binder = readFileSync(join(srcDir, "components", "Binder.tsx"), "utf8");
     for (const a of ["fast_forward", "rewind", "save_state", "load_state", "turbo"]) assert.ok(binder.includes(`"${a}"`), `offlineShortcuts must hide ${a}`);
     const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
-    assert.match(settings, /soloOnlySettings = \["saves", "folders", "android", "account"\]/);
+    assert.match(settings, /soloOnlySettings = \["saves", "folders", "android", "account", "play"\]/);
     const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
     assert.match(app, /setLauncherSettings\(\{ \.\.\.c, mode: m \}\)/);
     assert.match(app, /onMode=\{online \? setMode : undefined\}/);
@@ -3168,6 +3168,34 @@ describe("Solo and Multiplayer sides", () => {
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
       const cat = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8"));
       for (const k of ["solo", "multi", "label", "hint"]) assert.equal(typeof cat.multi?.switch?.[k], "string", `${loc}.json missing multi.switch.${k}`);
+    }
+  });
+});
+
+// ---------- Settings: the game's new options (accessibility, photo mode, speedrun, match difficulty) ----------
+describe("Settings: the game's accessibility, In game page and new shortcuts (roadmap 2.3.e)", () => {
+  const settings = readFileSync(join(srcDir, "pages", "Settings.tsx"), "utf8");
+  test("every new setting writes the engine's own key", () => {
+    for (const k of ["accessibility.color_filter", "accessibility.color_strength", "accessibility.ui_scale", "accessibility.high_contrast", "accessibility.reduce_flashes",
+      "accessibility.hold_toggles", "photo.size", "photo.replay_offer", "photo.replay_speed", "photo.replay_seconds", "ui.match_stats", "ui.speedrun_timer",
+      "ui.speedrun_corner", "game.match_difficulty"]) assert.ok(settings.includes(`"${k}"`), `Settings.tsx must set ${k}`);
+  });
+  test("press instead of hold and the In game page stay off the Multiplayer side; IE3 follows has.*", () => {
+    assert.match(settings, /!multi && <Opt k="gameA11y\.holdToggles">/);
+    assert.match(settings, /g\["has\.accessibility"\] !== "true"\) return null/);
+    assert.match(settings, /id !== "play" \|\| hasPlayFeatures\(g\)/);
+    const binder = readFileSync(join(srcDir, "components", "Binder.tsx"), "utf8");
+    assert.match(binder, /offlineShortcuts[^\n]*"photo_mode", "goal_replay"/);
+    const keys = readFileSync(join(srcDir, "lib", "keys.ts"), "utf8");
+    assert.match(keys, /photo_mode: "F10", goal_replay: "G"/);
+  });
+  test("the 6 catalogs have the new names and help texts", () => {
+    for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
+      const s = JSON.parse(readFileSync(join(srcDir, "i18n", "locales", `${loc}.json`), "utf8")).settings;
+      assert.equal(typeof s.sections.play, "string", loc);
+      for (const k of ["colorFilter", "colorStrength", "menuSize", "highContrast", "reduceFlashes", "holdToggles"]) assert.equal(typeof s.gameA11y[k].desc, "string", `${loc} gameA11y.${k}`);
+      for (const k of ["difficulty", "matchStats", "photoSize", "replayOffer", "replaySpeed", "replaySeconds", "speedrunTimer", "speedrunCorner"]) assert.equal(typeof s.play[k].desc, "string", `${loc} play.${k}`);
+      for (const a of ["photo_mode", "goal_replay"]) assert.equal(typeof s.binder.help[a], "string", `${loc} binder.help.${a}`);
     }
   });
 });

@@ -443,7 +443,8 @@
       "android": "Android",
       "account": "Konto",
       "online": "Online",
-      "accessibility": "Barrierefreiheit"
+      "accessibility": "Barrierefreiheit",
+      "play": "Im Spiel"
     },
     "buttonIcons": {
       "name": "Tastensymbole",
@@ -589,7 +590,9 @@
         "CIRCLE_UP": "Schiebepad hoch",
         "CIRCLE_DOWN": "Schiebepad runter",
         "CIRCLE_LEFT": "Schiebepad links",
-        "CIRCLE_RIGHT": "Schiebepad rechts"
+        "CIRCLE_RIGHT": "Schiebepad rechts",
+        "photo_mode": "Fotomodus",
+        "goal_replay": "Letztes Tor noch einmal ansehen"
       },
       "dpad": "Steuerkreuz",
       "help": {
@@ -603,7 +606,9 @@
         "pause": "Hält das Spiel ohne Menü an.",
         "debug_dump": "Schreibt einen Zustandsbericht des Spiels zum Anhängen an einen Fehlerbericht.",
         "touch": "Hält den Touchpen am Controller-Zeiger gedrückt; Bewegen zieht ihn über den Bildschirm.",
-        "touch_tap": "Ein kurzes Tippen am Controller-Zeiger."
+        "touch_tap": "Ein kurzes Tippen am Controller-Zeiger.",
+        "photo_mode": "Hält das Spiel an: Bewege die Kamera um die 3D-Szene und speichere das Bild.",
+        "goal_replay": "Im Spiel wird das letzte Tor in Zeitlupe wiederholt, dann geht es zurück zum Spiel."
       },
       "controls3ds": "Nintendo 3DS"
     },
@@ -901,6 +906,91 @@
       },
       "note": "Auf deinem Konto gespeichert. Die Privatsphäre gilt sofort; das Spiel übernimmt den Rest beim nächsten Start.",
       "unavailable": "Melde dich an und erstelle deinen Online-Charakter, um diese Einstellungen zu ändern."
+    },
+    "gameA11y": {
+      "title": "Im Spiel",
+      "note": "Die Spieleinstellungen oben sind dieselben wie im Pausenmenü (Allgemein › Barrierefreiheit) und gelten für alle Spiele.",
+      "colorFilter": {
+        "name": "Farbfilter",
+        "desc": "Färbt das Bild um, damit Farben, die diese Farbsehschwäche verwechselt, leichter zu unterscheiden sind.",
+        "choices": {
+          "protanopia": "Protanopie",
+          "deuteranopia": "Deuteranopie",
+          "tritanopia": "Tritanopie"
+        }
+      },
+      "colorStrength": {
+        "name": "Filterstärke",
+        "desc": "Wie stark die Farben verschoben werden."
+      },
+      "menuSize": {
+        "name": "Menügröße",
+        "desc": "Größe des Pausenmenüs des Spiels und seiner Hinweise; größer als normal füllt das Menü das ganze Fenster."
+      },
+      "highContrast": {
+        "name": "Hoher Kontrast",
+        "desc": "Das Pausenmenü des Spiels auf schlicht schwarzem Rahmen, mit hellerem Text und dickerem Umriss."
+      },
+      "reduceFlashes": {
+        "name": "Blitze abschwächen",
+        "desc": "Mildert weiße Blitze über den ganzen Bildschirm (Spezialtechniken): Die Helligkeit steigt nach und nach."
+      },
+      "holdToggles": {
+        "name": "Drücken statt halten",
+        "desc": "Die Tasten für Vorspulen und Auto-A schalten mit einem Druck ein und aus: Keine Taste muss gehalten werden."
+      }
+    },
+    "play": {
+      "match": "Spiel",
+      "photo": "Fotomodus",
+      "replay": "Torwiederholung",
+      "speedrun": "Speedrun",
+      "difficulty": {
+        "name": "Spielschwierigkeit",
+        "desc": "Normal ist das Originalspiel. Bei Schwer und Experte presst das gegnerische Team, deckt, läuft sich frei, und seine Spieler sind stärker. Nie online.",
+        "choices": {
+          "normal": "Normal",
+          "hard": "Schwer",
+          "expert": "Experte"
+        }
+      },
+      "matchStats": {
+        "name": "Spielstatistik",
+        "desc": "Eine Karte mit der Spielstatistik nach dem Schlusspfiff; während eines Spiels zeigt sie auch das Pausenmenü."
+      },
+      "photoSize": {
+        "name": "Fotogröße",
+        "desc": "Mal die 3D-Auflösung der Seite Anzeige (höchstens ×16)."
+      },
+      "replayOffer": {
+        "name": "Wiederholung nach jedem Tor anbieten",
+        "desc": "Ein Hinweis für 5 Sekunden: Drücke das Kürzel der Wiederholung, um sie zu sehen."
+      },
+      "replaySpeed": {
+        "name": "Tempo der Wiederholung",
+        "desc": "Zeitlupe ist stumm."
+      },
+      "replaySeconds": {
+        "name": "Beginn vor dem Tor",
+        "desc": "In Sekunden; die Wiederholung benötigt Zurückspulen (Seite Allgemein)."
+      },
+      "photoNote": "Fotos landen im Screenshot-Ordner, den die Galerie des Launchers zeigt.",
+      "speedrunTimer": {
+        "name": "Speedrun-Timer",
+        "desc": "Spielzeit in einer Ecke des Bildschirms, mit Zwischenzeiten bei jedem Kapitel und jedem gewonnenen Spiel, und deine Bestzeit."
+      },
+      "speedrunCorner": {
+        "name": "Ecke des Timers",
+        "desc": "Wo der Timer auf dem Bildschirm steht.",
+        "choices": {
+          "top_left": "Oben links",
+          "top_right": "Oben rechts",
+          "bottom_left": "Unten links",
+          "bottom_right": "Unten rechts"
+        }
+      },
+      "speedrunNote": "Halte L + R + Select eine Sekunde lang gedrückt, um einen neuen Lauf zu starten. Zurückspulen, Vorspulen, Schnellspeicherungen und Cheats markieren den Lauf als unterstützt.",
+      "speedrunCombo": "Halte L + R + Select während des Spiels eine Sekunde lang gedrückt, um einen neuen Lauf zu starten."
     }
   },
   "logs": {
