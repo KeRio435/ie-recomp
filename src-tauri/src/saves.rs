@@ -574,6 +574,10 @@ pub fn read_randomizer(path: &Path) -> Option<String> {
 
 /// Notes that a save is played with a randomizer mod of this seed (beside its marks; follows its copies).
 pub fn write_randomizer(path: &Path, seed: &str) -> Result<(), String> {
+    // A first game: the saves folder is not there before the game writes in it.
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
     let mut json = marks_json(path);
     json.entry("modified").or_insert(false.into());
     json.entry("imported").or_insert(false.into());

@@ -550,8 +550,8 @@ const mockGame: GameSettings = {
 };
 
 export async function gameSettings(): Promise<GameSettings> {
-  // The browser's IE3 has none of the features its engine gets one by one (game_settings.rs FEATURES).
-  if (!inTauri) return currentGame()?.platform === "3ds" ? { ...mockGame, ...Object.fromEntries(["photo", "speedrun", "match_stats", "match_difficulty"].map((f) => [`has.${f}`, "false"])) } : { ...mockGame };
+  // The browser's IE3 has the features every 3DS kit has (game_settings.rs FEATURES).
+  if (!inTauri) return currentGame()?.platform === "3ds" ? { ...mockGame, "has.match_difficulty": "false" } : { ...mockGame };
   return invoke("game_settings");
 }
 

@@ -722,11 +722,13 @@
     "interpolate": {
       "name": "3D a 60 fps",
       "desc": "Aggiunge fotogrammi intermedi perché il 3D si muova a 60 fotogrammi al secondo invece di 30, con un fotogramma di ritardo. Serve una risoluzione 3D sopra DS originale.",
-      "cap30": "Non usato mentre Frequenza dei fotogrammi è su 30 fps."
+      "cap30": "Non usato mentre Frequenza dei fotogrammi è su 30 fps.",
+      "desc3ds": "Aggiunge fotogrammi intermedi perché il 3D si muova a 60 fotogrammi al secondo invece di 30, con un fotogramma di ritardo. Serve il rendering della scheda grafica (Vulkan o Metal)."
     },
     "textures": {
       "name": "Texture levigate",
-      "desc": "Ammorbidisce i pixel delle immagini sul 3D, cosa che il DS non faceva. Serve una risoluzione 3D sopra DS originale."
+      "desc": "Ammorbidisce i pixel delle immagini sul 3D, cosa che il DS non faceva. Serve una risoluzione 3D sopra DS originale.",
+      "desc3ds": "Ammorbidisce i pixel delle immagini sul 3D, come fa il 3DS. Menu, interfaccia e sprite 2D restano sempre nitidi."
     },
     "renderer": {
       "name": "Renderer",
@@ -954,6 +956,10 @@
       "game": "Gioco preparato",
       "backups": "Copie",
       "logs": "Log"
+    },
+    "wideSide3ds": {
+      "name": "Lato dello schermo piccolo",
+      "desc": "In Ibrido, il lato della finestra dove va lo schermo piccolo."
     }
   },
   "logs": {

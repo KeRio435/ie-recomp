@@ -722,11 +722,13 @@
     "interpolate": {
       "name": "3D à 60 i/s",
       "desc": "Ajoute des images intermédiaires pour que la 3D tourne à 60 images par seconde au lieu de 30, avec une image de retard. Il faut une résolution 3D au-dessus de DS d’origine.",
-      "cap30": "Inutilisé tant que Images par seconde est sur 30 i/s."
+      "cap30": "Inutilisé tant que Images par seconde est sur 30 i/s.",
+      "desc3ds": "Ajoute des images intermédiaires pour que la 3D tourne à 60 images par seconde au lieu de 30, avec une image de retard. Il faut le rendu par la carte graphique (Vulkan ou Metal)."
     },
     "textures": {
       "name": "Lissage des textures",
-      "desc": "Adoucit les pixels des images posées sur la 3D, ce que la DS ne faisait pas. Il faut une résolution 3D au-dessus de DS d’origine."
+      "desc": "Adoucit les pixels des images posées sur la 3D, ce que la DS ne faisait pas. Il faut une résolution 3D au-dessus de DS d’origine.",
+      "desc3ds": "Adoucit les pixels des images posées sur la 3D, comme le fait la 3DS. Les menus, l'interface et les sprites 2D restent toujours nets."
     },
     "renderer": {
       "name": "Moteur de rendu",
@@ -954,6 +956,10 @@
       "game": "Jeu préparé",
       "backups": "Copies",
       "logs": "Journaux"
+    },
+    "wideSide3ds": {
+      "name": "Côté du petit écran",
+      "desc": "En Hybride, le côté de la fenêtre où va le petit écran."
     }
   },
   "logs": {

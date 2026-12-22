@@ -68,16 +68,17 @@ export function hasGpuShaders(api: string | undefined): boolean {
 }
 
 /** Screen layout and picture-in-picture visibility for DS and 3DS Display settings.
- *  Second window moves the bottom screen to its own window on both DS and 3DS, overriding layout
- *  and (on 3DS) picture-in-picture; widescreen overrides layout on DS only. */
+ *  Second window moves the bottom screen to its own window, and widescreen shows one screen large
+ *  with the other small over it: both override the layout, on DS and 3DS (`Settings::layout_in_use`).
+ *  IE3's small screen can be turned off in the Single screen layout only, as in its pause menu. */
 export function displayScreenControls(ctr: boolean, wide: boolean, secondWin: boolean): {
   showLayout: boolean;
-  showPip: boolean;
+  showPip: (savedLayout: string | undefined) => boolean;
   effectiveLayout: (savedLayout: string | undefined) => string;
 } {
   return {
-    showLayout: !secondWin && (ctr || !wide),
-    showPip: ctr && !secondWin,
-    effectiveLayout: (savedLayout) => (secondWin || (!ctr && wide) ? "" : (savedLayout ?? "")),
+    showLayout: !secondWin && !wide,
+    showPip: (savedLayout) => ctr && !secondWin && !wide && savedLayout === "single",
+    effectiveLayout: (savedLayout) => (secondWin || wide ? "" : (savedLayout ?? "")),
   };
 }

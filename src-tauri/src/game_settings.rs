@@ -110,47 +110,31 @@ const SETTINGS: &[Setting] = &[
     Setting { section: "ui", key: "match_stats", kind: BOOL, default: "true" },
     Setting { section: "ui", key: "speedrun_timer", kind: BOOL, default: "false" },
     Setting { section: "ui", key: "speedrun_corner", kind: Kind::Choice(&["top_left", "top_right", "bottom_left", "bottom_right"]), default: "top_left" },
-    // Match difficulty (IE2 only, never online): the rival team presses, marks and makes runs.
+    // Match difficulty (IE1 and IE2, never online): the rival team presses, marks and makes runs.
     Setting { section: "game", key: "match_difficulty", kind: Kind::Choice(&["normal", "hard", "expert"]), default: "normal" },
 ];
 
-/// The features a game's engine may not have yet (the 3DS engine gets them one by one): on a
-/// Nintendo 3DS game, a setting of these is read and written only when its file already holds
-/// the key the engine writes (`[accessibility]` for the whole section), and `has.<feature>` says
-/// so to the Settings page. The DS engine has them all.
-const FEATURES: &[(&str, &str, &str)] = &[
-    ("accessibility", "accessibility", ""),
-    ("photo", "photo", "size"),
-    ("speedrun", "ui", "speedrun_timer"),
-    ("match_stats", "ui", "match_stats"),
-    ("match_difficulty", "game", "match_difficulty"),
+/// The features a game's engine may not have yet. `has.<feature>` tells the Settings page which
+/// ones this game has: the DS engine has them all; the 3DS engine has those marked `true` in every
+/// kit the launcher prepares, and the others only once its file holds the key the engine writes.
+/// A feature every kit has never waits for the file: IE3's file does not exist before its first
+/// start, which must already have the player's accessibility settings (`seed_shared`).
+const FEATURES: &[(&str, &str, &str, bool)] = &[
+    ("accessibility", "accessibility", "color_filter", true),
+    ("photo", "photo", "size", true),
+    ("speedrun", "ui", "speedrun_timer", true),
+    ("match_stats", "ui", "match_stats", true),
+    ("match_difficulty", "game", "match_difficulty", false),
 ];
 
-/// The feature of `FEATURES` a setting belongs to.
-fn feature_of(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
-    let name = match id.split_once('.')? {
-        ("accessibility", _) => "accessibility",
-        ("photo", _) => "photo",
-        ("ui", "speedrun_timer" | "speedrun_corner") => "speedrun",
-        ("ui", "match_stats") => "match_stats",
-        ("game", "match_difficulty") => "match_difficulty",
-        _ => return None,
-    };
-    FEATURES.iter().find(|(n, _, _)| *n == name)
-}
-
-/// Whether the file holds a feature's key (its section for `[accessibility]`).
-fn file_has(text: &str, section: &str, key: &str) -> bool {
-    if key.is_empty() {
-        let head = format!("[{section}]");
-        return text.lines().any(|l| l.trim().eq_ignore_ascii_case(&head));
-    }
-    ini_get(text, section, key).is_some()
+/// Whether the 3DS engine has a feature: in every kit, or because it wrote its key in this file.
+fn has_3ds(text: &str, name: &str) -> bool {
+    FEATURES.iter().any(|(n, section, key, every_kit)| *n == name && (*every_kit || ini_get(text, section, key).is_some()))
 }
 
 /// Whether the game of this file takes the setting (a 3DS engine without the feature does not).
 fn takes(text: &str, id: &str, is_3ds: bool) -> bool {
-    !is_3ds || feature_of(id).is_none_or(|(_, s, k)| file_has(text, s, k))
+    !is_3ds || id != "game.match_difficulty" || has_3ds(text, "match_difficulty")
 }
 
 fn find(id: &str) -> Option<&'static Setting> {
@@ -248,15 +232,20 @@ pub const ACTIONS_3DS: &[&str] = &[
     "UP", "DOWN", "LEFT", "RIGHT",
     "CIRCLE_UP", "CIRCLE_DOWN", "CIRCLE_LEFT", "CIRCLE_RIGHT",
     "menu", "fullscreen", "screenshot", "swap_screens",
-    "fast_forward", "fast_forward_toggle",
+    "fast_forward", "fast_forward_toggle", "rewind", "turbo", "turbo_toggle", "pause", "debug_dump",
+    "save_state", "load_state", "state_slot_prev", "state_slot_next", "photo_mode", "goal_replay",
+    "touch", "touch_tap",
 ];
+
+/// Buttons a Nintendo DS does not have: never written in a DS game's file.
+const ONLY_3DS: &[&str] = &["ZL", "ZR", "CIRCLE_UP", "CIRCLE_DOWN", "CIRCLE_LEFT", "CIRCLE_RIGHT"];
 
 fn action(key: &str) -> Option<&'static Action> {
     ACTIONS.iter().find(|a| a.key == key)
 }
 
 fn action_for(key: &str, is_3ds: bool) -> Option<&'static Action> {
-    action(key).filter(|a| !is_3ds || ACTIONS_3DS.contains(&a.key))
+    action(key).filter(|a| if is_3ds { ACTIONS_3DS.contains(&a.key) } else { !ONLY_3DS.contains(&a.key) })
 }
 
 /// The SDL scancode names a key may have (`SDL_GetScancodeName`): the keys of a PC keyboard.
@@ -317,7 +306,8 @@ fn default_3ds_binding(section: &str, key: &str) -> Option<&'static str> {
         ("gamepad", "DOWN") => Some("dpdown"),
         ("gamepad", "LEFT") => Some("dpleft"),
         ("gamepad", "RIGHT") => Some("dpright"),
-        ("gamepad", "swap_screens") => Some("rightstick"),
+        // The triggers are rewind and fast forward, as on DS: IE3 never reads ZL and ZR.
+        ("gamepad", "ZL" | "ZR") => Some(""),
         _ => None,
     }
 }
@@ -399,8 +389,8 @@ pub fn read_text_for(text: &str, is_3ds: bool) -> BTreeMap<String, String> {
     if is_3ds && out.get("video.api").map(String::as_str) == Some("d3d12") {
         out.insert("video.api".into(), "auto".into());
     }
-    for (name, section, key) in FEATURES {
-        out.insert(format!("has.{name}"), (!is_3ds || file_has(text, section, key)).to_string());
+    for (name, ..) in FEATURES {
+        out.insert(format!("has.{name}"), (!is_3ds || has_3ds(text, name)).to_string());
     }
     read_controls(text, &mut out, is_3ds);
     out
@@ -444,7 +434,7 @@ pub fn write_text_for(text: &str, changes: &BTreeMap<String, String>, is_3ds: bo
             continue;
         }
         let s = setting.ok_or_else(|| String::from(fail("settings.unknown").with("id", id)))?;
-        if (is_3ds && id == "game.rewind_seconds") || !takes(text, id, is_3ds) {
+        if !takes(text, id, is_3ds) {
             return Err(fail("settings.unknown").with("id", id).into());
         }
         let value = value.trim().to_lowercase();
@@ -504,20 +494,26 @@ pub fn write_for(root: &Path, current: &crate::cartridge::Version, changes: &BTr
 
 /// The settings also go to the game's other versions that have a file, and those common to
 /// every game (`for_all_games`) to the other games' files too; a setting another game does not
-/// take (a DS-only key on IE3, an IE3 action on a DS game) is left out there.
+/// take (IE3's ZL and ZR on a DS game) is left out there.
 fn propagate(root: &Path, current: &crate::cartridge::Version, changes: &BTreeMap<String, String>) -> Result<(), String> {
     if changes.is_empty() {
         return Ok(());
     }
     let common: BTreeMap<String, String> = changes.iter().filter(|(id, _)| for_all_games(id)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    // The same controls as the other console names them, for its games.
+    let now = read_text_for(&std::fs::read_to_string(ini_of(root, current)).unwrap_or_default(), current.is_3ds());
+    let other_console = for_other_console(&common, &now, current.is_3ds());
     for v in versions().iter().filter(|v| v.code != current.code) {
-        let to_apply = if v.game == current.game && v.is_3ds() == current.is_3ds() {
+        let to_apply = if v.is_3ds() != current.is_3ds() {
+            &other_console
+        } else if v.game == current.game {
             changes
-        } else if !common.is_empty() {
-            &common
         } else {
-            continue;
+            &common
         };
+        if to_apply.is_empty() {
+            continue;
+        }
         let other = ini_of(root, v);
         let Ok(text) = std::fs::read_to_string(&other) else { continue };
         let out = write_accepted(&text, to_apply, v.is_3ds())?;
@@ -526,6 +522,49 @@ fn propagate(root: &Path, current: &crate::cartridge::Version, changes: &BTreeMa
         }
     }
     Ok(())
+}
+
+/// Settings common to every game, as a game of the other console takes them. The directions are
+/// one control on DS (`UP = W, Up`; `dpup, lefty-`) and two on 3DS: the Circle Pad (`CIRCLE_UP = W`,
+/// and the controller's left stick, always) and the +Control Pad (`UP = Up`; `dpup`). Copied as they
+/// are, IE3's would take W A S D and the left stick away from the DS games. `now` holds every
+/// setting of the file they come from (the half of a direction that did not change).
+fn for_other_console(changes: &BTreeMap<String, String>, now: &BTreeMap<String, String>, from_3ds: bool) -> BTreeMap<String, String> {
+    const DIRECTIONS: [(&str, &str, &str, &str); 4] =
+        [("UP", "CIRCLE_UP", "Up", "lefty-"), ("DOWN", "CIRCLE_DOWN", "Down", "lefty+"), ("LEFT", "CIRCLE_LEFT", "Left", "leftx-"), ("RIGHT", "CIRCLE_RIGHT", "Right", "leftx+")];
+    let mut out = changes.clone();
+    for (pad, circle, arrow, stick) in DIRECTIONS {
+        for device in ["keyboard", "gamepad"] {
+            let (pad_id, circle_id) = (format!("{device}.{pad}"), format!("{device}.{circle}"));
+            let (pad_new, circle_new) = (out.remove(&pad_id), out.remove(&circle_id));
+            if from_3ds {
+                if pad_new.is_none() && circle_new.is_none() {
+                    continue;
+                }
+                let value = |new: Option<String>, id: &str| new.or_else(|| now.get(id).cloned()).unwrap_or_default();
+                let (pad_value, circle_value) = (value(pad_new, &pad_id), value(circle_new, &circle_id));
+                let both = if device == "keyboard" { [items(&circle_value), items(&pad_value)] } else { [items(&pad_value), items(&circle_value)] };
+                let mut list: Vec<&str> = Vec::new();
+                for i in both.concat().into_iter().chain((device == "gamepad").then_some(stick)) {
+                    if !list.iter().any(|l| l.eq_ignore_ascii_case(i)) {
+                        list.push(i);
+                    }
+                }
+                out.insert(pad_id, list.join(", "));
+            } else if let Some(value) = pad_new {
+                // The arrow keys and the controller's buttons are the +Control Pad's, the other keys
+                // the Circle Pad's; a half with nothing keeps what the 3DS game has.
+                let (on_pad, on_circle): (Vec<&str>, Vec<&str>) =
+                    items(&value).into_iter().filter(|i| !i.eq_ignore_ascii_case(stick)).partition(|i| device == "gamepad" || i.eq_ignore_ascii_case(arrow));
+                for (id, list) in [(pad_id, on_pad), (circle_id, on_circle)] {
+                    if !list.is_empty() {
+                        out.insert(id, list.join(", "));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// `write_text_for` with only the settings this file's game takes: the others are skipped.
@@ -590,9 +629,13 @@ pub fn seed_shared(root: &Path, current: &crate::cartridge::Version) -> Result<(
             .filter(|v| (v.game == current.game && v.is_3ds() == current.is_3ds()) == same_game)
             .filter_map(|v| {
                 let p = ini_of(root, v);
-                let mut changes = shared_of(&std::fs::read_to_string(&p).ok()?, v.is_3ds());
+                let text = std::fs::read_to_string(&p).ok()?;
+                let mut changes = shared_of(&text, v.is_3ds());
                 if !same_game {
                     changes.retain(|id, _| for_all_games(id));
+                }
+                if v.is_3ds() != current.is_3ds() {
+                    changes = for_other_console(&changes, &read_text_for(&text, v.is_3ds()), v.is_3ds());
                 }
                 let modified = std::fs::metadata(&p).and_then(|m| m.modified()).ok()?;
                 (!changes.is_empty()).then_some((modified, changes))
@@ -656,7 +699,7 @@ mod tests {
         assert_eq!(got["game.match_difficulty"], "normal");
         assert_eq!(got["keyboard.photo_mode"], "F10");
         assert_eq!(got["keyboard.goal_replay"], "G");
-        assert!(FEATURES.iter().all(|(n, _, _)| got[&format!("has.{n}")] == "true"), "the DS engine has them all");
+        assert!(FEATURES.iter().all(|(n, ..)| got[&format!("has.{n}")] == "true"), "the DS engine has them all");
         let text = write_text("", &BTreeMap::from([
             ("accessibility.color_filter".to_string(), "Tritanopia".to_string()),
             ("game.match_difficulty".to_string(), "expert".to_string()),
@@ -671,23 +714,71 @@ mod tests {
         assert!(!for_all_games("game.match_difficulty") && !for_all_games("photo.size") && !for_all_games("ui.speedrun_timer"));
     }
 
-    /// The 3DS engine gets the features one by one: a setting is taken only once its file holds
-    /// the feature's key, and the photo shortcuts are never IE3's.
+    /// Every 3DS kit has the DS games' features but the match difficulty, which waits for the key
+    /// its engine writes. They are taken even before IE3's first start, when its file is not there.
     #[test]
-    fn features_on_3ds_follow_the_file() {
-        let bare = read_text_for("[video]\nfullscreen = true\n", true);
-        assert!(FEATURES.iter().all(|(n, _, _)| bare[&format!("has.{n}")] == "false"));
-        assert!(write_text_for("", &one("accessibility.high_contrast", "true"), true).is_err());
+    fn features_on_3ds() {
+        let bare = read_text_for("", true);
+        for (name, .., every_kit) in FEATURES {
+            assert_eq!(bare[&format!("has.{name}")], every_kit.to_string(), "{name}");
+        }
+        for (id, value) in [("accessibility.high_contrast", "true"), ("photo.size", "2"), ("ui.speedrun_timer", "true"), ("ui.match_stats", "false"), ("keyboard.photo_mode", "F10")] {
+            let out = write_text_for("", &one(id, value), true).unwrap();
+            assert_eq!(read_text_for(&out, true)[id], value);
+        }
         assert!(write_text_for("", &one("game.match_difficulty", "hard"), true).is_err());
-        assert!(write_text_for("", &one("keyboard.photo_mode", "F10"), true).is_err());
-        let a11y = "[accessibility]\ncolor_filter = off\n";
-        let got = read_text_for(a11y, true);
-        assert_eq!((got["has.accessibility"].as_str(), got["has.photo"].as_str()), ("true", "false"));
-        let out = write_text_for(a11y, &one("accessibility.high_contrast", "true"), true).unwrap();
-        assert_eq!(read_text_for(&out, true)["accessibility.high_contrast"], "true");
-        // A change common to every game skips the 3DS file that does not take it.
-        let out = write_accepted("[video]\nfullscreen = true\n", &one("accessibility.reduce_flashes", "true"), true).unwrap();
-        assert!(!out.contains("accessibility"));
+        let with = "[game]\nmatch_difficulty = normal\n";
+        assert_eq!(read_text_for(with, true)["has.match_difficulty"], "true");
+        assert!(write_text_for(with, &one("game.match_difficulty", "hard"), true).is_ok());
+    }
+
+    /// A player's accessibility settings reach IE3 before its first start, and its controls and
+    /// the DS games' keep their own directions whichever is played first.
+    #[test]
+    fn ie3_and_the_ds_games_share_without_losing_directions() {
+        let root = std::env::temp_dir().join(format!("ie-game-settings-consoles-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let v = |c| crate::cartridge::version_of(c).unwrap();
+        let (ie2, ie1, ogre) = (v("BEEF"), v("YEEF"), v("AXGP"));
+        let read = |v: &crate::cartridge::Version| std::fs::read_to_string(ini_of(&root, v)).unwrap_or_default();
+        let get = |v: &crate::cartridge::Version, section, key| ini_get(&read(v), section, key);
+        // A file as a game writes it: every binding, here the defaults.
+        let whole = |is_3ds: bool| {
+            let all = read_text_for("", is_3ds);
+            let keys: BTreeMap<String, String> = all.into_iter().filter(|(id, _)| id.split_once('.').is_some_and(|(s, k)| ["keyboard", "gamepad"].contains(&s) && action_for(k, is_3ds).is_some())).collect();
+            write_text_for("", &keys, is_3ds).unwrap()
+        };
+        std::fs::write(ini_of(&root, ie2), whole(false)).unwrap();
+        write_for(&root, ie2, &one("accessibility.color_filter", "tritanopia")).unwrap();
+        write_for(&root, ie2, &one("keyboard.rewind", "B")).unwrap();
+        seed_shared(&root, ogre).unwrap();
+        assert_eq!(get(ogre, "accessibility", "color_filter").as_deref(), Some("tritanopia"));
+        assert_eq!(get(ogre, "keyboard", "rewind").as_deref(), Some("B"));
+        let now = read_text_for(&read(ogre), true);
+        for (id, value) in [("keyboard.UP", "Up"), ("keyboard.CIRCLE_UP", "W"), ("keyboard.LEFT", "Left"), ("keyboard.CIRCLE_LEFT", "A"), ("gamepad.UP", "dpup"), ("gamepad.CIRCLE_UP", ""), ("gamepad.ZL", ""), ("gamepad.rewind", "lefttrigger")] {
+            assert_eq!(now[id], value, "{id}");
+        }
+        // IE3 played, then closed: the DS games keep W A S D, the arrows and the left stick.
+        std::fs::write(ini_of(&root, ogre), whole(true)).unwrap();
+        std::fs::write(ini_of(&root, ie1), whole(false)).unwrap();
+        sync_shared(&root, ogre).unwrap();
+        for v in [ie1, ie2] {
+            assert_eq!(get(v, "keyboard", "UP").as_deref(), Some("W, Up"));
+            assert_eq!(get(v, "keyboard", "RIGHT").as_deref(), Some("D, Right"));
+            assert_eq!(get(v, "gamepad", "UP").as_deref(), Some("dpup, lefty-"));
+            assert_eq!(get(v, "gamepad", "LEFT").as_deref(), Some("dpleft, leftx-"));
+            assert_eq!(get(v, "keyboard", "CIRCLE_UP"), None);
+            assert_eq!(get(v, "gamepad", "ZL"), None);
+        }
+        // A direction changed on either side follows on the other.
+        write_for(&root, ogre, &one("keyboard.CIRCLE_UP", "I")).unwrap();
+        assert_eq!(get(ie2, "keyboard", "UP").as_deref(), Some("I, Up"));
+        write_for(&root, ie1, &one("keyboard.UP", "O, Up")).unwrap();
+        assert_eq!((get(ogre, "keyboard", "CIRCLE_UP").as_deref(), get(ogre, "keyboard", "UP").as_deref()), (Some("O"), Some("Up")));
+        write_for(&root, ie1, &one("keyboard.UP", "O")).unwrap();
+        assert_eq!(get(ogre, "keyboard", "UP").as_deref(), Some("Up"), "the arrow stays the +Control Pad's");
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
@@ -910,11 +1001,9 @@ mod tests {
 
     #[test]
     fn ie3_settings_and_controls() {
-        assert_eq!(ACTIONS_3DS.len(), 24);
-        assert!(ACTIONS_3DS.contains(&"fast_forward"));
-        assert!(ACTIONS_3DS.contains(&"fast_forward_toggle"));
-        assert!(!ACTIONS_3DS.contains(&"rewind"));
-        assert!(!ACTIONS_3DS.contains(&"save_state"));
+        // Every action of `kDefaultBindings`: the DS games' and the buttons only a 3DS has.
+        assert_eq!(ACTIONS_3DS.len(), ACTIONS.len());
+        assert!(ACTIONS.iter().all(|a| ACTIONS_3DS.contains(&a.key)));
 
         let got = read_text_for("", true);
         assert_eq!(got["game.language"], "auto");
@@ -932,11 +1021,13 @@ mod tests {
         assert_eq!(got["keyboard.ZR"], "3");
         assert_eq!(got["keyboard.fast_forward"], "Tab");
         assert_eq!(got["keyboard.fast_forward_toggle"], "F2");
-        assert_eq!(got["gamepad.ZL"], "lefttrigger");
-        assert_eq!(got["gamepad.ZR"], "righttrigger");
+        assert_eq!(got["gamepad.ZL"], "");
+        assert_eq!(got["gamepad.ZR"], "");
+        assert_eq!(got["gamepad.rewind"], "lefttrigger");
         assert_eq!(got["gamepad.fast_forward"], "righttrigger");
         assert_eq!(got["gamepad.fast_forward_toggle"], "");
-        assert_eq!(got["gamepad.swap_screens"], "rightstick");
+        assert_eq!(got["gamepad.swap_screens"], "");
+        assert_eq!(got["gamepad.touch_tap"], "rightstick");
 
         let out = write_text_for("", &BTreeMap::from([
             ("game.language".into(), "fr".into()),
@@ -994,11 +1085,13 @@ mod tests {
         let after_legacy = read_text_for(&edited_legacy, true);
         assert_eq!(after_legacy["video.fullscreen"], "false");
         assert_eq!(after_legacy["video.api"], "auto");
-        // DS-only settings and actions are refused on 3DS so they are never written or propagated to IE3 INI files.
-        assert!(write_text_for("", &one("game.rewind_seconds", "30"), true).is_err(), "3DS must reject DS-only game.rewind_seconds");
-        assert!(write_text_for("", &one("game.rewind_seconds", "30"), false).is_ok());
-        for ds_only in ["keyboard.rewind", "gamepad.rewind", "keyboard.save_state", "keyboard.load_state", "keyboard.turbo", "gamepad.touch"] {
-            assert!(write_text_for("", &one(ds_only, ""), true).is_err(), "3DS must reject DS-only action {ds_only}");
+        // The rewind and its shortcuts, the quick saves, the stylus: the 3DS engine has them too.
+        assert!(write_text_for("", &one("game.rewind_seconds", "60"), true).is_ok());
+        for shared in ["keyboard.rewind", "gamepad.rewind", "keyboard.save_state", "keyboard.load_state", "keyboard.turbo", "gamepad.touch"] {
+            assert!(write_text_for("", &one(shared, ""), true).is_ok(), "{shared}");
+        }
+        for only_3ds in ONLY_3DS {
+            assert!(write_text_for("", &one(&format!("keyboard.{only_3ds}"), "I"), false).is_err(), "a DS has no {only_3ds}");
         }
     }
 
@@ -1055,7 +1148,6 @@ mod tests {
         assert_eq!(after["video.api"], "metal");
         assert_eq!(after["audio.volume"], "35");
         assert_eq!(after["game.fast_forward_speed"], "4");
-        // Kept in read_text_for's schema map for cross-platform compatibility, never written to 3DS INIs.
         assert_eq!(after["game.rewind_seconds"], "30");
         assert_eq!(after["ui.language"], "en");
         assert_eq!(after["ui.button_icons"], "nintendo");
@@ -1064,8 +1156,7 @@ mod tests {
         assert_eq!(after["gamepad.fast_forward"], "leftstick");
 
         let ogre_raw = std::fs::read_to_string(ini_of(&root, ogre)).unwrap();
-        assert_eq!(ini_get(&ogre_raw, "game", "rewind_seconds"), None, "3DS INI must omit DS-only rewind_seconds");
-        assert!(write_for(&root, ogre, &one("game.rewind_seconds", "30")).is_err());
+        assert_eq!(ini_get(&ogre_raw, "game", "rewind_seconds"), None, "an untouched setting is not written");
 
         // Existing IE3 siblings receive [keyboard], [gamepad] (including fast_forward and
         // fast_forward_toggle) and button_icons, preserving their own comments and settings
@@ -1079,8 +1170,8 @@ mod tests {
         assert_eq!(ini_get(&bomb_raw, "keyboard", "fast_forward_toggle").as_deref(), Some("F3"));
         assert_eq!(ini_get(&bomb_raw, "keyboard", "by_position").as_deref(), Some("true"));
         assert_eq!(ini_get(&bomb_raw, "keyboard", "UP"), None, "must not inject DS UP = W, Up");
-        assert_eq!(ini_get(&bomb_raw, "keyboard", "rewind"), None, "must not inject DS-only rewind");
-        assert_eq!(ini_get(&bomb_raw, "keyboard", "save_state"), None, "must not inject DS-only save_state");
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "rewind"), None, "must not inject untouched keys");
+        assert_eq!(ini_get(&bomb_raw, "keyboard", "save_state"), None, "must not inject untouched keys");
         assert_eq!(ini_get(&bomb_raw, "gamepad", "A").as_deref(), Some("south"));
         assert_eq!(ini_get(&bomb_raw, "gamepad", "fast_forward").as_deref(), Some("leftstick"));
         assert_eq!(ini_get(&bomb_raw, "ui", "button_icons").as_deref(), Some("nintendo"));
@@ -1098,11 +1189,9 @@ mod tests {
             assert_eq!(ini_get(&raw, "keyboard", "save_state"), None);
         }
 
-        // Attempting to write DS-only actions on 3DS fails and does not inject them into siblings.
-        assert!(write_for(&root, ogre, &one("keyboard.rewind", "R")).is_err());
-        assert!(write_for(&root, ogre, &one("keyboard.save_state", "F5")).is_err());
-        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, bomb)).unwrap(), "keyboard", "rewind"), None);
-        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, bomb)).unwrap(), "keyboard", "save_state"), None);
+        // A shortcut goes to the siblings like the buttons.
+        write_for(&root, ogre, &one("keyboard.rewind", "B")).unwrap();
+        assert_eq!(ini_get(&std::fs::read_to_string(ini_of(&root, bomb)).unwrap(), "keyboard", "rewind").as_deref(), Some("B"));
 
         // Non-existent sibling ie3spark.ini is not created.
         assert!(!ini_of(&root, spark).exists());

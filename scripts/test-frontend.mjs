@@ -1963,38 +1963,35 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
     }
   });
 
-  test("displayScreenControls and Settings.tsx enable Second Window Mode on 3DS and hide layout & PiP while active", () => {
+  test("displayScreenControls and Settings.tsx follow the pause menus: second window and widescreen override the layout", () => {
     // DS: layout shown only when widescreen is off AND second window is off; PiP never shown.
     const dsPlain = scale.displayScreenControls(false, false, false);
     assert.equal(dsPlain.showLayout, true);
-    assert.equal(dsPlain.showPip, false);
+    assert.equal(dsPlain.showPip("single"), false);
     assert.equal(dsPlain.effectiveLayout("stacked"), "stacked");
 
     const dsWide = scale.displayScreenControls(false, true, false);
     assert.equal(dsWide.showLayout, false);
-    assert.equal(dsWide.showPip, false);
+    assert.equal(dsWide.showPip("single"), false);
     assert.equal(dsWide.effectiveLayout("stacked"), "");
 
     const dsSecond = scale.displayScreenControls(false, false, true);
     assert.equal(dsSecond.showLayout, false);
-    assert.equal(dsSecond.showPip, false);
+    assert.equal(dsSecond.showPip("single"), false);
     assert.equal(dsSecond.effectiveLayout("hybrid"), "");
 
-    // 3DS: layout & PiP shown even with widescreen on, EXCEPT when second window is enabled.
-    const ctrWide = scale.displayScreenControls(true, true, false);
-    assert.equal(ctrWide.showLayout, true);
-    assert.equal(ctrWide.showPip, true);
-    assert.equal(ctrWide.effectiveLayout("side-by-side"), "side-by-side");
-
-    const ctrSecondWide = scale.displayScreenControls(true, true, true);
-    assert.equal(ctrSecondWide.showLayout, false);
-    assert.equal(ctrSecondWide.showPip, false);
-    assert.equal(ctrSecondWide.effectiveLayout("side-by-side"), "");
-
-    const ctrSecondPlain = scale.displayScreenControls(true, false, true);
-    assert.equal(ctrSecondPlain.showLayout, false);
-    assert.equal(ctrSecondPlain.showPip, false);
-    assert.equal(ctrSecondPlain.effectiveLayout("hybrid"), "");
+    // 3DS: the same, and the small screen's switch in the Single screen layout only (its pause menu).
+    for (const [wide, second] of [[true, false], [true, true], [false, true]]) {
+      const c = scale.displayScreenControls(true, wide, second);
+      assert.equal(c.showLayout, false);
+      assert.equal(c.showPip("single"), false);
+      assert.equal(c.effectiveLayout("side-by-side"), "");
+    }
+    const ctrPlain = scale.displayScreenControls(true, false, false);
+    assert.equal(ctrPlain.showLayout, true);
+    assert.equal(ctrPlain.showPip("single"), true);
+    assert.equal(ctrPlain.showPip("hybrid"), false);
+    assert.equal(ctrPlain.effectiveLayout("side-by-side"), "side-by-side");
 
     const settingsSrc = sources("pages/Settings.tsx", "pages/settings");
     assert.ok(settingsSrc.includes('<Opt k="secondWindow">{toggle("video.second_window")}</Opt>'), "secondWindow must be rendered for both DS and 3DS");
@@ -2019,22 +2016,18 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
     }
   });
 
-  test("IE3 3DS shortcuts include fast_forward & fast_forward_toggle and applyBinding handles shared righttrigger defaults cleanly", () => {
-    assert.deepEqual(
-      [...keys.shortcuts3ds],
-      ["menu", "fast_forward", "fast_forward_toggle", "fullscreen", "screenshot", "swap_screens"],
-    );
-    assert.equal(keys.actions3ds.length, 24);
-    assert.ok(keys.actions3ds.includes("fast_forward"));
-    assert.ok(keys.actions3ds.includes("fast_forward_toggle"));
-    assert.equal(keys.actions3ds.includes("rewind"), false);
-    assert.equal(keys.actions3ds.includes("save_state"), false);
+  test("IE3 3DS shortcuts are the DS games' and applyBinding handles shared righttrigger defaults cleanly", () => {
+    // Every shortcut of the DS games, and the stylus (ie_config.cpp, kDefaultBindings).
+    assert.deepEqual([...keys.actions3ds].sort(), [...keys.actions].sort());
+    for (const a of ["rewind", "save_state", "turbo", "pause", "photo_mode", "goal_replay", "touch", "touch_tap"]) assert.ok(keys.actions3ds.includes(a), a);
 
     assert.equal(keys.defaults3ds.keyboard.fast_forward, "Tab");
     assert.equal(keys.defaults3ds.keyboard.fast_forward_toggle, "F2");
     assert.equal(keys.defaults3ds.gamepad.fast_forward, "righttrigger");
     assert.equal(keys.defaults3ds.gamepad.fast_forward_toggle, "");
-    assert.equal(keys.defaults3ds.gamepad.ZR, "righttrigger");
+    assert.equal(keys.defaults3ds.gamepad.ZR, "", "IE3 never reads ZL and ZR: the triggers rewind and fast forward");
+    assert.equal(keys.defaults3ds.gamepad.rewind, "lefttrigger");
+    assert.equal(keys.defaults3ds.gamepad.swap_screens, "");
 
     // All 6 locales provide action names and help sentences for fast_forward and fast_forward_toggle.
     for (const loc of ["en", "fr", "it", "ja", "es", "de"]) {
@@ -2045,8 +2038,8 @@ describe("IE3 3DS comfort parity & native Metal GPU API", () => {
       }
     }
 
-    // Rebinding fast_forward on 3DS gamepad defaults leaves ZR intact.
-    const pad3ds = { ...keys.defaults3ds.gamepad };
+    // A player who put ZR on the same trigger: rebinding fast_forward leaves ZR intact.
+    const pad3ds = { ...keys.defaults3ds.gamepad, ZR: "righttrigger", swap_screens: "rightstick", touch: "", touch_tap: "" };
     const r1 = keys.applyBinding(pad3ds, keys.actions3ds, "fast_forward", 0, "leftstick");
     assert.equal(r1.next.fast_forward, "leftstick");
     assert.equal(r1.next.ZR, "righttrigger");
@@ -3177,6 +3170,7 @@ describe("Settings: the game's accessibility, In game page and new shortcuts (ro
     assert.match(settings, /!multi && <Opt k="gameA11y\.holdToggles">/);
     assert.match(settings, /g\["has\.accessibility"\] !== "true"\) return null/);
     assert.match(settings, /id !== "play" \|\| hasPlayFeatures\(g\)/);
+    assert.match(settings, /has\("match_difficulty"\) && game\?\.id !== "YEEJ"/, "IE1 has the match difficulty too");
     const binder = readFileSync(join(srcDir, "components", "Binder.tsx"), "utf8");
     assert.match(binder, /offlineShortcuts[^\n]*"photo_mode", "goal_replay"/);
     const keys = readFileSync(join(srcDir, "lib", "keys.ts"), "utf8");

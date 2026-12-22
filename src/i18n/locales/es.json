@@ -722,11 +722,13 @@
     "interpolate": {
       "name": "3D a 60 fps",
       "desc": "Añade fotogramas intermedios para que el 3D funcione a 60 fotogramas por segundo en lugar de 30, con un fotograma de retraso. Requiere una resolución 3D superior a DS original.",
-      "cap30": "No se usa mientras Frecuencia de fotogramas está en 30 fps."
+      "cap30": "No se usa mientras Frecuencia de fotogramas está en 30 fps.",
+      "desc3ds": "Añade fotogramas intermedios para que el 3D funcione a 60 fotogramas por segundo en lugar de 30, con un fotograma de retraso. Requiere el renderizado de la tarjeta gráfica (Vulkan o Metal)."
     },
     "textures": {
       "name": "Filtrado de texturas",
-      "desc": "Suaviza los píxeles de las texturas sobre el 3D, algo que la DS no hacía. Requiere una resolución 3D superior a DS original."
+      "desc": "Suaviza los píxeles de las texturas sobre el 3D, algo que la DS no hacía. Requiere una resolución 3D superior a DS original.",
+      "desc3ds": "Suaviza los píxeles de las texturas sobre el 3D, como hace la 3DS. Los menús, la interfaz y los sprites 2D siempre quedan nítidos."
     },
     "renderer": {
       "name": "Motor de renderizado",
@@ -954,6 +956,10 @@
       "game": "Juego preparado",
       "backups": "Copias",
       "logs": "Registros"
+    },
+    "wideSide3ds": {
+      "name": "Lado de la pantalla pequeña",
+      "desc": "En Híbrido, el lado de la ventana donde se coloca la pantalla pequeña."
     }
   },
   "logs": {

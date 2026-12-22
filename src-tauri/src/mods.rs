@@ -279,9 +279,9 @@ pub fn list_all_for(root: &Path, v: &crate::cartridge::Version) -> Vec<ModInfo> 
             let get = |k: &str| game::ini_get(&text, "mod", k).unwrap_or_default();
             let name = Some(get("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone());
             let language = if get("type") == "translation" { get("language") } else { String::new() };
-            let games = codes(&get("game")).into_iter().map(String::from).collect();
             let randomizer = if zip { None } else { crate::randomizer::manifest_of(&e.path()).map(|m| m.seed) };
             let native = if zip { zip_has_manifest(&e.path()).then(|| crate::native_mods::zipped(&id)) } else { crate::native_mods::read_folder(&e.path(), crate::native_mods::platform()) };
+            let games = games_of(&get("game"), native.as_ref());
             Some(ModInfo { enabled: enabled.contains(&id), name, version: get("version"), author: get("author"), description: get("description"), id, builtin: false, language, games, conflicts: Vec::new(), randomizer, native })
         })
         .collect();
@@ -344,6 +344,18 @@ pub fn fits_game(games: &[String], v: &crate::cartridge::Version) -> bool {
 /// The game codes of a `game` line ("BEEF, BEBF"), as the game reads them (runtime/src/mods.cpp).
 fn codes(game: &str) -> Vec<&str> {
     game.split(|c: char| ",; \t".contains(c)).filter(|c| !c.is_empty()).collect()
+}
+
+/// The game codes of a mod: its mod.ini's `game`. Empty there, a native mod says them in
+/// `mod.json` (`games`), and with none there either it runs on every DS game, as the engine loads
+/// it (an empty `game` means IE2 only for the data mods, which are older than IE1's support).
+fn games_of(game: &str, native: Option<&crate::native_mods::NativeMod>) -> Vec<String> {
+    let named: Vec<String> = codes(game).into_iter().map(String::from).collect();
+    match native {
+        Some(n) if named.is_empty() && !n.games.is_empty() => n.games.clone(),
+        Some(_) if named.is_empty() => crate::cartridge::versions().iter().filter(|v| !v.is_3ds()).map(|v| v.code.to_string()).collect(),
+        _ => named,
+    }
 }
 
 /// A folder name without forbidden characters or commas (the mod list is comma-separated).
@@ -527,7 +539,8 @@ pub fn install_for(root: &Path, v: &crate::cartridge::Version, from: &Path) -> R
     let text = read_mod_ini(from, !dir).ok_or_else(|| fail("mods.noModIni").with("file", &file))?;
     let game = game::ini_get(&text, "mod", "game").unwrap_or_default();
     // A mod of the other game (IE1 while IE2 is played, or IE2 while IE3 is played) would be installed but never shown.
-    let mine: Vec<String> = codes(&game).into_iter().map(String::from).collect();
+    let native = if dir { crate::native_mods::read_folder(from, crate::native_mods::platform()) } else { None };
+    let mine = games_of(&game, native.as_ref());
     if !fits_ie2(&game) || !fits_game(&mine, v) {
         return Err(fail("mods.otherGame").with("game", game).into());
     }
@@ -972,6 +985,15 @@ mod tests {
         // A mod made for a newer game than the kit.
         assert_eq!(native_problem(&r, v, "base", Some(0)).as_deref(), Some("kitTooOld"));
         assert_eq!(native_problem(&r, v, "base", Some(1)), None);
+        // No `game` in mod.ini: the cartridges of mod.json, or every DS game when it names none.
+        folder_mod(&r, "any", "[mod]\nname = Any\ngame =\n");
+        std::fs::write(r.join("mods/any/mod.json"), r#"{"id":"any","api_version":1,"games":[]}"#).unwrap();
+        folder_mod(&r, "ie1-only", "[mod]\nname = IE1 only\n");
+        std::fs::write(r.join("mods/ie1-only/mod.json"), r#"{"id":"ie1-only","api_version":1,"games":["YEEF"]}"#).unwrap();
+        let shown = |code: &str| list_for(&r, version(code)).into_iter().map(|m| m.id).filter(|id| ["any", "ie1-only"].contains(&id.as_str())).collect::<Vec<_>>();
+        assert_eq!(shown("YEEF"), ["any", "ie1-only"]);
+        assert_eq!(shown("BEEF"), ["any"]);
+        assert!(shown("AXGP").is_empty(), "the 3DS engine has no native mods");
         std::fs::remove_dir_all(&r).unwrap();
     }
 

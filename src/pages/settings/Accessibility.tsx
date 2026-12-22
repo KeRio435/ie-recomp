@@ -34,7 +34,7 @@ export function AccessibilitySection({ onNote, g, save, multi }: { onNote: (n: N
 /** The game's accessibility (the pause menu's General page, [accessibility] of every game's
  *  settings file: a player's preference, common to every game). Shown on both sides; « Press
  *  instead of hold » only in Solo, as in the pause menu (fast forward and Auto-A are off online).
- *  On IE3, only once its engine writes the section (`has.accessibility`). */
+ *  Only for a game whose engine has them (`has.accessibility`). */
 export function GameAccessibility({ g, save, multi = false }: { g: GameSettings; save: (c: GameSettings) => void; multi?: boolean }) {
   const { t } = useTranslation();
   if (g["has.accessibility"] !== "true") return null;

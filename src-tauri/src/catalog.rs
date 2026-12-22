@@ -128,8 +128,7 @@ pub fn settings_to_game(data: &Path, game_ini: &Path) -> Result<bool, String> {
     settings_to_game_for(data, game_ini, false)
 }
 
-/// Version-aware [`settings_to_game`]: omits DS-only settings (`game.rewind_seconds`,
-/// `video.api = d3d12`) when writing a Nintendo 3DS INI file.
+/// Version-aware [`settings_to_game`]: omits what IE3 does not take (`video.api = d3d12`) when writing a Nintendo 3DS INI file.
 pub fn settings_to_game_for(data: &Path, game_ini: &Path, is_3ds: bool) -> Result<bool, String> {
     let Ok(picked) = std::fs::read_to_string(data.join(SETTINGS_FILE)) else { return Ok(false) };
     let before = std::fs::read_to_string(game_ini).unwrap_or_default();
@@ -154,8 +153,7 @@ pub fn settings_from_game(data: &Path, game_ini: &Path) -> Result<(), String> {
     settings_from_game_for(data, game_ini, false)
 }
 
-/// Version-aware [`settings_from_game`]: preserves DS-only keys (`game.rewind_seconds`) in the
-/// shared catalog file when syncing back from a 3DS INI that has no rewind.
+/// Version-aware [`settings_from_game`].
 pub fn settings_from_game_for(data: &Path, game_ini: &Path, is_3ds: bool) -> Result<(), String> {
     let Ok(game) = std::fs::read_to_string(game_ini) else { return Ok(()) };
     let now = crate::game_settings::read_text_for(&game, is_3ds);
@@ -163,9 +161,6 @@ pub fn settings_from_game_for(data: &Path, game_ini: &Path, is_3ds: bool) -> Res
     let before = std::fs::read_to_string(&path).unwrap_or_default();
     let mut text = before.clone();
     for id in SETTINGS_KEYS {
-        if is_3ds && *id == "game.rewind_seconds" {
-            continue;
-        }
         let (section, key) = split(id);
         if let Some(value) = now.get(*id) {
             if crate::game::ini_get(&text, section, key).as_deref() != Some(value.as_str()) {
@@ -223,7 +218,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_round_trip_3ds_omits_rewind_and_d3d12() {
+    fn settings_round_trip_3ds_keeps_rewind_and_omits_d3d12() {
         let d = std::env::temp_dir().join(format!("ie-catalog-settings-3ds-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
@@ -241,9 +236,9 @@ mod tests {
         assert_eq!(crate::game::ini_get(&raw, "video", "api").as_deref(), Some("vulkan"), "d3d12 must not overwrite 3DS api");
         assert_eq!(crate::game::ini_get(&raw, "audio", "volume").as_deref(), Some("55"));
         assert_eq!(crate::game::ini_get(&raw, "game", "fast_forward_speed").as_deref(), Some("6"));
-        assert_eq!(crate::game::ini_get(&raw, "game", "rewind_seconds"), None, "3DS INI must omit DS-only rewind_seconds");
+        assert_eq!(crate::game::ini_get(&raw, "game", "rewind_seconds").as_deref(), Some("90"), "IE3 has the rewind too");
 
-        // Closing IE3 3DS syncs supported settings back without clobbering DS rewind_seconds.
+        // Closing IE3 3DS brings its settings back to the catalog's page.
         std::fs::write(&game, raw.replace("volume = 55", "volume = 40")).unwrap();
         settings_from_game_for(&d, &game, true).unwrap();
         let back = std::fs::read_to_string(d.join(SETTINGS_FILE)).unwrap();

@@ -722,11 +722,13 @@
     "interpolate": {
       "name": "3D at 60 fps",
       "desc": "Adds in-between frames so the 3D moves at 60 frames per second instead of 30, one frame later. Needs a 3D resolution above DS original.",
-      "cap30": "Not used while Frame rate is set to 30 fps."
+      "cap30": "Not used while Frame rate is set to 30 fps.",
+      "desc3ds": "Adds in-between frames so the 3D moves at 60 frames per second instead of 30, one frame later. Needs the graphics card renderer (Vulkan or Metal)."
     },
     "textures": {
       "name": "Texture smoothing",
-      "desc": "Blends the pixels of the pictures on the 3D, which the DS did not do. Needs a 3D resolution above DS original."
+      "desc": "Blends the pixels of the pictures on the 3D, which the DS did not do. Needs a 3D resolution above DS original.",
+      "desc3ds": "Blends the pixels of the pictures on the 3D, as the 3DS does. Menus, the HUD and 2D sprites always stay crisp."
     },
     "renderer": {
       "name": "Renderer",
@@ -954,6 +956,10 @@
       "game": "Prepared game",
       "backups": "Backups",
       "logs": "Logs"
+    },
+    "wideSide3ds": {
+      "name": "Side of the small screen",
+      "desc": "In Hybrid, the side of the window where the small screen goes."
     }
   },
   "logs": {

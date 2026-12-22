@@ -32,7 +32,7 @@ export function ControlsSection({ g, save, ctr, multi }: { g: GameSettings | nul
       <Opt k="buttonIcons"><Seg items={padChoices.map((c) => t(`settings.buttonIcons.choices.${c}`))} value={padChoices.indexOf(pad)}
         onChange={(i) => { setPad(padChoices[i]); setPadChoice(padChoices[i]); }} /></Opt>
       {g && <Binder settings={g} onChange={save} is3ds={ctr} online={multi} />}
-      {!ctr && g && <StylusSection g={g} save={save} />}
+      {g && <StylusSection g={g} save={save} />}
       <p className="opt-note">{t("settings.inGameNote")}</p>
       {!multi && g?.["has.speedrun"] === "true" && <p className="opt-note">{t("settings.play.speedrunCombo")}</p>}
     </>

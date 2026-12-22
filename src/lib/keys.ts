@@ -16,13 +16,11 @@ export const shortcuts = [
   "menu", "fast_forward", "fast_forward_toggle", "turbo", "turbo_toggle", "rewind", "save_state", "load_state",
   "state_slot_prev", "state_slot_next", "screenshot", "fullscreen", "pause", "swap_screens", "photo_mode", "goal_replay", "debug_dump",
 ] as const;
-/** Shortcuts supported by the 3DS engine (ie_config.cpp). */
-export const shortcuts3ds = ["menu", "fast_forward", "fast_forward_toggle", "fullscreen", "screenshot", "swap_screens"] as const;
 /** The stylus at the controller's cursor (the right stick moves it): held down, or a short tap. */
 export const stylus = ["touch", "touch_tap"] as const;
 export type Action = (typeof dsButtons)[number] | (typeof buttons3ds)[number] | (typeof shortcuts)[number] | (typeof stylus)[number];
 export const dsActions: Action[] = [...dsButtons, ...shortcuts, ...stylus];
-export const actions3ds: Action[] = [...dsButtons, ...buttons3ds, ...shortcuts3ds];
+export const actions3ds: Action[] = [...dsButtons, ...buttons3ds, ...shortcuts, ...stylus];
 export const actions: Action[] = [...dsButtons, ...buttons3ds, ...shortcuts, ...stylus];
 export type Device = "keyboard" | "gamepad";
 
@@ -46,10 +44,11 @@ export const defaults: Record<Device, Record<Action, string>> = {
   },
 };
 
-/** Nintendo 3DS defaults that differ from DS (D-pad vs Circle Pad, triggers on ZL/ZR, swap on rightstick). */
+/** Nintendo 3DS defaults that differ from DS (ie_config.cpp, kDefaultBindings): the +Control Pad beside
+ *  the Circle Pad. The triggers are rewind and fast forward on both: IE3 never reads ZL and ZR. */
 export const defaults3ds: Record<Device, Record<Action, string>> = {
   keyboard: { ...defaults.keyboard, UP: "Up", DOWN: "Down", LEFT: "Left", RIGHT: "Right" },
-  gamepad: { ...defaults.gamepad, UP: "dpup", DOWN: "dpdown", LEFT: "dpleft", RIGHT: "dpright", swap_screens: "rightstick" },
+  gamepad: { ...defaults.gamepad, UP: "dpup", DOWN: "dpdown", LEFT: "dpleft", RIGHT: "dpright", ZL: "", ZR: "" },
 };
 
 export const items = (value: string | undefined) => (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -64,7 +63,7 @@ export interface BindResult {
 
 /** Applies a captured input to `action` (replacing slot `index`, or appending when `index < 0`),
  *  moving or swapping any conflicting action in `activeActions` without introducing duplicates
- *  when two defaults initially share a trigger (such as 3DS ZR and fast_forward on righttrigger). */
+ *  when two defaults initially share a trigger (an older file with 3DS ZR and fast_forward on righttrigger). */
 export function applyBinding(
   bindings: Record<Action, string>,
   activeActions: readonly Action[],
