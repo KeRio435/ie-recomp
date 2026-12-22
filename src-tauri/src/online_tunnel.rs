@@ -7,16 +7,145 @@
 //! rewrites its `Host` for the server, opens the TLS connection (rustls, the system's root
 //! certificates, the same as the launcher's HTTPS requests) and then copies bytes both ways until
 //! one side closes. The one-time ticket travels inside the WebSocket and is never read here.
+//!
+//! It also answers the game's ticket refresh itself (`GET /v1/online/ticket-refresh`, engine
+//! `docs/online/IE1-RECONNECT.md`): after a drop, the game asks for a new one-time ticket with the
+//! per-launch key it was given (`NTR_ONLINE_TICKET_KEY`), and the launcher, which holds the
+//! account, gets it from the server. Neither the key nor a ticket is ever logged.
 
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const MAX_HEAD_BYTES: usize = 8 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const HEAD_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The path the game asks a new ticket on; never forwarded to the server.
+pub const TICKET_REFRESH_PATH: &str = "/v1/online/ticket-refresh";
+/// At most one ticket refresh per this interval (the game asks far less often).
+const TICKET_REFRESH_INTERVAL: Duration = Duration::from_secs(1);
+
+/// What the tunnel answers a ticket refresh with: the server's status and JSON body as they are,
+/// or that the account is gone (`401`), or that the server cannot be reached (`503`).
+pub use crate::account::TicketRefresh;
+
+/// The game's ticket refresh: the per-launch key and how to get a ticket from the server.
+#[derive(Clone)]
+pub struct TicketRefresher {
+    key: Arc<str>,
+    fetch: Arc<dyn Fn() -> TicketRefresh + Send + Sync>,
+    last: Arc<Mutex<Option<Instant>>>,
+}
+
+impl TicketRefresher {
+    /// A refresher with a fresh random key (32 bytes from the system, in hex).
+    pub fn new(fetch: impl Fn() -> TicketRefresh + Send + Sync + 'static) -> Self {
+        use rand_core06::{OsRng, RngCore};
+        let mut bytes = [0u8; 32];
+        OsRng.fill_bytes(&mut bytes);
+        let key: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        bytes.fill(0);
+        Self::with_key(key, fetch)
+    }
+
+    fn with_key(key: String, fetch: impl Fn() -> TicketRefresh + Send + Sync + 'static) -> Self {
+        Self { key: key.into(), fetch: Arc::new(fetch), last: Arc::new(Mutex::new(None)) }
+    }
+
+    /// The key given to the game (`NTR_ONLINE_TICKET_KEY`).
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+}
+
+impl std::fmt::Debug for TicketRefresher {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TicketRefresher { key: <hidden> }")
+    }
+}
+
+/// Compares two secrets in a time that does not depend on where they differ.
+fn same_secret(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// The `Authorization: Bearer` value of a request head, if any.
+fn bearer_of(head: &str) -> Option<&str> {
+    head.split("\r\n").skip(1).find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        if !name.trim().eq_ignore_ascii_case("authorization") {
+            return None;
+        }
+        let value = value.trim();
+        let (scheme, token) = value.split_once(' ')?;
+        scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
+    })
+}
+
+fn reason_of(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        202 => "Accepted",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        429 => "Too Many Requests",
+        503 => "Service Unavailable",
+        _ => "Status",
+    }
+}
+
+/// A complete HTTP answer with a JSON body (empty body: no content type).
+fn http_answer(status: u16, body: &[u8], extra: &str) -> Vec<u8> {
+    let kind = if body.is_empty() { "" } else { "Content-Type: application/json\r\n" };
+    let mut out = format!(
+        "HTTP/1.1 {status} {}\r\n{kind}{extra}Content-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        reason_of(status),
+        body.len()
+    )
+    .into_bytes();
+    out.extend_from_slice(body);
+    out
+}
+
+/// The answer to a ticket-refresh request head (the caller already checked its path).
+pub fn answer_ticket_refresh(head: &[u8], refresher: &TicketRefresher) -> Vec<u8> {
+    let text = std::str::from_utf8(head).unwrap_or("");
+    if !text.starts_with("GET ") {
+        return http_answer(405, b"", "Allow: GET\r\n");
+    }
+    let authorized = bearer_of(text).is_some_and(|k| same_secret(k.as_bytes(), refresher.key.as_bytes()));
+    if !authorized {
+        return http_answer(401, b"", "");
+    }
+    {
+        let mut last = refresher.last.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        if last.is_some_and(|t| now.duration_since(t) < TICKET_REFRESH_INTERVAL) {
+            return http_answer(429, b"", "Retry-After: 1\r\n");
+        }
+        *last = Some(now);
+    }
+    match (refresher.fetch)() {
+        TicketRefresh::Server { status, body } => http_answer(status, &body, ""),
+        TicketRefresh::SignedOut => http_answer(401, b"", ""),
+        TicketRefresh::Unavailable => http_answer(503, b"", ""),
+    }
+}
+
+/// The path of a request head (without its query), if the request line is well formed.
+fn path_of(head: &[u8]) -> Option<&str> {
+    let line = std::str::from_utf8(head).ok()?.split("\r\n").next()?;
+    let target = line.split(' ').nth(1)?;
+    target.split('?').next()
+}
 
 /// Where the tunnel goes: the account server's host, its port, and whether it speaks TLS.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +190,11 @@ impl Tunnel {
         format!("ws://127.0.0.1:{}{}", self.port, ws_path)
     }
 
+    /// The address the game asks a new ticket on (`NTR_ONLINE_TICKET_URL`).
+    pub fn ticket_refresh_url(&self) -> String {
+        format!("http://127.0.0.1:{}{}", self.port, TICKET_REFRESH_PATH)
+    }
+
     pub fn stop(&self) {
         if !self.stop.swap(true, Ordering::SeqCst) {
             // Wakes the accept loop so it sees the flag.
@@ -75,8 +209,9 @@ impl Drop for Tunnel {
     }
 }
 
-/// Starts the tunnel for the gateway path `ws_path` (`/v1/online/ws`).
-pub fn start(upstream: Upstream, ws_path: &str) -> io::Result<Tunnel> {
+/// Starts the tunnel for the gateway path `ws_path` (`/v1/online/ws`), answering the game's
+/// ticket refresh with `refresher` when given.
+pub fn start(upstream: Upstream, ws_path: &str, refresher: Option<TicketRefresher>) -> io::Result<Tunnel> {
     if !ws_path.starts_with('/') || ws_path.contains(['\r', '\n', ' ']) {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "bad gateway path"));
     }
@@ -95,9 +230,9 @@ pub fn start(upstream: Upstream, ws_path: &str) -> io::Result<Tunnel> {
             if !game.peer_addr().is_ok_and(|a| a.ip().is_loopback()) {
                 continue;
             }
-            let (upstream, ws_path) = (upstream.clone(), ws_path.clone());
+            let (upstream, ws_path, refresher) = (upstream.clone(), ws_path.clone(), refresher.clone());
             std::thread::spawn(move || {
-                if let Err(e) = handle(game, &upstream, &ws_path) {
+                if let Err(e) = handle(game, &upstream, &ws_path, refresher.as_ref()) {
                     eprintln!("[online] tunnel connection ended: {e}");
                 }
             });
@@ -177,9 +312,19 @@ fn connect(upstream: &Upstream) -> io::Result<TcpStream> {
     Err(last)
 }
 
-fn handle(mut game: TcpStream, upstream: &Upstream, ws_path: &str) -> io::Result<()> {
+fn handle(mut game: TcpStream, upstream: &Upstream, ws_path: &str, refresher: Option<&TicketRefresher>) -> io::Result<()> {
     let _ = game.set_nodelay(true);
     let (head, rest) = read_head(&mut game)?;
+    if path_of(&head) == Some(TICKET_REFRESH_PATH) {
+        let answer = match refresher {
+            Some(r) => answer_ticket_refresh(&head, r),
+            None => http_answer(404, b"", ""),
+        };
+        game.write_all(&answer)?;
+        let _ = game.flush();
+        let _ = game.shutdown(std::net::Shutdown::Both);
+        return Ok(());
+    }
     let request = match rewrite_head(&head, upstream, ws_path) {
         Ok(r) => r,
         Err(why) => {
@@ -392,7 +537,7 @@ mod tests {
             assert_eq!(&buf, b"hello");
             s.write_all(b"world").unwrap();
         });
-        let tunnel = start(Upstream { host: "127.0.0.1".into(), port: server_port, tls: false }, "/v1/online/ws").unwrap();
+        let tunnel = start(Upstream { host: "127.0.0.1".into(), port: server_port, tls: false }, "/v1/online/ws", None).unwrap();
         let mut game = TcpStream::connect(("127.0.0.1", tunnel.port())).unwrap();
         game.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         game.write_all(b"GET /v1/online/ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n\r\n").unwrap();
@@ -414,5 +559,97 @@ mod tests {
         let _ = other.read_to_string(&mut answer);
         assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
         tunnel.stop();
+    }
+
+    fn ask(port: u16, head: &str) -> String {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        s.write_all(head.as_bytes()).unwrap();
+        let mut out = String::new();
+        let _ = s.read_to_string(&mut out);
+        out
+    }
+
+    #[test]
+    fn same_secret_compares_whole_values() {
+        assert!(same_secret(b"abcd", b"abcd"));
+        assert!(!same_secret(b"abcd", b"abce"));
+        assert!(!same_secret(b"abcd", b"abc"));
+        assert!(!same_secret(b"", b"a"));
+    }
+
+    #[test]
+    fn refresher_key_is_random_hex_of_32_bytes_and_hidden_from_debug() {
+        let a = TicketRefresher::new(|| TicketRefresh::Unavailable);
+        let b = TicketRefresher::new(|| TicketRefresh::Unavailable);
+        assert_eq!(a.key().len(), 64);
+        assert!(a.key().bytes().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a.key(), b.key());
+        assert!(!format!("{a:?}").contains(a.key()));
+    }
+
+    #[test]
+    fn ticket_refresh_checks_the_key_and_returns_the_server_answer_verbatim() {
+        let calls = Arc::new(Mutex::new(0u32));
+        let counted = calls.clone();
+        let r = TicketRefresher::with_key("k3y".into(), move || {
+            *counted.lock().unwrap() += 1;
+            TicketRefresh::Server { status: 200, body: br#"{"status":"admitted","ticket":"iet_x","ws_path":"/v1/online/ws"}"#.to_vec() }
+        });
+        let get = |auth: &str| format!("GET /v1/online/ticket-refresh HTTP/1.1\r\nHost: 127.0.0.1\r\n{auth}\r\n");
+        // No key, a wrong key, another scheme: 401, and the server is not asked.
+        for auth in ["", "Authorization: Bearer nope\r\n", "Authorization: Basic k3y\r\n", "Authorization: Bearer k3y0\r\n"] {
+            let a = String::from_utf8(answer_ticket_refresh(get(auth).as_bytes(), &r)).unwrap();
+            assert!(a.starts_with("HTTP/1.1 401 "), "{a}");
+        }
+        assert_eq!(*calls.lock().unwrap(), 0);
+        let post = answer_ticket_refresh(b"POST /v1/online/ticket-refresh HTTP/1.1\r\nAuthorization: Bearer k3y\r\n\r\n", &r);
+        assert!(String::from_utf8(post).unwrap().starts_with("HTTP/1.1 405 "));
+        let a = String::from_utf8(answer_ticket_refresh(get("authorization: bearer k3y\r\n").as_bytes(), &r)).unwrap();
+        assert!(a.starts_with("HTTP/1.1 200 OK\r\n"), "{a}");
+        assert!(a.contains("Connection: close\r\n"));
+        assert!(a.ends_with(concat!("\r\n\r\n", r#"{"status":"admitted","ticket":"iet_x","ws_path":"/v1/online/ws"}"#)), "{a}");
+        let body_len = a.split("\r\n\r\n").nth(1).unwrap().len();
+        assert!(a.contains(&format!("Content-Length: {body_len}\r\n")));
+        // A second ask within a second is refused without asking the server.
+        let a = String::from_utf8(answer_ticket_refresh(get("Authorization: Bearer k3y\r\n").as_bytes(), &r)).unwrap();
+        assert!(a.starts_with("HTTP/1.1 429 "), "{a}");
+        assert_eq!(*calls.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn ticket_refresh_maps_queue_signed_out_and_unavailable() {
+        let get = b"GET /v1/online/ticket-refresh HTTP/1.1\r\nAuthorization: Bearer k\r\n\r\n";
+        let queued = TicketRefresher::with_key("k".into(), || TicketRefresh::Server { status: 202, body: br#"{"status":"queued","position":2}"#.to_vec() });
+        let a = String::from_utf8(answer_ticket_refresh(get, &queued)).unwrap();
+        assert!(a.starts_with("HTTP/1.1 202 Accepted\r\n") && a.ends_with(r#"{"status":"queued","position":2}"#), "{a}");
+        let out = TicketRefresher::with_key("k".into(), || TicketRefresh::SignedOut);
+        assert!(String::from_utf8(answer_ticket_refresh(get, &out)).unwrap().starts_with("HTTP/1.1 401 "));
+        let down = TicketRefresher::with_key("k".into(), || TicketRefresh::Unavailable);
+        assert!(String::from_utf8(answer_ticket_refresh(get, &down)).unwrap().starts_with("HTTP/1.1 503 "));
+    }
+
+    #[test]
+    fn tunnel_answers_ticket_refresh_locally_and_never_forwards_it() {
+        // An upstream that must never be reached: the refresh is answered by the tunnel itself.
+        let upstream = TcpListener::bind("127.0.0.1:0").unwrap();
+        let up_port = upstream.local_addr().unwrap().port();
+        upstream.set_nonblocking(true).unwrap();
+        let r = TicketRefresher::new(|| TicketRefresh::Server { status: 200, body: br#"{"ticket":"iet_y"}"#.to_vec() });
+        let key = r.key().to_string();
+        let tunnel = start(Upstream { host: "127.0.0.1".into(), port: up_port, tls: false }, "/v1/online/ws", Some(r)).unwrap();
+        assert_eq!(tunnel.ticket_refresh_url(), format!("http://127.0.0.1:{}/v1/online/ticket-refresh", tunnel.port()));
+        let bad = ask(tunnel.port(), "GET /v1/online/ticket-refresh HTTP/1.1\r\nAuthorization: Bearer wrong\r\n\r\n");
+        assert!(bad.starts_with("HTTP/1.1 401 "), "{bad}");
+        let good = ask(tunnel.port(), &format!("GET /v1/online/ticket-refresh HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {key}\r\n\r\n"));
+        assert!(good.starts_with("HTTP/1.1 200 ") && good.ends_with(r#"{"ticket":"iet_y"}"#), "{good}");
+        assert!(upstream.accept().is_err(), "the refresh must not reach the server");
+        tunnel.stop();
+
+        // Without a refresher (older callers) the path is unknown: 404.
+        let plain = start(Upstream { host: "127.0.0.1".into(), port: up_port, tls: false }, "/v1/online/ws", None).unwrap();
+        let none = ask(plain.port(), &format!("GET /v1/online/ticket-refresh HTTP/1.1\r\nAuthorization: Bearer {key}\r\n\r\n"));
+        assert!(none.starts_with("HTTP/1.1 404 "), "{none}");
+        plain.stop();
     }
 }

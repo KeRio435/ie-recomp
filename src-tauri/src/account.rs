@@ -178,6 +178,7 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
         (StatusCode::BAD_REQUEST, Some("bad_character_name" | "bad_team_name")) => {
             api_err("online.errors.badName", "That name is not allowed; choose another name")
         }
+        (StatusCode::BAD_REQUEST, Some("bad_look")) => bad_look_err(),
         (StatusCode::BAD_REQUEST, Some("missing_target")) => {
             api_err("online.errors.missingTarget", "Enter a player name first")
         }
@@ -1951,6 +1952,28 @@ pub struct OnlineCharacter {
     pub map_id: i32,
     pub created_at: Option<String>,
     pub save: Option<OnlineSaveInfo>,
+    /// The look other players see on the map ([`ONLINE_IE1_LOOKS`]).
+    pub look: u16,
+    /// The looks the server allows (its list, or [`ONLINE_IE1_LOOKS`] when it sends none).
+    pub looks: Vec<u16>,
+}
+
+/// The looks an online character can take: IE1 character IDs (server `ie_protocol::IE1_LOOKS`).
+/// The engine draws that character's field sprite from each player's own cartridge; the launcher
+/// shows names only. Mark (`1`) is the default.
+pub const ONLINE_IE1_LOOKS: [u16; 16] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 30];
+pub const ONLINE_DEFAULT_LOOK: u16 = 1;
+
+fn default_online_look() -> u16 {
+    ONLINE_DEFAULT_LOOK
+}
+
+fn allowed_looks(from_server: Vec<u16>) -> Vec<u16> {
+    if from_server.is_empty() {
+        ONLINE_IE1_LOOKS.to_vec()
+    } else {
+        from_server
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1977,6 +2000,10 @@ struct WireOnlineCharacter {
     created_at: Option<String>,
     #[serde(default)]
     save: Option<WireOnlineSaveInfo>,
+    #[serde(default = "default_online_look")]
+    look: u16,
+    #[serde(default)]
+    looks: Vec<u16>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -3071,6 +3098,8 @@ pub fn online_character_me(data_dir: &Path, base_url: &str) -> Result<Option<Onl
             summary: s.summary,
             saved_at: s.saved_at,
         }),
+        look: w.look,
+        looks: allowed_looks(w.looks),
     }))
 }
 
@@ -3081,6 +3110,7 @@ pub fn online_create_character(
     cartridge: &str,
     name: &str,
     team_name: &str,
+    look: Option<u16>,
 ) -> Result<OnlineCharacter, String> {
     let code = cartridge.trim().to_ascii_uppercase();
     if !matches!(code.as_str(), "YEEF" | "YEEP" | "YEEI" | "YEES") {
@@ -3089,12 +3119,18 @@ pub fn online_create_character(
             "Online mode supports European Inazuma Eleven cartridges (YEEF, YEEP, YEEI, YEES)",
         ));
     }
+    if look.is_some_and(|l| !ONLINE_IE1_LOOKS.contains(&l)) {
+        return Err(bad_look_err());
+    }
     let url = format!("{}/v1/online/characters", base_url.trim_end_matches('/'));
-    let payload = serde_json::json!({
+    let mut payload = serde_json::json!({
         "cartridge": code,
         "name": name.trim(),
         "team_name": team_name.trim(),
     });
+    if let Some(l) = look {
+        payload["look"] = l.into();
+    }
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
     let body = String::from_utf8_lossy(&bytes);
     if !status.is_success() {
@@ -3112,7 +3148,63 @@ pub fn online_create_character(
         map_id: w.map_id,
         created_at: w.created_at,
         save: None,
+        look: w.look,
+        looks: allowed_looks(w.looks),
     })
+}
+
+fn bad_look_err() -> String {
+    api_err("online.errors.badLook", "This look cannot be chosen")
+}
+
+/// Changes the character's look (`PATCH /v1/online/characters/me`); returns the look the server
+/// kept. Other players see it from the character's next connection.
+pub fn online_set_look(data_dir: &Path, base_url: &str, look: u16) -> Result<u16, String> {
+    if !ONLINE_IE1_LOOKS.contains(&look) {
+        return Err(bad_look_err());
+    }
+    let url = format!("{}/v1/online/characters/me", base_url.trim_end_matches('/'));
+    let payload = serde_json::json!({ "look": look });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.patch(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    #[derive(Deserialize)]
+    struct WireLook {
+        #[serde(default = "default_online_look")]
+        look: u16,
+    }
+    let w: WireLook = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable look response"))?;
+    Ok(w.look)
+}
+
+/// What the launcher answers the game's ticket refresh with (engine `docs/online/IE1-RECONNECT.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TicketRefresh {
+    /// The server's answer to `POST /v1/online/ticket`, status and body as they are.
+    Server { status: u16, body: Vec<u8> },
+    /// No account on this launcher any more (signed out, device revoked).
+    SignedOut,
+    /// The server could not be reached; the game tries again later.
+    Unavailable,
+}
+
+/// Asks the server for a fresh one-time ticket for the running game, with the account's token
+/// (refreshed first when needed, through the same single-flight refresh as every request).
+pub fn online_ticket_refresh(data_dir: &Path, base_url: &str) -> TicketRefresh {
+    if load_session(data_dir, base_url).is_none() {
+        return TicketRefresh::SignedOut;
+    }
+    let url = format!("{}/v1/online/ticket", base_url.trim_end_matches('/'));
+    match authed_send(data_dir, base_url, |c| c.post(&url)) {
+        Ok((status, _, body)) => TicketRefresh::Server { status: status.as_u16(), body },
+        // A refresh refused by the server clears the session: the device was revoked.
+        Err(_) if load_session(data_dir, base_url).is_none() => TicketRefresh::SignedOut,
+        Err(_) => TicketRefresh::Unavailable,
+    }
 }
 
 fn parse_queue(status: StatusCode, headers: &reqwest::header::HeaderMap, bytes: &[u8]) -> Result<OnlineQueueState, String> {
@@ -3804,17 +3896,17 @@ pub(crate) mod tests {
         assert_eq!(st.cartridges, vec!["YEEF", "YEEP", "YEEI", "YEES"]);
 
         // Unsupported cartridges (JP IE1, IE2, 3DS) are rejected client-side before any HTTP call.
-        assert!(online_create_character(&dir, &base_url, "YEEJ", "Endou", "Raimon").is_err());
-        assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon").is_err());
-        assert!(online_create_character(&dir, &base_url, "BEES", "Mark", "Raimon").is_err());
+        assert!(online_create_character(&dir, &base_url, "YEEJ", "Endou", "Raimon", None).is_err());
+        assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon", None).is_err());
+        assert!(online_create_character(&dir, &base_url, "BEES", "Mark", "Raimon", None).is_err());
 
         assert!(online_character_me(&dir, &base_url).unwrap().is_none());
-        let ch = online_create_character(&dir, &base_url, "YEEF", "Mark", "Raimon").unwrap();
+        let ch = online_create_character(&dir, &base_url, "YEEF", "Mark", "Raimon", None).unwrap();
         assert_eq!(ch.id, "char-1");
         assert_eq!(ch.cartridge, "YEEF");
 
         // Spanish IE1 cartridge (YEES) is accepted and normalized to uppercase.
-        let ch_es = online_create_character(&dir, &base_url, "yees", "Mark", "Raimon").unwrap();
+        let ch_es = online_create_character(&dir, &base_url, "yees", "Mark", "Raimon", None).unwrap();
         assert_eq!(ch_es.id, "char-es");
         assert_eq!(ch_es.cartridge, "YEES");
 
@@ -3832,6 +3924,79 @@ pub(crate) mod tests {
 
         online_queue_leave(&dir, &base_url).unwrap();
         server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_character_look_is_sent_read_and_changed() {
+        let dir = tmp_dir("online-look");
+        let (base_url, server_join) = spawn_mock(4, move |req| match (req.method.as_str(), req.target.as_str()) {
+            ("POST", "/v1/online/characters") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                assert_eq!(b["look"], 13);
+                MockResp::json("201 Created", serde_json::json!({
+                    "id": "c1", "game": "ie1", "cartridge": "YEEF", "name": "Nelly", "team_name": "Raimon", "look": 13
+                }))
+            }
+            ("GET", "/v1/online/characters/me") => MockResp::json("200 OK", serde_json::json!({
+                // An older server without looks: Mark, and the launcher's own list.
+                "id": "c1", "game": "ie1", "cartridge": "YEEF", "name": "Nelly", "team_name": "Raimon"
+            })),
+            ("PATCH", "/v1/online/characters/me") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                if b["look"] == 30 {
+                    MockResp::json("200 OK", serde_json::json!({ "id": "c1", "look": 30 }))
+                } else {
+                    MockResp::json("400 Bad Request", serde_json::json!({ "error": "bad_look", "looks": [1, 30] }))
+                }
+            }
+            _ => MockResp::empty("404 Not Found"),
+        });
+        save_session(&dir, &StoredSession {
+            server_url: base_url.clone(), access_token: "iea_valid".into(), refresh_token: "ier_valid".into(),
+            expires_at: now_secs() + 600, device_id: "dev-1".into(), cached_profile: None,
+        }).unwrap();
+        // A look outside the list is refused before any request.
+        assert!(online_create_character(&dir, &base_url, "YEEF", "Nelly", "Raimon", Some(16)).unwrap_err().contains("online.errors.badLook"));
+        assert!(online_set_look(&dir, &base_url, 0).unwrap_err().contains("online.errors.badLook"));
+        let ch = online_create_character(&dir, &base_url, "YEEF", "Nelly", "Raimon", Some(13)).unwrap();
+        assert_eq!(ch.look, 13);
+        assert_eq!(ch.looks, ONLINE_IE1_LOOKS.to_vec());
+        let me = online_character_me(&dir, &base_url).unwrap().unwrap();
+        assert_eq!(me.look, ONLINE_DEFAULT_LOOK);
+        assert_eq!(me.looks.len(), 16);
+        assert_eq!(online_set_look(&dir, &base_url, 30).unwrap(), 30);
+        // The server's own refusal is shown kindly too.
+        assert!(online_set_look(&dir, &base_url, 2).unwrap_err().contains("online.errors.badLook"));
+        server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_ticket_refresh_returns_the_server_answer_or_signed_out() {
+        let dir = tmp_dir("online-ticket-refresh");
+        let (base_url, server_join) = spawn_mock(2, move |req| {
+            assert_eq!((req.method.as_str(), req.target.as_str()), ("POST", "/v1/online/ticket"));
+            assert_eq!(req.headers.get("authorization").map(String::as_str), Some("Bearer iea_valid"));
+            MockResp::json("202 Accepted", serde_json::json!({ "status": "queued", "position": 4 }))
+        });
+        assert_eq!(online_ticket_refresh(&dir, &base_url), TicketRefresh::SignedOut);
+        save_session(&dir, &StoredSession {
+            server_url: base_url.clone(), access_token: "iea_valid".into(), refresh_token: "ier_valid".into(),
+            expires_at: now_secs() + 600, device_id: "dev-1".into(), cached_profile: None,
+        }).unwrap();
+        match online_ticket_refresh(&dir, &base_url) {
+            TicketRefresh::Server { status, body } => {
+                assert_eq!(status, 202);
+                let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                assert_eq!(v["position"], 4);
+            }
+            other => panic!("{other:?}"),
+        }
+        // The mock serves one more request then stops: the next call cannot reach a server.
+        let _ = online_ticket_refresh(&dir, &base_url);
+        server_join.join().unwrap();
+        assert_eq!(online_ticket_refresh(&dir, &base_url), TicketRefresh::Unavailable);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -5681,18 +5846,19 @@ pub(crate) mod tests {
 
         let char_name_a = format!("MarkES{}", &run_tag[..4]);
         let char_name_b = format!("AxelFR{}", &run_tag[..4]);
-        let char_a = online_create_character(&dir_a.0, &base_url, "YEES", &char_name_a, "Raimon ES")
+        let char_a = online_create_character(&dir_a.0, &base_url, "YEES", &char_name_a, "Raimon ES", Some(10))
             .expect("create YEES character");
         assert_eq!(char_a.game, "ie1");
         assert_eq!(char_a.cartridge, "YEES");
         assert_eq!(char_a.name, char_name_a);
         assert_eq!(char_a.team_name, "Raimon ES");
+        assert_eq!(char_a.look, 10);
 
-        let char_b = online_create_character(&dir_b.0, &base_url, "YEEF", &char_name_b, "Raimon FR")
+        let char_b = online_create_character(&dir_b.0, &base_url, "YEEF", &char_name_b, "Raimon FR", None)
             .expect("create YEEF character");
         assert_eq!(char_b.cartridge, "YEEF");
 
-        assert!(online_create_character(&dir_a.0, &base_url, "YEES", "SecondOne", "Raimon")
+        assert!(online_create_character(&dir_a.0, &base_url, "YEES", "SecondOne", "Raimon", None)
             .unwrap_err()
             .contains("online.errors.characterExists"));
 
