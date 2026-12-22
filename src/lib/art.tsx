@@ -106,15 +106,54 @@ export function useArt(id: ArtId): CSSProperties {
   return { backgroundImage: `linear-gradient(135deg, ${a}, ${b})` };
 }
 
-/** A block that shows an illustration. */
-export function Art({ id, className = "", children, ...rest }: { id: ArtId; className?: string; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
+/** An illustration redrawn four times larger by the launcher (Rust art_large.rs, once, kept on this
+ *  computer) and where its faces are: the place of the band shown, from 0 (top) to 1 (bottom), in a
+ *  save's details (`focus`) and behind the pages' tabs (`banner`). */
+interface LargeArt { path: string; focus: number; banner: number }
+const large = new Map<string, LargeArt | null>();
+const largeWaiting = new Map<string, Promise<void>>();
+
+function useLargeArt(id: ArtId): LargeArt | null {
+  const [, refresh] = useState(0);
+  // The folder in the key: another version has its own pictures under the same names.
+  const key = `${base}/${id}`;
+  const ready = inTauri && !!base && status.get(id) === "ok";
+  useEffect(() => {
+    if (!ready || large.has(key)) return;
+    let alive = true;
+    const of = gen;
+    let p = largeWaiting.get(key);
+    if (!p) {
+      p = invoke<LargeArt | null>("art_large", { id })
+        .then((l) => { if (of === gen) large.set(key, l); }).catch(() => {}).finally(() => largeWaiting.delete(key));
+      largeWaiting.set(key, p);
+    }
+    void p.then(() => { if (alive) refresh((n) => n + 1); });
+    return () => { alive = false; };
+  }, [key, ready, id]);
+  return ready ? large.get(key) ?? null : null;
+}
+
+const place = (at: number) => `center ${Math.round(at * 100)}%`;
+
+/** A block that shows an illustration. `sharp`: shown large, its redrawn version, framed on the faces. */
+export function Art({ id, className = "", sharp, children, ...rest }: { id: ArtId; className?: string; sharp?: "focus" | "banner" | "whole"; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
   const style = useArt(id);
-  return <i className={`art ${className}`} style={style} {...rest}>{children}</i>;
+  return sharp ? <SharpArt id={id} className={className} style={style} frame={sharp} {...rest}>{children}</SharpArt>
+    : <i className={`art ${className}`} style={style} {...rest}>{children}</i>;
+}
+
+function SharpArt({ id, className, style, frame, children, ...rest }: { id: ArtId; className: string; style: CSSProperties; frame: "focus" | "banner" | "whole"; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
+  const l = useLargeArt(id);
+  const drawn = l ? { ...style, backgroundImage: cssUrl(convertFileSrc(l.path)), ...(frame === "whole" ? {} : { backgroundPosition: place(l[frame]) }) } : style;
+  return <i className={`art ${className}`} style={drawn} {...rest}>{children}</i>;
 }
 
 /** The home page's background: the picture the player chose for the version
  *  (`backgrounds/<stem>.*`), otherwise the cartridge-extracted still (or clean CSS gradient). */
-export function Backdrop({ className, neutral = false }: { className: string;
+export function Backdrop({ className, neutral = false, banner = false }: { className: string;
+  /** The band behind the title and the tabs of a page (the home page shows the whole picture). */
+  banner?: boolean;
   /** No cartridge given yet: a plain gradient, no version's picture. */
   neutral?: boolean }) {
   const [, refresh] = useState(0);
@@ -124,7 +163,7 @@ export function Backdrop({ className, neutral = false }: { className: string;
     return () => { mounted.delete(cb); };
   }, []);
   if (neutral) return <i className={`art art-neutral ${className}`} />;
-  if (!background) return <Art id="a05" className={className} />;
+  if (!background) return <Art id="a05" className={className} sharp={banner ? "banner" : "whole"} />;
   return <i className={`art ${className}`} style={{ backgroundImage: cssUrl(convertFileSrc(background)), backgroundColor: "var(--bg)" }} />;
 }
 

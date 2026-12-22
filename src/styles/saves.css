@@ -21,6 +21,12 @@
 .stats div::before { content: ""; position: absolute; inset: 0; transform: skewX(var(--skew-row)); background: var(--lift); border-radius: var(--r-1); z-index: -1; }
 .stats small { display: block; font-size: var(--t-xs); color: var(--mute); } .stats b { font-family: KT; font-weight: 400; font-size: var(--t-2xl); }
 .detail .row2 { padding: 0 18px; margin-top: 8px; } .detail .chapters { margin: 0 18px; }
+/* « More »: the menu opens above its button (components/MoreActions.tsx). */
+.more-actions { position: relative; }
+.more-actions .menu { right: 0; bottom: calc(100% + 10px); width: 240px; }
+.more-actions .mi { min-height: 40px; }
+.more-actions .mi.danger, .more-actions .mi.danger .ic { color: var(--danger-ink); }
+.more-actions .mi:disabled { opacity: .45; }
 .detail .actions { padding: 14px 18px 16px; margin-top: auto; }
 
 /* ---------- saves: deleted saves and quick saves ---------- */

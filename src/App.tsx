@@ -426,7 +426,7 @@ export default function App() {
   const home = solo && page === "home";
   return (
     <div className={`app${solo ? "" : " mode-multi"}${modeAnim ? ` mode-anim to-${modeAnim}` : ""}`}>
-      <Backdrop className={`backdrop${home ? "" : " banner"}`} neutral={noGame} />
+      <Backdrop className={`backdrop${home ? "" : " banner"}`} banner={!home} neutral={noGame} />
       <div className={`speed${home ? "" : " banner"}`} />
       <TitleBar game={game} noGame={noGame} langName={langs.find((l) => l.code === i18n.language)?.name ?? i18n.language} menu={menu}
         hasUpdate={!!upd.available} music={music} onMenu={toggleMenu} onUpdate={() => setNews(true)} onMusic={() => toggleMenu("music")} onSearch={() => { setMenu(null); setSearch(true); }}

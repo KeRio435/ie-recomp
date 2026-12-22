@@ -179,6 +179,8 @@
     "chapterOf": "第{{chapter}}章 / 10",
     "play": "プレイ",
     "duplicate": "複製",
+    "edit": "編集",
+    "more": "その他",
     "export": "エクスポート",
     "delete": "削除",
     "newGame": "はじめから",

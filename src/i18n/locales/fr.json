@@ -183,6 +183,8 @@
     "chapterOf": "Ch. {{chapter}} / 10",
     "play": "Jouer",
     "duplicate": "Dupliquer",
+    "edit": "Modifier",
+    "more": "Plus",
     "export": "Exporter",
     "delete": "Supprimer",
     "newGame": "Nouvelle partie",

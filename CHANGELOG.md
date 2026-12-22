@@ -36,6 +36,11 @@ All notable changes to the launcher. Format: [Keep a Changelog](https://keepacha
 - **The code is split by responsibility** without changing a command: `account.rs`, `cloud.rs` and the commands of `lib.rs` are folders of small modules (`account/`, `cloud/`, `commands/`); `AccountCloud.tsx`, `Settings.tsx` and `App.tsx` too (`components/account`, `components/online`, `pages/settings`, `app`). The Club and Matches pages of the Multiplayer side, which nothing opened, are removed; their server calls stay.
 
 ### Fixed
+- **Sharp illustrations** (roadmap 2.3.h, seen in the real window with real cartridges): the cartridge's pictures are 256 × 192 (320 × 240 on 3DS) and were a blur over a whole window. The launcher redraws those it shows large at four times their size, along their edges (`art_large.rs`), once, and keeps them beside the originals on the player's computer. Nothing is shipped or downloaded.
+- **Faces stay in view**: the picture of the selected save and the band behind the tabs are placed on the characters' faces instead of the middle of the picture, which cut heads off.
+- **Saves page**: five buttons with only an icon became « Edit » and « More » (rename, backups, export, delete, each with its name).
+- **Home**: the edition's translated name (« Firestorm ») has its own line under the title, no longer in one run with the region and the language.
+- **Interface size after a web view restart**: the launcher reloads its page when the web view stops, and then kept a size that no longer followed the window.
 - **Drop-down lists are readable on Linux** (roadmap 2.3.h, seen in the real window): WebKitGTK drew the Editor's, the save editor's and the update history's lists white, under light text. The launcher now draws them itself, and number fields are dark too.
 - **A native mod given as a `.zip` works** (roadmap 2.3.h): it was kept as a `.zip`, which the game never loads a library from, and it even set aside a working copy of the same mod. The launcher unpacks it into a folder.
 - **Inazuma Eleven 3 is told about its own console** (roadmap 2.3.h): 3D resolution, vsync and the LCD filter spoke of the DS (« 256 × 192 per screen »); a team without a name yet no longer shows as « ??? ».

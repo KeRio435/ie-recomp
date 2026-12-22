@@ -2,6 +2,7 @@
 // (the webview's zoom, like Ctrl + in a browser, so the compact layouts follow), less motion
 // (class `reduce-motion`, as the system's « reduce motion » already does) and high contrast (class `high-contrast`). Styles: base.css, tokens.css.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { launcherSettings, type LauncherSettings } from "../data/source";
 import { inTauri } from "./backend";
 
@@ -35,15 +36,18 @@ export function motionReduced(conf?: Pick<LauncherSettings, "reduceMotion"> | nu
 }
 
 let chosen: number | undefined;
-let zoom = 1;
-/** Follows the window: its size in the page shrinks as the zoom grows, so the zoom is undone first
- *  (the same window always gives the same zoom, whatever the one in place). */
-function applyZoom() {
-  const next = launcherZoom(chosen, window.innerWidth * zoom, window.innerHeight * zoom);
-  if (Math.abs(next - zoom) < 0.04) return;
+let zoom: number | undefined;
+/** Follows the window. Its size is asked of the system, not of the page: the page's own shrinks as
+ *  the zoom grows, and a reloaded page does not know the zoom the webview kept. */
+async function applyZoom() {
+  const w = getCurrentWindow();
+  const [size, scale] = await Promise.all([w.innerSize(), w.scaleFactor()]);
+  const next = launcherZoom(chosen, size.width / scale, size.height / scale);
+  if (zoom !== undefined && Math.abs(next - zoom) < 0.04) return;
   zoom = next;
-  getCurrentWebview().setZoom(next).catch(() => {});
+  await getCurrentWebview().setZoom(next);
 }
+const followZoom = () => { applyZoom().catch(() => {}); };
 
 export function applyAccessibility(conf: Pick<LauncherSettings, "uiScale" | "reduceMotion" | "highContrast">) {
   if (typeof document === "undefined") return;
@@ -51,7 +55,7 @@ export function applyAccessibility(conf: Pick<LauncherSettings, "uiScale" | "red
   chosen = conf.uiScale;
   // The browser preview leaves the size to the browser's own zoom (Ctrl +): CSS zoom would not
   // bring the compact layouts the way the webview's zoom does.
-  if (inTauri) applyZoom();
+  if (inTauri) followZoom();
   root.classList.toggle("reduce-motion", !!conf.reduceMotion);
   root.classList.toggle("high-contrast", !!conf.highContrast);
 }
@@ -63,7 +67,7 @@ export function followAccessibility(): () => void {
   const on = (e: Event) => applyAccessibility((e as CustomEvent<LauncherSettings>).detail ?? {});
   window.addEventListener("launcher-settings", on);
   let timer: number | undefined;
-  const onResize = () => { window.clearTimeout(timer); timer = window.setTimeout(applyZoom, 150); };
+  const onResize = () => { window.clearTimeout(timer); timer = window.setTimeout(followZoom, 150); };
   if (inTauri) window.addEventListener("resize", onResize);
   return () => { window.removeEventListener("launcher-settings", on); window.removeEventListener("resize", onResize); window.clearTimeout(timer); };
 }

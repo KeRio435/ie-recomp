@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Act, Chapters, Empty, PageTitle, Sk, Tag } from "../components/ui";
 import { Icon } from "../icons/Icon";
 import { Art } from "../lib/art";
+import { MoreActions } from "../components/MoreActions";
 import { ago, isOtherVersion, playTime, saveName, saveNameParts, saveOrigin, withTeam } from "../lib/format";
 import { rulesFor, unlockedCount } from "../data/achievements";
 import type { Game, Save } from "../data/types";
@@ -76,7 +77,7 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
           <CloudSaves game={game} selected={s} running={running} />
         </div>
         <div className="vp detail">
-          <Art id={s.art} className="img">
+          <Art id={s.art} className="img" sharp="focus">
             <div className="nm"><span>{t("saves.selected")}</span><b>{name(s)}</b>{tag(s)}</div>
           </Art>
           <div className="stats">
@@ -90,11 +91,13 @@ export function Saves({ game, saves, current, running, onPick, onPlay, onNew, ac
           <div className="actions">
             <Act compact label={t(running ? "home.playing" : "saves.play")} busy={running} onClick={onPlay} />
             <Sk size="lg" icon="copy" onClick={() => actions.onDuplicate(s.id)}>{t("saves.duplicate")}</Sk>
-            <Sk size="lg" icon="pen" className="icon-only" title={t("saves.rename")} onClick={() => actions.onRename(s.id)} />
             <SaveEditButton save={s} running={running} unchecked={game.editor === false} />
-            <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => actions.onBackups(s.id)} />
-            <Sk size="lg" icon="export" className="icon-only" title={t("saves.export")} onClick={() => actions.onExport(s.id)} />
-            <Sk size="lg" red icon="trash" className="icon-only" title={t("saves.delete")} onClick={() => actions.onDelete(s.id)} />
+            <MoreActions items={[
+              { icon: "pen", label: t("saves.rename"), onClick: () => actions.onRename(s.id) },
+              { icon: "clock", label: t("backups.title"), onClick: () => actions.onBackups(s.id) },
+              { icon: "export", label: t("saves.export"), onClick: () => actions.onExport(s.id) },
+              { icon: "trash", label: t("saves.delete"), red: true, onClick: () => actions.onDelete(s.id) },
+            ]} />
           </div>
         </div>
       </div>
@@ -156,7 +159,7 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
             <CloudSaves game={game} selected={save} running={running} />
           </div>
           <div className="vp detail">
-            <Art id={save.art} className="img">
+            <Art id={save.art} className="img" sharp="focus">
               <div className="nm">
                 <span>{save.location ? `${t("saves.selected")} · ${save.location}` : t("saves.selected")}</span>
                 <b>{saveName(t, save)}</b>
@@ -179,9 +182,11 @@ export function Saves3ds({ game, save, running, onPlay, onImport, onBackups, onE
             <div className="actions">
               <Act compact label={t(running ? "home.playing" : "saves.play")} busy={running} onClick={onPlay} />
               {game.game === "ie3" && <SaveEditButton save={save} running={running} />}
-              <Sk size="lg" icon="clock" className="icon-only" title={t("backups.title")} onClick={() => onBackups(save.id)} />
-              <Sk size="lg" icon="export" className="icon-only" title={t("saves.export")} onClick={() => onExport(save.id)} />
-              <Sk size="lg" red icon="trash" className="icon-only" title={t("saves.delete")} disabled={running} onClick={() => onDelete(save.id)} />
+              <MoreActions items={[
+                { icon: "clock", label: t("backups.title"), onClick: () => onBackups(save.id) },
+                { icon: "export", label: t("saves.export"), onClick: () => onExport(save.id) },
+                { icon: "trash", label: t("saves.delete"), red: true, disabled: running, onClick: () => onDelete(save.id) },
+              ]} />
             </div>
           </div>
         </div>

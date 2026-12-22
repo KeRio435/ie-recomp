@@ -78,8 +78,8 @@ function seriesOf(full: string, short: string): string {
 }
 
 /** Shared cartridge heading on Home and Home3ds: the original cartridge title in large (the series
- *  above it, small), the exact Region · Language badge always visible, the small grey translated
- *  edition name when different, the Preview pill, and the edition-safe region switcher when several
+ *  above it, small), the small grey translated edition name under it when different,
+ *  the exact Region · Language badge always visible, the Preview pill, and the edition-safe region switcher when several
  *  regions were given. */
 function GameHeading({ game, regions, onRegion, info, onToggleInfo }: {
   game: Game; regions: RegionOf[]; onRegion?: (region: string) => void; info: boolean; onToggleInfo: () => void;
@@ -95,12 +95,12 @@ function GameHeading({ game, regions, onRegion, info, onToggleInfo }: {
     <div className="gname">
       {series && <span className="gname-series">{series}</span>}
       <h2 className="logo gname-title">{title}</h2>
+      {sub && <span className="gname-sub">{sub}</span>}
       <div className="gname-row">
         {hasSwitch
           ? <span className="rgl"><RegionSwitch regions={regions} current={regionKey(game)} edition={editionOf(game)} onPick={onRegion} /><span className="rl">{fullLangs}</span></span>
           : <Region code={game.region} title={regionTip} lang={fullLangs} />}
         {isPreview(game) && <Tag tone="preview" title={t("games.previewHint")}>{t("games.preview")}</Tag>}
-        {sub && <span className="gname-sub">{sub}</span>}
         <button className="info-b" title={t("games.about.title")} aria-label={t("games.about.title")} aria-expanded={info} onClick={onToggleInfo}><Icon name="info" /></button>
       </div>
     </div>

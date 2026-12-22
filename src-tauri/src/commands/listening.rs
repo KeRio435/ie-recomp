@@ -8,6 +8,16 @@ pub(crate) fn art_dir() -> Option<String> {
     art::ready(&dirs().art_of(game::version())).map(|p| p.display().to_string())
 }
 
+/// An illustration of the version's cartridge redrawn large, and how to frame it (art_large.rs).
+#[tauri::command]
+pub(crate) async fn art_large(id: String) -> Option<art_large::Large> {
+    blocking_or_default(move || {
+        let v = game::version();
+        art_large::get(&dirs().art_of(v), &id, v.game)
+    })
+    .await
+}
+
 /// The picture chosen for the version's home page, if there is one: `backgrounds/<stem>.png`,
 /// `.jpg` or `.webp` in the data folder (local only, nothing ships with the launcher).
 #[tauri::command]

@@ -64,7 +64,7 @@ export function SaveEditButton({ save, running, unchecked }: { save: Save; runni
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Sk size="lg" icon="sliders" className={`icon-only${unchecked ? " se-off" : ""}`} title={t(unchecked ? "saveEdit.region" : "saveEdit.button")} onClick={() => setOpen(true)} />
+      <Sk size="lg" icon="pen" className={unchecked ? "se-off" : ""} title={t(unchecked ? "saveEdit.region" : "saveEdit.button")} onClick={() => setOpen(true)}>{t("saves.edit")}</Sk>
       {/* Over the whole window, as the other dialogs of App.tsx (the page's panels are positioned). */}
       {open && createPortal(<>
         <div className="veil" onClick={() => setOpen(false)} />
