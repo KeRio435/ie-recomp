@@ -303,7 +303,7 @@ function readPicture(f: File): Promise<ReportShot> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve({ name: f.name || "screenshot.png", data: String(r.result).replace(/^data:[^,]*,/, "") });
-    r.onerror = () => reject(r.error);
+    r.onerror = () => reject(r.error ?? new Error(`Could not read ${f.name || "screenshot"}`));
     r.readAsDataURL(f);
   });
 }

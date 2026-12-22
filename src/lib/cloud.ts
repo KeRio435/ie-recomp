@@ -675,7 +675,8 @@ export function legalDocUrl(
   lang?: string | null,
 ): string | null {
   if (docKind !== "terms" && docKind !== "privacy") return null;
-  const trimmed = (serverUrl ?? "").trim().replace(/\/+$/, "");
+  let trimmed = (serverUrl ?? "").trim();
+  while (trimmed.endsWith("/")) trimmed = trimmed.slice(0, -1);
   if (!trimmed || /[\s?#]/.test(trimmed)) return null;
   const isHttps = trimmed.startsWith("https://");
   const isLoopbackHttp = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed);
