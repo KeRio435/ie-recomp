@@ -188,6 +188,7 @@ pub(crate) fn map_http_error(status: StatusCode, retry_after: Option<&str>, body
             api_err("online.errors.badName", "That name is not allowed; choose another name")
         }
         (StatusCode::BAD_REQUEST, Some("bad_look")) => bad_look_err(),
+        (StatusCode::BAD_REQUEST, Some("bad_avatar")) => bad_avatar_err(),
         (StatusCode::BAD_REQUEST, Some("missing_target")) => {
             api_err("online.errors.missingTarget", "Enter a player name first")
         }
@@ -1965,6 +1966,8 @@ pub struct OnlineCharacter {
     pub look: u16,
     /// The looks the server allows (its list, or [`ONLINE_IE1_LOOKS`] when it sends none).
     pub looks: Vec<u16>,
+    /// The avatar built part by part (avatar.rs), drawn instead of the look; none when unset.
+    pub avatar: Option<crate::avatar::Avatar>,
 }
 
 /// The looks an online character can take: IE1 character IDs (server `ie_protocol::IE1_LOOKS`).
@@ -2013,6 +2016,14 @@ struct WireOnlineCharacter {
     look: u16,
     #[serde(default)]
     looks: Vec<u16>,
+    /// Older servers send none; a value the launcher cannot read counts as none.
+    #[serde(default, deserialize_with = "lenient_avatar")]
+    avatar: Option<crate::avatar::Avatar>,
+}
+
+fn lenient_avatar<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<crate::avatar::Avatar>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value::<crate::avatar::Avatar>(v).ok().filter(|a| a.in_range()))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -3109,6 +3120,7 @@ pub fn online_character_me(data_dir: &Path, base_url: &str) -> Result<Option<Onl
         }),
         look: w.look,
         looks: allowed_looks(w.looks),
+        avatar: w.avatar,
     }))
 }
 
@@ -3120,6 +3132,7 @@ pub fn online_create_character(
     name: &str,
     team_name: &str,
     look: Option<u16>,
+    avatar: Option<crate::avatar::Avatar>,
 ) -> Result<OnlineCharacter, String> {
     let code = cartridge.trim().to_ascii_uppercase();
     if !matches!(code.as_str(), "YEEF" | "YEEP" | "YEEI" | "YEES") {
@@ -3140,6 +3153,12 @@ pub fn online_create_character(
     if let Some(l) = look {
         payload["look"] = l.into();
     }
+    if let Some(a) = avatar {
+        if !a.in_range() {
+            return Err(bad_avatar_err());
+        }
+        payload["avatar"] = serde_json::json!(a);
+    }
     let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.post(&url).json(&payload))?;
     let body = String::from_utf8_lossy(&bytes);
     if !status.is_success() {
@@ -3159,6 +3178,7 @@ pub fn online_create_character(
         save: None,
         look: w.look,
         looks: allowed_looks(w.looks),
+        avatar: w.avatar,
     })
 }
 
@@ -3188,6 +3208,34 @@ pub fn online_set_look(data_dir: &Path, base_url: &str, look: u16) -> Result<u16
     let w: WireLook = serde_json::from_str(&body)
         .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable look response"))?;
     Ok(w.look)
+}
+
+fn bad_avatar_err() -> String {
+    api_err("online.errors.badAvatar", "This avatar cannot be chosen")
+}
+
+/// Changes the character's avatar (`PATCH /v1/online/characters/me`, `null` removes it); returns
+/// the avatar the server kept. Other players see it from the character's next connection.
+pub fn online_set_avatar(data_dir: &Path, base_url: &str, avatar: Option<crate::avatar::Avatar>) -> Result<Option<crate::avatar::Avatar>, String> {
+    if avatar.is_some_and(|a| !a.in_range()) {
+        return Err(bad_avatar_err());
+    }
+    let url = format!("{}/v1/online/characters/me", base_url.trim_end_matches('/'));
+    let payload = serde_json::json!({ "avatar": avatar });
+    let (status, headers, bytes) = authed_send(data_dir, base_url, |c| c.patch(&url).json(&payload))?;
+    let body = String::from_utf8_lossy(&bytes);
+    if !status.is_success() {
+        let retry = headers.get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok());
+        return Err(map_http_error(status, retry, &body));
+    }
+    #[derive(Deserialize)]
+    struct WireAvatar {
+        #[serde(default, deserialize_with = "lenient_avatar")]
+        avatar: Option<crate::avatar::Avatar>,
+    }
+    let w: WireAvatar = serde_json::from_str(&body)
+        .map_err(|e| api_err_with("account.errors.badResponse", &[("detail", e.to_string())], "Unreadable avatar response"))?;
+    Ok(w.avatar)
 }
 
 /// The player's online preferences (`GET/PATCH /v1/online/preferences`), saved on the account.
@@ -4085,17 +4133,17 @@ pub(crate) mod tests {
         assert_eq!(st.cartridges, vec!["YEEF", "YEEP", "YEEI", "YEES"]);
 
         // Unsupported cartridges (JP IE1, IE2, 3DS) are rejected client-side before any HTTP call.
-        assert!(online_create_character(&dir, &base_url, "YEEJ", "Endou", "Raimon", None).is_err());
-        assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon", None).is_err());
-        assert!(online_create_character(&dir, &base_url, "BEES", "Mark", "Raimon", None).is_err());
+        assert!(online_create_character(&dir, &base_url, "YEEJ", "Endou", "Raimon", None, None).is_err());
+        assert!(online_create_character(&dir, &base_url, "BEEF", "Mark", "Raimon", None, None).is_err());
+        assert!(online_create_character(&dir, &base_url, "BEES", "Mark", "Raimon", None, None).is_err());
 
         assert!(online_character_me(&dir, &base_url).unwrap().is_none());
-        let ch = online_create_character(&dir, &base_url, "YEEF", "Mark", "Raimon", None).unwrap();
+        let ch = online_create_character(&dir, &base_url, "YEEF", "Mark", "Raimon", None, None).unwrap();
         assert_eq!(ch.id, "char-1");
         assert_eq!(ch.cartridge, "YEEF");
 
         // Spanish IE1 cartridge (YEES) is accepted and normalized to uppercase.
-        let ch_es = online_create_character(&dir, &base_url, "yees", "Mark", "Raimon", None).unwrap();
+        let ch_es = online_create_character(&dir, &base_url, "yees", "Mark", "Raimon", None, None).unwrap();
         assert_eq!(ch_es.id, "char-es");
         assert_eq!(ch_es.cartridge, "YEES");
 
@@ -4146,9 +4194,9 @@ pub(crate) mod tests {
             expires_at: now_secs() + 600, device_id: "dev-1".into(), cached_profile: None,
         }).unwrap();
         // A look outside the list is refused before any request.
-        assert!(online_create_character(&dir, &base_url, "YEEF", "Nelly", "Raimon", Some(16)).unwrap_err().contains("online.errors.badLook"));
+        assert!(online_create_character(&dir, &base_url, "YEEF", "Nelly", "Raimon", Some(16), None).unwrap_err().contains("online.errors.badLook"));
         assert!(online_set_look(&dir, &base_url, 0).unwrap_err().contains("online.errors.badLook"));
-        let ch = online_create_character(&dir, &base_url, "YEEF", "Nelly", "Raimon", Some(13)).unwrap();
+        let ch = online_create_character(&dir, &base_url, "YEEF", "Nelly", "Raimon", Some(13), None).unwrap();
         assert_eq!(ch.look, 13);
         assert_eq!(ch.looks, ONLINE_IE1_LOOKS.to_vec());
         let me = online_character_me(&dir, &base_url).unwrap().unwrap();
@@ -4157,6 +4205,53 @@ pub(crate) mod tests {
         assert_eq!(online_set_look(&dir, &base_url, 30).unwrap(), 30);
         // The server's own refusal is shown kindly too.
         assert!(online_set_look(&dir, &base_url, 2).unwrap_err().contains("online.errors.badLook"));
+        server_join.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn online_character_avatar_is_sent_read_and_changed() {
+        use crate::avatar::Avatar;
+        let dir = tmp_dir("online-avatar");
+        let jude = Avatar { head: 30, head_palette: 30, outfit: 431, kit1: Some(31), ..Default::default() };
+        let (base_url, server_join) = spawn_mock(5, move |req| match (req.method.as_str(), req.target.as_str()) {
+            ("POST", "/v1/online/characters") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                // Compact: unset colours are left out.
+                assert_eq!(b["avatar"], serde_json::json!({ "head": 30, "head_palette": 30, "body_type": 0, "outfit": 431, "body_palette": 0, "kit1": 31 }));
+                MockResp::json("201 Created", serde_json::json!({
+                    "id": "c1", "game": "ie1", "cartridge": "YEEF", "name": "Jude", "team_name": "Raimon", "look": 30, "avatar": b["avatar"]
+                }))
+            }
+            ("GET", "/v1/online/characters/me") => MockResp::json("200 OK", serde_json::json!({
+                // A value the launcher cannot read counts as none.
+                "id": "c1", "game": "ie1", "cartridge": "YEEF", "name": "Jude", "team_name": "Raimon", "avatar": { "head": 0 }
+            })),
+            ("PATCH", "/v1/online/characters/me") => {
+                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                match &b["avatar"] {
+                    serde_json::Value::Null => MockResp::json("200 OK", serde_json::json!({ "id": "c1", "look": 30, "avatar": null })),
+                    a if a["outfit"] == 401 => MockResp::json("400 Bad Request", serde_json::json!({ "error": "bad_avatar", "part": "outfit" })),
+                    a => MockResp::json("200 OK", serde_json::json!({ "id": "c1", "look": 30, "avatar": a })),
+                }
+            }
+            _ => MockResp::empty("404 Not Found"),
+        });
+        save_session(&dir, &StoredSession {
+            server_url: base_url.clone(), access_token: "iea_valid".into(), refresh_token: "ier_valid".into(),
+            expires_at: now_secs() + 600, device_id: "dev-1".into(), cached_profile: None,
+        }).unwrap();
+        // Out of range: refused before any request.
+        let bad = Avatar { head: 0, ..jude };
+        assert!(online_create_character(&dir, &base_url, "YEEF", "Jude", "Raimon", Some(30), Some(bad)).unwrap_err().contains("online.errors.badAvatar"));
+        assert!(online_set_avatar(&dir, &base_url, Some(bad)).unwrap_err().contains("online.errors.badAvatar"));
+        let ch = online_create_character(&dir, &base_url, "YEEF", "Jude", "Raimon", Some(30), Some(jude)).unwrap();
+        assert_eq!(ch.avatar, Some(jude));
+        assert_eq!(online_character_me(&dir, &base_url).unwrap().unwrap().avatar, None);
+        let red = Avatar { kit1: Some(0x1F), hair: Some(0), ..jude };
+        assert_eq!(online_set_avatar(&dir, &base_url, Some(red)).unwrap(), Some(red));
+        assert!(online_set_avatar(&dir, &base_url, Some(Avatar { outfit: 401, ..jude })).unwrap_err().contains("online.errors.badAvatar"));
+        assert_eq!(online_set_avatar(&dir, &base_url, None).unwrap(), None);
         server_join.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -6094,7 +6189,7 @@ pub(crate) mod tests {
 
         let char_name_a = format!("MarkES{}", &run_tag[..4]);
         let char_name_b = format!("AxelFR{}", &run_tag[..4]);
-        let char_a = online_create_character(&dir_a.0, &base_url, "YEES", &char_name_a, "Raimon ES", Some(10))
+        let char_a = online_create_character(&dir_a.0, &base_url, "YEES", &char_name_a, "Raimon ES", Some(10), None)
             .expect("create YEES character");
         assert_eq!(char_a.game, "ie1");
         assert_eq!(char_a.cartridge, "YEES");
@@ -6102,11 +6197,11 @@ pub(crate) mod tests {
         assert_eq!(char_a.team_name, "Raimon ES");
         assert_eq!(char_a.look, 10);
 
-        let char_b = online_create_character(&dir_b.0, &base_url, "YEEF", &char_name_b, "Raimon FR", None)
+        let char_b = online_create_character(&dir_b.0, &base_url, "YEEF", &char_name_b, "Raimon FR", None, None)
             .expect("create YEEF character");
         assert_eq!(char_b.cartridge, "YEEF");
 
-        assert!(online_create_character(&dir_a.0, &base_url, "YEES", "SecondOne", "Raimon", None)
+        assert!(online_create_character(&dir_a.0, &base_url, "YEES", "SecondOne", "Raimon", None, None)
             .unwrap_err()
             .contains("online.errors.characterExists"));
 
