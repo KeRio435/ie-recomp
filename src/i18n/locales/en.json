@@ -133,8 +133,6 @@
   },
   "languages": {
     "title": "Launcher language",
-    "community": "Community · {{pct}} %",
-    "communityBy": "Community · {{authors}} · {{pct}} %",
     "note": "The game's text keeps the cartridge's language; the pause menu follows this choice, in English for a community language."
   },
   "home": {

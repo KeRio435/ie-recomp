@@ -468,7 +468,8 @@ export default function App() {
       {(menu || news) && <div className="veil" onClick={() => { setMenu(null); setNews(false); }} />}
       {search && <><div className="veil" onClick={() => setSearch(false)} /><Search items={searchItems} onClose={() => setSearch(false)} /></>}
       {menu === "save" && saves && save && <SaveMenu saves={saves} current={save.id} game={game.id} at={page === "achievements" ? { right: 44, top: 176 } : undefined} onPick={(id) => { saved.pick(id); setMenu(null); }} onManage={() => { setPage("saves"); setMenu(null); }} onImport={importSave} />}
-      {menu === "lang" && <LangMenu langs={langs} current={i18n.language} onPick={(c) => { setLanguage(c); setMenu(null); }} />}
+      {menu === "lang" && <LangMenu langs={langs} current={i18n.language} onPick={(c) => { setLanguage(c); setMenu(null); }}
+        onCredits={solo ? () => { setMenu(null); setPage("settings"); setSettingsAt((a) => ({ section: "about", n: (a?.n ?? 0) + 1 })); } : undefined} />}
       {menu === "music" && <MusicMenu />}
       {menu === "game" && <GameMenu games={games} current={noGame ? "" : game.id} onPick={pickGame} onAdd={addCartridge} />}
       {addFor && <>

@@ -1570,13 +1570,14 @@ describe("all 19 retail cartridges & region grouping", () => {
 // ---------- 12. Spanish (es) & German (de) first-class language parity ----------
 
 describe("Spanish (es) and German (de) full language parity", () => {
-  test("src/i18n/index.ts registers es and de in fullLanguages and gameLanguages while keeping first-launch default strictly en", () => {
+  test("src/i18n/index.ts registers es and de in fullLanguages while keeping first-launch default strictly en", () => {
     const i18nSrc = readFileSync(join(srcDir, "i18n", "index.ts"), "utf8");
     const parseArray = (name) =>
       (i18nSrc.match(new RegExp(`export\\s+const\\s+${name}\\s*=\\s*\\[([^\\]]*)\\]`))?.[1] ?? "")
         .match(/["']([\w-]+)["']/g)?.map((s) => s.slice(1, -1)) ?? [];
     assert.deepEqual(parseArray("fullLanguages"), ["en", "fr", "it", "ja", "es", "de"]);
-    assert.deepEqual(parseArray("gameLanguages"), ["en", "fr", "it", "ja", "es", "de"]);
+    // The pause menu gets the launcher's language as it is; the game has English for the others.
+    assert.match(i18nSrc, /gameLanguageOf = \(code: string\) => code\.toLowerCase\(\)/);
     assert.match(i18nSrc, /const\s+start\s*=\s*saved\s*&&\s*resources\[saved\]\s*\?\s*saved\s*:\s*"en"/);
 
     // DisplayNames for es and de capitalize cleanly to Español and Deutsch.

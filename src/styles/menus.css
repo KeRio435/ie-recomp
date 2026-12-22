@@ -25,8 +25,10 @@
 .mthumb.dsicon { width: 32px; height: 32px; margin: 0 6px; transform: skewX(var(--skew-row)); }
 .mi .tx { flex: 1; } .mi b { font-family: KT; font-weight: 400; font-size: var(--t-lg); display: block; color: var(--white); } .mi small { font-size: var(--t-sm); opacity: .85; }
 .mi > .ic { width: 18px; height: 18px; --i2: var(--orange); }
-.pct { width: 54px; height: 6px; background: var(--lift-2); transform: skewX(-20deg); }
-.pct i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--cyan-soft)); }
+.mi-row { position: relative; }
+/* The (i) sits on the row, beside the check mark. */
+.mi-row .info-b { position: absolute; right: 16px; top: calc(50% - 10px); z-index: 1; }
+.mi-row .mi:has(+ .info-b) { padding-right: 50px; }
 .mfoot { display: flex; gap: var(--s-5); padding: 8px 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; font-family: KS; font-size: var(--t-md); color: var(--cyan-soft); }
 .mfoot button { display: flex; align-items: center; gap: var(--s-2); } .mfoot .ic { width: 15px; height: 15px; --i2: var(--cutout); }
 .menu .note { font-size: var(--t-sm); color: var(--mute); margin: 6px 6px 2px; }

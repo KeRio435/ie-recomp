@@ -51,17 +51,21 @@ export function SaveMenu({ saves, current, game, at, onPick, onManage, onImport 
   );
 }
 
-export function LangMenu({ langs, current, onPick }: { langs: Language[]; current: string; onPick: (c: string) => void }) {
+/** Only the names; a community language has a small (i) that opens its credits (Settings › About). */
+export function LangMenu({ langs, current, onPick, onCredits }: { langs: Language[]; current: string; onPick: (c: string) => void; onCredits?: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="menu langs" role="region" aria-label={t("languages.title")} style={{ right: 96, top: 50, width: 330 }}>
       <div className="vt">{t("languages.title")}</div>
       {langs.map((l) => (
-        <button key={l.code} className={`mi${l.code === current ? " on" : ""}`} onClick={() => onPick(l.code)}>
-          <div className="tx"><b lang={l.code}>{l.name}</b>{l.community && <small>{l.authors.length
-            ? t("languages.communityBy", { authors: l.authors.join(", "), pct: l.done }) : t("languages.community", { pct: l.done })}</small>}</div>
-          {l.code === current ? <Icon name="check" /> : l.community && <i className="pct"><i style={{ width: `${l.done}%` }} /></i>}
-        </button>
+        <div key={l.code} className="mi-row">
+          <button className={`mi${l.code === current ? " on" : ""}`} onClick={() => onPick(l.code)}>
+            <div className="tx"><b lang={l.code}>{l.name}</b></div>
+            {l.code === current && <Icon name="check" />}
+          </button>
+          {l.community && onCredits && <button className="info-b" title={t("settings.credits.translations")}
+            aria-label={`${l.name} : ${t("settings.credits.translations")}`} onClick={onCredits}><Icon name="info" /></button>}
+        </div>
       ))}
       <p className="note">{t("languages.note")}</p>
     </div>

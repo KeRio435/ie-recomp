@@ -33,7 +33,7 @@ export function Credits({ version, kit, badge }: { version?: string | null; kit?
       <div className="opt"><div className="tx"><b>{t("settings.credits.base")}</b><small>{t("settings.credits.baseText")}</small>
         <small className="path">github.com/matheus2x/ie3ogre-nds-recomp</small></div></div>
       {translated.length > 0 && <div className="opt"><div className="tx"><b>{t("settings.credits.translations")}</b>
-        <ul className="lic">{translated.map((l) => <li key={l.code}><b>{l.authors.join(", ")}</b> <span lang={l.code}>{l.name}</span></li>)}</ul>
+        <ul className="lic">{translated.map((l) => <li key={l.code}><b>{l.authors.join(", ")}</b> <span lang={l.code}>{l.name}</span> <em>{l.done} %</em></li>)}</ul>
         <small>{t("settings.credits.translationsText")}</small></div></div>}
       <div className="opt"><div className="tx"><b>{t("settings.credits.game")}</b>
         <ul className="lic">{engine.map(([n, l]) => <li key={n}><b>{n}</b>{l && <em>{l}</em>}</li>)}</ul>
